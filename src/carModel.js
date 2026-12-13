@@ -133,6 +133,7 @@ export function createCarModel(scene) {
   })
   const shade=new T.Mesh(new T.PlaneGeometry(2.89,5.58),
     new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+  shade.name='Fahrzeug-Kontaktschatten'
   shade.rotation.x=-Math.PI/2
   shade.position.y=.012
   root.add(shade)

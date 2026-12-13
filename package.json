@@ -1,12 +1,12 @@
 {
   "name": "kreuzlingen-openworld",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "standalone": "vite build && node scripts/standalone.mjs",
+    "standalone": "vite build --mode standalone && node scripts/standalone.mjs",
     "preview": "vite preview",
     "test": "node --test",
     "geo": "node scripts/geo.mjs",

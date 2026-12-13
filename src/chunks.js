@@ -2,6 +2,7 @@ import { WORLD } from './config.js'
 import { createIndex, distance, keyFor } from './spatial.js'
 import { neighbourhood, registerObstacles } from './neighbourhood.js'
 import { groundTile, releaseGround } from './ground.js'
+import { instanceTrees } from './vegetation.js'
 
 export function detailLevel(metres,previous) {
   const {near,medium,hysteresis}=WORLD
@@ -21,6 +22,12 @@ function releaseMesh(mesh) {
   mesh.removeFromParent()
   mesh.geometry.dispose()
   // Material is shared across all batches and the permanent station.
+}
+
+function releaseTrees(trees) {
+  if(!trees) return
+  trees.removeFromParent()
+  for(const batch of trees.children) batch.dispose()
 }
 
 export class ChunkManager {
@@ -50,6 +57,12 @@ export class ChunkManager {
   }
 
   get pending() { return this.queue.length>0 }
+
+  useTreeModels(models,subject) {
+    this.treeModels=models
+    this.lastX=Infinity
+    this.plan(subject.position,subject.velocity)
+  }
 
   // Update before physics. Data is bundled, so colliders can never be held
   // up by a network request, GPU upload or an unfinished detail transition.
@@ -89,11 +102,14 @@ export class ChunkManager {
       const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
       entry.visible=d<=view
       if(entry.mesh) entry.mesh.visible=entry.visible
+      if(entry.trees) entry.trees.visible=entry.visible
       if(entry.ground) entry.ground.visible=entry.visible
-      if(entry.target!==next || entry.siteTarget!==siteNext) entry.work=null
+      const useModels=Boolean(this.treeModels && cell.trees.length)
+      if(entry.target!==next || entry.siteTarget!==siteNext || entry.useModels!==useModels) entry.work=null
       entry.target=next
       entry.siteTarget=siteNext
-      if(next===level && entry.siteLevel===siteNext) continue
+      entry.useModels=useModels
+      if(next===level && entry.siteLevel===siteNext && useModels===Boolean(entry.trees)) continue
       const ahead=distance(cell.bounds,x+velocity.x*3,z+velocity.z*3)
       entry.priority=Math.min(d,ahead)+(level===undefined ? 0 : 12)
       this.queue.push(entry)
@@ -117,7 +133,7 @@ export class ChunkManager {
       this.scene.add(entry.ground)
       return
     }
-    entry.work ??= neighbourhood(entry.cell,entry.target,entry.siteTarget)
+    entry.work ??= neighbourhood(entry.cell,entry.target,entry.siteTarget,!entry.useModels)
     const {done,value}=entry.work.next()
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
@@ -126,6 +142,12 @@ export class ChunkManager {
       next.add(this.makeLabels(entry.cell.signs))
     if(next) next.visible=entry.visible
     releaseMesh(entry.mesh)
+    releaseTrees(entry.trees)
+    entry.trees=entry.useModels ? instanceTrees(entry.cell.trees,entry.target,this.treeModels) : null
+    if(entry.trees) {
+      entry.trees.visible=entry.visible
+      this.scene.add(entry.trees)
+    }
     entry.mesh=next
     entry.level=entry.target
     entry.siteLevel=entry.siteTarget
@@ -145,6 +167,7 @@ export class ChunkManager {
     entry.release()
     entry.work=null
     releaseMesh(entry.mesh)
+    releaseTrees(entry.trees)
     if(entry.ground) releaseGround(entry.ground)
   }
 

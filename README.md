@@ -1,8 +1,18 @@
-# Kreuzlingen Open World 0.4.0
+# Kreuzlingen Open World 0.5.0
 
 Ein kleines 3D-Erkundungsspiel rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Der begehbare Radius beträgt 1’000 Meter. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
-![Start vor dem Tamoil-Shop im Querformat](docs/querformat.png)
+![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
+
+## 3D-Modelle in Version 0.5.0
+
+| Modell | Quelle und Lizenz | Aufbereitung |
+| --- | --- | --- |
+| Schwarzer Sportwagen | [Spectral GT RS von Jaron K. Bragg](https://github.com/JaronKBragg7337/spectral-gt-rs), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 31’244 Dreiecke. Schwarzer Lack, statische Himmelsreflexion, texturierte Reifen und Carbonteile, vier drehende Räder und lenkbare Vorderräder. Die Abmessungen folgen der Fahrzeugkonfiguration. |
+| Spielfigur | [Ultimate Modular Men Pack von Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), bezogen als [GLB aus Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator) | 6’270 Dreiecke. Oberteil und Kopf von Casual, lange Hose von Worker, Texturen für den blauen Trainingsanzug mit weissen Streifen. Stillstehen, Gehen und Rennen stammen aus dem Paket, der Sprung wurde auf demselben Skelett ergänzt. |
+| Zwei Ahorne und eine Kiefer | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) und [Pine Trees Pack](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) von LOLIPOP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) | 1’477–4’822 Dreiecke im Nahbereich, 710–1’752 in mittlerer Entfernung und 16–36 auf den entferntesten Bildflächen. Geometrie und Texturen reduziert, je nach Abschnitt gemeinsam instanziert. |
+
+Die drei lokalen GLB-Dateien belegen zusammen rund 1,43 MB. Meshopt komprimiert die Geometrie. Die Webversion lädt die Modelle parallel und die eigenständige HTML-Datei enthält sie direkt. Bei einem Ladefehler verwendet das Spiel das jeweilige bisherige Modell.
 
 ## Rundgang durch das Testgebiet
 
@@ -175,8 +185,14 @@ Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gest
 - [collision.js](src/collision.js) registriert Hindernisse vor dem nächsten Physikschritt. Die Grafik folgt zeitlich gestaffelt mit einem Richtwert von 3 ms pro Bild. Ein einzelner Arbeitsschritt kann länger dauern. Bei Detailwechseln bleibt das vorhandene Modell bis zur Fertigstellung sichtbar. Beim Entladen werden Kollisionsreferenzen, Geometrien, Bodentexturen und individuelle Materialien freigegeben.
 - [main.js](src/main.js) aktualisiert die Schattenkarte nach 18 m Ortswechsel. Die dynamische Renderauflösung und die Leerlaufoptimierung bleiben aktiv. Die unveränderte Station bleibt als eigene Gruppe verfügbar und wird ausserhalb der Sichtweite ausgeblendet.
 - [session.js](src/session.js) trennt die beiden Steuerungsmodi. [input.js](src/input.js) setzt gehaltene Tasten und Pointer beim Wechsel zurück. [camera.js](src/camera.js) folgt dem aktiven Objekt mit weichem Winkelübergang und Wandabstand.
-- [carModel.js](src/carModel.js) erzeugt die Karosserie und die Räder lokal aus Geometrie. [car.js](src/car.js) verwendet eine drehbare Fahrzeugfläche und Teilschritte von höchstens acht Zentimetern. Die Fahrzeugbreite, Länge und die Weltgrenze fliessen in die Prüfung ein. Geschwindigkeiten und Parkposition stehen in [config.js](src/config.js).
+- [sportsCar.js](src/sportsCar.js) verbindet die Radgelenke des GLB mit der vorhandenen Lenkung und Drehung. [carModel.js](src/carModel.js) enthält das Ersatzmodell. [car.js](src/car.js) verwendet eine drehbare Fahrzeugfläche und Teilschritte von höchstens acht Zentimetern. Die Fahrzeugbreite, Länge und die Weltgrenze fliessen in die Prüfung ein. Geschwindigkeiten und Parkposition stehen in [config.js](src/config.js).
 - Das lokale Umgebungspaket bleibt für die eigenständige HTML-Datei eingebettet. Vite weist deshalb auf die Grösse der JavaScript-Datei hin. Grafikressourcen werden weiterhin abschnittsweise aufgebaut und freigegeben.
+
+## Prüfstand für Version 0.5.0
+
+46 Tests bestanden mit `npm test`. `npm run build` und `npm run standalone` waren erfolgreich. Chromium lud alle drei GLBs unter dem Pages-Unterpfad. Die Browserprüfung umfasste Desktop, mobiles Hoch- und Querformat, Mehrfingereingabe zu Fuss und im Auto, Pointer-Abbruch und Reset. Bei gezielt blockierten Modellanfragen griffen alle drei Ersatzmodelle. Die 4,23 MB grosse Einzeldatei wurde bei abgeschaltetem Netzwerk geöffnet und lud ihre eingebetteten Texturen.
+
+Safari, der Homescreen-Modus und die Bildrate auf einem echten iPhone 14 Pro sind noch offen. Die Spielfigur bleibt stilisiert und die Fahrzeugreflexion ist statisch.
 
 ## Prüfstand für Version 0.4.0
 

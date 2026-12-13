@@ -89,7 +89,7 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
 }
 
 
-function treeHeight(point) {
+export function treeHeight(point) {
   return 3.7+randomSequence(seedAt(point))()*5
 }
 
@@ -108,7 +108,7 @@ export function registerObstacles(cell,world) {
 }
 
 // Yield between objects so a dense block cannot occupy the entire frame.
-export function* neighbourhood(cell,lod,siteLod=lod) {
+export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
   const b=new NeighbourhoodBatch()
   if(lod<2) signBases(b,cell.signs)
   for(const strip of cell.paint) b.strip(strip)
@@ -117,7 +117,7 @@ export function* neighbourhood(cell,lod,siteLod=lod) {
     else house(b,building,lod)
     yield
   }
-  for(const point of cell.trees) {
+  for(const point of proceduralTrees ? cell.trees : []) {
     const [x,z]=point, h=treeHeight(point)
     const random=randomSequence(seedAt(point)+77)
     const sample=colors=>colors[Math.floor(random()*colors.length)]

@@ -1,10 +1,12 @@
 import * as T from 'three'
 import './style.css'
 import { Session } from './session.js'
-import { createCarModel } from './carModel.js'
+import { sportsCar } from './sportsCar.js'
 import { setupViewport } from './viewport.js'
 import { FollowCamera } from './camera.js'
-import { createAvatar } from './avatar.js'
+import { characterModel } from './characterModel.js'
+import { loadModelAssets } from './modelAssets.js'
+import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { centre, rotation, shop } from './area.js'
 import { CollisionWorld, contains } from './collision.js'
@@ -84,8 +86,8 @@ function start() {
   const npcScreen=new T.Vector3()
   const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
   const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
-  const carModel=createCarModel(scene)
-  const avatar=createAvatar(scene)
+  const carModel=sportsCar(scene)
+  const avatar=characterModel(scene)
   const shadowMap=canvasTexture(64,64,ctx=>{
     const grad=ctx.createRadialGradient(32,32,0,32,32,32)
     grad.addColorStop(0,'#090b18ac')
@@ -100,7 +102,7 @@ function start() {
   scene.add(shadow)
 
   const follow=new FollowCamera(camera,world)
-  let idleSeconds=0,idleAnimation=0
+  let idleSeconds=0,idleAnimation=0,closeView=false,treeShadowPending=false
   const input=setupInput(canvas,follow,()=>{
     session.reset()
     chunks.warmStart(session.subject.position)
@@ -110,6 +112,15 @@ function start() {
   const session=new Session(world,follow,input)
   const {car,player}=session
   chunks.warmStart(player.position)
+  loadModelAssets({
+    car:asset=>{ carModel.install(asset); idleSeconds=0 },
+    player:asset=>{ avatar.install(asset); idleSeconds=0 },
+    trees:asset=>{
+      chunks.useTreeModels(treeModels(asset.scene),session.subject)
+      treeShadowPending=true
+      idleSeconds=0
+    }
+  })
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
   edge.textContent='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
@@ -153,6 +164,7 @@ function start() {
       if(Math.abs(npcScreen.x)>1.25 || Math.abs(npcScreen.y)>1.4 || Math.abs(npcScreen.z)>1) return
       idleAnimation+=dt
       if(idleAnimation<1/15) return
+      avatar.draw(player,idleAnimation,driving || closeView)
       updateNPC(idleAnimation,subject.position)
       idleAnimation=0
       renderer.render(scene,camera)
@@ -161,16 +173,20 @@ function start() {
     idleAnimation=0
     chunks.plan(subject.position,subject.velocity)
     chunks.pump()
+    if(treeShadowPending && !chunks.pending) {
+      renderer.shadowMap.needsUpdate=true
+      treeShadowPending=false
+    }
     session.update(dt,chunks)
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
-    const close=follow.update(dt,subject,inside,driving)
-    avatar(player,dt,driving || close)
+    closeView=follow.update(dt,subject,inside,driving)
+    avatar.draw(player,dt,driving || closeView)
     updateNPC(dt,subject.position)
     shadow.visible=!driving
     shadow.position.set(x,player.grounded?y+.016:.016,z)
     shadow.material.opacity=1-Math.min(.76,y*.53)
-    carModel(car,car.position.distanceToSquared(subject.position)<WORLD.view**2)
+    carModel.draw(car,car.position.distanceToSquared(subject.position)<WORLD.view**2)
     input.display(session)
     updateLight(subject.position,camera)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
