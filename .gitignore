@@ -429,3 +429,6 @@ FodyWeavers.xsd
 dist/
 .tools/
 .cache/
+
+# Local building reference images
+/schuetzenstrasse34_references/
