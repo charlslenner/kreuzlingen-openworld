@@ -66,7 +66,8 @@ export function model(xml) {
   const h=Math.max(...v.map(pt=>pt[2]))
   if(area(p)<3 || h<2) return
   const eave=Math.min(...roof.map(i=>v[i][2]))
-  return {p,h,eave,facades:facadeHeights(p,v,wall),v,wall,roof}
+  const egid=xml.match(/name="EGID">\s*<gen:value>(\d+)</)?.[1]
+  return {egid,p,h,eave,facades:facadeHeights(p,v,wall),v,wall,roof}
 }
 
 async function* members(path,radius) {

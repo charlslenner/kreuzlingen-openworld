@@ -86,12 +86,14 @@ export class ChunkManager {
       const {cell,level}=entry
       const d=distance(cell.bounds,x,z)
       const next=detailLevel(d,level)
+      const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
       entry.visible=d<=view
       if(entry.mesh) entry.mesh.visible=entry.visible
       if(entry.ground) entry.ground.visible=entry.visible
-      if(entry.target!==next) entry.work=null
+      if(entry.target!==next || entry.siteTarget!==siteNext) entry.work=null
       entry.target=next
-      if(next===level) continue
+      entry.siteTarget=siteNext
+      if(next===level && entry.siteLevel===siteNext) continue
       const ahead=distance(cell.bounds,x+velocity.x*3,z+velocity.z*3)
       entry.priority=Math.min(d,ahead)+(level===undefined ? 0 : 12)
       this.queue.push(entry)
@@ -115,7 +117,7 @@ export class ChunkManager {
       this.scene.add(entry.ground)
       return
     }
-    entry.work ??= neighbourhood(entry.cell,entry.target)
+    entry.work ??= neighbourhood(entry.cell,entry.target,entry.siteTarget)
     const {done,value}=entry.work.next()
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
@@ -126,6 +128,7 @@ export class ChunkManager {
     releaseMesh(entry.mesh)
     entry.mesh=next
     entry.level=entry.target
+    entry.siteLevel=entry.siteTarget
     entry.work=null
     this.queue.shift()
   }

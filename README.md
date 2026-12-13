@@ -10,6 +10,22 @@ Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare 
 
 Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
 
+### Schützenstrasse 34
+
+Ansichten aus dem Spiel · [Fassade](docs/schuetzenstrasse34/01-fassade.png) · [Wendeltreppe](docs/schuetzenstrasse34/02-wendeltreppe.png) · [Innenhof](docs/schuetzenstrasse34/03-innenhof.png) · [Strassenecke](docs/schuetzenstrasse34/04-ecke.png)
+
+Von der Tankstelle aus zur Konstanzerstrasse gehen, links in Richtung Schützenstrasse gehen und dort links abbiegen. Vor der Kreuzung mit dem Minervaweg steht links das dreigeschossige Haus mit den ockerfarbenen Balkonen. Am Minervaweg entlang gelangt man zum Finkernweg und zur Seite mit der Wendeltreppe.
+
+Die [amtliche Adresse Nr. 34](https://api3.geo.admin.ch/rest/services/api/SearchServer?searchText=Sch%C3%BCtzenstrasse%2034%208280%20Kreuzlingen&type=locations&origins=address&sr=2056) liegt in LV95 bei E 2’729’773,373 und N 1’279’156,108. Die Gebäudeidentifikation EGID 191660695 verbindet die Adresse mit dem T-förmigen Modell aus swissBUILDINGS3D. Der Adresspunkt liegt beim Zugang und ist kein Gebäudemittelpunkt. Der Strassenflügel misst im Modell rund 44,62 m. Der längere Hofteil reicht rund 37,06 m hinter die Strassenfassade. Die maximale Dachhöhe über dem Geländepunkt beträgt 8,93 m. Der Umriss stimmt auch mit [OSM-Weg 485183321](https://www.openstreetmap.org/way/485183321) überein.
+
+Das [Gebäudemodul](src/schuetzen34.js) setzt auf dem bereits in [area.js](src/area.js) gedrehten 15-Punkte-Grundriss auf. Die Dachpunkte bestimmen die Knicke der drei Balkonfronten. Zwanzig Felder pro Geschoss, versetzte Balkonplatten, geneigte Stützen, Geländer mit senkrechten Streben, unterschiedliche Rollläden, Laubengänge, Fassadenfugen und die Stahltreppe sind lokal modelliert. Die vier privaten Fotos dienten ausschliesslich zum visuellen Vergleich. Für die Umgebung wurden zusätzlich der [SWISSIMAGE-Ausschnitt](https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX=2729735,1279110,2729815,1279190&WIDTH=1000&HEIGHT=1000&FORMAT=image/jpeg), die [Projektbeschreibung von UNUS](https://www.unus.ch/de/projekte/schuetzenstrasse/) und der [Situationsplan, Seite 2](https://immokanzlei.ch/wp-content/uploads/2017/03/UNUS-Kreuzlingen-Ihr-neues-Zuhause.pdf#page=2) herangezogen.
+
+Die bestehende Hausgeometrie wird für diese EGID übersprungen. Das Modell teilt sich Material und Geometriepuffer mit dem übrigen Abschnitt. Wege, Rasen, Pflaster und Parkfelder werden über alle berührten Bodenkacheln verteilt. Das Haus hat eigene Distanzmessung mit den bestehenden Detailgrenzen. Die drei Stufen umfassen mit Aussenanlagen 36’725, 7’345 und 681 Dreiecke. Die Kollisionen sind vor dem Grafikaufbau verfügbar. Die sechs Velos sind festes Inventar des Unterstands. Der Carport bleibt leer.
+
+**Abweichungen vom Vorbild**
+
+Die einzelne Balkonstaffelung zwischen Boden und Dach, Fensterteilung, Stützenquerschnitte, Treppenstufen, Rollläden, Bepflanzung und Möblierung sind nach den Bildern geschätzt. Das Gelände bleibt eben. Die Sockelhöhe gleicht die sichtbare Geländestufe vereinfacht aus. Treppe, Laubengänge und Balkone sind Teil der Aussenansicht und nicht als begehbare Stockwerke erschlossen. Ihre Kollisionen verwenden vereinfachte Hüllen. Innenräume und Tiefgarage sind nicht ausgebaut. Fahrzeuge, Personen, Bildbeschriftungen und Logos aus den Vorlagen wurden nicht übernommen.
+
 ## Starten
 
 **Lokale Einzeldatei**
@@ -164,7 +180,9 @@ Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gest
 
 ## Prüfstand für Version 0.4.0
 
-Am 13. Dezember 2026 bestanden alle 40 Tests mit `npm test`. `npm run details`, `npm run build` und abschliessend `npm run standalone` liefen erfolgreich durch. Vite weist auf das grosse JavaScript-Paket mit den eingebetteten Kartendaten hin. Es umfasst 2,15 MB, mit gzip rund 631 kB. Die Einzeldatei `dist/Kreuzlingen.html` umfasst 2’165’879 Byte. In der direkt geöffneten HTML-Datei wurden der Weg in den Shop und zurück sowie vier gleichzeitige Touch-Eingaben in der Emulation geprüft.
+Am 13. Dezember 2026 bestanden alle 44 Tests mit `npm test`. `npm run details`, `npm run build` und abschliessend `npm run standalone` liefen erfolgreich durch. Vite weist auf das grosse JavaScript-Paket mit den eingebetteten Kartendaten hin. Es umfasst 2,17 MB, mit gzip rund 637 kB. Die Einzeldatei `dist/Kreuzlingen.html` umfasst 2’180’777 Byte. In der direkt geöffneten HTML-Datei wurden der Weg in den Shop und zurück sowie vier gleichzeitige Touch-Eingaben in der Emulation geprüft.
+
+Die vier [Tests zur Schützenstrasse](test/schuetzen34.test.js) prüfen Adresslage, Ausrichtung, beide Gebäudeflügel, eindeutige Abschnittszuordnung, Freiflächen, Hindernisse, Detailstufen und die reproduzierbare Geometrie nach zwei Ortswechseln. Beim erneuten Import wurde geprüft, dass sich ausser den EGID-Angaben keine Kartendaten geändert haben. Die vier Referenzperspektiven wurden in Chrome nachgestellt und mit den Fotos verglichen.
 
 Die sechs zusätzlichen Tests in [details.test.js](test/details.test.js) prüfen CityGML-Höhenbezug und Dachüberstand, die eingesetzten Modelle und den freien Stationsbereich, die komprimierte Bodenmaske, die Strassenanzeige und Beschilderung, die Freigabe der Schildertextur sowie die Reichweite und Kollision der Dame. Die Sichtprüfung in Chrome umfasste die drei Lokale, die Haltestelle, eine Kreuzung, Dächer, Parkfelder und die Animation am Rollator.
 

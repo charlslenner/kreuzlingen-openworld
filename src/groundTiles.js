@@ -109,6 +109,7 @@ export function paint(ctx,cell,scale,size) {
     }
   }
   for(const {p} of contacts) stroke([...p,p[0]],'#b8b6a8',3.4)
+  for(const site of cell.sites) site.paint(ctx)
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()

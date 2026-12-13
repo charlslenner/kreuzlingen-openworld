@@ -23,7 +23,7 @@ export function createIndex(size=WORLD.chunk) {
       key,i,j,left:i*size,top:j*size,
       bounds:[i*size,j*size,(i+1)*size,(j+1)*size],
       buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],
-      parking:[],bays:[],signs:[],streets:[]
+      parking:[],bays:[],signs:[],streets:[],sites:[]
     })
     return cells.get(key)
   }
@@ -45,6 +45,14 @@ export function createIndex(size=WORLD.chunk) {
     c.bounds=[Math.min(l,c.bounds[0]),Math.min(t,c.bounds[1]),
       Math.max(r,c.bounds[2]),Math.max(b,c.bounds[3])]
     distribute(box,6,'contacts',building)
+    if(building.site) {
+      const extent=bounds(building.site.extent)
+      // The owner also touches the station. Measure facade detail against
+      // the actual house so its small fittings aren't built at spawn.
+      c.siteBounds=box
+      c.bounds=c.bounds.map((v,i)=>i<2?Math.min(v,extent[i]):Math.max(v,extent[i]))
+      distribute(extent,4,'sites',building.site)
+    }
   }
   distribute(bounds(shop.p),6,'contacts',shop)
   for(const point of trees) {

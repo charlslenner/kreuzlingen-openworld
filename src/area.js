@@ -3,6 +3,7 @@ import data from './area.json' with { type: 'json' }
 import detail from './detail.json' with { type: 'json' }
 import orientation from './orientation.json' with { type: 'json' }
 import { WORLD } from './config.js'
+import { createSchuetzen34 } from './schuetzen34.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -29,6 +30,8 @@ const surveyed=detail.models.map(m=>({
   })
 }))
 export const buildings = base.concat(german.buildings).map(projectObject).concat(surveyed)
+export const schuetzen34=surveyed.find(b=>b.egid==='191660695')
+if(schuetzen34) schuetzen34.site=createSchuetzen34(schuetzen34)
 export const streets=orientation.streets.map(projectObject)
 export const places=orientation.places.map(o=>({...o,pt:project(o.pt)}))
 export const parking=orientation.parking.map(p=>p.map(project))

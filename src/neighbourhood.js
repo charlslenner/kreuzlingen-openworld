@@ -90,7 +90,10 @@ function treeHeight(point) {
 // Collision is synchronous and independent of the visual LOD queue.
 export function registerObstacles(cell,world) {
   const release=[]
-  for(const {p,h} of cell.buildings) release.push(world.add(p,h))
+  for(const {p,h,site} of cell.buildings) {
+    release.push(world.add(p,h))
+    site?.obstacles(world,release)
+  }
   for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8))
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
   for(const {kind,x,z} of cell.signs)
@@ -99,12 +102,13 @@ export function registerObstacles(cell,world) {
 }
 
 // Yield between objects so a dense block cannot occupy the entire frame.
-export function* neighbourhood(cell,lod) {
+export function* neighbourhood(cell,lod,siteLod=lod) {
   const b=new Batch()
   if(lod<2) signBases(b,cell.signs)
   for(const strip of cell.paint) b.strip(strip)
   for(const building of cell.buildings) {
-    house(b,building,lod)
+    if(building.site) yield* building.site.draw(b,siteLod)
+    else house(b,building,lod)
     yield
   }
   for(const point of cell.trees) {
