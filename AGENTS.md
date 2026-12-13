@@ -33,6 +33,7 @@
 ## Welt und Leistung
 
 - Station, Innenraum, Startposition, Blickrichtung und bestehenden Stil erhalten. Keine neue Spielmechanik ohne Auftrag.
+- Die individuell modellierte Schützenstrasse 34 und die Tamoil-Tankstelle von automatischen Änderungen an Gebäudematerialien, Texturen und Fassaden ausschliessen. Geometrie und Dachform, Farben und Materialien, individuelle Bauteile und Umgebung sowie Position, Ausrichtung und Kollisionen erhalten. Allgemeine Beleuchtungs- und Schattenverbesserungen sind zulässig, solange das charakteristische Aussehen beider Modelle erhalten bleibt.
 - Radius, Abschnittsgrösse, Sichtweite, Vorladeabstand, Detailstufen und Schattenintervall zentral in `src/config.js` pflegen. Den Datenpuffer ausserhalb der Spielgrenze mitführen.
 - 64-m-Abschnitte vorausschauend laden. Detailstufen und Schatten an der aktuellen Figur ausrichten. Kollisionen vor der Physik bereitstellen und unabhängig vom Grafikaufbau bis zum Entladen behalten.
 - Geteilte Grundrisse zusammenführen, jedes Gebäude einmal erzeugen und Strassen über Kachelgrenzen hinweg durchziehen. Insbesondere bei grossen Grundrissen die Ausdehnung in der räumlichen Suche berücksichtigen. Deterministische Farben und Baumformen erhalten.

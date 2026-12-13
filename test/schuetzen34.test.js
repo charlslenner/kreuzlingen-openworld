@@ -5,6 +5,7 @@ import { buildings,centre,rotation,schuetzen34,spawn } from '../src/area.js'
 import { Batch } from '../src/geometry.js'
 import { createIndex } from '../src/spatial.js'
 import { ChunkManager } from '../src/chunks.js'
+import { neighbourhood } from '../src/neighbourhood.js'
 import { CollisionWorld,contains } from '../src/collision.js'
 import { CAR } from '../src/config.js'
 
@@ -69,6 +70,31 @@ test('Detail levels keep finite geometry and simplify railings and fittings',()=
     counts.push(b.positions.length/9)
   }
   assert.ok(counts[0]<40000 && counts[1]<counts[0]/3 && counts[2]<1000)
+})
+
+test('Generic wall and window finishes leave the custom site untouched in a shared batch',()=>{
+  const regular={p:[[100,100],[112,100],[112,112],[100,112]],h:6}
+  const cell={buildings:[schuetzen34,regular],signs:[],paint:[],trees:[],lamps:[]}
+  const scene=new Scene()
+  for(let lod=0;lod<=2;lod++) {
+    const original=new Batch()
+    for(const _ of site.draw(original,lod)) { /* finish the custom site */ }
+    const work=neighbourhood(cell,lod)
+    let result=work.next()
+    while(!result.done) result=work.next()
+    const mesh=result.value.flush(scene)
+    const {position,color,surface}=mesh.geometry.attributes
+    const end=original.positions.length
+    assert.deepEqual(position.array.slice(0,end),Float32Array.from(original.positions))
+    assert.deepEqual(color.array.slice(0,end),Float32Array.from(original.colors))
+    assert.ok(surface.array.subarray(0,end).every(value=>value===0))
+    const kinds=new Set()
+    for(let i=end+2;i<surface.array.length;i+=3) kinds.add(surface.array[i])
+    assert.ok(kinds.has(1))
+    assert.equal(kinds.has(2),lod<2)
+    mesh.geometry.dispose()
+    mesh.removeFromParent()
+  }
 })
 
 test('Facade LOD follows the house and repeated reloads reproduce the same batch',()=>{

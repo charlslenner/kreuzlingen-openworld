@@ -1,12 +1,37 @@
 import * as T from 'three'
 import { canvasTexture, randomSequence } from './geometry.js'
 import { WORLD } from './config.js'
-import { seedAt,distance } from './spatial.js'
-import { centre,rotation,surface } from './area.js'
+import { distance } from './spatial.js'
+import { centre,rotation,shop,surface } from './area.js'
+import { surfacePixels } from './surfaces.js'
 
 import { widths } from './markings.js'
 const pad=16
+const repeatMetres=16
 let mask
+let groundPatterns
+
+function patterns(ctx) {
+  const size=repeatMetres*WORLD.pixelsPerMetre
+  groundPatterns ??= [
+    [52,[117,132,88],[[3,23],[9,29],[24,22]],40], // Grass
+    [93,[91,91,88],[[4,12],[13,14],[35,16]],36], // Asphalt
+    [24,[171,167,158],[[4,20],[14,18],[40,10]],23] // Concrete
+  ].map(([seed,color,scales,grain])=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=size
+    const g=canvas.getContext('2d'),image=g.createImageData(size,size)
+    image.data.set(surfacePixels(size,seed,color,scales,grain))
+    g.putImageData(image,0,0)
+    return canvas
+  })
+  const transform=new DOMMatrix().scale(1/WORLD.pixelsPerMetre)
+  return groundPatterns.map(canvas=>{
+    const pattern=ctx.createPattern(canvas,'repeat')
+    pattern.setTransform(transform)
+    return pattern
+  })
+}
 export function decodeSurface({span,rle}) {
   const pixels=new Uint8Array(span*span)
   let i=0
@@ -26,13 +51,13 @@ function landCover(ctx,cell) {
     mask=document.createElement('canvas')
     mask.width=mask.height=span
     const g=mask.getContext('2d'),image=g.createImageData(span,span)
-    const palette=[[0,0,0],[124,169,83],[170,171,163],[152,167,115]]
+    const palette=[[0,0,0],[103,124,76],[166,164,153],[138,145,103]]
     decodeSurface(surface).forEach((value,i)=>{
       if(!value) return
       const r=Math.hypot(i%span-span/2+.5,Math.floor(i/span)-span/2+.5)
       const t=T.MathUtils.smoothstep(WORLD.detailRadius-r,0,WORLD.blend)
       image.data.set(palette[value],4*i)
-      image.data[4*i+3]=Math.round(255*t)
+      image.data[4*i+3]=Math.round((value===2 ? 220 : 100)*t)
     })
     g.putImageData(image,0,0)
   }
@@ -63,11 +88,12 @@ function noise() {
 // each tile so bilinear filtering and mipmaps sample the neighbouring road.
 export function paint(ctx,cell,scale,size) {
   const {left,top,contacts,roads,shade}=cell
-  ctx.fillStyle='#86b65d'
-  ctx.fillRect(0,0,size,size)
+  const [grass,asphalt,concrete]=patterns(ctx)
   ctx.save()
   ctx.translate(pad-left*scale,pad-top*scale)
   ctx.scale(scale,scale)
+  ctx.fillStyle=grass
+  ctx.fillRect(left-pad/scale,top-pad/scale,size/scale,size/scale)
   function path(p) {
     ctx.beginPath()
     for(const [x,z] of p) ctx.lineTo(x,z)
@@ -80,19 +106,9 @@ export function paint(ctx,cell,scale,size) {
   }
   ctx.lineJoin=ctx.lineCap='round'
   landCover(ctx,cell)
-  for(let i=Math.floor((left-16)/32);i<=Math.floor((left+WORLD.chunk+16)/32);i++)
-    for(let j=Math.floor((top-16)/32);j<=Math.floor((top+WORLD.chunk+16)/32);j++) {
-      const random=randomSequence(seedAt([i,j]))
-      for(let k=0;k<12;k++) {
-        ctx.fillStyle=k%2 ? '#ffffff09' : '#345a3710'
-        ctx.beginPath()
-        ctx.arc((i+random())*32,(j+random())*32,2+random()*8,0,2*Math.PI)
-        ctx.fill()
-      }
-    }
   for(const p of cell.parking) {
     path(p)
-    ctx.fillStyle='#898e90'
+    ctx.fillStyle=asphalt
     ctx.fill()
   }
   for(const {p:[a,b],count} of cell.bays) {
@@ -100,7 +116,7 @@ export function paint(ctx,cell,scale,size) {
     const depth=4.8*Math.sign(count)/Math.hypot(dx,dz)
     const offset=([x,z])=>[x-dz*depth,z+dx*depth]
     path([a,b,offset(b),offset(a)])
-    ctx.fillStyle='#82898c'
+    ctx.fillStyle=asphalt
     ctx.fill()
     stroke([a,b],'#f4efde',.14)
     for(let i=0;i<=n;i++) {
@@ -108,16 +124,19 @@ export function paint(ctx,cell,scale,size) {
       stroke([point,offset(point)],'#f4efde',.14)
     }
   }
-  for(const {p} of contacts) stroke([...p,p[0]],'#b8b6a8',3.4)
+  for(const contact of contacts) {
+    const {p,site}=contact
+    stroke([...p,p[0]],site || contact===shop?'#b8b6a8':concrete,3.4)
+  }
   for(const site of cell.sites) site.paint(ctx)
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()
-  for(const [extra,color] of [[3.1,'#c8c6bb'],[.5,'#e0ded2'],[0,'#616a74']]) {
+  for(const [extra,color] of [[3.1,concrete],[.5,'#c4c1b7'],[0,asphalt]]) {
     for(const {kind,p} of roads) {
       const small=(widths[kind]||2)<4
       if(small && extra) continue
-      stroke(p,kind==='rail'?'#847b70':small?'#b9b5a8':color,(widths[kind]||2)+extra)
+      stroke(p,kind==='rail'?'#847b70':small?concrete:color,(widths[kind]||2)+extra)
     }
   }
   ctx.lineCap='butt'

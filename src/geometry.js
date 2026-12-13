@@ -100,12 +100,12 @@ export class Batch {
     this.shape(g,0,y,0,1,1,1,color)
     g.dispose()
   }
-  flush(scene, cast=true) {
+  flush(scene, cast=true, material=paint) {
     if (!this.positions.length) return
     const g = new T.BufferGeometry()
     for (const [name,array] of [['position',this.positions],['normal',this.normals],['color',this.colors]])
       g.setAttribute(name,new T.Float32BufferAttribute(array,3))
-    const mesh = new T.Mesh(g,paint)
+    const mesh = new T.Mesh(g,material)
     mesh.castShadow=cast
     mesh.receiveShadow=true
     scene.add(mesh)

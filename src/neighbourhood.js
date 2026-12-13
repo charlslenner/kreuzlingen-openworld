@@ -1,28 +1,34 @@
 import * as T from 'three'
 import { seedAt } from './spatial.js'
-import { Batch, randomSequence } from './geometry.js'
+import { randomSequence } from './geometry.js'
+import { NeighbourhoodBatch } from './buildingSurfaces.js'
 import { signBases } from './orientation.js'
 
-const walls = [0xe6d6bc,0xe6e2da,0xc9b9a5,0xf1e2c8,0xd7dddf,0xe7c6a0,0xcab99d]
-const leaves = [0x58934d,0x7da838,0x448461,0x85ae41,0x3c8249,0x72a448]
+const walls = [0xd4cbbd,0xe1ded6,0xbdb5a9,0xe4d9c7,0xc7cccd,0xd0bba4,0xc4bbaa]
+const leaves = [0x58784b,0x6e8050,0x4d7256,0x7a8954,0x4b6d46,0x657e4b]
 
 function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
   const random=randomSequence(seedAt(p[0]))
   const sample=colors=>colors[Math.floor(random()*colors.length)]
   const nearby=lod===0
   const color=sample(walls)
-  const tile=sample([0xb15b42,0x95533b,0x59616c,0x95624e])
+  const tile=sample([0x975e49,0x825541,0x59616a,0x87614f])
   const pitched = !vertices && p.length<10 && h>6 && random()>.23
   const height=vertices ? eave : pitched ? h-1.85 : h-.32
   const cap=pitched?tile:0x747981
+  const wallStart=b.positions.length
   if(vertices) {
     b.triangles(vertices,wall,color)
+    b.plasterFrom(wallStart)
     const warm=clay??(h-eave>.65)
-    const finish=warm?sample([0xb15b42,0xa45e44,0x95624e]):sample([0x747981,0x67646a,0x646972])
+    const finish=warm?sample([0x975e49,0x8d5d48,0x87614f]):sample([0x747981,0x67646a,0x646972])
     b.triangles(vertices,faces,finish)
     // The GML roof is a sheet. Give projecting eaves a shaded underside.
     if(nearby) b.triangles(vertices,faces,0x766c63,true)
-  } else b.prism(p,-.05,height,color,cap)
+  } else {
+    b.prism(p,-.05,height,color,cap)
+    b.plasterFrom(wallStart)
+  }
   if (lod===2) return
   if(!vertices) b.prism(p,height,height+.32,cap,cap)
   const mid = p.reduce(([a,b],[u,v])=>[a+u/p.length,b+v/p.length],[0,0])
@@ -51,11 +57,11 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
       const u=a[0]+dx*(k+.5)/count, v=a[1]+dz*(k+.5)/count
       for (let f=0; f<floors; f++) {
         const y=(f+.53)*available/floors
-        const glass=sample([0x557184,0x3f596b,0x668190,0x38516a])
+        const glass=sample([0x515e62,0x465257,0x5f6869,0x46525d])
         if (k===door && f===0) {
           b.face(u+ox*.06,1.21,v+oz*.06,1.62,2.42,0xf5f2e2,outward)
           b.face(u+ox*.08,1.16,v+oz*.08,1.4,2.32,0x354354,outward)
-          b.face(u+ox*.1,1.5,v+oz*.1,1.16,1.31,glass,outward)
+          b.glass(u+ox*.1,1.5,v+oz*.1,1.16,1.31,glass,outward)
           b.box(u+ox*.32,2.51,v+oz*.32,2.2,.13,.83,0x62717e,angle)
           continue
         }
@@ -65,7 +71,7 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
           b.face(u+ox*.112,y,v+oz*.112,.065,1.5,0xd4d7d1,outward)
           if (seedAt([u+f,v])%10>1) b.face(u+ox*.13,y+.5,v+oz*.13,1.4,.5,0x9b9b91,outward)
         }
-        b.face(u+ox*.08,y,v+oz*.08,1.34,1.45,glass,outward)
+        b.glass(u+ox*.08,y,v+oz*.08,1.34,1.45,glass,outward)
       }
     }
   }
@@ -103,7 +109,7 @@ export function registerObstacles(cell,world) {
 
 // Yield between objects so a dense block cannot occupy the entire frame.
 export function* neighbourhood(cell,lod,siteLod=lod) {
-  const b=new Batch()
+  const b=new NeighbourhoodBatch()
   if(lod<2) signBases(b,cell.signs)
   for(const strip of cell.paint) b.strip(strip)
   for(const building of cell.buildings) {

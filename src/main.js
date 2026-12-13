@@ -17,29 +17,42 @@ import { streetAt,labelsFor } from './orientation.js'
 import { createNPC,inRange,seat } from './npc.js'
 
 function lightScene(scene,renderer) {
-  scene.background=new T.Color(0xafd9ff)
-  scene.fog=new T.FogExp2(0xc8dfea,2.13/WORLD.view)
+  const horizon=new T.Color(0xced7dc)
+  const sunDirection=new T.Vector3(-38,56,36)
+  scene.background=horizon
+  scene.fog=new T.FogExp2(horizon,1.86/WORLD.view)
   const sky=new T.Mesh(new T.SphereGeometry(WORLD.view+8,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
+    uniforms:{
+      horizon:{value:horizon},
+      zenith:{value:new T.Color(0x7499b8)},
+      sunDirection:{value:sunDirection.clone().normalize()}
+    },
     vertexShader:`varying vec3 dir;
       void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`varying vec3 dir;
+    fragmentShader:`
+      varying vec3 dir;
+      uniform vec3 horizon, zenith, sunDirection;
       void main(){
-        float h=smoothstep(-.04,.65,normalize(dir).y);
-        gl_FragColor=vec4(mix(vec3(.83,.916,1.),vec3(.19,.58,.94),pow(h,.48)),1.);
+        vec3 ray=normalize(dir);
+        float height=smoothstep(-0.06,0.85,ray.y);
+        float glow=pow(max(dot(ray,sunDirection),0.0),12.0);
+        gl_FragColor=vec4(mix(horizon,zenith,height)+glow*vec3(0.22,0.18,0.12),1.0);
+        #include <colorspace_fragment>
       }`
   }))
   sky.renderOrder=-10
   scene.add(sky)
-  const hemi=new T.HemisphereLight(0xfffaff,0xcbd1e4,1.94)
-  const sun=new T.DirectionalLight(0xfff0d5,2.12)
-  sun.position.set(-38,65,36)
+  const hemi=new T.HemisphereLight(0xe8effa,0xc2bcb0,1.5)
+  const sun=new T.DirectionalLight(0xfff3df,2.42)
+  sun.position.copy(sunDirection)
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:175})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.bias=-.00028
   sun.shadow.normalBias=.045
+  sun.shadow.radius=1.55
   scene.add(hemi,sun,sun.target)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -51,7 +64,7 @@ function lightScene(scene,renderer) {
     const {x,z}=position
     if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>WORLD.shadowStep) {
       sun.target.position.set(x,0,z)
-      sun.position.set(x-38,65,z+36)
+      sun.position.copy(sun.target.position).add(sunDirection)
       renderer.shadowMap.needsUpdate=true
     }
   }
