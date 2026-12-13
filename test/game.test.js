@@ -88,7 +88,7 @@ test('Low obstacles allow jumping on top and walking off',()=>{
 
 test('World boundary is measured from the official address point',()=>{
   const {player,world}=init()
-  advance(player,world,controls(),1100)
+  advance(player,world,controls(),Math.ceil((RADIUS+100)*60/6.6))
   const origin = new Vector3(centre[0],0,centre[1])
   assert.ok(Math.abs(player.position.distanceTo(origin)-RADIUS)<1e-5)
 })

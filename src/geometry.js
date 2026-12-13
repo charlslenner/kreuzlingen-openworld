@@ -32,9 +32,50 @@ export class Batch {
   bush(...args) { this.shape(leaf,...args) }
   pole(x,y,z,r,h,color) { this.shape(pole,x,y,z,r*2,h,r*2,color) }
 
+  strip({x,z,ux,uz,length,width,color}) {
+    rgb.set(color)
+    const dx=ux*length/2,dz=uz*length/2,ox=uz*width/2,oz=-ux*width/2
+    const y=-.004
+    this.positions.push(
+      x-dx-ox,y,z-dz-oz, x+dx-ox,y,z+dz-oz, x-dx+ox,y,z-dz+oz,
+      x-dx+ox,y,z-dz+oz, x+dx-ox,y,z+dz-oz, x+dx+ox,y,z+dz+oz
+    )
+    for(let i=0;i<6;i++) {
+      this.normals.push(0,1,0)
+      this.colors.push(rgb.r,rgb.g,rgb.b)
+    }
+  }
+
   wall(a,b,y,h,d,color) {
     const dx=b[0]-a[0], dz=b[1]-a[1]
     this.box((a[0]+b[0])/2,y,(a[1]+b[1])/2,Math.hypot(dx,dz)+.01,h,d,color,-Math.atan2(dz,dx))
+  }
+
+  // Flat-sided footprint, without bevels or hidden bottom faces. This avoids
+  // constructing a full ExtrudeGeometry for each streamed building.
+  prism(p,base,top,wall,roof) {
+    const outline=p.map(([x,z])=>new T.Vector2(x,z))
+    const sign=T.ShapeUtils.isClockWise(outline) ? -1 : 1
+    rgb.set(wall)
+    for(let i=0;i<p.length;i++) {
+      const [x,z]=p[i], [u,v]=p[(i+1)%p.length]
+      const norm=sign/(Math.hypot(u-x,v-z)||1)
+      if(sign>0) this.positions.push(x,base,z,x,top,z,u,base,v,u,base,v,x,top,z,u,top,v)
+      else this.positions.push(u,base,v,x,top,z,x,base,z,u,top,v,x,top,z,u,base,v)
+      for(let k=0;k<6;k++) {
+        this.normals.push((v-z)*norm,0,(x-u)*norm)
+        this.colors.push(rgb.r,rgb.g,rgb.b)
+      }
+    }
+    rgb.set(roof)
+    for(const triangle of T.ShapeUtils.triangulateShape(outline,[])) {
+      for(let j=2;j>=0;j--) {
+        const [x,z]=p[triangle[j]]
+        this.positions.push(x,top,z)
+        this.normals.push(0,1,0)
+        this.colors.push(rgb.r,rgb.g,rgb.b)
+      }
+    }
   }
 
   slab(p,y,h,color) {
@@ -53,6 +94,7 @@ export class Batch {
     mesh.receiveShadow=true
     scene.add(mesh)
     this.positions=[]; this.normals=[]; this.colors=[]
+    return mesh
   }
 }
 const paint = new T.MeshLambertMaterial({vertexColors:true})

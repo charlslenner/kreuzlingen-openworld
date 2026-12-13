@@ -1,3 +1,4 @@
+import german from './konstanz.json' with { type: 'json' }
 import data from './area.json' with { type: 'json' }
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
@@ -11,10 +12,11 @@ function project([x,z]) {
 }
 function projectObject(obj) { return {...obj, p: obj.p.map(project)} }
 
+export const dataCoverage = data.coverage
 export const centre = project([0,0])
-export const buildings = data.buildings.map(projectObject)
-export const trees = data.trees.map(project)
-export const roads = data.roads.map(projectObject)
+export const buildings = data.buildings.concat(german.buildings).map(projectObject)
+export const trees = data.trees.concat(german.trees).map(project)
+export const roads = data.roads.concat(german.roads).map(projectObject)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
 export const spawn = { x: 3.2, z: 22.8, yaw: Math.atan2(3.2,22.8) }

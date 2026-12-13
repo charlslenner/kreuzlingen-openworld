@@ -6,15 +6,16 @@ import { createAvatar } from './avatar.js'
 import { setupInput } from './input.js'
 import { centre, rotation, spawn, shop } from './area.js'
 import { CollisionWorld, contains } from './collision.js'
-import { ground } from './ground.js'
-import { neighbourhood } from './neighbourhood.js'
+import { forecourt } from './ground.js'
+import { WORLD } from './config.js'
+import { ChunkManager } from './chunks.js'
 import { station } from './station.js'
 import { canvasTexture } from './geometry.js'
 
 function lightScene(scene,renderer) {
   scene.background=new T.Color(0xafd9ff)
-  scene.fog=new T.FogExp2(0xc8dfea,.009)
-  const sky=new T.Mesh(new T.SphereGeometry(195,32,24),new T.ShaderMaterial({
+  scene.fog=new T.FogExp2(0xc8dfea,2.13/WORLD.view)
+  const sky=new T.Mesh(new T.SphereGeometry(WORLD.view+8,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 dir;
       void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -35,25 +36,35 @@ function lightScene(scene,renderer) {
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.bias=-.00028
   sun.shadow.normalBias=.045
-  scene.add(hemi,sun)
+  scene.add(hemi,sun,sun.target)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
-  // Buildings and the canopy never move. Only bake their depth once.
+  // Reuse shadow depth between steps of the moving light volume.
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
-  return sky
+  return (position,camera)=>{
+    sky.position.copy(camera.position)
+    const {x,z}=position
+    if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>WORLD.shadowStep) {
+      sun.target.position.set(x,0,z)
+      sun.position.set(x-38,65,z+36)
+      renderer.shadowMap.needsUpdate=true
+    }
+  }
 }
 
 function start() {
   const canvas=document.getElementById('game')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
   const scene=new T.Scene()
-  const sky=lightScene(scene,renderer)
+  const updateLight=lightScene(scene,renderer)
   const world=new CollisionWorld()
-  ground(scene)
-  neighbourhood(scene,world)
-  station(scene,world)
-  const camera=new T.PerspectiveCamera(58,1,.05,230)
+  const landmark=new T.Group()
+  scene.add(landmark)
+  forecourt(landmark)
+  station(landmark,world)
+  const chunks=new ChunkManager(scene,world)
+  const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
   const player=new Player()
   const avatar=createAvatar(scene)
   const shadowMap=canvasTexture(64,64,ctx=>{
@@ -74,11 +85,14 @@ function start() {
   const reset=()=>{
     player.reset(spawn)
     follow.reset(player)
+    chunks.warmStart(player.position)
+    renderer.shadowMap.needsUpdate=true
     idleSeconds=0
   }
   reset()
   const input=setupInput(canvas,follow,reset)
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
+  edge.textContent='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
   let resolution=1, elapsed=0, frames=0
   function resize() {
@@ -91,7 +105,12 @@ function start() {
     renderer.setSize(w,h,false)
   }
   window.addEventListener('resize',resize)
-  canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true; resize()})
+  canvas.addEventListener('webglcontextrestored',()=>{
+    chunks.dispose()
+    chunks.warmStart(player.position)
+    renderer.shadowMap.needsUpdate=true
+    resize()
+  })
   resize()
   let last=0, location=''
   renderer.setAnimationLoop(time=>{
@@ -105,7 +124,9 @@ function start() {
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
       Math.abs(follow.targetPitch-follow.pitch)>.0001
     idleSeconds=moving ? 0 : idleSeconds+dt
-    if (idleSeconds>1.25) return
+    if (idleSeconds>1.25 && !chunks.pending) return
+    chunks.plan(player.position,player.velocity)
+    chunks.pump()
     player.update(dt,input,follow.yaw,world)
     const {x,y,z}=player.position
     const inside=contains(shop.p,x,z)
@@ -113,11 +134,12 @@ function start() {
     avatar(player,dt,close)
     shadow.position.set(x,player.grounded?y+.016:.016,z)
     shadow.material.opacity=1-Math.min(.76,y*.53)
-    sky.position.copy(camera.position)
+    updateLight(player.position,camera)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
     const distance=Math.hypot(x-centre[0],z-centre[1])
-    edge.hidden=distance<98
-    const name=inside?'avec. · Shop': distance<40?'Konstanzerstrasse 35':'Thurgau · Schweiz'
+    landmark.visible=distance<WORLD.view+50
+    edge.hidden=distance<WORLD.radius-2
+    const name=inside?'avec. · Shop': distance<40?'Konstanzerstrasse 35':'Umgebung'
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)
     // Use a slow feedback loop to avoid reallocating buffers every frame.

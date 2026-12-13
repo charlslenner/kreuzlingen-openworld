@@ -1,7 +1,7 @@
 {
   "name": "kreuzlingen-openworld",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,7 @@
   "devDependencies": {
     "@mapbox/vector-tile": "^3.0.0",
     "pbf": "^5.2.1",
+    "polygon-clipping": "^0.15.7",
     "proj4": "^2.23.0",
     "vite": "^7.2.0"
   },

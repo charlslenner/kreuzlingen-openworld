@@ -1,80 +1,114 @@
 import fs from 'node:fs'
-import { gunzipSync } from 'node:zlib'
-import { VectorTile } from '@mapbox/vector-tile'
-import { PbfReader } from 'pbf'
-import proj4 from 'proj4'
+import { origin, tileRange, tile, fromGrid, local, supplement } from './tiles.mjs'
+import { box, joinBuildings, signedArea, trim, snapSeams, inside, outside } from './seams.mjs'
+import { coverage } from '../src/config.js'
 
-const lv95 = '+proj=somerc +lat_0=46.95240555555556 +lon_0=7.439583333333333 +k_0=1 +x_0=2600000 +y_0=1200000 +ellps=bessel +towgs84=674.374,15.056,405.346,0,0,0,0 +units=m +no_defs'
-const origin = [2729738.269,1279243.952]
-const round = n => Math.round(n*100)/100
-function local(pt) {
-  const [e,n] = proj4('EPSG:4326', lv95, pt)
-  return [round(e-origin[0]), round(origin[1]-n)]
+const tiles=tileRange()
+const country=[], fragments=[], snap=snapSeams()
+const swiss={source:'© swisstopo, ch.swisstopo.base.vt',origin,coverage,tiles,buildings:[],trees:[],roads:[]}
+const german={source:'© OpenStreetMap contributors, ODbL 1.0',buildings:[],trees:[],roads:[]}
+const seen=new Set()
+
+function relevant(p) {
+  const [l,t,r,b]=box(p)
+  return Math.hypot(Math.max(l,-r,0),Math.max(t,-b,0))<=coverage
+}
+function road(data,kind,p) {
+  if(!relevant(p)) return
+  const key='line:'+p.map(String).sort().join('/')
+  if(seen.has(key) || String(p[0])===String(p[1])) return
+  seen.add(key)
+  data.roads.push({kind,p})
+}
+function tree(data,p) {
+  const key='tree:'+p
+  if(Math.hypot(...p)>coverage || seen.has(key)) return
+  seen.add(key)
+  data.trees.push(p)
+}
+function building(data,p,h) {
+  const unique=p.filter((q,i)=>String(q)!==String(p[(i+1)%p.length]))
+  if(unique.length<3 || !relevant(unique) || Math.abs(signedArea(unique))<.5) return
+  const key='ring:'+unique.map(String).sort().join('/')
+  if(seen.has(key)) return
+  seen.add(key)
+  data.buildings.push({h,p:unique})
 }
 
-// The two tiles overlap. Split at their shared Mercator latitude in LV95.
-const a = local([8609/16384*360-180, Math.atan(Math.sinh(Math.PI*(1-5719/8192)))*180/Math.PI])
-const b = local([8610/16384*360-180, Math.atan(Math.sinh(Math.PI*(1-5719/8192)))*180/Math.PI])
-function side(pt,row) {
-  return (row===5718 ? 1 : -1)*(a[1]+(pt[0]-a[0])*(b[1]-a[1])/(b[0]-a[0])-pt[1])
-}
-fs.mkdirSync('.cache',{recursive:true})
-const buildings = [], roads = [], trees = []
-for (const [row,file] of [[5718,'base'],[5719,'south']]) {
-  const path = '.cache/'+file+'.pbf'
-  if (!fs.existsSync(path)) {
-    const res = await fetch('https://vectortiles0.geo.admin.ch/tiles/ch.swisstopo.base.vt/v1.0.0/14/8609/'+row+'.pbf')
-    if (!res.ok) throw new Error(res.statusText)
-    fs.writeFileSync(path, Buffer.from(await res.arrayBuffer()))
-  }
-  const data = fs.readFileSync(path)
-  const tile = new VectorTile(new PbfReader(data[0]===31 ? gunzipSync(data) : data))
-  for (const name of ['building','transportation','landcover_pt']) {
-    const layer = tile.layers[name]
-    for (let i=0; i<layer.length; i++) {
-      const f = layer.feature(i)
-      const g = f.toGeoJSON(8609,row,14).geometry
-      const points = g.type==='Point' ? [[g.coordinates]] :
-        g.type==='Polygon' ? [g.coordinates[0]] :
-        g.type==='MultiPolygon' ? g.coordinates.map(p=>p[0]) :
-        g.type==='LineString' ? [g.coordinates] : g.coordinates
-      for (const line of points) {
-        const p = line.map(local)
-        if (!p.some(([x,z])=>Math.hypot(x,z)<158)) continue
-        const prop = f.properties
-        if (name==='building') {
-          const ring = clip(p, row, true)
-          if (ring.length>=3) buildings.push({h:prop.render_height,p:ring})
-        }
-        if (name==='transportation') {
-          for (let j=1; j<p.length; j++) {
-            const segment = clip([p[j-1],p[j]], row, false)
-            if (segment.length===2) roads.push({kind:prop.class,p:segment})
+for(const coords of tiles) {
+  const [x,y]=coords
+  const {layers}=await tile(x,y)
+  for(const name of ['administrative_unit','building','transportation','landcover_pt']) {
+    const layer=layers[name]
+    for(let i=0;i<(layer?.length||0);i++) {
+      const feature=layer.feature(i), props=feature.properties
+      if(name==='administrative_unit' && props.iso_a2!=='CH') continue
+      if(name==='landcover_pt' && props.class!=='tree') continue
+      if(props.brunnel==='tunnel' || props.class==='underground') continue
+      for(const raw of feature.loadGeometry()) {
+        const p=raw.map(q=>[x+q.x/layer.extent,y+q.y/layer.extent])
+        if(name==='landcover_pt') {
+          for(const pt of p) tree(swiss,fromGrid(pt))
+        } else if(name==='transportation') {
+          for(let j=1;j<p.length;j++) {
+            const line=trim(p[j-1],p[j],coords)
+            if(line) road(swiss,props.class,line.map(snap).map(fromGrid))
           }
+        } else if(signedArea(p)>0) {
+          const ring=p.slice(0,-1)
+          if(name==='building') fragments.push({tile:coords,h:props.render_height,p:ring})
+          else country.push(ring.map(fromGrid))
         }
-        if (name==='landcover_pt' && prop.class==='tree' && side(p[0],row)>=0) trees.push(p[0])
       }
     }
   }
 }
+if(!country.some(r=>inside(r,[0,0]))) throw Error('No Swiss outline at the station')
+for(const {p,h} of joinBuildings(fragments)) building(swiss,p.map(fromGrid),h)
 
-function clip(points,row,ring) {
-  const out = []
-  for (let i=1;i<points.length;i++) {
-    const p = points[i-1], q = points[i], u = side(p,row), v = side(q,row)
-    if (u>=0) out.push(p)
-    if (u*v<0) out.push(p.map((k,j)=>round(k+(q[j]-k)*u/(u-v))))
-    if (!ring && v>=0) out.push(q)
+function take(x,z) {
+  const index=swiss.buildings.findIndex(b=>b.p.some(([e,s])=>Math.hypot(x-e,z-s)<.5))
+  if(index<0) throw Error('Station changed. Check outlines against SWISSIMAGE.')
+  return swiss.buildings.splice(index,1)[0]
+}
+swiss.canopy=take(-7.27,27.16)
+swiss.shop=take(25.35,25.64)
+
+// Keep the complementary OSM extract separate. Never replace Swiss features.
+const osm=await supplement()
+german.timestamp=osm.osm3s.timestamp_osm_base
+const inSwitzerland=pt=>country.some(r=>inside(r,pt))
+const point=q=>local([q.lon,q.lat])
+for(const item of osm.elements) {
+  const tags=item.tags || {}
+  if(item.type==='node') {
+    const pt=point(item)
+    if(!inSwitzerland(pt)) tree(german,pt)
+    continue
   }
-  return out
+  const p=item.geometry.map(point)
+  if(!relevant(p) || tags.tunnel==='yes' || tags.indoor==='yes') continue
+  if(tags.building && tags.building!=='no' && String(p[0])===String(p.at(-1))) {
+    p.pop()
+    const centre=p.reduce(([u,v],[x,z])=>[u+x/p.length,v+z/p.length],[0,0])
+    if(inSwitzerland(centre)) continue
+    const height=parseFloat(tags.height) || Number(tags['building:levels'])*3.15 ||
+      (['garage','garages','shed'].includes(tags.building) ? 3 : 10)
+    building(german,p,Math.max(2.6,Math.round(height*10)/10))
+  } else if((tags.highway || tags.railway==='rail') && tags.area!=='yes') {
+    const type=tags.highway
+    const kind=tags.railway==='rail' ? 'rail' :
+      ['footway','pedestrian','steps','cycleway','path'].includes(type) ? 'footway' :
+      ['primary','motorway','motorway_link'].includes(type) ? 'primary' :
+      ['secondary','tertiary'].includes(type) ? 'secondary' : 'minor'
+    for(let i=1;i<p.length;i++)
+      for(const line of outside(p[i-1],p[i],country)) road(german,kind,line)
+  }
 }
-const take = (x,z) => {
-  const index = buildings.findIndex(b=>b.p.some(([e,s])=>Math.hypot(x-e,z-s)<.5))
-  if (index<0) throw new Error('Station changed. Check outlines against SWISSIMAGE.')
-  return buildings.splice(index,1)[0]
+
+for(const [file,data] of [['area',swiss],['konstanz',german]]) {
+  if(!data.buildings.length || !data.roads.length) throw Error('Incomplete coverage: '+file)
+  const json=JSON.stringify(data)
+  console.log(file,{buildings:data.buildings.length,segments:data.roads.length,trees:data.trees.length,bytes:json.length})
+  fs.writeFileSync('src/'+file+'.json',json+'\n')
 }
-const canopy = take(-7.27,27.16), shop = take(25.35,25.64)
-fs.writeFileSync('src/area.json',JSON.stringify({
-  source:'© swisstopo, ch.swisstopo.base.vt', origin, canopy, shop, buildings, roads, trees
-})+'\n')
-console.log({buildings:buildings.length,segments:roads.length,trees:trees.length})

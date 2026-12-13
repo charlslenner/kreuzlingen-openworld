@@ -19,18 +19,29 @@ export class CollisionWorld {
   add(p,top,base=0) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
     const object = {p,top,base}
+    const keys=[]
     // Index every cell within reach of either body or camera.
     for (let i=Math.floor((Math.min(...xs)-6)/10);i<=Math.floor((Math.max(...xs)+6)/10);i++)
       for (let j=Math.floor((Math.min(...zs)-6)/10);j<=Math.floor((Math.max(...zs)+6)/10);j++) {
-        const key = i*1000+j
+        const key = i+','+j
+        keys.push(key)
         if (!this.cells.has(key)) this.cells.set(key,[])
         this.cells.get(key).push(object)
       }
+    // Release only this object, even when permanent shop walls share a cell.
+    return () => {
+      for(const key of keys) {
+        const cell=this.cells.get(key)
+        const index=cell?.indexOf(object)
+        if(index>=0) cell.splice(index,1)
+        if(cell?.length===0) this.cells.delete(key)
+      }
+    }
   }
-  box(x,z,w,d,h,base=0) { this.add(rectangle(x,z,w,d),h,base) }
+  box(x,z,w,d,h,base=0) { return this.add(rectangle(x,z,w,d),h,base) }
 
   nearby(pos) {
-    return this.cells.get(Math.floor(pos.x/10)*1000+Math.floor(pos.z/10)) || []
+    return this.cells.get(Math.floor(pos.x/10)+','+Math.floor(pos.z/10)) || []
   }
 
   resolve(pos, oldY, v) {
@@ -66,6 +77,12 @@ export class CollisionWorld {
           pos.z+=nz*factor
         }
       }
+    }
+    // A wall right on the circle may have pushed us outward on the last pass.
+    const dx=pos.x-centre[0], dz=pos.z-centre[1], length=Math.hypot(dx,dz)
+    if(length>RADIUS) {
+      pos.x=centre[0]+dx*RADIUS/length
+      pos.z=centre[1]+dz*RADIUS/length
     }
     if (pos.y>floor) return false
     pos.y=floor

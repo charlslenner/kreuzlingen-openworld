@@ -1,6 +1,8 @@
 import { MathUtils, Vector3 } from 'three'
 
-export const RADIUS = 100
+import { WORLD } from './config.js'
+
+export const RADIUS = WORLD.radius
 export const BODY = 0.31
 export const HEIGHT = 1.82
 

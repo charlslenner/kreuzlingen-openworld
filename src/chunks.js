@@ -1,0 +1,131 @@
+import { WORLD } from './config.js'
+import { createIndex, distance, keyFor } from './spatial.js'
+import { neighbourhood, registerObstacles } from './neighbourhood.js'
+import { groundTile, releaseGround } from './ground.js'
+
+export function detailLevel(metres,previous) {
+  const {near,medium,hysteresis}=WORLD
+  if(metres<near || previous===0 && metres<near+hysteresis) return 0
+  if(metres<medium || previous<=1 && metres<medium+hysteresis) return 1
+  return 2
+}
+
+function releaseMesh(mesh) {
+  if(!mesh) return
+  mesh.removeFromParent()
+  mesh.geometry.dispose()
+  // Material is shared across all batches and the permanent station.
+}
+
+export class ChunkManager {
+  active=new Map()
+  queue=[]
+  lastX=Infinity
+  lastZ=Infinity
+
+  constructor(scene,world,{index=createIndex(),makeGround=groundTile}={}) {
+    this.scene=scene
+    this.world=world
+    this.index=index
+    this.makeGround=makeGround
+    this.overhang=0
+    for(const {bounds:[l,t,r,b],left,top} of index.cells.values()) {
+      this.overhang=Math.max(this.overhang,left-l,top-t,r-left-WORLD.chunk,b-top-WORLD.chunk)
+    }
+  }
+
+  get pending() { return this.queue.length>0 }
+
+  // Update before physics. Data is bundled, so colliders can never be held
+  // up by a network request, GPU upload or an unfinished detail transition.
+  plan({x,z},velocity={x:0,z:0}) {
+    if(Math.hypot(x-this.lastX,z-this.lastZ)<1) return
+    this.lastX=x
+    this.lastZ=z
+    const {chunk,view,preload,hysteresis}=WORLD
+    const radius=view+preload
+    const range=radius+this.overhang
+    for(const [key,entry] of this.active) {
+      if(distance(entry.cell.bounds,x,z)>radius+hysteresis) {
+        this.unload(entry)
+        this.active.delete(key)
+      }
+    }
+    for(let i=Math.floor((x-range)/chunk);i<=Math.floor((x+range)/chunk);i++)
+      for(let j=Math.floor((z-range)/chunk);j<=Math.floor((z+range)/chunk);j++) {
+        if(this.active.has(keyFor(i,j))) continue
+        const cell=this.index.cell(i,j)
+        if(distance(cell.bounds,x,z)>radius) continue
+        const release=registerObstacles(cell,this.world)
+        this.active.set(cell.key,{cell,release,ground:null,mesh:null,level:undefined})
+      }
+
+    this.queue.length=0
+    for(const entry of this.active.values()) {
+      const {cell,level}=entry
+      const d=distance(cell.bounds,x,z)
+      const next=detailLevel(d,level)
+      entry.visible=d<=view
+      if(entry.mesh) entry.mesh.visible=entry.visible
+      if(entry.ground) entry.ground.visible=entry.visible
+      if(entry.target!==next) entry.work=null
+      entry.target=next
+      if(next===level) continue
+      const ahead=distance(cell.bounds,x+velocity.x*3,z+velocity.z*3)
+      entry.priority=Math.min(d,ahead)+(level===undefined ? 0 : 12)
+      this.queue.push(entry)
+    }
+    this.queue.sort((a,b)=>a.priority-b.priority)
+  }
+
+  // Build the immediate neighbourhood before first display or a reset.
+  // All normal walk/run transitions consume a bounded slice of each frame.
+  warmStart(position) {
+    this.plan(position)
+    while(this.queue[0]?.priority<=WORLD.near) this.step()
+  }
+
+  step() {
+    const entry=this.queue[0]
+    if(!entry) return
+    if(!entry.ground) {
+      entry.ground=this.makeGround(entry.cell)
+      entry.ground.visible=entry.visible
+      this.scene.add(entry.ground)
+      return
+    }
+    entry.work ??= neighbourhood(entry.cell,entry.target)
+    const {done,value}=entry.work.next()
+    if(!done) return
+    // Keep the old mesh until its complete replacement is ready.
+    const next=value.flush(this.scene)
+    if(next) next.visible=entry.visible
+    releaseMesh(entry.mesh)
+    entry.mesh=next
+    entry.level=entry.target
+    entry.work=null
+    this.queue.shift()
+  }
+
+  pump(budget=WORLD.buildBudgetMs) {
+    const deadline=performance.now()+budget
+    while(this.pending) {
+      this.step()
+      if(performance.now()>=deadline) break
+    }
+  }
+
+  unload(entry) {
+    entry.release()
+    entry.work=null
+    releaseMesh(entry.mesh)
+    if(entry.ground) releaseGround(entry.ground)
+  }
+
+  dispose() {
+    for(const entry of this.active.values()) this.unload(entry)
+    this.active.clear()
+    this.queue.length=0
+    this.lastX=this.lastZ=Infinity
+  }
+}
