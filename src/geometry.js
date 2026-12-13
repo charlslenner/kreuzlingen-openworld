@@ -28,14 +28,30 @@ export class Batch {
     }
   }
   box(...args) { this.shape(cube,...args) }
+  triangles(points,indices,color,reverse=false) {
+    rgb.set(color)
+    const ab=new T.Vector3(),ac=new T.Vector3()
+    for(let i=0;i<indices.length;i+=3) {
+      const a=points[indices[i]],b=points[indices[i+(reverse?2:1)]],c=points[indices[i+(reverse?1:2)]]
+      ab.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+      ac.set(c[0]-a[0],c[1]-a[1],c[2]-a[2])
+      ab.cross(ac)
+      if(ab.lengthSq()<1e-9) continue
+      ab.normalize()
+      this.positions.push(...a,...b,...c)
+      for(let j=0;j<3;j++) {
+        this.normals.push(ab.x,ab.y,ab.z)
+        this.colors.push(rgb.r,rgb.g,rgb.b)
+      }
+    }
+  }
   face(x,y,z,w,h,color,angle) { this.shape(facade,x,y,z,w,h,1,color,angle) }
   bush(...args) { this.shape(leaf,...args) }
   pole(x,y,z,r,h,color) { this.shape(pole,x,y,z,r*2,h,r*2,color) }
 
-  strip({x,z,ux,uz,length,width,color}) {
+  strip({x,z,ux,uz,length,width,color,y=-.004}) {
     rgb.set(color)
     const dx=ux*length/2,dz=uz*length/2,ox=uz*width/2,oz=-ux*width/2
-    const y=-.004
     this.positions.push(
       x-dx-ox,y,z-dz-oz, x+dx-ox,y,z+dz-oz, x-dx+ox,y,z-dz+oz,
       x-dx+ox,y,z-dz+oz, x+dx-ox,y,z+dz-oz, x+dx+ox,y,z+dz+oz

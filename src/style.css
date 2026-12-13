@@ -8,7 +8,10 @@
   --right:max(var(--pad),env(safe-area-inset-right));
   --size:clamp(64px,11.5vmin,92px);
 }
-body, #game, #hud { position:fixed; inset:0; margin:0; width:100%; height:100%; overflow:hidden; touch-action:none; overscroll-behavior:none }
+html, body, #stage { margin:0; width:100%; height:100%; overflow:hidden; touch-action:none; overscroll-behavior:none }
+#stage { position:fixed; top:0; left:0; width:100dvw; height:100dvh }
+#game, #hud { display:block; position:absolute; left:0; top:0; width:100%; height:100%; touch-action:none }
+[hidden] { display:none !important }
 #game { cursor:grab }
 #game.held { cursor:grabbing }
 #hud { pointer-events:none }
@@ -62,4 +65,54 @@ footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
   dialog button { height:36px }
   dl { row-gap:4px }
   h1 { font-size:23px }
+}
+
+#hud.driving :is(#stick,#run,#jump) { display:none }
+.steering,.pedals { display:flex; align-items:flex-end; gap:clamp(8px,1.8vw,20px); position:absolute; bottom:calc(var(--bottom) + 2%); }
+.steering { left:calc(var(--left) + 2%) }
+.pedals { right:calc(var(--right) + 2%) }
+.driveButton {
+  width:var(--size); height:var(--size); border-radius:50%; background:#14273996;
+  border:2px solid #ffffffa1; box-shadow:0 4px 14px #08162425;
+}
+.driveButton svg { fill:none; stroke:white; stroke-width:4; stroke-linecap:round; stroke-linejoin:round }
+.pedals svg { stroke-width:2.5 }
+#gas { height:calc(var(--size)*1.33); border-radius:var(--size) }
+#gas svg { height:55%; width:62% }
+.driveButton.held { background:#235899cf; border-color:white }
+#brake.held { background:#c6333acf }
+#speed,#interact {
+  display:flex; align-items:center; justify-content:center; gap:8px; position:absolute;
+  left:50%; transform:translateX(-50%); border-radius:30px; white-space:nowrap;
+}
+#speed { font-size:12px; font-weight:600; color:#d8e3f4; padding:7px 17px 7px 10px; bottom:calc(var(--bottom) + 2%); font-variant-numeric:tabular-nums }
+#kmh { font-size:24px; color:white }
+#gear,kbd { background:#ffffff29; border-radius:50%; width:26px; height:26px; display:grid; place-items:center; font:600 14px system-ui; color:white }
+#interact { bottom:calc(var(--bottom) + 3%); padding:10px 18px; font-weight:650; min-height:46px }
+.driving #interact { bottom:auto; top:max(var(--pad),env(safe-area-inset-top)) }
+#interact:disabled { opacity:.62 }
+#interact:active { background:#235899 }
+dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom))); overflow:auto; touch-action:pan-y }
+@media (pointer:coarse) { kbd { display:none } }
+@media (max-width:480px), (orientation:portrait) {
+  .driving #interact { top:calc(max(var(--pad),env(safe-area-inset-top)) + 58px) }
+  #speed { bottom:calc(var(--bottom) + var(--size)*1.55) }
+  #interact { font-size:14px; min-height:42px; padding:8px 14px }
+}
+@media (max-width:460px) {
+  #interact { bottom:calc(var(--bottom) + var(--size)*1.97) }
+  .steering { left:var(--left) }
+  .pedals { right:var(--right) }
+  .driveButton { width:clamp(52px,17vw,64px); height:clamp(52px,17vw,64px) }
+  .address,.tools { gap:6px }
+  .address { padding-right:9px }
+  dl { font-size:12px }
+  dialog { padding:18px 12px }
+}
+@media(max-height:500px) {
+  dialog { width:min(78vw,540px); padding:12px 20px }
+  h1 { font-size:22px; margin:2px 0 }
+  dl { font-size:13px; row-gap:4px; margin:8px 0 }
+  dialog button { display:inline-grid; width:49%; margin-top:4px; height:38px; font-size:14px }
+  footer { margin-top:8px }
 }

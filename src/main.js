@@ -1,16 +1,20 @@
 import * as T from 'three'
 import './style.css'
-import { Player } from './player.js'
+import { Session } from './session.js'
+import { createCarModel } from './carModel.js'
+import { setupViewport } from './viewport.js'
 import { FollowCamera } from './camera.js'
 import { createAvatar } from './avatar.js'
 import { setupInput } from './input.js'
-import { centre, rotation, spawn, shop } from './area.js'
+import { centre, rotation, shop } from './area.js'
 import { CollisionWorld, contains } from './collision.js'
 import { forecourt } from './ground.js'
 import { WORLD } from './config.js'
 import { ChunkManager } from './chunks.js'
 import { station } from './station.js'
 import { canvasTexture } from './geometry.js'
+import { streetAt,labelsFor } from './orientation.js'
+import { createNPC,inRange,seat } from './npc.js'
 
 function lightScene(scene,renderer) {
   scene.background=new T.Color(0xafd9ff)
@@ -63,9 +67,11 @@ function start() {
   scene.add(landmark)
   forecourt(landmark)
   station(landmark,world)
-  const chunks=new ChunkManager(scene,world)
+  const updateNPC=createNPC(scene,world)
+  const npcScreen=new T.Vector3()
+  const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
   const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
-  const player=new Player()
+  const carModel=createCarModel(scene)
   const avatar=createAvatar(scene)
   const shadowMap=canvasTexture(64,64,ctx=>{
     const grad=ctx.createRadialGradient(32,32,0,32,32,32)
@@ -81,65 +87,86 @@ function start() {
   scene.add(shadow)
 
   const follow=new FollowCamera(camera,world)
-  let idleSeconds=0
-  const reset=()=>{
-    player.reset(spawn)
-    follow.reset(player)
-    chunks.warmStart(player.position)
+  let idleSeconds=0,idleAnimation=0
+  const input=setupInput(canvas,follow,()=>{
+    session.reset()
+    chunks.warmStart(session.subject.position)
     renderer.shadowMap.needsUpdate=true
     idleSeconds=0
-  }
-  reset()
-  const input=setupInput(canvas,follow,reset)
+  })
+  const session=new Session(world,follow,input)
+  const {car,player}=session
+  chunks.warmStart(player.position)
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
   edge.textContent='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
-  let resolution=1, elapsed=0, frames=0
-  function resize() {
-    idleSeconds=0
-    const w=canvas.clientWidth,h=canvas.clientHeight
-    camera.aspect=w/h
-    camera.fov=camera.aspect<1 ? 73 : 58
-    camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(2000000/(w*h)))*resolution)
-    renderer.setSize(w,h,false)
-  }
-  window.addEventListener('resize',resize)
+  let resolution=1, elapsed=0, frames=0, redraw=false
+  const resize=setupViewport(canvas,renderer,camera,()=>{ idleSeconds=0; redraw=true })
   canvas.addEventListener('webglcontextrestored',()=>{
     chunks.dispose()
-    chunks.warmStart(player.position)
+    chunks.warmStart(session.subject.position)
     renderer.shadowMap.needsUpdate=true
-    resize()
+    resize(resolution)
   })
-  resize()
   let last=0, location=''
   renderer.setAnimationLoop(time=>{
     const frame=(time-last)/1000
     last=time
-    if (input.paused || frame<=0) return
+    if (frame<=0) return
+    if (input.paused) {
+      // Resizing clears WebGL. Redraw the frozen scene once, without physics.
+      if(redraw) renderer.render(scene,camera)
+      redraw=false
+      return
+    }
+    redraw=false
     const dt=Math.min(.06,frame)
     // Keep polling input, but let the GPU sleep after all damping has settled.
-    const axes=input.axes()
-    const moving=axes.forward || axes.right || input.jump || !player.grounded ||
+    if(input.interact) {
+      input.interact=false
+      if(session.interact()) idleSeconds=0
+    }
+    const {driving,subject}=session
+    const axes=input.axes(), drive=input.drive()
+    const moving=(driving ? drive.gas || drive.brake || drive.steer || car.speed!==0 :
+      axes.forward || axes.right || input.jump || !player.grounded) ||
+      follow.looking || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
       Math.abs(follow.targetPitch-follow.pitch)>.0001
     idleSeconds=moving ? 0 : idleSeconds+dt
-    if (idleSeconds>1.25 && !chunks.pending) return
-    chunks.plan(player.position,player.velocity)
+    if (idleSeconds>1.25 && !chunks.pending) {
+      if(!inRange(subject.position)) return
+      npcScreen.set(seat.x,.8,seat.z).project(camera)
+      if(Math.abs(npcScreen.x)>1.25 || Math.abs(npcScreen.y)>1.4 || Math.abs(npcScreen.z)>1) return
+      idleAnimation+=dt
+      if(idleAnimation<1/15) return
+      updateNPC(idleAnimation,subject.position)
+      idleAnimation=0
+      renderer.render(scene,camera)
+      return
+    }
+    idleAnimation=0
+    chunks.plan(subject.position,subject.velocity)
     chunks.pump()
-    player.update(dt,input,follow.yaw,world)
-    const {x,y,z}=player.position
-    const inside=contains(shop.p,x,z)
-    const close=follow.update(dt,player,inside)
-    avatar(player,dt,close)
+    session.update(dt,chunks)
+    const {x,y,z}=subject.position
+    const inside=!driving && contains(shop.p,x,z)
+    const close=follow.update(dt,subject,inside,driving)
+    avatar(player,dt,driving || close)
+    updateNPC(dt,subject.position)
+    shadow.visible=!driving
     shadow.position.set(x,player.grounded?y+.016:.016,z)
     shadow.material.opacity=1-Math.min(.76,y*.53)
-    updateLight(player.position,camera)
+    carModel(car,car.position.distanceToSquared(subject.position)<WORLD.view**2)
+    input.display(session)
+    updateLight(subject.position,camera)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
     const distance=Math.hypot(x-centre[0],z-centre[1])
     landmark.visible=distance<WORLD.view+50
     edge.hidden=distance<WORLD.radius-2
-    const name=inside?'avec. · Shop': distance<40?'Konstanzerstrasse 35':'Umgebung'
+    const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
+    const name=inside?'avec. · Shop':streetAt(cell,x,z) ??
+      (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)
     // Use a slow feedback loop to avoid reallocating buffers every frame.
@@ -147,7 +174,7 @@ function start() {
     if (elapsed>3) {
       const fps=frames/elapsed
       const next=T.MathUtils.clamp(resolution+(fps<45 ? -.12 : fps>57 ? .04 : 0),.64,1)
-      if (next!==resolution) {resolution=next; resize()}
+      if (next!==resolution) {resolution=next; resize(resolution)}
       elapsed=frames=0
     }
   })

@@ -32,7 +32,7 @@ test('Local map includes station, neighbourhood, trees and main street',()=>{
 test('Spawn faces entrance and route clears the surrounding buildings',()=>{
   const {player,world}=init()
   for (const {p,h} of buildings) world.add(p,h)
-  advance(player,world,controls(),240,spawn.yaw)
+  advance(player,world,controls(),193,spawn.yaw)
   assert.ok(contains(shop.p,player.position.x,player.position.z))
   advance(player,world,controls(-1),140,spawn.yaw)
   assert.ok(!contains(shop.p,player.position.x,player.position.z))
@@ -41,9 +41,9 @@ test('Spawn faces entrance and route clears the surrounding buildings',()=>{
 test('Diagonal motion is normalised and sprint is faster than walking',()=>{
   const {player,world}=init()
   advance(player,world,controls(1,1),60)
-  assert.ok(Math.abs(player.speed-6.6)<.001)
+  assert.ok(Math.abs(player.speed-30/3.6)<.001)
   advance(player,world,controls(1,0,false),60)
-  assert.ok(Math.abs(player.speed-2.55)<.001)
+  assert.ok(Math.abs(player.speed-12/3.6)<.001)
 })
 
 test('Jump respects overhead clearance, gravity and landing',()=>{
@@ -88,7 +88,7 @@ test('Low obstacles allow jumping on top and walking off',()=>{
 
 test('World boundary is measured from the official address point',()=>{
   const {player,world}=init()
-  advance(player,world,controls(),Math.ceil((RADIUS+100)*60/6.6))
+  advance(player,world,controls(),Math.ceil((RADIUS+100)*60/(30/3.6)))
   const origin = new Vector3(centre[0],0,centre[1])
   assert.ok(Math.abs(player.position.distanceTo(origin)-RADIUS)<1e-5)
 })

@@ -12,6 +12,12 @@ export function detailLevel(metres,previous) {
 
 function releaseMesh(mesh) {
   if(!mesh) return
+  for(const label of mesh.children) {
+    label.geometry.dispose()
+    label.material.map.dispose()
+    label.material.map.image.width=label.material.map.image.height=0
+    label.material.dispose()
+  }
   mesh.removeFromParent()
   mesh.geometry.dispose()
   // Material is shared across all batches and the permanent station.
@@ -23,15 +29,24 @@ export class ChunkManager {
   lastX=Infinity
   lastZ=Infinity
 
-  constructor(scene,world,{index=createIndex(),makeGround=groundTile}={}) {
+  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels}={}) {
     this.scene=scene
     this.world=world
     this.index=index
     this.makeGround=makeGround
+    this.makeLabels=makeLabels
     this.overhang=0
     for(const {bounds:[l,t,r,b],left,top} of index.cells.values()) {
       this.overhang=Math.max(this.overhang,left-l,top-t,r-left-WORLD.chunk,b-top-WORLD.chunk)
     }
+  }
+
+  ready(x,z,margin=0) {
+    const n=WORLD.chunk
+    for(let i=Math.floor((x-margin)/n);i<=Math.floor((x+margin)/n);i++)
+      for(let j=Math.floor((z-margin)/n);j<=Math.floor((z+margin)/n);j++)
+        if(!this.active.has(keyFor(i,j))) return false
+    return true
   }
 
   get pending() { return this.queue.length>0 }
@@ -44,9 +59,15 @@ export class ChunkManager {
     this.lastZ=z
     const {chunk,view,preload,hysteresis}=WORLD
     const radius=view+preload
-    const range=radius+this.overhang
+    // Add a forward corridor at driving speed without loading a larger
+    // circle in every direction. Coverage includes one extra chunk.
+    const speed=Math.hypot(velocity.x,velocity.z)
+    const lead=Math.min(chunk,Math.max(0,speed-9)*3)
+    const aheadX=x+velocity.x*lead/(speed||1), aheadZ=z+velocity.z*lead/(speed||1)
+    const range=radius+this.overhang+lead
+    const reach=cell=>Math.min(distance(cell.bounds,x,z),distance(cell.bounds,aheadX,aheadZ))
     for(const [key,entry] of this.active) {
-      if(distance(entry.cell.bounds,x,z)>radius+hysteresis) {
+      if(reach(entry.cell)>radius+hysteresis) {
         this.unload(entry)
         this.active.delete(key)
       }
@@ -55,7 +76,7 @@ export class ChunkManager {
       for(let j=Math.floor((z-range)/chunk);j<=Math.floor((z+range)/chunk);j++) {
         if(this.active.has(keyFor(i,j))) continue
         const cell=this.index.cell(i,j)
-        if(distance(cell.bounds,x,z)>radius) continue
+        if(reach(cell)>radius) continue
         const release=registerObstacles(cell,this.world)
         this.active.set(cell.key,{cell,release,ground:null,mesh:null,level:undefined})
       }
@@ -99,6 +120,8 @@ export class ChunkManager {
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
     const next=value.flush(this.scene)
+    if(entry.target<2 && entry.cell.signs.length && this.makeLabels)
+      next.add(this.makeLabels(entry.cell.signs))
     if(next) next.visible=entry.visible
     releaseMesh(entry.mesh)
     entry.mesh=next

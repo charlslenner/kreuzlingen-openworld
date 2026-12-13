@@ -16,13 +16,13 @@ export function rectangle(x,z,w,d) {
 
 export class CollisionWorld {
   cells = new Map()
-  add(p,top,base=0) {
+  add(p,top,base=0,owner=null) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
-    const object = {p,top,base}
+    const object = {p,top,base,owner}
     const keys=[]
     // Index every cell within reach of either body or camera.
-    for (let i=Math.floor((Math.min(...xs)-6)/10);i<=Math.floor((Math.max(...xs)+6)/10);i++)
-      for (let j=Math.floor((Math.min(...zs)-6)/10);j<=Math.floor((Math.max(...zs)+6)/10);j++) {
+    for (let i=Math.floor((Math.min(...xs)-9)/10);i<=Math.floor((Math.max(...xs)+9)/10);i++)
+      for (let j=Math.floor((Math.min(...zs)-9)/10);j<=Math.floor((Math.max(...zs)+9)/10);j++) {
         const key = i+','+j
         keys.push(key)
         if (!this.cells.has(key)) this.cells.set(key,[])
@@ -42,6 +42,36 @@ export class CollisionWorld {
 
   nearby(pos) {
     return this.cells.get(Math.floor(pos.x/10)+','+Math.floor(pos.z/10)) || []
+  }
+
+  // Oriented box against arbitrary, including concave, footprint rings.
+  // Test the corners against the playable circle and intersect each edge
+  // with both slabs in box-local coordinates. A containing ring has no crossing.
+  clearBox(x,z,yaw,w,d,height,ignore=null) {
+    const c=Math.cos(yaw), s=Math.sin(yaw)
+    for(const u of [-w,w]) for(const v of [-d,d]) {
+      const dx=x+u*c+v*s-centre[0], dz=z-u*s+v*c-centre[1]
+      if(dx*dx+dz*dz>RADIUS*RADIUS) return false
+    }
+    for(const {p,base,top,owner} of this.nearby({x,z})) {
+      if(base>=height || top<=0 || (ignore && owner===ignore)) continue
+      const last=p[p.length-1]
+      let a=(last[0]-x)*c-(last[1]-z)*s, b=(last[0]-x)*s+(last[1]-z)*c
+      for(const pt of p) {
+        const u=(pt[0]-x)*c-(pt[1]-z)*s, v=(pt[0]-x)*s+(pt[1]-z)*c
+        if(Math.min(a,u)<=w && Math.max(a,u)>=-w && Math.min(b,v)<=d && Math.max(b,v)>=-d) {
+          const dx=u-a, dz=v-b
+          if(!dx || !dz) return false
+          const t1=(-w-a)/dx, t2=(w-a)/dx, t3=(-d-b)/dz, t4=(d-b)/dz
+          if(Math.max(0,Math.min(t1,t2),Math.min(t3,t4))<=
+            Math.min(1,Math.max(t1,t2),Math.max(t3,t4))) return false
+        }
+        a=u
+        b=v
+      }
+      if(contains(p,x,z)) return false
+    }
+    return true
   }
 
   resolve(pos, oldY, v) {

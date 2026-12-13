@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 
-import { WORLD } from './config.js'
+import { MOVEMENT, WORLD } from './config.js'
 
 export const RADIUS = WORLD.radius
 export const BODY = 0.31
@@ -16,12 +16,13 @@ export class Player {
     this.yaw = yaw
     this.grounded = true
     this.phase = 0
+    this.speed = 0
   }
 
   update(dt, input, yaw, world) {
     const pos = this.position, v = this.velocity
     const { right, forward, running } = input.axes()
-    const speed = (running ? 6.6 : 2.55) / Math.max(1, Math.hypot(right, forward))
+    const speed = (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * speed
     const dz = (-forward * Math.cos(yaw) - right * Math.sin(yaw)) * speed
     if (dx || dz) {
@@ -44,6 +45,7 @@ export class Player {
       this.grounded = world.resolve(pos, oldY, v)
     }
     this.speed = Math.hypot(pos.x - prevX, pos.z - prevZ) / dt
-    this.phase += this.speed * dt * (this.speed > 4 ? 2.75 : 3.8)
+    const stride=MathUtils.smoothstep(this.speed,MOVEMENT.walk,MOVEMENT.run)
+    this.phase += this.speed * dt * MathUtils.lerp(3.45,2.18,stride)
   }
 }

@@ -1,0 +1,172 @@
+import * as T from 'three'
+import { Batch,canvasTexture,panel } from './geometry.js'
+import { WORLD } from './config.js'
+
+export const seat=Object.freeze({x:7.65,z:18.42,yaw:-.81})
+export const inRange=({x,z})=>(x-seat.x)**2+(z-seat.z)**2<WORLD.npcRange**2
+
+function plaque() {
+  return canvasTexture(512,128,ctx=>{
+    ctx.fillStyle='#131617'
+    ctx.fillRect(0,0,512,128)
+    ctx.fillStyle='#ffcf19'
+    ctx.fillRect(9,9,494,110)
+    ctx.fillStyle='#101518'
+    for(const x of [18,434]) for(let i=0;i<3;i++) for(let j=0;j<4;j++)
+      if((i+j)%2===0) ctx.fillRect(x+i*20,24+j*20,20,20)
+    ctx.font='italic 1000 83px Arial Black,Arial'
+    ctx.textAlign='center'
+    ctx.fillText('FAKE TAXI',256,93,337)
+  })
+}
+
+const frame=0xb52942,steel=0xbecad0,rubber=0x253039,skin=0xe9ad8b,
+  coat=0x893665,trim=0xab507b,skirt=0x343054,hair=0xc8c6c5,scarf=0xf0aa48
+
+function walker(root) {
+  const b=new Batch()
+  const wheel=new T.CylinderGeometry(1,1,1,12).rotateZ(Math.PI/2).toNonIndexed()
+  for(const side of [-1,1]) {
+    const x=.355*side
+    for(const z of [-.22,.59]) {
+      b.shape(wheel,x,.119,z,.062,.119,.119,rubber)
+      b.shape(wheel,x,.119,z,.066,.079,.079,steel)
+      b.shape(wheel,x,.119,z,.076,.04,.04,frame)
+      b.pole(x,.215,z,.022,.21,steel)
+    }
+    b.box(x,.282,.185,.054,.055,.84,frame)
+    b.pole(x,.51,-.17,.029,.49,frame)
+    b.pole(x,.827,-.17,.021,.24,steel)
+    b.box(x,.95,-.115,.065,.058,.23,rubber)
+    b.box(x,.894,-.08,.029,.018,.14,rubber)
+    b.pole(x,.427,.194,.027,.33,frame)
+    b.pole(x,.34,.59,.021,.28,steel)
+    b.box(x,.58,.024,.046,.048,.45,frame)
+    b.box(x,.75,-.14,.065,.04,.13,rubber)
+  }
+  wheel.dispose()
+  b.box(0,.57,0,.68,.082,.41,rubber)
+  b.box(0,.755,-.195,.71,.104,.064,rubber)
+  b.box(0,.36,.607,.78,.208,.06,rubber)
+  b.box(0,.47,.607,.8,.025,.074,frame)
+  b.flush(root,true)
+  panel(root,0,.36,.639,.77,.194,plaque())
+}
+
+function lady(root) {
+  const torso=new T.Group(),head=new T.Group(),hand=new T.Group()
+  root.add(torso)
+  torso.add(head,hand)
+  torso.position.y=.6
+  head.position.set(0,.643,.105)
+  const b=new Batch()
+  for(const s of [-1,1]) {
+    b.bush(.104*s,.636,.144,.146,.122,.285,skirt)
+    b.bush(.12*s,.318,.347,.07,.24,.072,0xbc8b76)
+    b.bush(.128*s,.088,.393,.089,.074,.152,0x4c2e33)
+    b.box(.128*s,.032,.39,.147,.038,.245,rubber)
+    b.bush(.128*s,.138,.321,.076,.048,.086,skirt)
+  }
+  b.box(0,.581,.327,.436,.215,.16,skirt)
+  b.bush(0,.62,.314,.245,.145,.137,skirt)
+  b.flush(root,false)
+
+  b.bush(0,.236,.027,.256,.32,.181,coat)
+  b.bush(0,.412,.04,.253,.139,.159,trim)
+  b.bush(0,.514,.086,.091,.126,.096,skin)
+  b.bush(0,.494,.082,.186,.07,.145,scarf)
+  b.box(.056,.393,.206,.077,.198,.029,scarf,0,.26)
+  for(let i=0;i<4;i++) b.bush(0,.144+.073*i,.202,.014,.014,.009,0xffde9c)
+  b.bush(-.229,.303,.079,.085,.192,.096,coat)
+  b.bush(-.205,.174,.201,.078,.069,.169,trim)
+  b.bush(-.147,.176,.341,.069,.045,.079,skin)
+  b.flush(torso,false)
+
+  b.bush(0,0,0,.146,.176,.143,skin)
+  b.bush(0,.074,-.024,.174,.147,.157,hair)
+  b.bush(0,.134,-.149,.105,.104,.092,0x918f93)
+  b.bush(0,.006,.137,.029,.037,.036,skin)
+  b.box(0,-.047,.138,.049,.009,.007,0xa44b52)
+  const ring=new T.TorusGeometry(.047,.005,4,12).toNonIndexed()
+  for(const side of [-1,1]) {
+    b.bush(side*.142,.033,-.016,.036,.094,.083,0xaba9ad)
+    b.bush(side*.059,.132,.082,.087,.069,.071,0xe1dfdc)
+    b.bush(side*.136,-.021,.009,.027,.045,.026,skin)
+    b.bush(side*.145,-.067,.02,.015,.021,.016,0xffd268)
+    b.bush(side*.057,.031,.126,.011,.013,.009,0x412b28)
+    b.box(side*.058,.063,.122,.058,.009,.013,0x847577,0,-side*.11)
+    b.shape(ring,side*.056,.022,.151,1,.88,1,0x452c40)
+  }
+  ring.dispose()
+  b.box(0,.03,.154,.025,.006,.006,rubber)
+  b.flush(head,false)
+  b.bush(.03,0,0,.049,.057,.068,skin)
+  for(let i=0;i<3;i++) b.bush(.005,.024-i*.018,.007,.024,.011,.047,skin)
+  b.box(0,.018,.039,.01,.011,.119,0xfff7ed)
+  b.box(0,.018,.1,.011,.012,.012,0xff6733)
+  b.flush(hand,false)
+
+  const shoulder=new T.Vector3(.208,.414,.043),elbow=new T.Vector3()
+  const axis=new T.Vector3(0,1,0),delta=new T.Vector3()
+  function sleeve(color,r) {
+    b.bush(0,0,0,r,1,r,color)
+    const mesh=b.flush(torso,false)
+    return (a,c)=>{
+      delta.subVectors(c,a)
+      mesh.position.lerpVectors(a,c,.5)
+      mesh.scale.y=delta.length()*.5+.04
+      mesh.quaternion.setFromUnitVectors(axis,delta.normalize())
+    }
+  }
+  const upper=sleeve(coat,.083),lower=sleeve(trim,.067)
+  const puff=new T.DodecahedronGeometry(1,0)
+  const smoke=Array.from({length:3},()=>{
+    const cloud=new T.Mesh(puff,new T.MeshBasicMaterial({color:0xf0f2f3,transparent:true,depthWrite:false}))
+    torso.add(cloud)
+    return cloud
+  })
+  return (time,active)=>{
+    const phase=time%11
+    const lift=T.MathUtils.smoothstep(phase,3.2,4.35)*(1-T.MathUtils.smoothstep(phase,5.85,7))
+    torso.scale.y=1+.009*Math.sin(time*2.05)
+    head.rotation.y=(1-lift)*(.27*Math.sin(time*.7)+.1*Math.sin(time*1.2))
+    head.rotation.x=.035*Math.sin(time*1.5)-lift*.03
+    hand.position.set(.209-.195*lift,.182+.397*lift,.386-.123*lift)
+    elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift)
+    upper(shoulder,elbow)
+    lower(elbow,hand.position)
+    smoke.forEach((cloud,i)=>{
+      const t=(phase-5.65-i*.32)/1.88
+      cloud.visible=active && t>0 && t<1
+      if(!cloud.visible) return
+      cloud.position.set(-.09*t+.032*Math.sin(7*t+i),.61+t*.49,.305+.29*t)
+      cloud.scale.setScalar(.027+.095*t)
+      cloud.material.opacity=.31*Math.sin(Math.PI*t)
+    })
+  }
+}
+
+export function createNPC(scene,world) {
+  const root=new T.Group()
+  root.position.set(seat.x,0,seat.z)
+  root.rotation.y=seat.yaw
+  scene.add(root)
+  walker(root)
+  const animate=lady(root)
+  const c=Math.cos(seat.yaw),s=Math.sin(seat.yaw)
+  world.add([[-.41,-.32],[.41,-.32],[.41,.71],[-.41,.71]].map(([u,v])=>
+    [seat.x+c*u+s*v,seat.z-s*u+c*v]),1.47)
+  let time=0,awake=false
+  animate(0,false)
+  return (dt,position)=>{
+    root.visible=Math.hypot(position.x-seat.x,position.z-seat.z)<WORLD.medium
+    if(inRange(position)) {
+      time+=dt
+      animate(time,true)
+      awake=true
+    } else if(awake) {
+      animate(0,false)
+      awake=false
+    }
+  }
+}

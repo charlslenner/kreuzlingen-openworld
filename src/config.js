@@ -1,6 +1,9 @@
 // All distances in metres. Run npm run geo after increasing data coverage.
 export const WORLD = Object.freeze({
   radius: 1000,
+  detailRadius: 200,
+  blend: 24,
+  npcRange: 32,
   chunk: 64,
   near: 54,
   medium: 110,
@@ -13,3 +16,21 @@ export const WORLD = Object.freeze({
 })
 
 export const coverage = WORLD.radius + WORLD.view + WORLD.preload + WORLD.chunk
+
+export const MOVEMENT = Object.freeze({
+  walk: 12/3.6,
+  run: 30/3.6,
+  lookDelay: .85
+})
+
+export const CAR = Object.freeze({
+  topSpeed: 100/3.6,
+  reverseSpeed: 22/3.6,
+  halfWidth: 1.06,
+  halfLength: 2.31,
+  height: 1.36,
+  wheelbase: 2.74,
+  tyreRadius: .35,
+  exitSpeed: .45,
+  parking: Object.freeze({x:-1.68,z:19.9,yaw:-2.94})
+})

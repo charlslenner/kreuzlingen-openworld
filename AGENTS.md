@@ -3,7 +3,7 @@
 ## Dauerhafte Anforderungen
 
 - Das Spiel ist eine frei begehbare Low-Poly-Szene in Kreuzlingen TG. Die Spielgrenze liegt 1’000 m vom amtlichen Adresspunkt der Tamoil-Station an der Konstanzerstrasse 35 entfernt. Die Startfigur schaut direkt auf den Eingang.
-- Das Spiel bleibt auf Erkundung beschränkt. Keine Missionen, Fahrzeuge, Waffen, NPCs, Dialoge, Wirtschaft oder Mehrspielermodi.
+- Das Spiel bleibt auf Erkundung beschränkt. Genau ein fahrbarer schwarzer Sportwagen und die sitzende Dame mit Rollator aus Version 0.4 sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
 - Three.js, JavaScript-Module, HTML, CSS und Vite verwenden. Die Ausgabe muss statisch auf GitHub Pages unter einem Unterpfad laufen. Keine Datenbank, kein Backend, keine externen Dienste zur Laufzeit.
 - Die Station bleibt der Schwerpunkt. Schriftzug, Markenfarben, Dach, Zapfsäulen, Shop mit Regalen und Kasse erhalten. Ohne Ladebildschirm durch die Tür gehen können.
 - Die menschliche Spielfigur trägt einen blauen Trainingsanzug mit weissen Streifen ohne Logo. Gehen, Rennen und Springen animieren. Schwerkraft, weiche Drehung, Kollisionen und frei schwenkbare Third-Person-Kamera erhalten.
@@ -11,7 +11,26 @@
 - Tageslicht und einen einfachen Himmel verwenden. Kurze Startzeit und möglichst 60 FPS auf leistungsfähigen Smartphones anstreben. Statische Geometrie zusammenfassen, Schatten und Auflösung begrenzen. Messungen auf echter Hardware von Emulation unterscheiden.
 - Oberfläche und Dokumentation auf Deutsch mit Schweizer Schreibweise halten.
 
-## Welt und Leistung ab Version 0.2
+## Steuerung und Darstellung ab Version 0.3
+
+- Die Figur läuft mit 12 km/h und rennt mit 30 km/h. Das Auto fährt maximal 100 km/h. Geschwindigkeiten und Modellabmessungen werden in `src/config.js` gepflegt.
+- Bei durchgehendem Steuerimpuls die Bezugsrichtung vom automatischen Kameraschwenk entkoppeln. Manuelle Eingabe hat Vorrang. Nach einer kurzen Verzögerung bei Bewegung wieder folgen, im Stand den Blick erhalten.
+- Genau einen lokal modellierten Sportwagen mit vier rotierenden Rädern, lenkender Vorderachse und sichtbaren Leuchten erhalten. Den Laufweg zur Station und die Zapfsäulen frei halten.
+- Ein- und Aussteigen per E oder Touch. Ausstieg nur bei geringer Geschwindigkeit und auf freie Flächen. Im Auto mit W/S Gas geben, bremsen und rückwärtsfahren sowie mit A/D lenken. Mehrere gleichzeitige Touch-Eingaben und die km/h-Anzeige erhalten.
+- Beim Moduswechsel Eingaben löschen. Das geparkte Auto bleibt ein Hindernis und behält seine Position über Chunk-Wechsel. Reset setzt Figur und Auto an die Ausgangspunkte zurück.
+- Fahrzeugfläche und Teilschritte bei Kollisionen verwenden. Vor dem Fahren die Kollisionsabdeckung prüfen. Vorladen, Beleuchtung, Schatten und LOD folgen dem aktiven Objekt. Solange das Auto rollt, weiter simulieren.
+- Die CSS-Abmessungen des Canvas bestimmen die Kameraprojektion. Die Renderauflösung darf nur die Pixeldichte verändern. Safari, Homescreen-Modus, Drehung, Hintergrundwechsel und Safe Areas berücksichtigen. Manifest relativ zum Pages-Unterpfad halten. Echte iPhone-Tests und Browseremulation getrennt ausweisen.
+
+## Realistische Umgebung ab Version 0.4.0
+
+- Der 200-m-Testbereich und die Spielgrenze von 1’000 m haben denselben amtlichen Mittelpunkt. `WORLD.detailRadius`, `WORLD.blend` und `WORLD.npcRange` in `src/config.js` pflegen. Ausserhalb des Testbereichs die bisherige Umgebung erhalten.
+- `npm run details` nach der Basisaufbereitung gemäss README ausführen. `src/detail.json` (swisstopo) und `src/orientation.json` (OpenStreetMap, ODbL) separat versionieren. Die Rohdaten verbleiben in `.cache/`. Für einen Build ist kein Kartenabruf nötig.
+- Bei neuen CityGML-Kacheln Höhenbezug, Dreiecksorientierung, Wandhöhen, Dachüberstände, Ersetzung der Basisgrundrisse und Kollisionen prüfen. Shop und Vordach bleiben eigene Modelle. Bei fehlender eindeutiger Zuordnung die Basisgeometrie behalten.
+- SWISSIMAGE nur als klassifizierte Bodenmaske und Zeichenreferenz verwenden. Parkreihen und Fussgängerstreifen am Luftbild prüfen. Keine Fotoobjekte übernehmen. Den Boden zum Rand ausblenden.
+- Namen nur aus belegten Geodaten beziehen. Das HUD folgt dem aktiven Objekt. Schilder nach Land gestalten und Schildertexturen beim Detailwechsel freigeben. Der aktuelle Testkreis liegt in der Schweiz.
+- Die Dame in `src/npc.js` bleibt am Preispylon. Rollator, vier Räder, Sitz, Griffe, gelb-schwarzes Schild «FAKE TAXI», Zigarette, Atem-, Kopf- und Armbewegung und Rauch erhalten. Keine Wegfindung oder Interaktion. Im Stand sparsam animieren, bei Pause und ausser Reichweite stilllegen. Zufahrt, Einstieg und Weg zum Shop freihalten.
+
+## Welt und Leistung
 
 - Station, Innenraum, Startposition, Blickrichtung und bestehenden Stil erhalten. Keine neue Spielmechanik ohne Auftrag.
 - Radius, Abschnittsgrösse, Sichtweite, Vorladeabstand, Detailstufen und Schattenintervall zentral in `src/config.js` pflegen. Den Datenpuffer ausserhalb der Spielgrenze mitführen.
@@ -26,5 +45,5 @@
 - `scripts/geo.mjs` ermittelt automatisch die nötigen Kacheln und erzeugt `src/area.json` und `src/konstanz.json`. Das Skript und beide Dateien versionieren. Den deutschen OSM-Ausschnitt ausserhalb der Schweizer Abdeckung separat halten und die Quellenangaben einschliesslich ODbL erhalten. Nach Aktualisierungen die beiden Stationspolygone, die gemeinsame Fassadenkante und die Lage der Konstanzerstrasse mit SWISSIMAGE vergleichen. Neue Daten nie ungeprüft übernehmen.
 - Einheiten sind Meter. In den gespeicherten Daten zeigen die Achsen nach Osten und Süden. In der Szene ist +Y oben und +Z zeigt aus dem Shop. Die Umrechnung bleibt in `src/area.js`.
 - Kollisionskörper bei Änderungen an Geometrien mitführen. Breite und Höhe des Eingangs, Laufweg vom Start, Sprung unter der Decke und Kameraverhalten an Wänden prüfen.
-- Vor Übergabe `npm test` und `npm run build` ausführen. Bei Änderungen an Grafik oder Eingabe zusätzlich Desktop und mobiles Querformat prüfen. Für die anklickbare lokale Datei zuletzt `npm run standalone` ausführen.
+- Vor Übergabe `npm test` und `npm run build` ausführen. Bei Änderungen an Grafik oder Eingabe zusätzlich Desktop sowie mobiles Hoch- und Querformat prüfen. Für die anklickbare lokale Datei zuletzt `npm run standalone` ausführen.
 - Nur Quellcode, Quellenhinweise, lokale Spieldaten, Tests, Lockdatei und Deployment-Konfiguration einchecken. `dist/`, `.cache/`, `.tools/` und `node_modules/` bleiben lokal.

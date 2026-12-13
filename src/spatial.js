@@ -1,6 +1,7 @@
-import { markings } from './markings.js'
+import { markings,zebra } from './markings.js'
+import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
-import { buildings, roads, shop, trees } from './area.js'
+import { buildings, roads, shop, trees, parking, bays, crossings } from './area.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -21,7 +22,8 @@ export function createIndex(size=WORLD.chunk) {
     if(!cells.has(key)) cells.set(key,{
       key,i,j,left:i*size,top:j*size,
       bounds:[i*size,j*size,(i+1)*size,(j+1)*size],
-      buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[]
+      buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],
+      parking:[],bays:[],signs:[],streets:[]
     })
     return cells.get(key)
   }
@@ -37,7 +39,7 @@ export function createIndex(size=WORLD.chunk) {
   }
 
   for(const building of buildings) {
-    const box=bounds(building.p), [l,t,r,b]=box
+    const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
     c.bounds=[Math.min(l,c.bounds[0]),Math.min(t,c.bounds[1]),
@@ -50,12 +52,16 @@ export function createIndex(size=WORLD.chunk) {
     distribute([...point,...point],8,'shade',point)
   }
   for(const road of roads) distribute(bounds(road.p),11,'roads',road)
-  markings(roads,strip=>owner(strip.x,strip.z).paint.push(strip))
+  for(const p of parking) distribute(bounds(p),4,'parking',p)
+  for(const row of bays) distribute(bounds(row.p),9,'bays',row)
+  orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
+  const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
+  markings(roads,addStrip)
+  for(const point of crossings) zebra(point,roads,addStrip)
   for(let i=-4;i<=4;i++) {
     const x=8+i*29,z=30.03+.016*x
     owner(x,z).lamps.push([x,z])
   }
-  owner(-17,34).crossing=true
   // Empty ground is still needed for parks and the background fringe.
   return {cells,cell}
 }

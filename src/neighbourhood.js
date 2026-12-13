@@ -1,24 +1,31 @@
 import * as T from 'three'
 import { seedAt } from './spatial.js'
 import { Batch, randomSequence } from './geometry.js'
+import { signBases } from './orientation.js'
 
 const walls = [0xe6d6bc,0xe6e2da,0xc9b9a5,0xf1e2c8,0xd7dddf,0xe7c6a0,0xcab99d]
 const leaves = [0x58934d,0x7da838,0x448461,0x85ae41,0x3c8249,0x72a448]
 
-function house(b,{p,h},lod) {
+function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
   const random=randomSequence(seedAt(p[0]))
   const sample=colors=>colors[Math.floor(random()*colors.length)]
   const nearby=lod===0
   const color=sample(walls)
   const tile=sample([0xb15b42,0x95533b,0x59616c,0x95624e])
-  const pitched = p.length<10 && h>6 && random()>.23
-  const height=pitched ? h-1.85 : h-.32
+  const pitched = !vertices && p.length<10 && h>6 && random()>.23
+  const height=vertices ? eave : pitched ? h-1.85 : h-.32
   const cap=pitched?tile:0x747981
-  b.prism(p,-.05,height,color,cap)
+  if(vertices) {
+    b.triangles(vertices,wall,color)
+    const warm=clay??(h-eave>.65)
+    const finish=warm?sample([0xb15b42,0xa45e44,0x95624e]):sample([0x747981,0x67646a,0x646972])
+    b.triangles(vertices,faces,finish)
+    // The GML roof is a sheet. Give projecting eaves a shaded underside.
+    if(nearby) b.triangles(vertices,faces,0x766c63,true)
+  } else b.prism(p,-.05,height,color,cap)
   if (lod===2) return
-  b.prism(p,height,height+.32,cap,cap)
+  if(!vertices) b.prism(p,height,height+.32,cap,cap)
   const mid = p.reduce(([a,b],[u,v])=>[a+u/p.length,b+v/p.length],[0,0])
-  const floors=Math.max(1,Math.round(height/3.15))
   const winding=T.ShapeUtils.isClockWise(p.map(([u,v])=>new T.Vector2(u,v))) ? -1 : 1
   const roof=[]
   for (let i=0;i<p.length;i++) {
@@ -29,9 +36,12 @@ function house(b,{p,h},lod) {
       roof.push(a[0],height+.31,a[1],mid[0],h,mid[1],end[0],height+.31,end[1])
     }
     if (nearby) {
-      b.wall(a,end,height,.18,.34,pitched ? 0x70443a : 0xece7dc)
+      if(!vertices) b.wall(a,end,height,.18,.34,pitched ? 0x70443a : 0xece7dc)
       b.wall(a,end,.31,.62,.08,0x948f86)
     }
+    const available=facades?.[i]??height
+    if(available<2.55) continue
+    const floors=Math.max(1,Math.round(available/3.15))
     const count=Math.floor(len/2.9)
     const angle=-Math.atan2(dz,dx), ox=winding*dz/len, oz=-winding*dx/len
     const outward=Math.atan2(ox,oz)
@@ -40,7 +50,7 @@ function house(b,{p,h},lod) {
     for(let k=0;k<count;k++) {
       const u=a[0]+dx*(k+.5)/count, v=a[1]+dz*(k+.5)/count
       for (let f=0; f<floors; f++) {
-        const y=(f+.53)*height/floors
+        const y=(f+.53)*available/floors
         const glass=sample([0x557184,0x3f596b,0x668190,0x38516a])
         if (k===door && f===0) {
           b.face(u+ox*.06,1.21,v+oz*.06,1.62,2.42,0xf5f2e2,outward)
@@ -83,12 +93,15 @@ export function registerObstacles(cell,world) {
   for(const {p,h} of cell.buildings) release.push(world.add(p,h))
   for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8))
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
+  for(const {kind,x,z} of cell.signs)
+    if(kind==='bus'||kind==='street') release.push(world.box(x,z,.16,.16,3.2))
   return ()=>{ for(const remove of release) remove() }
 }
 
 // Yield between objects so a dense block cannot occupy the entire frame.
 export function* neighbourhood(cell,lod) {
   const b=new Batch()
+  if(lod<2) signBases(b,cell.signs)
   for(const strip of cell.paint) b.strip(strip)
   for(const building of cell.buildings) {
     house(b,building,lod)
@@ -113,7 +126,5 @@ export function* neighbourhood(cell,lod) {
     b.box(x,5.96,z+1.87,.46,.16,1.18,0x343943)
     b.box(x,5.87,z+1.87,.4,.04,1,0xfffae2)
   }
-  if(cell.crossing) for(let i=-4;i<=4;i++)
-    if(i!==0) b.box(-17,.001,34.45+i*.9,4,.012,.49,0xffda3f)
   return b
 }

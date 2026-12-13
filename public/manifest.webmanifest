@@ -1,0 +1,11 @@
+{
+  "name": "Kreuzlingen Open World",
+  "short_name": "Kreuzlingen",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#90cefc",
+  "theme_color": "#152538",
+  "icons": [{ "src": "./kreuzlingen.svg", "type": "image/svg+xml", "sizes": "any" }]
+}

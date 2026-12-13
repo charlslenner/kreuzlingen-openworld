@@ -1,5 +1,8 @@
 import german from './konstanz.json' with { type: 'json' }
 import data from './area.json' with { type: 'json' }
+import detail from './detail.json' with { type: 'json' }
+import orientation from './orientation.json' with { type: 'json' }
+import { WORLD } from './config.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -14,7 +17,34 @@ function projectObject(obj) { return {...obj, p: obj.p.map(project)} }
 
 export const dataCoverage = data.coverage
 export const centre = project([0,0])
-export const buildings = data.buildings.concat(german.buildings).map(projectObject)
+if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
+  throw Error('Detaildaten für den Testbereich neu erzeugen')
+const replaced=new Set(detail.replaced.map(String))
+const base=data.buildings.filter(b=>!replaced.has(String(b.p)))
+if(data.buildings.length-base.length!==replaced.size) throw Error('Geänderte Grundrisse prüfen')
+const surveyed=detail.models.map(m=>({
+  ...projectObject(m),v:m.v.map(([x,z,y])=>{
+    const [u,w]=project([x,z])
+    return [u,y,w]
+  })
+}))
+export const buildings = base.concat(german.buildings).map(projectObject).concat(surveyed)
+export const streets=orientation.streets.map(projectObject)
+export const places=orientation.places.map(o=>({...o,pt:project(o.pt)}))
+export const parking=orientation.parking.map(p=>p.map(project))
+export const surface=detail.surface
+export const crossings=[[-14.5,-.5],[-73,118],[168,19]].map(project)
+// Rows traced on the local orthophoto. First and last ends of the kerb
+// plus the direction into the row, expressed in metres east and south.
+export const bays=[
+  [[-54,-38],[-36,-29],-8],
+  [[-70,-19],[-57,-45],11],
+  [[-35,-11],[-21,-19],6],
+  [[53,-113],[67,-106],-6],
+  [[130,-115],[135,-135],8],
+  [[136,12],[146,14],4],
+  [[-58,144],[-39,134],8]
+].map(([a,b,count])=>({p:[project(a),project(b)],count}))
 export const trees = data.trees.concat(german.trees).map(project)
 export const roads = data.roads.concat(german.roads).map(projectObject)
 export const shop = projectObject(data.shop)

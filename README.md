@@ -1,8 +1,14 @@
-# Kreuzlingen Open World 0.2
+# Kreuzlingen Open World 0.4.0
 
-Ein kleines 3D-Erkundungsspiel rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Der begehbare Radius beträgt 1’000 Meter. Die Station, der Startpunkt und die Steuerung entsprechen Version 0.1.
+Ein kleines 3D-Erkundungsspiel rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Der begehbare Radius beträgt 1’000 Meter. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat](docs/querformat.png)
+
+## Rundgang durch das Testgebiet
+
+Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare und befahrbare Radius bleibt bei 1’000 m. Gleich rechts vor dem Preispylon sitzt eine Dame auf einem roten Rollator mit gelb-schwarzem «FAKE TAXI»-Schild. Sie bewegt den Kopf, atmet und hebt gelegentlich ihre Zigarette zum Mund. Sie bleibt am Platz und hat keine Dialoge.
+
+Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
 
 ## Starten
 
@@ -12,7 +18,7 @@ Falls vorhanden, `dist/Kreuzlingen.html` direkt in einem Desktop-Browser mit Web
 
 **Entwicklung**
 
-Node.js ab 22.12 mit npm installieren. Für die Entwicklung und GitHub Actions empfiehlt sich Node 24. Im Projektordner ausführen
+Node.js ab 22.12 mit npm installieren. Für die Entwicklung und GitHub Actions empfiehlt sich Node 24. Diese Befehle starten die lokale Entwicklung.
 
 ```sh
 npm ci
@@ -21,31 +27,61 @@ npm run dev
 
 Die von Vite angezeigte URL im Browser öffnen. Für einen Test auf dem iPhone im selben vertrauenswürdigen WLAN `npm run dev -- --host 0.0.0.0` starten. Die angezeigte Netzwerkadresse in Safari öffnen und das Gerät ins Querformat drehen.
 
+## Steuerung zu Fuss
+
 | Aktion | Touch | Computer |
 | --- | --- | --- |
-| Gehen | Joystick links | W, A, S, D |
-| Rennen | Laufsymbol halten und steuern | Shift und Richtung |
+| Laufen mit 12 km/h | Joystick links | W, A, S, D |
+| Rennen mit 30 km/h | Laufsymbol halten und steuern | Shift und Richtung |
 | Springen | Sprungsymbol antippen | Leertaste |
 | Umschauen | Auf freier Fläche wischen | Mit linker Maustaste ziehen |
 | Pause und Rückkehr zur Station | Pause oben rechts | Escape oder Pause anklicken |
 
-Die Laufrichtung richtet sich nach der Kamera. Joystick, Rennen, Sprung und Kamerabewegung können sich überlagern. Die Spielfläche unterdrückt Scrollen und Zoomen. Systemgesten am Displayrand können auf iOS weiterhin Vorrang haben.
+Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Während einer durchgehenden Eingabe bleibt diese Richtung stabil. So führt auch ein gehaltener seitlicher Joystick geradeaus, während die Kamera hinter die Figur schwenkt. Den Joystick loslassen oder die Richtungstasten kurz freigeben, um sich an der neuen Ansicht zu orientieren. Manuelles Umschauen hat Vorrang. Bei Bewegung folgt die Kamera 0,85 Sekunden nach dem Loslassen wieder automatisch. Im Stand bleibt die Blickrichtung erhalten. Joystick, Rennen, Sprung und Kamerabewegung können sich überlagern. Die Spielfläche unterdrückt Scrollen und Zoomen. Systemgesten am Displayrand können auf iOS weiterhin Vorrang haben.
+
+## Steuerung im Sportwagen
+
+![Fahrmodus mit Lenkung links und Pedalen rechts](docs/fahrmodus.png)
+
+| Aktion | Touch | Computer |
+| --- | --- | --- |
+| Einsteigen in der Nähe des Autos | Einsteigen | E |
+| Beschleunigen bis 100 km/h | Rechtes, hohes Pedal halten | W |
+| Bremsen, danach rückwärtsfahren | Breites Pedal halten | S |
+| Links und rechts lenken | Pfeile links unten | A und D |
+| Umschauen | Auf freier Fläche wischen | Mit linker Maustaste ziehen |
+| Aussteigen | Aussteigen | E |
+
+Ohne Gas rollt das Auto aus. Nach dem Bremsen wechselt es bei weiterhin gedrückter Bremse nach einer kurzen Pause in den Rückwärtsgang. Die Anzeige unten zeigt km/h und die Fahrtrichtung D oder R. Lenken und Gasgeben sind gleichzeitig möglich.
+
+Zum Aussteigen anhalten oder bis auf etwa 1,6 km/h abbremsen. Zuerst wird die Fahrerseite geprüft, danach die Beifahrerseite. Fehlt auf beiden Seiten Platz, bleibt der Knopf deaktiviert. Dann etwas umparken. Das Auto bleibt am letzten Standort, auch wenn die Umgebung entladen wird. **Pause → Zurück zur Tankstelle** setzt Figur und Auto zurück.
+
+## iPhone und Homescreen
+
+Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausführen. Falls der Ordner `dist` fehlt oder der Quellcode geändert wurde, vorher `npm run standalone` ausführen. Ein einzelner Aufruf von `npm run build` leert den Ausgabeordner und erstellt nur die Webversion. Im selben vertrauenswürdigen WLAN die von Vite ausgegebene Netzwerkadresse auf dem iPhone in Safari aufrufen. Für den Homescreen-Test die Seite über das Teilen-Menü zum Home-Bildschirm hinzufügen und über das Symbol öffnen. Für den Vergleich mit einer HTTPS-Installation kann später die GitHub-Pages-Adresse verwendet werden.
+
+1. In Safari und als Web-App die runden Bedienelemente und die Proportionen der Figur bei gleicher Blickrichtung vergleichen.
+2. Zu Fuss und im Auto zwischen Hoch- und Querformat drehen. Beide Querformatausrichtungen testen und auf Abstand zur Dynamic Island und zum Home-Indikator achten.
+3. Das Spiel in den Hintergrund schicken, das Gerät drehen, wieder öffnen und aus der Pause fortsetzen. Bei längerem Fahren auf Bildrate und Nachladen achten.
+
+[viewport.js](src/viewport.js) synchronisiert Bühne und HUD über VisualViewport, dynamische CSS-Einheiten, ResizeObserver und Ereignisse für Rotation und Rückkehr. Das gemessene Seitenverhältnis des Canvas bestimmt die Projektion. Nur die Pixelzahl des WebGL-Puffers ändert sich mit der dynamischen Renderauflösung. Das [Manifest](public/manifest.webmanifest) verwendet `standalone` und relative Start-, Geltungs- und Symbolpfade. Die lokale Einzeldatei benötigt kein Manifest.
 
 ## Prüfen und bauen
 
 | Befehl | Ergebnis |
 | --- | --- |
-| `npm test` | Tests zu Geodaten, Chunk-Wechseln, Detailstufen, Ressourcenfreigabe, Bewegung, Kollisionen, Kamera und Weltgrenze |
+| `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Eingabemodi, Fahrzeug, Kollisionen und Weltgrenze |
 | `npm run build` | Statische Website in `dist/` |
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |
-| `npm run geo` | Nur bei Kartenänderungen nötig. Swisstopo-Kacheln automatisch ermitteln und beide lokalen Kartenausschnitte neu erzeugen |
+| `npm run geo` | Nur bei Kartenänderungen nötig. Swisstopo-Kacheln automatisch ermitteln und beide Basiskarten neu erzeugen |
+| `npm run details` | Mit den unten beschriebenen lokalen Rohdaten 3D-Modelle, Bodenmaske und OSM-Orientierungspunkte neu erzeugen |
 
 Vite ersetzt bei jedem Build den Inhalt von `dist/`. Für die Einzeldatei daher zuletzt `npm run standalone` verwenden. Für iOS empfiehlt sich die Website über HTTP oder HTTPS.
 
 ## Auf GitHub Pages veröffentlichen
 
-1. Die Projektdateien einschliesslich `package-lock.json`, `src/area.json`, `src/konstanz.json` und `.github/workflows/pages.yml` in das GitHub-Repository übernehmen.
+1. Die Projektdateien einschliesslich `package-lock.json`, der vier JSON-Dateien in `src/` und `.github/workflows/pages.yml` in das GitHub-Repository übernehmen.
 2. Im Repository unter **Settings → Pages → Build and deployment → Source** die Option **GitHub Actions** wählen.
 3. Auf `main` pushen oder unter **Actions → GitHub Pages → Run workflow** den Workflow manuell starten.
 4. Nach erfolgreichem Deployment den Link im Job `deploy` öffnen. Beim konfigurierten Repository ist die Standardadresse `https://charlslenner.github.io/kreuzlingen-openworld/`.
@@ -62,11 +98,34 @@ Der [Pages-Workflow](.github/workflows/pages.yml) installiert die festgehaltenen
 | [Amtliche Adresssuche des Bundes](https://api3.geo.admin.ch/rest/services/api/SearchServer?searchText=Konstanzerstrasse%2035%208280%20Kreuzlingen&type=locations&origins=address&sr=2056) | Der Eintrag für Nr. 35 mit der Kennung `665395_0` liegt bei 47.650997° N, 9.165529° E. Dieser Adresspunkt ist das Zentrum der Welt. LV95 (EPSG:2056) E 2 729 738.269, N 1 279 243.952. Der nahe Eintrag 35.1 ist separat erfasst. |
 | [Vektorkacheln des Bundes](https://docs.geo.admin.ch/visualize-data/vector-tiles.html) | `ch.swisstopo.base.vt` v1.0.0, Zoom 14. Vier Kacheln in den Spalten 8608 und 8609 und Zeilen 5718 und 5719. Gebäude mit `render_height`, Strassen und Wege sowie Baumstandorte aus `building`, `transportation` und `landcover_pt`. |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Ergänzung für den deutschen Teil des Radius. Separate Datei [src/konstanz.json](src/konstanz.json) aus [Overpass](https://overpass-api.de/), © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). |
-| [SWISSIMAGE im Bundesgeoportal](https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.swissimage&E=2729738.269&N=1279243.952&zoom=11) | Luftbildabgleich für Anordnung, Solardach, Vorplatz und Fussgängerstreifen. Das Spiel enthält keine Luftbildtextur. |
+| [SWISSIMAGE im Bundesgeoportal](https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.swissimage&E=2729738.269&N=1279243.952&zoom=11) | Klassifizierte Bodenflächen, Referenz für Parkfelder, Fussgängerstreifen, Dachfarben, Solardach und Vorplatz. |
+| [swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/de/landschaftmodell-swissbuildings3d-3-0-beta) | CityGML 2.0, LV95, Kachel 1034-34 aus dem Jahr 2019. Separate Wände, Dächer und Grundflächen in [detail.json](src/detail.json). |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Zehn Strassennamen, drei Parkplatzpolygone, drei Lokale und zwei Haltestellen. [orientation.json](src/orientation.json) ist ein separater Auszug unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors. |
 
-Auch [swissTLM3D](https://www.swisstopo.admin.ch/de/landschaftsmodell-swisstlm3d) und der [swissBUILDINGS3D-3.0-Katalog](https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissbuildings3d_3_0) wurden geprüft. Für diesen kleinen Ausschnitt liefern die Vektorkacheln kompakte, bereits generalisierte Geometrien. Es wurden keine vollständigen 3D-Gebäudemodelle importiert. Es gelten die [Nutzungsbedingungen von swisstopo](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste).
+Die [Nutzungsbedingungen von swisstopo](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) erlauben Bearbeitung und Weitergabe mit Quellenangabe. Das Pausenmenü nennt beide Datenquellen. Bei Weitergabe der bearbeiteten OSM-Daten die Quellenangabe, ODbL und den Zugang zu den separaten Datendateien erhalten.
 
-### Aufbereitung und Abdeckung
+### Testgebiet neu aufbereiten
+
+Für Entwicklung, Tests und Build genügen die mitgelieferten JSON-Dateien. Zur erneuten Aufbereitung die folgenden Dateien in `.cache/` ablegen. Die verlinkten Dienste können später andere Datenstände liefern.
+
+1. [CityGML-Kachel als ZIP](https://data.geo.admin.ch/ch.swisstopo.swissbuildings3d_3_0/swissbuildings3d_3_0_2019_1034-34/swissbuildings3d_3_0_2019_1034-34_2056_5728.citygml.zip) aus dem [STAC-Katalog](https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissbuildings3d_3_0) herunterladen und `swissBUILDINGS3D_3-0_1034-34.gml` entpacken. Rund 40,2 MB komprimiert und 397,1 MB entpackt. SHA-256 des geprüften Archivs `E7E6146EB53D4C8B81F8FB1D1759DA28FA315C6E918C0D4898FFBCB57C8934A9`.
+2. [SWISSIMAGE-Ausschnitt](https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX=2729514.269,1279019.952,2729962.269,1279467.952&WIDTH=1792&HEIGHT=1792&FORMAT=image/jpeg) als `image200.jpg` speichern. 1’792 × 1’792 Pixel, 25 cm pro Pixel, ca. 1,15 MB. Nordorientiertes Quadrat mit 24 m Rand um den Testbereich.
+3. [Kleinen OSM-Kartenausschnitt](https://api.openstreetmap.org/api/0.6/map.json?bbox=9.16255,47.64900,9.16851,47.65300) als `osm200.json` speichern. Der verwendete Auszug ist ca. 1,28 MB gross. Die OSM-Karten-API lieferte diesen Ausschnitt direkt. Der öffentliche Overpass-Server lehnte die neue Abfrage ab. Der frühere Konstanzer Auszug bleibt unverändert.
+4. `npm run details` ausführen. Bei geänderter Basiskarte zuerst `npm run geo` ausführen. Vor der Übernahme die zwei Stationspolygone, ihre gemeinsame Fassadenkante und den Verlauf der Konstanzerstrasse mit SWISSIMAGE vergleichen. Dächer, Zuordnungen, Parkreihen und Schilder im Spiel prüfen. Danach die Tests und beide Builds ausführen.
+
+[city.mjs](scripts/city.mjs) liest das triangulierte swisstopo-Format abschnittsweise. Die Höhe bezieht sich auf den Geländepunkt des Gebäudes. Die Grunddreiecke ergeben den Kollisionsumriss. Das Skript speichert gemeinsame Eckpunkte auf Zentimeter gerundet und Indizes für Wand- und Dachdreiecke. Für die Fenster wird die Wandhöhe abschnittsweise berechnet. 119 vollständige Gebäude mit 6’588 Dreiecken ersetzen 141 generalisierte Grundrisse. Damit bleiben 5’426 Umgebungsgebäude samt Datenpuffer. Der Vergleich nutzt die Überlappung der Grundrisse und die Mitte des Begrenzungsrechtecks. Die Gebäude können über den Kreisrand hinausragen. Bei fehlender Deckung, mehrteiligen Grundflächen und Innenhöfen bleibt die Basisdarstellung. Shop und Vordach sind ausgenommen.
+
+[details.mjs](scripts/details.mjs) wertet das JPEG mit `jpeg-js` nur beim Import aus. Die Bodenmaske unterscheidet Grün, befestigte und unklare Flächen. Dunkle Bildpunkte und Gebäude werden ausgespart, Nachbarwerte gewichtet. Aus Dachflächen wird nur eine grobe Farbklasse abgeleitet. Die Maske mit 1 m Rasterweite benötigt lauflängencodiert 15’174 Byte vor Base64. Das Spiel blendet sie über die letzten 24 m in den bisherigen Boden ein. Weder Rohfotos noch fotografierte Autos, Fassaden oder Schatten werden als Textur gezeigt. Die aktiven Bodenkacheln werden weiterhin als gewöhnliche Canvas-Texturen an die GPU übergeben. Die Kompression spart Speicher bei der Übertragung und Ablage.
+
+[orientation.js](src/orientation.js) setzt an neun Kreuzungen je zwei blaue Tafeln mit weisser Schrift auf einen Pfosten. Die Beschriftungen eines Abschnitts teilen sich eine Textur. Die beiden Haltestellen [Weiherstrasse](https://www.openstreetmap.org/node/984750958) und [Weiherstrasse gegenüber](https://www.openstreetmap.org/node/3084235525) folgen den OSM-Punkten. Für [Grödeli](https://www.openstreetmap.org/node/7098469522), [Pizza Handwärch](https://www.openstreetmap.org/node/4741614623) und [Temple of Music](https://www.openstreetmap.org/node/268152402) liegt jeweils ein benannter Punkt in einem eindeutigen Gebäude. Die Fassade wird nach Strassennähe und Sichtbarkeit gewählt. Lage der Schilder, Markisen und Schriften sind Annäherungen. Öffnungszeiten und Fortbestand der Lokale wurden nicht geprüft.
+
+**Erweiterung nach Konstanz**
+
+Der Testkreis liegt vollständig in der Schweiz. Der nächste deutsche Strassenpunkt im bisherigen Ausschnitt liegt rund 629 m vom Zentrum entfernt. Konstanz behält die bisherigen OSM-Daten. Für einen Ausbau wurden das [LoD2-Modell des LGL Baden-Württemberg](https://www.lgl-bw.de/Produkte/3D-Produkte/3D-Gebaeudemodelle/LoD2/) und [DOP20](https://bwmm.lgl-bw.de/Produkte/Luftbildprodukte/DOP20/) geprüft. LoD2 enthält generalisierte Dachformen und wird als CityGML angeboten. Das LGL nennt rund 50 MB für 5’000 Gebäude. DOP20 hat 20 cm Bodenauflösung und 1-km-Kacheln, rechnerisch rund 75 MB RGB pro Kachel vor Kompression. Laut [Open-GeoData-Portal](https://opengeodata.lgl-bw.de/) gilt grundsätzlich [Datenlizenz Deutschland – Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0), sofern am Produkt nichts Abweichendes steht. Es wurden keine LGL-Daten eingebaut.
+
+Für die Ausweitung `WORLD.detailRadius` anpassen, passende GML-Dateien als Argumente an `npm run details -- datei1.gml datei2.gml` übergeben und die beiden Ausschnitte mit neuem Radius im Dateinamen bereitstellen. Für grössere Gebiete regionale OSM-Exporte und gekachelte Bilddaten aufbereiten. Deutsche Eingabedaten benötigen einen eigenen Format- und Koordinatenabgleich. Für Strassen mit `country: "DE"` ist eine weisse Tafel mit dunkler Schrift vorgesehen. Im Testkreis stehen ausschliesslich Schweizer Schilder. Die neue Abdeckung und die Sollwerte in den Tests vor der Übernahme überprüfen.
+
+### Basiskarte vor dem Einsetzen der 3D-Modelle
 
 [geo.mjs](scripts/geo.mjs) berechnet mit [tiles.mjs](scripts/tiles.mjs) die Kacheln aus dem LV95-Adresspunkt und dem benötigten Umkreis. Für 1’000 m Spielradius werden 1’290 m Datenabdeckung eingeplant. Die zusätzlichen 290 m decken Sichtweite, Vorladen und einen weiteren Abschnitt ab. Das Spiel benötigt zur Laufzeit keinen Kartendienst.
 
@@ -84,21 +143,35 @@ Für einen neuen Datenstand die entsprechenden Dateien `.cache/14-*.pbf` und `.c
 
 **Platzhalter und Vereinfachungen**
 
-Das Gelände ist eben. Strassenbreiten, Trottoirs, Rasenflächen, Markierungen, Laternen, Dachformen, Fassaden und einzelne Zierpflanzen sind gestalterische Platzhalter. Gebäude folgen den äusseren Polygonringen. Höhen sind Darstellungswerte. Die Zuordnung von Shop und Vordach wurde am Luftbild abgeleitet. Stützen, Zapfsäulen, Beschilderung, Eingang, Kasse und Regale sind frei modelliert. Die Preise auf dem Pylon sind fiktiv. Die Darstellung ist ein unabhängiger Spielprototyp.
+Das Gelände ist eben. Im Testgebiet folgen die importierten Dächer und Fassaden dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Die übrigen Häuser behalten die vereinfachten Höhen und Dachformen der Basiskarte.
+
+Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Stützen, Zapfsäulen, Beschilderung, Eingang, Kasse und Regale sind frei modelliert. Die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
 
 ## Weltaufbau und Leistung
 
 [config.js](src/config.js) enthält die zentralen Einstellungen. Für einen grösseren Radius `WORLD.radius` ändern, die Karte mit `npm run geo` neu erzeugen und die Abdeckung sowie die Sollwerte in den Tests prüfen. Bei mehreren Kilometern auch die Grösse der OSM-Abfrage und der eingebetteten Daten prüfen.
 
 - [area.js](src/area.js) richtet die Karte an der Shopfassade aus. Die kompakten Vektordaten und der [räumliche Index](src/spatial.js) bleiben lokal im Arbeitsspeicher. Dadurch funktionieren auch die Offline-Datei und Kollisionen ohne Netzverbindung.
-- [chunks.js](src/chunks.js) aktiviert 64 × 64 m grosse Abschnitte. Die Grösse hält die Bodentextur pro Abschnitt bei 480 × 480 Pixeln inklusive Rand. Sie begrenzt zugleich die Zahl der Zeichenaufrufe. Der Manager priorisiert die Laufrichtung, lädt 30 m vor der Sichtgrenze von 196 m vor und gibt Abschnitte mit 12 m Abstand zur Ladeschwelle wieder frei.
-- [neighbourhood.js](src/neighbourhood.js) baut Fassaden bis 54 m, vereinfachte Häuser bis 110 m und dahinter einfache Baukörper. Die Entfernung zählt zum nächsten Punkt des Abschnitts inklusive überstehender Gebäude. Eine 12-m-Toleranz verhindert häufige Wechsel. Objektfarben und Bäume hängen von ihren Koordinaten ab.
+- [chunks.js](src/chunks.js) aktiviert 64 × 64 m grosse Abschnitte. Die Grösse hält die Bodentextur pro Abschnitt bei 480 × 480 Pixeln inklusive Rand. Sie begrenzt zugleich die Zahl der Zeichenaufrufe. Der Manager priorisiert die Laufrichtung, lädt mindestens 30 m vor der Sichtgrenze von 196 m vor und erweitert den Vorlauf bei schneller Fahrt in Fahrtrichtung. Er gibt Abschnitte mit 12 m Abstand zur Ladeschwelle wieder frei.
+- [neighbourhood.js](src/neighbourhood.js) baut detaillierte Fassaden bis 54 m, vereinfachte Fenster und Schilder bis 110 m und dahinter nur die Baukörper. Die importierten Dachformen bleiben über alle Stufen erhalten. Die Entfernung zählt zum nächsten Punkt des Abschnitts einschliesslich überstehender Dächer. Eine 12-m-Toleranz verhindert häufige Wechsel. Objektfarben und Bäume sind deterministisch.
+- [npc.js](src/npc.js) gruppiert Rollator, Körper, Kopf, Arm und Hand. Drei wiederverwendete Rauchpartikel begleiten die Bewegung. Bis 32 m Abstand zur aktiven Figur oder zum Auto laufen die Animationen. Steht die Kamera still, wird bei sichtbarer Dame höchstens 15-mal pro Sekunde neu gezeichnet, sobald alle Grafikaufträge abgeschlossen sind. Während der Pause stoppt die Animation. Ab 110 m wird das ganze Modell ausgeblendet.
 - [groundTiles.js](src/groundTiles.js) zeichnet überlappende Strassen, Gehwege und Grünflächen im selben Koordinatensystem. Der 16-Pixel-Rand verhindert helle Nähte beim Filtern. [markings.js](src/markings.js) führt Fahrbahnlinien als schmale Flächen über Abschnittsgrenzen weiter.
 - [collision.js](src/collision.js) registriert Hindernisse vor dem nächsten Physikschritt. Die Grafik folgt zeitlich gestaffelt mit einem Richtwert von 3 ms pro Bild. Ein einzelner Arbeitsschritt kann länger dauern. Bei Detailwechseln bleibt das vorhandene Modell bis zur Fertigstellung sichtbar. Beim Entladen werden Kollisionsreferenzen, Geometrien, Bodentexturen und individuelle Materialien freigegeben.
 - [main.js](src/main.js) aktualisiert die Schattenkarte nach 18 m Ortswechsel. Die dynamische Renderauflösung und die Leerlaufoptimierung bleiben aktiv. Die unveränderte Station bleibt als eigene Gruppe verfügbar und wird ausserhalb der Sichtweite ausgeblendet.
+- [session.js](src/session.js) trennt die beiden Steuerungsmodi. [input.js](src/input.js) setzt gehaltene Tasten und Pointer beim Wechsel zurück. [camera.js](src/camera.js) folgt dem aktiven Objekt mit weichem Winkelübergang und Wandabstand.
+- [carModel.js](src/carModel.js) erzeugt die Karosserie und die Räder lokal aus Geometrie. [car.js](src/car.js) verwendet eine drehbare Fahrzeugfläche und Teilschritte von höchstens acht Zentimetern. Die Fahrzeugbreite, Länge und die Weltgrenze fliessen in die Prüfung ein. Geschwindigkeiten und Parkposition stehen in [config.js](src/config.js).
+- Das lokale Umgebungspaket bleibt für die eigenständige HTML-Datei eingebettet. Vite weist deshalb auf die Grösse der JavaScript-Datei hin. Grafikressourcen werden weiterhin abschnittsweise aufgebaut und freigegeben.
 
-## Prüfstand für Version 0.2
+## Prüfstand für Version 0.4.0
 
-Die automatisierten Tests prüfen unter anderem die 1’000-m-Grenze, überlappende Kacheln, den Laufweg zur Tür, LOD-Wechsel, Kollisionen vor dem Grafikaufbau und wiederholtes Entladen und Aufbauen. In Chrome wurden zusätzlich der Start, die Kamerasteuerung, Shop-Ein- und -Ausgang, gleichzeitige Touch-Eingaben, entfernte Strassen und die Weltgrenze geprüft. Bei zwei Rückkehrtests blieben die Ressourcenanzahlen für dieselbe Startansicht stabil. Das ist eine Stichprobe, kein Langzeitnachweis.
+Am 13. Dezember 2026 bestanden alle 40 Tests mit `npm test`. `npm run details`, `npm run build` und abschliessend `npm run standalone` liefen erfolgreich durch. Vite weist auf das grosse JavaScript-Paket mit den eingebetteten Kartendaten hin. Es umfasst 2,15 MB, mit gzip rund 631 kB. Die Einzeldatei `dist/Kreuzlingen.html` umfasst 2’165’879 Byte. In der direkt geöffneten HTML-Datei wurden der Weg in den Shop und zurück sowie vier gleichzeitige Touch-Eingaben in der Emulation geprüft.
 
-Auf einem iPhone 14 Pro in Safari noch zu prüfen sind die Bildrate, die Speicherbelegung bei längerem Spielen und die Bedienung im Querformat. 60 FPS sind das Ziel. In engen Winkeln kann die Kamera nah an die Figur rücken und sie vorübergehend ausblenden.
+Die sechs zusätzlichen Tests in [details.test.js](test/details.test.js) prüfen CityGML-Höhenbezug und Dachüberstand, die eingesetzten Modelle und den freien Stationsbereich, die komprimierte Bodenmaske, die Strassenanzeige und Beschilderung, die Freigabe der Schildertextur sowie die Reichweite und Kollision der Dame. Die Sichtprüfung in Chrome umfasste die drei Lokale, die Haltestelle, eine Kreuzung, Dächer, Parkfelder und die Animation am Rollator.
+
+Die automatisierten Tests umfassen den Laufweg zur Station, die Geschwindigkeiten, dauerhaftes Seitwärtslaufen und Umkehren, manuelle Kamera, Seitenverhältnisse, Ein- und Aussteigen, blockierte Türen, Eingabewechsel, Beschleunigung, Bremsen, Rückwärtsfahrt, Hindernisse bei 100 km/h, Weltgrenze, Vorladen, Reset und die bisherigen Karten- und Chunk-Tests.
+
+In Chrome wurden Desktop und mobile Ansichten einschliesslich 852 × 393, 393 × 852, 667 × 375 und 320 × 568 CSS-Pixeln geprüft. Der lokale Test unter dem Pages-Unterpfad umfasste gleichzeitig gehaltenes Gas, Lenken und Kamerawischen, den Wechsel zwischen beiden Modi und den Reset. Die Prüfung mit simulierten Sicherheitsabständen ersetzt keine Hardwaremessung.
+
+**Offen auf echter Hardware**
+
+Die Darstellung in Safari und der Homescreen-Web-App auf einem iPhone 14 Pro sowie Bildrate und Speicher über längere Fahrten müssen dort noch geprüft werden. 60 FPS bleiben das Ziel. Die Fahrphysik ist vereinfacht. Das Auto stoppt bei Kontakt. In engen Situationen hilft oft Rückwärtsfahren. Über das Pausenmenü lassen sich Auto und Figur zur Station zurücksetzen. In engen Winkeln kann die Kamera nah an die Figur rücken und sie vorübergehend ausblenden.

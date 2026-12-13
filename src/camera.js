@@ -1,41 +1,87 @@
 import { MathUtils, Vector3 } from 'three'
+import { MOVEMENT } from './config.js'
+
+const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
 
 export class FollowCamera {
   focus = new Vector3()
   direction = new Vector3()
 
-  constructor(camera, world) {
-    this.camera = camera
-    this.world = world
+  constructor(camera,world) {
+    this.camera=camera
+    this.world=world
   }
 
   reset(player) {
-    this.yaw = this.targetYaw = player.yaw
-    this.pitch = this.targetPitch = .036
-    this.distance = 5.15
+    this.yaw=this.targetYaw=player.yaw
+    this.pitch=this.targetPitch=.036
+    this.distance=5.15
     this.focus.copy(player.position)
-    this.focus.y += 1.72
+    this.focus.y+=1.72
+    this.delay=0
+    this.looking=this.alignCar=false
+    this.reference=null
   }
 
-  drag(x, y) {
-    this.targetYaw -= x * .005
-    this.targetPitch = MathUtils.clamp(this.targetPitch + y * .0045, -.38, 1.16)
+  switchMode(driving) {
+    this.reference=null
+    this.alignCar=driving
+    this.targetPitch=driving ? .255 : .09
+    this.targetYaw=this.yaw
+    this.delay=0
   }
 
-  update(dt, player, inside) {
-    const damp = (from, to) => MathUtils.damp(from, to, 19, dt)
-    this.yaw = damp(this.yaw, this.targetYaw)
-    this.pitch = damp(this.pitch, this.targetPitch)
-    const p = player.position
-    this.focus.x = damp(this.focus.x, p.x)
-    this.focus.z = damp(this.focus.z, p.z)
-    this.focus.y = damp(this.focus.y, p.y + (inside ? 1.34 : 1.72))
-    const horizontal = Math.cos(this.pitch)
-    this.direction.set(Math.sin(this.yaw)*horizontal, Math.sin(this.pitch), Math.cos(this.yaw)*horizontal)
-    const limit = this.world.cameraDistance(this.focus, this.direction, 5.15)
-    this.distance = Math.min(limit, MathUtils.damp(this.distance, inside ? 3.8 : 5.15, 6, dt))
-    this.camera.position.copy(this.focus).addScaledVector(this.direction, this.distance)
+  // Freeze the frame of reference for one continuous movement gesture.
+  // Only deliberate camera input can rotate it, never automatic tracking.
+  movementYaw({right,forward}) {
+    if(!right && !forward) this.reference=null
+    else this.reference ??= this.yaw
+    return this.reference ?? this.yaw
+  }
+
+  beginLook() {
+    this.looking=true
+    this.alignCar=false
+    this.targetYaw=this.yaw
+  }
+
+  endLook() {
+    if(this.looking) this.delay=MOVEMENT.lookDelay
+    this.looking=false
+  }
+
+  drag(x,y) {
+    const delta=-x*.005
+    this.targetYaw+=delta
+    if(this.reference!==null) this.reference+=delta
+    this.targetPitch=MathUtils.clamp(this.targetPitch+y*.0045,-.38,1.16)
+    this.delay=MOVEMENT.lookDelay
+  }
+
+  update(dt,subject,inside=false,driving=false) {
+    const damp=(from,to)=>MathUtils.damp(from,to,19,dt)
+    this.delay=Math.max(0,this.delay-dt)
+    const moving=Math.abs(subject.speed)>.1
+    if(!this.looking && !this.delay && (moving || this.alignCar)) {
+      const delta=angle(subject.yaw-this.yaw)
+      const step=MathUtils.clamp(delta*(1-Math.exp(-(driving?6:4.8)*dt)),-4.2*dt,4.2*dt)
+      this.targetYaw=this.yaw+=step
+      if(Math.abs(delta)<.002) this.alignCar=false
+    } else {
+      this.yaw=damp(this.yaw,this.targetYaw)
+    }
+    this.pitch=damp(this.pitch,this.targetPitch)
+    const p=subject.position
+    this.focus.x=damp(this.focus.x,p.x)
+    this.focus.z=damp(this.focus.z,p.z)
+    this.focus.y=damp(this.focus.y,p.y+(driving ? 1.05 : inside ? 1.34 : 1.72))
+    const horizontal=Math.cos(this.pitch)
+    this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
+    const desired=driving ? 7.6 : inside ? 3.8 : 5.15
+    const limit=this.world.cameraDistance(this.focus,this.direction,Math.max(this.distance,desired)+.18)
+    this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,6,dt))
+    this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
     this.camera.lookAt(this.focus)
-    return this.camera.position.distanceToSquared(p) < 2.45 || this.distance < .86
+    return this.camera.position.distanceToSquared(p)<2.45 || this.distance<.86
   }
 }

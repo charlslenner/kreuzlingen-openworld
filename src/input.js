@@ -1,11 +1,46 @@
 const get = id => document.getElementById(id)
 
+export function drivingAxes(keys,buttons) {
+  const active=(code,id)=>keys.has(code) || buttons.has(id)
+  return {
+    gas:active('KeyW','gas'),
+    brake:active('KeyS','brake'),
+    steer:Number(active('KeyD','right'))-Number(active('KeyA','left'))
+  }
+}
+
 export function setupInput(canvas, camera, reset) {
   const menu = get('menu'), stick = get('stick'), knob = get('knob')
-  const keys = new Set()
+  const keys = new Set(), buttons = new Set()
+  const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
+  let driving=false
   let x = 0, y = 0, sprint = false
   const input = {
     jump: false,
+    interact:false,
+    drive:()=>drivingAxes(keys,buttons),
+    setMode(value) {
+      clear()
+      driving=value
+      get('hud').classList.toggle('driving',value)
+      get('vehicleControls').hidden=!value
+      interact.hidden=!value
+      interact.disabled=false
+      label.textContent=value ? 'Aussteigen' : 'Einsteigen'
+    },
+    display(session) {
+      if(!driving) {
+        interact.hidden=!session.canEnter()
+        return
+      }
+      const speed=session.car.speed
+      const value=String(Math.round(Math.abs(speed)*3.6))
+      if(kmh.textContent!==value) kmh.textContent=value
+      const direction=speed<-.01 ? 'R' : 'D'
+      if(gear.textContent!==direction) gear.textContent=direction
+      const canExit=!!session.exitPoint()
+      if(interact.disabled===canExit) interact.disabled=!canExit
+    },
     get paused() { return menu.open },
     axes() {
       return {
@@ -21,6 +56,7 @@ export function setupInput(canvas, camera, reset) {
   function bind(element, start, move, end) {
     let id = null
     const stop = () => {
+      if(id!==null && element.hasPointerCapture(id)) element.releasePointerCapture(id)
       id = null
       element.classList.remove('held')
       end()
@@ -52,16 +88,21 @@ export function setupInput(canvas, camera, reset) {
   bind(stick, steer, steer, () => { x = y = 0; knob.style.transform = '' })
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
+  for(const id of ['left','right','gas','brake'])
+    bind(get(id),()=>buttons.add(id),noop,()=>buttons.delete(id))
+  interact.onclick=()=>{ input.interact=true }
   let lastX, lastY
   const track = e => { lastX = e.clientX; lastY = e.clientY }
-  bind(canvas, track, e => {
+  bind(canvas, e=>{camera.beginLook();track(e)}, e => {
     camera.drag(e.clientX - lastX, e.clientY - lastY)
     track(e)
-  }, noop)
+  }, ()=>camera.endLook())
 
   function clear() {
     cancel.forEach(fn => fn())
     keys.clear()
+    buttons.clear()
+    input.interact=false
     input.jump = false
   }
   function pause() {
@@ -79,9 +120,15 @@ export function setupInput(canvas, camera, reset) {
       else pause()
     }
     if (menu.open) return
+    if(e.repeat) return
+    if(e.code==='KeyE') {
+      e.preventDefault()
+      input.interact=true
+      return
+    }
     if (e.code === 'Space') {
       e.preventDefault()
-      if (!e.repeat) input.jump = true
+      if (!driving) input.jump = true
     }
     keys.add(e.code)
   })

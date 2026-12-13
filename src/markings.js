@@ -3,6 +3,28 @@
 // restart. Their colour and widths are illustrative like the road surface.
 export const widths={primary:10,secondary:8.6,minor:4.5,footway:1.8,path:1.4,track:2.7,rail:3}
 
+// Snap the SWISSIMAGE reference point to the generalised carriageway.
+export function zebra([x,z],roads,emit) {
+  let best=4,centre
+  for(const {kind,p:[[a,b],[u,v]]} of roads) {
+    if(!(widths[kind]>=4)) continue
+    const len=Math.hypot(u-a,v-b),ux=(u-a)/len,uz=(v-b)/len
+    const along=Math.min(len,Math.max(0,(x-a)*ux+(z-b)*uz))
+    const cx=a+along*ux,cz=b+along*uz,d=Math.hypot(cx-x,cz-z)
+    if(d>=best) continue
+    best=d
+    centre={cx,cz,ux,uz,width:widths[kind]}
+  }
+  if(!centre) return
+  const {cx,cz,ux,uz,width}=centre
+  const stripes=Math.floor(width/.9)
+  for(let i=0;i<stripes;i++) {
+    const offset=(i-(stripes-1)/2)*.9
+    if(stripes>6 && !offset) continue
+    emit({x:cx+offset*uz,z:cz-offset*ux,ux,uz,length:3.6,width:.49,color:0xffda3f,y:.003})
+  }
+}
+
 export function markings(roads,emit) {
   const links=new Map(), seen=new Set()
   const key=(kind,pt)=>kind+','+pt

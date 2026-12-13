@@ -1,7 +1,7 @@
 {
   "name": "kreuzlingen-openworld",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,13 +9,15 @@
     "standalone": "vite build && node scripts/standalone.mjs",
     "preview": "vite preview",
     "test": "node --test",
-    "geo": "node scripts/geo.mjs"
+    "geo": "node scripts/geo.mjs",
+    "details": "node scripts/details.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"
   },
   "devDependencies": {
     "@mapbox/vector-tile": "^3.0.0",
+    "jpeg-js": "^0.4.4",
     "pbf": "^5.2.1",
     "polygon-clipping": "^0.15.7",
     "proj4": "^2.23.0",

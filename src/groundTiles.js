@@ -1,10 +1,48 @@
 import * as T from 'three'
 import { canvasTexture, randomSequence } from './geometry.js'
 import { WORLD } from './config.js'
-import { seedAt } from './spatial.js'
+import { seedAt,distance } from './spatial.js'
+import { centre,rotation,surface } from './area.js'
 
 import { widths } from './markings.js'
 const pad=16
+let mask
+export function decodeSurface({span,rle}) {
+  const pixels=new Uint8Array(span*span)
+  let i=0
+  for(const byte of atob(rle)) {
+    const run=byte.charCodeAt(0),end=i+(run>>2)
+    pixels.fill(run&3,i,end)
+    i=end
+  }
+  if(i!==pixels.length) throw Error('Bodenmaske unvollständig')
+  return pixels
+}
+
+function landCover(ctx,cell) {
+  if(distance(cell.bounds,...centre)>WORLD.detailRadius+4) return
+  const {span}=surface
+  if(!mask) {
+    mask=document.createElement('canvas')
+    mask.width=mask.height=span
+    const g=mask.getContext('2d'),image=g.createImageData(span,span)
+    const palette=[[0,0,0],[124,169,83],[170,171,163],[152,167,115]]
+    decodeSurface(surface).forEach((value,i)=>{
+      if(!value) return
+      const r=Math.hypot(i%span-span/2+.5,Math.floor(i/span)-span/2+.5)
+      const t=T.MathUtils.smoothstep(WORLD.detailRadius-r,0,WORLD.blend)
+      image.data.set(palette[value],4*i)
+      image.data[4*i+3]=Math.round(255*t)
+    })
+    g.putImageData(image,0,0)
+  }
+  ctx.save()
+  ctx.translate(...centre)
+  ctx.rotate(rotation)
+  ctx.drawImage(mask,-span/2,-span/2)
+  ctx.restore()
+}
+
 let grain
 function noise() {
   if(grain) return grain
@@ -41,6 +79,7 @@ export function paint(ctx,cell,scale,size) {
     ctx.stroke()
   }
   ctx.lineJoin=ctx.lineCap='round'
+  landCover(ctx,cell)
   for(let i=Math.floor((left-16)/32);i<=Math.floor((left+WORLD.chunk+16)/32);i++)
     for(let j=Math.floor((top-16)/32);j<=Math.floor((top+WORLD.chunk+16)/32);j++) {
       const random=randomSequence(seedAt([i,j]))
@@ -51,6 +90,24 @@ export function paint(ctx,cell,scale,size) {
         ctx.fill()
       }
     }
+  for(const p of cell.parking) {
+    path(p)
+    ctx.fillStyle='#898e90'
+    ctx.fill()
+  }
+  for(const {p:[a,b],count} of cell.bays) {
+    const dx=b[0]-a[0],dz=b[1]-a[1],n=Math.abs(count)
+    const depth=4.8*Math.sign(count)/Math.hypot(dx,dz)
+    const offset=([x,z])=>[x-dz*depth,z+dx*depth]
+    path([a,b,offset(b),offset(a)])
+    ctx.fillStyle='#82898c'
+    ctx.fill()
+    stroke([a,b],'#f4efde',.14)
+    for(let i=0;i<=n;i++) {
+      const point=[a[0]+dx*i/n,a[1]+dz*i/n]
+      stroke([point,offset(point)],'#f4efde',.14)
+    }
+  }
   for(const {p} of contacts) stroke([...p,p[0]],'#b8b6a8',3.4)
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])

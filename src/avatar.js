@@ -1,3 +1,4 @@
+import { MOVEMENT } from './config.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -101,7 +102,7 @@ export function createAvatar(scene) {
     root.visible = !close
     const t = player.phase, air = !player.grounded
     gait = T.MathUtils.damp(gait, Math.min(1, player.speed / 2), 14, dt)
-    const run = T.MathUtils.clamp((player.speed - 2.55) / 3.8, 0, 1)
+    const run = T.MathUtils.smoothstep(player.speed,MOVEMENT.walk,MOVEMENT.run)
     hips.position.y = .934 + gait * (.03 + run*.035) * Math.abs(Math.cos(t))
     torso.rotation.x = air ? -.22 : -.04 - .16 * run
     torso.rotation.y = .125 * gait * Math.sin(t)
@@ -109,7 +110,7 @@ export function createAvatar(scene) {
     for (const { thigh, shin, arm, wrist, side } of limbs) {
       const swing = Math.sin(t) * side
       const lift = Math.max(0, Math.cos(t) * side)
-      thigh.rotation.x = air ? .33 + side*.55 : gait * (swing*(.45+.39*run)+.12+.21*lift)
+      thigh.rotation.x = air ? .33 + side*.55 : gait * (swing*(.53+.41*run)+.12+.21*lift)
       shin.rotation.x = air ? -.88 : -.07 - gait * (.14 + lift*(.65+.68*run))
       arm.rotation.x = air ? -.34-side*.92 : -.14 - swing*gait*(.44+.5*run)-.21*run
       wrist.rotation.x = air ? .83 : .29 + gait*(.21+.83*run)
