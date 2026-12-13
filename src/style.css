@@ -1,0 +1,65 @@
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+:root {
+  font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color:white; background:#90cefc;
+  --pad:clamp(16px, 3.6vmin, 32px);
+  --bottom:max(var(--pad),env(safe-area-inset-bottom));
+  --left:max(var(--pad),env(safe-area-inset-left));
+  --right:max(var(--pad),env(safe-area-inset-right));
+  --size:clamp(64px,11.5vmin,92px);
+}
+body, #game, #hud { position:fixed; inset:0; margin:0; width:100%; height:100%; overflow:hidden; touch-action:none; overscroll-behavior:none }
+#game { cursor:grab }
+#game.held { cursor:grabbing }
+#hud { pointer-events:none }
+button, #stick { pointer-events:auto; touch-action:none; cursor:pointer; border:0; padding:0; background:none; color:inherit; font:inherit }
+button { display:grid; place-items:center }
+button svg { width:52%; height:52% }
+.glass, .action, #stick {
+  box-shadow:0 4px 14px #08162422, inset 0 0 0 1px #ffffff36;
+  background:#102239c9; backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px);
+}
+.address, .tools { position:absolute; top:max(var(--pad), env(safe-area-inset-top)); display:flex; align-items:center; gap:12px }
+.address { left:var(--left); border-radius:17px; padding:12px 19px 12px 13px; line-height:1.2 }
+.address strong { font-size:17px; letter-spacing:-.35px }
+.address span { display:block; color:#e0ecf6; margin-top:3px; font-size:12px; font-weight:500 }
+.tools { right:var(--right) }
+.tools>* { width:50px; height:50px; border-radius:50% }
+#pause svg { width:22px }
+#dial { position:relative; width:100%; height:100%; border-radius:50%; background:repeating-conic-gradient(#fff9 0deg 2deg, transparent 2deg 30deg); clip-path:circle(44%); }
+#dial:after { content:""; position:absolute; inset:12%; border-radius:50%; background:#283c50 }
+#dial b { position:absolute; font-size:10px; left:0; top:7%; width:100%; text-align:center; z-index:1 }
+#dial i { position:absolute; inset:30% 39% 15%; background:linear-gradient(#ff4746 50%,white 50%); clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); z-index:1 }
+#edge { position:absolute; top:20%; left:50%; transform:translateX(-50%); padding:10px 16px; font-weight:600; font-size:14px; border-radius:30px }
+#stick, .action { position:absolute; border-radius:50%; display:grid; place-items:center; border:2px solid #ffffffa1; background:#14273970; backdrop-filter:none; -webkit-backdrop-filter:none }
+#stick { left:calc(var(--left) + 2vw); bottom:calc(var(--bottom) + 2vh); width:calc(var(--size)*1.78); aspect-ratio:1; background:#15283d42; border-color:#ffffff86 }
+#stick:before { content:""; position:absolute; inset:12%; border-radius:50%; border:1px solid #ffffff55 }
+#knob { width:44%; aspect-ratio:1; border-radius:50%; background:linear-gradient(145deg,#ffffffeb,#dae7f2ae); border:2px solid white; box-shadow:0 3px 10px #101d3445 }
+.action { width:var(--size); height:var(--size); bottom:calc(var(--bottom) + 2vh); right:calc(var(--right) + 2vw); filter:drop-shadow(0 2px 4px #10223930) }
+#run { right:calc(var(--right) + 2vw + var(--size)*1.15); width:calc(var(--size)*.89); height:calc(var(--size)*.89) }
+#jump { bottom:calc(var(--bottom) + 2vh + var(--size)*.62) }
+.action.held, #pause:active { background:#235899b8; transform:scale(.95) }
+dialog { color:white; padding:clamp(18px,4vh,32px); width:min(92vw,390px); border:1px solid #ffffff40; border-radius:24px; background:#11243bf5; box-shadow:0 20px 80px #03152f60 }
+dialog::backdrop { background:#0b172967; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px) }
+small { font-size:10px; font-weight:700; letter-spacing:2px; color:#adccea }
+h1 { margin:6px 0; letter-spacing:-1px; font-size:28px }
+dl { display:grid; grid-template-columns:auto 1fr; row-gap:8px; font-size:14px; margin:clamp(12px,3vh,26px) 0 }
+dd { margin:0; text-align:right; color:#c5d7ea }
+dialog button { width:100%; font-weight:600; height:42px; background:#ffffff15; border-radius:12px; margin-top:8px }
+#resume { color:#102239; background:white }
+footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
+#error { margin:15vh auto; padding:28px; position:relative; background:#11243b; max-width:420px }
+@media(max-height:510px),(max-width:540px) {
+  .tools>* { width:44px; height:44px }
+  .address { gap:9px; padding:8px 13px 8px 9px; border-radius:14px }
+  .address strong { font-size:14px }
+  .address span { font-size:11px; margin-top:1px }
+  .address svg { width:28px; height:28px }
+  .tools { gap:8px }
+}
+@media(max-height:390px) {
+  dialog { padding:14px 21px }
+  dialog button { height:36px }
+  dl { row-gap:4px }
+  h1 { font-size:23px }
+}

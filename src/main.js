@@ -1,0 +1,138 @@
+import * as T from 'three'
+import './style.css'
+import { Player } from './player.js'
+import { FollowCamera } from './camera.js'
+import { createAvatar } from './avatar.js'
+import { setupInput } from './input.js'
+import { centre, rotation, spawn, shop } from './area.js'
+import { CollisionWorld, contains } from './collision.js'
+import { ground } from './ground.js'
+import { neighbourhood } from './neighbourhood.js'
+import { station } from './station.js'
+import { canvasTexture } from './geometry.js'
+
+function lightScene(scene,renderer) {
+  scene.background=new T.Color(0xafd9ff)
+  scene.fog=new T.FogExp2(0xc8dfea,.009)
+  const sky=new T.Mesh(new T.SphereGeometry(195,32,24),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    vertexShader:`varying vec3 dir;
+      void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`varying vec3 dir;
+      void main(){
+        float h=smoothstep(-.04,.65,normalize(dir).y);
+        gl_FragColor=vec4(mix(vec3(.83,.916,1.),vec3(.19,.58,.94),pow(h,.48)),1.);
+      }`
+  }))
+  sky.renderOrder=-10
+  scene.add(sky)
+  const hemi=new T.HemisphereLight(0xfffaff,0xcbd1e4,1.94)
+  const sun=new T.DirectionalLight(0xfff0d5,2.12)
+  sun.position.set(-38,65,36)
+  sun.castShadow=true
+  Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:175})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.mapSize.set(2048,2048)
+  sun.shadow.bias=-.00028
+  sun.shadow.normalBias=.045
+  scene.add(hemi,sun)
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFShadowMap
+  // Buildings and the canopy never move. Only bake their depth once.
+  renderer.shadowMap.autoUpdate=false
+  renderer.shadowMap.needsUpdate=true
+  return sky
+}
+
+function start() {
+  const canvas=document.getElementById('game')
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  const scene=new T.Scene()
+  const sky=lightScene(scene,renderer)
+  const world=new CollisionWorld()
+  ground(scene)
+  neighbourhood(scene,world)
+  station(scene,world)
+  const camera=new T.PerspectiveCamera(58,1,.05,230)
+  const player=new Player()
+  const avatar=createAvatar(scene)
+  const shadowMap=canvasTexture(64,64,ctx=>{
+    const grad=ctx.createRadialGradient(32,32,0,32,32,32)
+    grad.addColorStop(0,'#090b18ac')
+    grad.addColorStop(1,'#090b1800')
+    ctx.fillStyle=grad
+    ctx.fillRect(0,0,64,64)
+  })
+  const shadow=new T.Mesh(new T.PlaneGeometry(1.08,1.45),new T.MeshBasicMaterial({
+    map:shadowMap,transparent:true,depthWrite:false
+  }))
+  shadow.rotation.x=-Math.PI/2
+  scene.add(shadow)
+
+  const follow=new FollowCamera(camera,world)
+  let idleSeconds=0
+  const reset=()=>{
+    player.reset(spawn)
+    follow.reset(player)
+    idleSeconds=0
+  }
+  reset()
+  const input=setupInput(canvas,follow,reset)
+  const dial=document.getElementById('dial'), edge=document.getElementById('edge')
+  const street=document.getElementById('street')
+  let resolution=1, elapsed=0, frames=0
+  function resize() {
+    idleSeconds=0
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    camera.aspect=w/h
+    camera.fov=camera.aspect<1 ? 73 : 58
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(2000000/(w*h)))*resolution)
+    renderer.setSize(w,h,false)
+  }
+  window.addEventListener('resize',resize)
+  canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true; resize()})
+  resize()
+  let last=0, location=''
+  renderer.setAnimationLoop(time=>{
+    const frame=(time-last)/1000
+    last=time
+    if (input.paused || frame<=0) return
+    const dt=Math.min(.06,frame)
+    // Keep polling input, but let the GPU sleep after all damping has settled.
+    const axes=input.axes()
+    const moving=axes.forward || axes.right || input.jump || !player.grounded ||
+      Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
+      Math.abs(follow.targetPitch-follow.pitch)>.0001
+    idleSeconds=moving ? 0 : idleSeconds+dt
+    if (idleSeconds>1.25) return
+    player.update(dt,input,follow.yaw,world)
+    const {x,y,z}=player.position
+    const inside=contains(shop.p,x,z)
+    const close=follow.update(dt,player,inside)
+    avatar(player,dt,close)
+    shadow.position.set(x,player.grounded?y+.016:.016,z)
+    shadow.material.opacity=1-Math.min(.76,y*.53)
+    sky.position.copy(camera.position)
+    dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
+    const distance=Math.hypot(x-centre[0],z-centre[1])
+    edge.hidden=distance<98
+    const name=inside?'avec. · Shop': distance<40?'Konstanzerstrasse 35':'Thurgau · Schweiz'
+    if (name!==location) { street.textContent=name; location=name }
+    renderer.render(scene,camera)
+    // Use a slow feedback loop to avoid reallocating buffers every frame.
+    if (frame<.25) {elapsed+=frame; frames++}
+    if (elapsed>3) {
+      const fps=frames/elapsed
+      const next=T.MathUtils.clamp(resolution+(fps<45 ? -.12 : fps>57 ? .04 : 0),.64,1)
+      if (next!==resolution) {resolution=next; resize()}
+      elapsed=frames=0
+    }
+  })
+}
+
+try { start() }
+catch (error) {
+  document.getElementById('error').hidden=false
+  console.error(error)
+}
