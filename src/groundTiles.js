@@ -6,6 +6,8 @@ import { centre,rotation,shop,surface } from './area.js'
 import { surfacePixels } from './surfaces.js'
 
 import { widths } from './markings.js'
+import { paintKonstanzer } from './konstanzerStreet.js'
+import { paintFinkern } from './finkernStreet.js'
 const pad=16
 const repeatMetres=16
 let mask
@@ -129,6 +131,7 @@ export function paint(ctx,cell,scale,size) {
     stroke([...p,p[0]],site || contact===shop?'#b8b6a8':concrete,3.4)
   }
   for(const site of cell.sites) site.paint?.(ctx)
+  paintKonstanzer(ctx,cell,size/scale)
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()
@@ -140,6 +143,8 @@ export function paint(ctx,cell,scale,size) {
     }
   }
   ctx.lineCap='butt'
+  for(const p of cell.streetSurfaces) stroke(p,'#d2c6ad4a',widths.secondary)
+  if(cell.finkern) paintFinkern(ctx,cell.finkern,grass,concrete)
   for(const {p} of contacts)
     for(const r of [3,1.5,.7]) stroke([...p,p[0]],'#21223724',r)
   for(const [x,z] of shade) {

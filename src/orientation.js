@@ -116,31 +116,34 @@ export function labelsFor(signs) {
   const rows=signs.flatMap(s=>s.labels.map(l=>({...s,...l})))
   const positions=[],uv=[]
   const map=canvasTexture(512,rows.length*96,ctx=>{
-    rows.forEach(({x,z,y,yaw,w,h,name,kind,country},i)=>{
+    rows.forEach(({x,z,y,yaw,w,h,name,kind,country,paint},i)=>{
       const [bg,fg]=styles[country==='DE'?'de':kind]??styles.restaurant
       ctx.save()
       ctx.translate(0,i*96)
-      ctx.fillStyle=bg
-      ctx.fillRect(0,0,512,96)
-      ctx.strokeStyle=fg
-      ctx.lineWidth=3
-      ctx.strokeRect(6,6,500,84)
-      ctx.textBaseline='middle'
-      ctx.textAlign='center'
-      ctx.font=kind==='tamoil'?'italic 900 70px Arial':'bold 63px Arial'
-      ctx.fillStyle=fg
-      if(kind==='tamoil') {
-        ctx.strokeStyle='#ffffff'
-        ctx.lineWidth=7
-        ctx.strokeText(name,256,51,471)
-      }
-      ctx.fillText(name,kind==='bus'?303:256,51,kind==='bus'?376:471)
-      if(kind==='bus') {
-        ctx.fillStyle='#cf2735'
-        ctx.fillRect(8,8,93,80)
-        ctx.fillStyle='white'
-        ctx.font='bold 36px Arial'
-        ctx.fillText('BUS',55,50)
+      if(paint) paint(ctx)
+      else {
+        ctx.fillStyle=bg
+        ctx.fillRect(0,0,512,96)
+        ctx.strokeStyle=fg
+        ctx.lineWidth=3
+        ctx.strokeRect(6,6,500,84)
+        ctx.textBaseline='middle'
+        ctx.textAlign='center'
+        ctx.font=kind==='tamoil'?'italic 900 70px Arial':'bold 63px Arial'
+        ctx.fillStyle=fg
+        if(kind==='tamoil') {
+          ctx.strokeStyle='#ffffff'
+          ctx.lineWidth=7
+          ctx.strokeText(name,256,51,471)
+        }
+        ctx.fillText(name,kind==='bus'?303:256,51,kind==='bus'?376:471)
+        if(kind==='bus') {
+          ctx.fillStyle='#cf2735'
+          ctx.fillRect(8,8,93,80)
+          ctx.fillStyle='white'
+          ctx.font='bold 36px Arial'
+          ctx.fillText('BUS',55,50)
+        }
       }
       ctx.restore()
       for(const dir of kind==='street'||kind==='bus'?[1,-1]:[1]) {

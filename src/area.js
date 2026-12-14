@@ -8,6 +8,10 @@ import { WORLD } from './config.js'
 import { createSchuetzen34 } from './schuetzen34.js'
 import { createLandmark } from './landmarks.js'
 import { createResidentialLandmark } from './residentialLandmarks.js'
+import { konstanzerFacade } from './konstanzerFacades.js'
+import { streetTrees } from './konstanzerStreet.js'
+import { finkernFacade } from './finkernFacades.js'
+import { finkernTrees } from './finkernStreet.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -46,6 +50,15 @@ for(const building of surveyed) {
   }
 }
 export const parking=orientation.parking.map(p=>p.map(project))
+for(const house of buildings) {
+  if(house.site) continue
+  const frontage=konstanzerFacade(house)
+  if(frontage) house.frontage={...frontage,street:'Konstanzerstrasse'}
+  else {
+    const detail=finkernFacade(house)
+    if(detail) house.frontage=detail
+  }
+}
 export const surface=detail.surface
 export const crossings=[[-14.5,-.5],[-73,118],[168,19]].map(project)
 // Rows traced on the local orthophoto. First and last ends of the kerb
@@ -60,6 +73,8 @@ export const bays=[
   [[-58,144],[-39,134],8]
 ].map(([a,b,count])=>({p:[project(a),project(b)],count}))
 export const trees = data.trees.concat(german.trees).map(project)
+streetTrees(trees)
+finkernTrees(trees)
 export const roads = data.roads.concat(german.roads).map(projectObject)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)

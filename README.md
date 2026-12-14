@@ -54,6 +54,54 @@ Gelände, Fensterteilungen, Farben, Strassenmöblierung, Parkfelder und Beschild
 
 Fensterteilungen, Gauben, Gartenanlagen, Garagen an der Tellstrasse und Rampenabmessungen sind nach den Vorlagen angenähert. Die abgesenkte Rampe endet an einem dunklen Portal und ist für Figur und Fahrzeug gesperrt. Die drei Wohnhäuser sind als Aussenansichten ausgeführt. Die Referenzbilder bleiben lokal und werden weder als Texturen verwendet noch mit dem Build ausgeliefert. [residential.test.js](test/residential.test.js) prüft eindeutige Grundrisse, freie Strassen und Trottoirs, Kollisionen, Detailstufen, Abschnittswechsel und den Bodenausschnitt der Rampe.
 
+### Konstanzerstrasse von der Tamoil bis zum ersten Kreisel
+
+Vom Shop aus zur Strasse gehen und rechts Richtung Bahnhof abbiegen. Hinter der ersten Fussgängerinsel steht am Finkernweg das weisse Fachwerkhaus mit roten Läden. Gegenüber der Weiherstrasse beginnt die Reihe mit fünf weissen Giebeln, zurückgesetzten Balkonen und schrägen Glasvordächern. Weiter Richtung Kreisel folgen das hellblaue Giebelhaus und die älteren Wohn- und Geschäftshäuser. Der Spielradius bleibt bei 1’000 m.
+
+[konstanzerFacades.js](src/konstanzerFacades.js) gestaltet 17 bestehende Grundrisse in drei Detailstufen. Die Zuordnung folgt den Fassadenkanten, Firstpunkten und Einmündungen der lokalen Karten. Die acht Street-View-Aufnahmen vom Juli 2024 dienten ausschliesslich als lokale Zeichenreferenz. Sie sind weder Spieltexturen noch Bestandteil des Builds.
+
+| Abschnitt | Zuordnung im Spiel |
+| --- | --- |
+| Fachwerkhaus | EGID 665372, Giebel zur Tamoil am Finkernweg, Traufseite zur Konstanzerstrasse |
+| Wohnblocks | EGID 665396 und 665417 mit abgestuften Dachgeschossen sowie niedriger Querbau an der Weiherstrasse |
+| Weisse Reihe | EGID 9012552 und drei anschliessende Basisgrundrisse mit fortgesetzter Firsthöhe von 12,81 m sowie ein separater Abschlussbau |
+| Richtung Kreisel | Hellblaues Haus EGID 665369, gegenüber EGID 665373, danach EGID 665367 und 190351368 sowie vier Basisgrundrisse |
+
+[konstanzerStreet.js](src/konstanzerStreet.js) setzt auf den sieben vorhandenen Strassensegmenten bis zur Kreiseleinfahrt auf. Die Fahrbahnbreite von 8,6 m stammt aus der bisherigen Strassenklasse. Bestehende Trottoirs erhalten Randsteine mit Unterbrüchen an den Zufahrten. Die weisse Leitlinie und die gelben Velostreifen folgen der Achse über die Abschnittsgrenzen. Die erste Querung nutzt den bisherigen SWISSIMAGE-Punkt. Die zweite Querung, Inseln, Markierungsabstände, Laternen, Abläufe und Bepflanzung sind nach den Bildern angenähert. Die Geometrie des Kreisels bleibt unverändert.
+
+Die modellierten Aussenansichten sind Platzhalter für nicht vermessene Details. Dazu gehören die Fensterteilungen, die Ausführung der Loggien, die Fortsetzung der Giebel über die Basisgrundrisse und die weniger sichtbaren Gebäudeseiten. Die Glasfelder sind beidseitig schattierte Flächen mit fest eingezeichneten Lichtstreifen. Treppen, Brüstungen und Vordächer haben vereinfachte Kollisionskörper. Die Konstanzerstrasse 38 behält ihr separates Modell mit Milchglasbalkonen und Rampe.
+
+**Lokale Prüfung** · [Tests für die Konstanzerstrasse](test/konstanzer.test.js) prüfen unter anderem die eindeutige Zuordnung, die Glasneigung, beide Fahrspuren und Trottoirs, sechs Zufahrten, die Fahrt mit dem Sportwagen und die Kollisionsfreigabe nach Ortswechseln. Die Vespa-Tests prüfen weiterhin beide Richtungen und den Shopbesuch.
+
+| Chrome auf Windows, Intel Arc, 960 × 540 Pixel | Vorher | Nachher |
+| --- | ---: | ---: |
+| Draw Calls pro Bild | 104,9 | 105,1 |
+| Dreiecke pro Bild | 199’222 | 201’728 |
+| Bildintervall | 16,76 ms | 16,69 ms |
+
+Die Werte sind Mittel über zehn identische Spieleransichten entlang der Strecke. Pro Standort wurden die Abschnitte vollständig aufgebaut und vier Aufwärmbilder gerendert. Für die Zeit zählt der Median der nächsten elf Bildintervalle. Die Auflösung blieb fest. Kleine Zeitunterschiede liegen im Bereich der Messschwankungen. Der Test erfasst keine Nachladespitzen bei längeren Fahrten. Die Prüfung in Chrome bei 852 × 393 und 393 × 852 CSS-Pixeln deckt die beiden Fensterformate ab. Messungen in Safari auf einem echten iPhone 14 Pro stehen aus.
+
+### Finkernweg von der Tamoil Richtung Minervaweg
+
+Vom Vorplatz zwischen der Waschanlage und dem Fachwerkhaus in den Finkernweg gehen. Am roten Hydranten beginnt die Zone 30. Links stehen hinter der hohen Hecke die hellen Wohnblöcke mit gestreiften Storen. Hinter dem Shop öffnet sich rechts der Garagenhof. Von hier sieht man den Quergiebel und die Treppe des beigen Hauses. Nach der Parknische und dem Gartentor öffnet sich der Blick auf die geknickten Balkone und die Wendeltreppe der Schützenstrasse 34.
+
+[finkernFacades.js](src/finkernFacades.js) verwendet 13 vorhandene Grundrisse. Die Ausrichtung folgt den Wandkanten, Dachpunkten und dem Verlauf der Strasse. Für das Haus mit den braunen Läden und dem rückwärtigen Anbau passt EGID 665337, für das weisse Doppelhaus gegenüber passen EGID 2753156 und 2753155. Zehn Basisgrundrisse ohne EGID sind über Startpunkt, Höhe und Eckenzahl zugeordnet. Dazu zählen vier Wohnblöcke, vier separate Balkonflächen, die Werkstatt und das weisse Giebelhaus im Hintergrund. Die Balkonflächen tragen offene Metallrahmen anstelle geschlossener Baukörper. Die Schützenstrasse 34 bleibt das vorhandene Modell mit EGID 191660695.
+
+[finkernStreet.js](src/finkernStreet.js) folgt der 4,5 m breiten Nebenstrasse über die Einfahrtskurve. Die Gestaltung endet nach rund 100 m vor dem Minervaweg. Schilder, Pflasterkanten, Abflüsse, Zäune und Hecken nutzen die vorhandenen Abschnittspuffer, Schilderatlanten und Detailstufen. Die fünf Ahorne nutzen die bestehende Instanzierung. Das Zone-30-Schild steht am vorderen Ende der Stationsinsel. Eine einzelne Garagenreihe füllt die Lücke zwischen Shop und Werkstatt.
+
+Die neun Aufnahmen vom Juli 2024 bleiben lokale Zeichenreferenzen ausserhalb von Git und Build. Die eingeblendeten Adressen wurden nicht zur Gebäudezuordnung übernommen. Fenster, Dachdetails, Balkonaufteilung, Garagenmasse, Gartenanlagen und Strassenmöblierung sind nach den Bildern angenäherte Platzhalter. Die Häuser und Garagen sind Aussenansichten. Der weitere Weg bis zur Schützenstrasse ist auf den Bildern nicht vollständig dokumentiert und bleibt unverändert.
+
+[Tests zum Finkernweg](test/finkern.test.js) prüfen die Zuordnung der Gebäude, die Ausrichtung des Quergiebels, freie Einfahrten und die Kollisionen nach Ortswechseln. Sportwagen und Vespa durchfahren den Abschnitt mit der regulären Fahrphysik in beiden Richtungen.
+
+| Chrome auf Windows mit Intel Arc, 960 × 540 Pixel | Vorher | Nachher |
+| --- | ---: | ---: |
+| Draw Calls pro Bild | 117,1 | 116,9 |
+| Dreiecke pro Bild | 227’900 | 238’709 |
+| Bildintervall | 16,68 ms | 16,70 ms |
+| Bildrate, gerundet | 60 FPS | 60 FPS |
+
+Mittel über zwölf identische Spieleransichten bei fester Auflösung mit geladenen Modellen und vollständig aufgebauten Abschnitten. Nach vier Aufwärmbildern zählt je Standort der obere Median der nächsten acht Bildintervalle. Die Messung erfasst weder Nachladespitzen noch die Leistungsreserve bei 60 Hz. Die beiden mobilen Fenstergrössen in Chrome ersetzen keinen Test in Safari auf einem echten iPhone 14 Pro.
+
 ### Schützenstrasse 34
 
 Ansichten aus dem Spiel · [Fassade](docs/schuetzenstrasse34/01-fassade.png) · [Wendeltreppe](docs/schuetzenstrasse34/02-wendeltreppe.png) · [Innenhof](docs/schuetzenstrasse34/03-innenhof.png) · [Strassenecke](docs/schuetzenstrasse34/04-ecke.png)

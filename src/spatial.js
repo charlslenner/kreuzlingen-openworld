@@ -1,4 +1,6 @@
 import { markings,zebra } from './markings.js'
+import { konstanzerAxis,konstanzerStreet } from './konstanzerStreet.js'
+import { finkernStreet } from './finkernStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
 import { buildings, roads, shop, trees, parking, bays, crossings } from './area.js'
@@ -23,7 +25,7 @@ export function createIndex(size=WORLD.chunk) {
       key,i,j,left:i*size,top:j*size,
       bounds:[i*size,j*size,(i+1)*size,(j+1)*size],
       buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],
-      parking:[],bays:[],signs:[],streets:[],sites:[]
+      parking:[],bays:[],signs:[],streets:[],sites:[],streetSurfaces:[]
     })
     return cells.get(key)
   }
@@ -64,9 +66,14 @@ export function createIndex(size=WORLD.chunk) {
   for(const row of bays) distribute(bounds(row.p),9,'bays',row)
   orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
   const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
-  markings(roads,addStrip)
+  const axis=konstanzerAxis(roads)
+  markings(roads,(strip,road)=>axis.keep(strip,road,addStrip))
+  distribute(bounds(axis.surface),8,'streetSurfaces',axis.surface)
+  konstanzerStreet(axis,owner,addStrip)
+  const lane=finkernStreet(roads,owner)
+  for(const c of cells.values()) if(c.roads.some(r=>lane.segments.has(r))) c.finkern=lane
   for(const point of crossings) zebra(point,roads,addStrip)
-  for(let i=-4;i<=4;i++) {
+  for(let i=0;i<=4;i++) {
     const x=8+i*29,z=30.03+.016*x
     owner(x,z).lamps.push([x,z])
   }

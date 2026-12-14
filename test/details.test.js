@@ -69,7 +69,9 @@ test('HUD follows named roads across chunks and signs reference real OSM feature
   assert.equal(at(265,50),undefined)
   assert.equal(at(spawn.x,spawn.z),undefined)
   const signs=[...cells.values()].flatMap(c=>c.signs)
-  assert.equal([...cells.values()].flatMap(c=>c.paint).filter(s=>s.color===0xffda3f).length,21)
+  const stripes=[...cells.values()].flatMap(c=>c.paint).filter(s=>s.color===0xffda3f)
+  assert.equal(stripes.filter(s=>s.x>-220).length,21)
+  assert.equal(stripes.filter(s=>Math.abs(s.x+221.8)<.01).length,8)
   assert.equal(signs.filter(s=>s.kind==='street').length,9)
   for(const {name,kind,pt} of places) {
     const sign=signs.find(s=>s.kind===kind && s.labels[0].name===name)

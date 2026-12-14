@@ -90,18 +90,23 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
 
 
 export function treeHeight(point) {
-  return 3.7+randomSequence(seedAt(point))()*5
+  return point.height ?? (3.7+randomSequence(seedAt(point))()*5)
 }
 
 // Collision is synchronous and independent of the visual LOD queue.
 export function registerObstacles(cell,world) {
   const release=[]
-  for(const {p,h,site} of cell.buildings) {
+  for(const {p,h,site,frontage} of cell.buildings) {
     release.push(world.add(p,h))
     site?.obstacles(world,release)
+    if(frontage) for(const {p,top,base} of frontage.solids) release.push(world.add(p,top,base))
   }
   for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8))
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
+  for(const {boxes,solids} of cell.streetObjects??[]) {
+    for(const box of boxes??[]) release.push(world.box(...box))
+    for(const {p,top,base} of solids??[]) release.push(world.add(p,top,base))
+  }
   for(const {kind,x,z} of cell.signs)
     if(kind==='bus'||kind==='street') release.push(world.box(x,z,.16,.16,3.2))
   return ()=>{ for(const remove of release) remove() }
@@ -112,8 +117,14 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
   const b=new NeighbourhoodBatch()
   if(lod<2) signBases(b,cell.signs)
   for(const strip of cell.paint) b.strip(strip)
+  let drawn=0
+  for(const object of cell.streetObjects??[]) {
+    object.draw(b,lod)
+    if(++drawn%8===0) yield
+  }
   for(const building of cell.buildings) {
     if(building.site) yield* building.site.draw(b,siteLod)
+    else if(building.frontage) yield* building.frontage.draw(b,building,lod)
     else house(b,building,lod)
     yield
   }

@@ -50,7 +50,7 @@ export function markings(roads,emit) {
       function strip(start,stop,side,width,color) {
         if(stop-start<.001) return
         const t=(start+stop)/2
-        emit({x:x+t*ux+side*uz,z:z+t*uz-side*ux,ux,uz,length:stop-start,width,color})
+        emit({x:x+t*ux+side*uz,z:z+t*uz-side*ux,ux,uz,length:stop-start,width,color},road)
       }
       for(const side of [-offset,offset]) {
         for(let t=0;t<length;t+=12)

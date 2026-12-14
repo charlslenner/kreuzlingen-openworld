@@ -23,7 +23,8 @@ export function instanceTrees(points,lod,models) {
   const transform=new T.Object3D(), matrix=new T.Matrix4(), tint=new T.Color()
   for(const point of points) {
     const seed=seedAt(point)>>>0
-    buckets[seed%buckets.length].push({point,seed})
+    const variant=point.species ? species.indexOf(point.species) : seed%buckets.length
+    buckets[variant].push({point,seed})
   }
   for(const [variant,bucket] of buckets.entries()) {
     if(!bucket.length) continue
