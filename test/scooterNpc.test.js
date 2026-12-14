@@ -10,6 +10,10 @@ import { createNPC } from '../src/npc.js'
 import { ScooterTrip, createScooterNPC } from '../src/scooterNpc.js'
 import { scooterTrip } from '../src/scooterRoute.js'
 import { station } from '../src/station.js'
+import { Session } from '../src/session.js'
+import { VEHICLE_STATE } from '../src/scooter.js'
+import { Combat, NPC_STATE } from '../src/combat.js'
+import { Player } from '../src/player.js'
 
 function setup() {
   const scene=new Scene(), world=new CollisionWorld(), car=new Car()
@@ -80,7 +84,8 @@ test('Rider finishes the round trip, waits indoors, and restarts after chunks ha
     }
     const x=here.x,z=here.z
     trip.update(.04,player,car)
-    assert.ok(Math.hypot(here.x-x,here.z-z)<=SCOOTER.topSpeed*.04+.005, JSON.stringify({state,i,x,z,here,d:trip.distance}))
+    assert.ok(Math.hypot(here.x-x,here.z-z)<=SCOOTER.topSpeed*.04+.005,
+      JSON.stringify({state,i,x,z,next:here.position,d:trip.distance}))
     if(seen.at(-1)!==state) seen.push(state)
     const inside=contains(shop.p,trip.rider.x,trip.rider.z)
     if(inside!==wasInside) thresholdCrossings++
@@ -154,4 +159,116 @@ test('The same two scene actors survive repeated remote chunk unloads',()=>{
   }
   assert.deepEqual(scene.children.filter(o=>o.name.startsWith('Thai Express')),actors)
   chunks.dispose()
+})
+
+const until=(trip,state,tick,frames=10000)=>{
+  for(let i=0;i<frames && trip.state!==state;i++) tick()
+  assert.equal(trip.state,state)
+}
+
+test('Player takes the single scooter during the shop visit, parks it and the rider takes it back',()=>{
+  const {world,chunks}=setup()
+  const trip=new ScooterTrip(world,{random:()=>0})
+  let drive={gas:false,brake:false,steer:0}
+  const input={setMode(){},drive:()=>drive,axes:()=>({forward:0,right:0})}
+  const follow={reset(){},switchMode(){},movementYaw:()=>0}
+  const session=new Session(world,follow,input,trip.bike)
+  const riderTick=()=>trip.update(.04,session.driving?null:session.player.position,session.car)
+  chunks.plan(spawn)
+  until(trip,'DRIVE_TO_TAMOIL',riderTick)
+  session.player.reset({...trip.bike.point(-.8),yaw:0})
+  assert.equal(session.scooterEntry(),null)
+  session.player.reset(spawn)
+  until(trip,'INSIDE_SHOP',riderTick)
+  session.player.reset({...trip.bike.point(.95),yaw:0})
+  assert.equal(session.entry(),trip.bike)
+  assert.equal(session.interact(),true)
+  assert.equal(trip.bike.state,VEHICLE_STATE.PLAYER_DRIVING)
+  for(let i=0;i<24;i++) session.update(.04,chunks)
+  assert.equal(session.player.ride.blend,1)
+  const from=trip.bike.position.clone()
+  drive={gas:true,brake:false,steer:0}
+  for(let i=0;i<23;i++) session.update(.04,chunks)
+  drive={gas:false,brake:true,steer:0}
+  for(let i=0;i<22;i++) session.update(.04,chunks)
+  assert.ok(trip.bike.position.distanceTo(from)>.8)
+  const parked=trip.bike.position.clone()
+  until(trip,'MISSING_SCOOTER',riderTick)
+  assert.equal(trip.bike.state,VEHICLE_STATE.PLAYER_DRIVING)
+  assert.equal(session.interact(),true)
+  for(let i=0;i<24;i++) session.update(.04,chunks)
+  assert.equal(trip.bike.state,VEHICLE_STATE.PARKED)
+  assert.deepEqual(trip.bike.position,parked)
+  assert.equal(session.entry(),trip.bike)
+  session.player.reset(spawn)
+  until(trip,'WALK_TO_FOUND_SCOOTER',riderTick)
+  until(trip,'DRIVE_HOME',riderTick)
+  assert.equal(trip.bike.state,VEHICLE_STATE.NPC_DRIVING)
+  chunks.plan({x:-700,z:300})
+  assert.equal(world.nearby(trip.bike).filter(o=>o.owner===trip).length,1)
+  chunks.dispose()
+})
+
+test('Rider returns to Thai Express along the foot route when the scooter remains missing',()=>{
+  const {world,chunks,car}=setup()
+  const trip=new ScooterTrip(world,{random:()=>0})
+  let ticks=0
+  const tick=()=>{
+    if(ticks++%50===0) chunks.plan(trip.rider)
+    trip.update(.04,null,car)
+  }
+  until(trip,'INSIDE_SHOP',tick)
+  trip.bike.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)
+  const parked=trip.bike.position.clone()
+  until(trip,'WALK_HOME_WITHOUT_SCOOTER',tick)
+  until(trip,'AT_HOME',tick)
+  assert.deepEqual([trip.rider.x,trip.rider.z],scooterTrip.homeWalk[0])
+  assert.deepEqual(trip.bike.position,parked)
+  assert.equal(trip.bike.state,VEHICLE_STATE.PLAYER_DRIVING)
+  chunks.dispose()
+})
+
+test('An unconscious rider respawns without moving a scooter being used by the player',()=>{
+  const {world,chunks,car}=setup()
+  const trip=new ScooterTrip(world,{random:()=>0})
+  chunks.plan(spawn)
+  until(trip,'INSIDE_SHOP',()=>trip.update(.04,null,car))
+  assert.ok(trip.target)
+  const player=new Player()
+  player.reset({x:trip.rider.x,z:trip.rider.z+1,yaw:0})
+  const observer=player.position, combat=new Combat(world,[()=>trip.target])
+  for(let i=0;i<5;i++) {
+    combat.update(.2,player,true,false)
+    combat.update(.41,player,false,false)
+  }
+  assert.equal(trip.health.state,NPC_STATE.UNCONSCIOUS)
+  assert.ok(trip.bike.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING))
+  trip.bike.position.x+=20
+  const moved=trip.bike.position.clone()
+  for(let i=0;i<1830;i++) trip.update(.1,null,car,observer,()=>false)
+  assert.equal(trip.state,'AT_HOME')
+  assert.equal(trip.health.hp,100)
+  assert.deepEqual(trip.bike.position,moved)
+  assert.equal(trip.bike.state,VEHICLE_STATE.PLAYER_DRIVING)
+  chunks.dispose()
+})
+
+test('Player scooter reaches 50 km/h, banks into a turn and stops at a thin wall',()=>{
+  const world=new CollisionWorld(),trip=new ScooterTrip(world),bike=trip.bike
+  bike.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)
+  bike.position.set(0,0,0)
+  bike.yaw=0
+  const ready={ready:()=>true}
+  const gas={gas:true,brake:false,steer:0}
+  for(let i=0;i<120;i++) bike.update(.05,gas,ready)
+  assert.ok(Math.abs(bike.speed*3.6-50)<.01)
+  for(let i=0;i<7;i++) bike.update(.05,{...gas,steer:1},ready)
+  assert.ok(bike.lean>.05 && bike.yaw<-.05)
+  bike.yaw=0
+  bike.steer=0
+  const wall=bike.z+2
+  world.box(bike.x,wall,3,.02,2)
+  for(let i=0;i<15;i++) bike.update(.06,gas,ready)
+  assert.equal(bike.speed,0)
+  assert.ok(bike.z+SCOOTER.halfLength<wall)
 })

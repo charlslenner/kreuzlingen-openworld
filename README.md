@@ -1,6 +1,6 @@
 # Kreuzlingen Open World 0.5.0
 
-Ein kleines 3D-Erkundungsspiel rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Der begehbare Radius beträgt 1’000 Meter. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
+Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Der begehbare Radius beträgt 1’000 Meter. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
@@ -16,7 +16,7 @@ Die drei lokalen GLB-Dateien belegen zusammen rund 1,43 MB. Meshopt komprimiert 
 
 ## Rundgang durch das Testgebiet
 
-Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare und befahrbare Radius bleibt bei 1’000 m. Gleich rechts vor dem Preispylon sitzt eine Dame auf einem roten Rollator mit gelb-schwarzem «FAKE TAXI»-Schild. Sie bewegt den Kopf, atmet und hebt gelegentlich ihre Zigarette zum Mund. Sie bleibt am Platz und hat keine Dialoge.
+Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare und befahrbare Radius bleibt bei 1’000 m. Gleich rechts vor dem Preispylon sitzt eine Dame auf einem roten Rollator mit gelb-schwarzem «FAKE TAXI»-Schild. Sie bewegt den Kopf, atmet und hebt gelegentlich ihre Zigarette zum Mund.
 
 Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
 
@@ -25,6 +25,8 @@ Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse lieg
 Beim Thai Express startet ein fiktiver Bewohner auf einer hellblauen Vespa mit drehenden Rädern und sichtbarer Kurvenneigung. Die erste Abfahrt beginnt rund sieben Sekunden nach dem Spielstart. Vom Startpunkt an der Tankstelle ist die Ankunft nach etwa einer Minute zu sehen. Der Fahrer parkiert rechts vom Shop-Eingang, geht durch die offene Tür in den avec-Shop und bleibt dort 15–30 Sekunden. Nach der Rückfahrt zum Thai Express wartet er am Hauseingang zwei bis fünf Minuten bis zur nächsten Abfahrt.
 
 Die Hin- und Rückfahrt folgen getrennten Fahrspuren auf der Konstanzerstrasse. Der Fahrer bremst für Spielfigur und Sportwagen und fährt bei freier Strecke weiter. Auch beim Wechsel der Kartenabschnitte läuft der Tagesablauf weiter. Figur und Vespa sind lokale Three.js-Modelle. Die [Wegpunkte](src/scooterRoute.js) beziehen sich auf die vorhandene Strassengeometrie. [Automatisierte Tests](test/scooterNpc.test.js) prüfen die Fahrspuren, die Kollisionen, den Shopbesuch und den wiederholten Rundlauf.
+
+Ist die Vespa bei seiner Rückkehr weg, schaut sich der Fahrer am Parkplatz um und wartet kurz. Vom Shop aus geht er danach auf dem Trottoir zum Thai Express zurück. Findet er den Roller wieder in seiner Nähe und ist der Zugang frei, kann er erneut aufsteigen. Der Fahrer und die Spielfigur benutzen dieselbe Vespa.
 
 ### Weitere Landmarken
 
@@ -88,10 +90,17 @@ Die von Vite angezeigte URL im Browser öffnen. Für einen Test auf dem iPhone i
 | Laufen mit 12 km/h | Joystick links | W, A, S, D |
 | Rennen mit 30 km/h | Laufsymbol halten und steuern | Shift und Richtung |
 | Springen | Sprungsymbol antippen | Leertaste |
+| Schlagen | Faustsymbol antippen | Kurzer Linksklick auf die Spielwelt |
 | Umschauen | Auf freier Fläche wischen | Mit linker Maustaste ziehen |
 | Pause und Rückkehr zur Station | Pause oben rechts | Escape oder Pause anklicken |
 
 Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Während einer durchgehenden Eingabe bleibt diese Richtung stabil. So führt auch ein gehaltener seitlicher Joystick geradeaus, während die Kamera hinter die Figur schwenkt. Den Joystick loslassen oder die Richtungstasten kurz freigeben, um sich an der neuen Ansicht zu orientieren. Manuelles Umschauen hat Vorrang. Bei Bewegung folgt die Kamera 0,85 Sekunden nach dem Loslassen wieder automatisch. Im Stand bleibt die Blickrichtung erhalten. Joystick, Rennen, Sprung und Kamerabewegung können sich überlagern. Die Spielfläche unterdrückt Scrollen und Zoomen. Systemgesten am Displayrand können auf iOS weiterhin Vorrang haben.
+
+### Nahkampf
+
+Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Beide NPCs starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Vespa-Fahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
+
+Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort der Vespa. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
 ## Steuerung im Sportwagen
 
@@ -110,6 +119,12 @@ Ohne Gas rollt das Auto aus. Nach dem Bremsen wechselt es bei weiterhin gedrück
 
 Zum Aussteigen anhalten oder bis auf etwa 1,6 km/h abbremsen. Zuerst wird die Fahrerseite geprüft, danach die Beifahrerseite. Fehlt auf beiden Seiten Platz, bleibt der Knopf deaktiviert. Dann etwas umparken. Das Auto bleibt am letzten Standort, auch wenn die Umgebung entladen wird. **Pause → Zurück zur Tankstelle** setzt Figur und Auto zurück.
 
+## Steuerung auf der Vespa
+
+An die Seite der parkierten Vespa treten, sobald der Fahrer abgestiegen ist. **Vespa fahren** antippen oder **E** drücken. Mit **W** oder dem hohen Pedal bis 50 km/h beschleunigen. **S** oder das breite Pedal bremst bis zum Stillstand. Mit **A/D** oder den Pfeilen lenken. Die Vespa legt sich in die Kurve und die Kamera folgt näher als beim Sportwagen.
+
+Zum Absteigen anhalten und **Aussteigen** oder **E** drücken. Auf mindestens einer Seite muss Platz vorhanden sein. Der Roller bleibt dort stehen, wo er abgestellt wurde, auch beim Wechsel der Kartenabschnitte und bei der Rückkehr der Spielfigur zur Tankstelle.
+
 ## iPhone und Homescreen
 
 Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausführen. Falls der Ordner `dist` fehlt oder der Quellcode geändert wurde, vorher `npm run standalone` ausführen. Ein einzelner Aufruf von `npm run build` leert den Ausgabeordner und erstellt nur die Webversion. Im selben vertrauenswürdigen WLAN die von Vite ausgegebene Netzwerkadresse auf dem iPhone in Safari aufrufen. Für den Homescreen-Test die Seite über das Teilen-Menü zum Home-Bildschirm hinzufügen und über das Symbol öffnen. Für den Vergleich mit einer HTTPS-Installation kann später die GitHub-Pages-Adresse verwendet werden.
@@ -124,7 +139,7 @@ Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausfü
 
 | Befehl | Ergebnis |
 | --- | --- |
-| `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Eingabemodi, Fahrzeug, Kollisionen und Weltgrenze |
+| `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Eingabemodi, Nahkampf, Fahrzeugen, Kollisionen und Weltgrenze |
 | `npm run build` | Statische Website in `dist/` |
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |

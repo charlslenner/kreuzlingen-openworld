@@ -3,7 +3,7 @@
 ## Dauerhafte Anforderungen
 
 - Das Spiel ist eine frei begehbare Low-Poly-Szene in Kreuzlingen TG. Die Spielgrenze liegt 1’000 m vom amtlichen Adresspunkt der Tamoil-Station an der Konstanzerstrasse 35 entfernt. Die Startfigur schaut direkt auf den Eingang.
-- Das Spiel bleibt auf Erkundung beschränkt. Genau ein vom Spieler fahrbarer schwarzer Sportwagen, die sitzende Dame mit Rollator aus Version 0.4 und der selbstständige Vespa-Fahrer sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
+- Das Spiel verbindet Erkundung mit waffenlosem Nahkampf. Genau ein schwarzer Sportwagen, eine hellblaue Vespa und die beiden bestehenden NPCs sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
 - Three.js, JavaScript-Module, HTML, CSS und Vite verwenden. Die Ausgabe muss statisch auf GitHub Pages unter einem Unterpfad laufen. Keine Datenbank, kein Backend, keine externen Dienste zur Laufzeit.
 - Die Station bleibt der Schwerpunkt. Schriftzug, Markenfarben, Dach, Zapfsäulen, Shop mit Regalen und Kasse erhalten. Ohne Ladebildschirm durch die Tür gehen können.
 - Die menschliche Spielfigur trägt einen blauen Trainingsanzug mit weissen Streifen ohne Logo. Gehen, Rennen und Springen animieren. Schwerkraft, weiche Drehung, Kollisionen und frei schwenkbare Third-Person-Kamera erhalten.
@@ -28,13 +28,21 @@
 - Bei neuen CityGML-Kacheln Höhenbezug, Dreiecksorientierung, Wandhöhen, Dachüberstände, Ersetzung der Basisgrundrisse und Kollisionen prüfen. Shop und Vordach bleiben eigene Modelle. Bei fehlender eindeutiger Zuordnung die Basisgeometrie behalten.
 - SWISSIMAGE nur als klassifizierte Bodenmaske und Zeichenreferenz verwenden. Parkreihen und Fussgängerstreifen am Luftbild prüfen. Keine Fotoobjekte übernehmen. Den Boden zum Rand ausblenden.
 - Namen nur aus belegten Geodaten beziehen. Das HUD folgt dem aktiven Objekt. Schilder nach Land gestalten und Schildertexturen beim Detailwechsel freigeben. Der aktuelle Testkreis liegt in der Schweiz.
-- Die Dame in `src/npc.js` bleibt am Preispylon. Rollator, vier Räder, Sitz, Griffe, gelb-schwarzes Schild «FAKE TAXI», Zigarette, Atem-, Kopf- und Armbewegung und Rauch erhalten. Keine Wegfindung oder Interaktion. Im Stand sparsam animieren, bei Pause und ausser Reichweite stilllegen. Zufahrt, Einstieg und Weg zum Shop freihalten.
+- Die Dame in `src/npc.js` sitzt im Normalzustand am Preispylon. Rollator, vier Räder, Sitz, Griffe, gelb-schwarzes Schild «FAKE TAXI», Zigarette, Atem-, Kopf- und Armbewegung und Rauch erhalten. Beim Flüchten bleibt der Rollator am Pylon. Im Stand sparsam animieren, bei Pause und ausser Reichweite stilllegen. Zufahrt, Einstieg und Weg zum Shop freihalten.
 
 ## Selbstständiger Vespa-Fahrer
 
-- Den Fahrer mit dunkler Hautfarbe, kurzem schwarzem Haar, weissem T-Shirt, blauen Jeans, schwarzen Schuhen und Helm während der Fahrt sowie die hellblaue Vespa in `src/scooterModel.js` erhalten. Räder, Vorderachse, Sitzposition, Hände am Lenker und Kurvenneigung erhalten. Die Vespa bleibt dem NPC vorbehalten.
+- Den Fahrer mit dunkler Hautfarbe, kurzem schwarzem Haar, weissem T-Shirt, blauen Jeans, schwarzen Schuhen und Helm während der Fahrt sowie die hellblaue Vespa in `src/scooterModel.js` erhalten. Räder, Vorderachse, Sitzposition, Hände am Lenker und Kurvenneigung erhalten.
 - Die festen Hin- und Rückwege in `src/scooterRoute.js`, die beiden Parkplätze und den Hauseingang beim Thai Express vor unbeabsichtigten Änderungen schützen. Nach Kartenänderungen die Rechtsfahrspuren auf der Konstanzerstrasse, die Hindernisse an den Zufahrten und den freien Shop-Eingang prüfen.
 - Den Ablauf in `src/scooterNpc.js` über Abschnittswechsel hinweg einmal pro Spielinstanz weiterführen. Der Fahrer hält für Spielfigur und Sportwagen an, parkiert vor dem Shop, betritt den echten Innenraum durch die Tür, wartet dort 15–30 Sekunden und kehrt danach zum Thai Express zurück. Am Eingang erscheint er nach zwei bis fünf Minuten erneut. Die bestehenden Modelle von Thai Express und Tamoil und die Dame am Preispylon erhalten.
+- Die Vespa in `src/scooter.js` als einzelnes Objekt mit den exklusiven Zuständen `PARKED`, `NPC_DRIVING` und `PLAYER_DRIVING` verwalten. E und die vorhandene Fahrzeugtaste zum Auf- und Absteigen verwenden. Spielerfahrt bis 50 km/h, Ausstieg im Stillstand auf freier Seite. Abschnittswechsel und NPC-Respawn dürfen die Vespa weder verschieben noch duplizieren.
+- Bei fehlender Vespa zuerst den ursprünglichen Parkplatz aufsuchen, dort nachsehen und kurz warten. Den festen Fussweg zum Thai Express erhalten und einen in der Nähe abgestellten Roller bei freiem Zugang wieder übernehmen. Geänderte Positionen nur über kollisionsgeprüfte Verbindungen an die bestehende Fahrstrecke anbinden.
+
+## Waffenloser Nahkampf
+
+- Fausttaste und kurzer Linksklick lösen zu Fuss einen Schlag aus. Ziehen mit der linken Maustaste bleibt Kamerasteuerung. Abwechselnd links und rechts schlagen und die Pause von 0,6 Sekunden einhalten.
+- Treffer, Lebenspunkte und Reaktionen zentral in `src/combat.js` pflegen. 100 HP pro NPC, 20 HP pro Treffer. Distanz, Blickrichtung und freie Trefferlinie prüfen. Ein Schlag trifft höchstens einmal. Der Vespa-Fahrer ist beim Aufsteigen, Fahren und Absteigen geschützt.
+- Getroffene NPCs reagieren und fliehen zu Fuss mit Kollisionsprüfung. Bei 0 HP bleiben sie rund drei Minuten bewusstlos und erscheinen danach möglichst ausser Sicht an ihrem Ausgangsort. Die normalen Abläufe danach wieder aufnehmen. Kein Blut, keine grafischen Verletzungen und keine Gegenangriffe.
 
 ## Welt und Leistung
 

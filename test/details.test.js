@@ -102,15 +102,15 @@ test('Seated NPC clears the car and entrance, animates locally and sleeps away f
   const context={fillRect(){},fillText(){}}
   globalThis.document={createElement:()=>({getContext:()=>context})}
   try {
-    const update=createNPC(scene,world),root=scene.children[0]
+    const npc=createNPC(scene,world),root=scene.children[0]
     const smoke=[]
     root.traverse(obj=>{if(obj.material?.transparent) smoke.push(obj)})
     assert.equal(smoke.length,3)
     assert.ok(inRange(spawn))
     assert.ok(!inRange({x:seat.x+WORLD.npcRange+1,z:seat.z}))
-    update(6.55,spawn)
+    npc.draw(6.55,spawn)
     assert.ok(smoke.some(c=>c.visible))
-    update(.1,{x:300,z:100})
+    npc.draw(.1,{x:300,z:100})
     assert.ok(!root.visible && smoke.every(c=>!c.visible))
     assert.ok(!world.clearBox(seat.x,seat.z,0,.1,.1,1))
     const {x,z,yaw}=CAR.parking

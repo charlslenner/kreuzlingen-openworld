@@ -9,6 +9,7 @@ const axle=.635
 const seatY=.78
 export const riderSeatZ=-.23
 const grip=[.32,1.095,.48]
+export const scooterGrip=Object.freeze({x:grip[0],y:grip[1],z:grip[2]})
 
 function smoothShape(geometry) {
   const shape=geometry.toNonIndexed()
@@ -145,7 +146,7 @@ function man(root,b,oval,cylinder) {
   })
   const mix=T.MathUtils.lerp
 
-  return ({phase,gait,blend,swing,steer,idle})=>{
+  return ({phase,gait,blend,swing,steer,idle,surprised=0})=>{
     torso.position.set(0,mix(.95+.026*gait*Math.cos(phase*2),seatY+.126,blend),0)
     torso.rotation.x=mix(.02*gait,.43,blend)
     head.rotation.x=-torso.rotation.x*.65
@@ -166,9 +167,13 @@ function man(root,b,oval,cylinder) {
       local.set(side*.211,.389,0).applyEuler(torso.rotation)
       shoulder.copy(local).add(torso.position)
       elbow.set(side*mix(.244,.26,blend),mix(1.06+.02*gait,1.03,blend),mix(-stride*.18,.37,blend))
+      elbow.x+=side*.13*surprised
       local.set(side*grip[0],grip[1],grip[2]-axle).applyAxisAngle(yAxis,steer)
       hand.set(mix(side*.247,local.x,blend),mix(.818+.05*Math.abs(stride),local.y,blend),
         mix(-stride*.24,local.z+axle-riderSeatZ,blend))
+      hand.x+=side*.18*surprised
+      hand.y+=.37*surprised
+      hand.z+=.16*surprised
       // Seated torso is centred over the saddle; limbs are in that same frame.
       knee.z+=.17*blend
       ankle.z+=.14*blend
@@ -221,15 +226,16 @@ export function createScooterModels(scene) {
   cylinder.dispose()
   return {
     scooter, rider,
-    draw(bikePose,riderPose) {
+    draw(bikePose,riderPose,health) {
       scooter.position.set(bikePose.x,0,bikePose.z)
       scooter.rotation.y=bikePose.yaw
       bike.rotation.z=bikePose.lean
       if(scooter.visible) drawBike(bikePose.roll,bikePose.steer)
       if(!rider.visible) return
-      rider.position.set(riderPose.x,riderPose.y,riderPose.z)
-      rider.rotation.set(0,riderPose.yaw,bikePose.lean*riderPose.blend,'YXZ')
-      feetShadow.visible=riderPose.blend<.2
+      const fall=health?.fall ?? 0,recoil=health?.recoil ?? 0
+      rider.position.set(riderPose.x,riderPose.y+.35*fall,riderPose.z)
+      rider.rotation.set(-.18*recoil,riderPose.yaw,bikePose.lean*riderPose.blend+1.55*fall+.16*recoil,'YXZ')
+      feetShadow.visible=riderPose.blend<.2 && !fall
       drawMan(riderPose)
     }
   }

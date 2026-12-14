@@ -41,6 +41,7 @@ button svg { width:52%; height:52% }
 .action { width:var(--size); height:var(--size); bottom:calc(var(--bottom) + 2vh); right:calc(var(--right) + 2vw); filter:drop-shadow(0 2px 4px #10223930) }
 #run { right:calc(var(--right) + 2vw + var(--size)*1.15); width:calc(var(--size)*.89); height:calc(var(--size)*.89) }
 #jump { bottom:calc(var(--bottom) + 2vh + var(--size)*.62) }
+#punch { bottom:calc(var(--bottom) + 2vh + var(--size)*1.76); width:calc(var(--size)*.89); height:calc(var(--size)*.89) }
 .action.held, #pause:active { background:#235899b8; transform:scale(.95) }
 dialog { color:white; padding:clamp(18px,4vh,32px); width:min(92vw,390px); border:1px solid #ffffff40; border-radius:24px; background:#11243bf5; box-shadow:0 20px 80px #03152f60 }
 dialog::backdrop { background:#0b172967; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px) }
@@ -67,7 +68,7 @@ footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
   h1 { font-size:23px }
 }
 
-#hud.driving :is(#stick,#run,#jump) { display:none }
+#hud.driving :is(#stick,#run,#jump,#punch) { display:none }
 .steering,.pedals { display:flex; align-items:flex-end; gap:clamp(8px,1.8vw,20px); position:absolute; bottom:calc(var(--bottom) + 2%); }
 .steering { left:calc(var(--left) + 2%) }
 .pedals { right:calc(var(--right) + 2%) }

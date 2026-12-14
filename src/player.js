@@ -17,6 +17,7 @@ export class Player {
     this.grounded = true
     this.phase = 0
     this.speed = 0
+    this.punch = this.ride = null
   }
 
   update(dt, input, yaw, world) {

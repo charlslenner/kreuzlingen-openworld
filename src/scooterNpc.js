@@ -1,16 +1,16 @@
 import { MathUtils } from 'three'
-import { BODY } from './player.js'
+import { BODY, HEIGHT } from './player.js'
 import { CAR, SCOOTER } from './config.js'
 import { angle, scooterTrip } from './scooterRoute.js'
 import { createScooterModels, riderSeatZ } from './scooterModel.js'
+import { NpcHealth } from './combat.js'
+import { Scooter, scooterSide, VEHICLE_STATE } from './scooter.js'
 
 const {halfWidth,halfLength}=SCOOTER
 const approach=(value,target,step)=>value+MathUtils.clamp(target-value,-step,step)
 const near=(a,b,range)=>(a.x-b.x)**2+(a.z-b.z)**2<range**2
 const mix=MathUtils.lerp
-const mountedOffset=.8
-const rideShape=[[-halfWidth,-halfLength],[halfWidth,-halfLength],
-  [halfWidth,halfLength],[-halfWidth,halfLength]]
+const {PARKED,NPC_DRIVING,PLAYER_DRIVING}=VEHICLE_STATE
 
 // The route is validated against the same permanent and streamed colliders
 // as the player. One actor owns its state and footprint for the entire session.
@@ -19,13 +19,14 @@ export class ScooterTrip {
     this.world=world
     this.random=random
     this.trip=trip
-    this.bike={...trip.outbound.start,roll:0,steer:0,lean:0}
+    this.bike=new Scooter(world,trip.outbound.start,this)
     const [[x,z]]=trip.homeWalk
     this.rider={x,z,y:0,yaw:0,phase:0,gait:0,blend:0,swing:0,idle:0}
     this.pose={}
-    this.footprint=rideShape.map(()=>[0,0])
-    this.indexedAt={x:Infinity,z:Infinity}
-    this.syncFootprint()
+    this.health=new NpcHealth(this.rider,{x,z,yaw:0},{onRespawn:()=>{
+      Object.assign(this.rider,{x,z,y:0,yaw:0,gait:0,blend:0,swing:0,steer:0})
+      this.enter('AT_HOME',this.waitBetween(SCOOTER.homeWait))
+    }})
     this.enter('AT_HOME',SCOOTER.firstDeparture)
   }
 
@@ -33,6 +34,7 @@ export class ScooterTrip {
     this.state=state
     this.time=0
     this.wait=wait
+    this.recoveryChecked=-1
   }
 
   walkTo(state,points,reverse=false) {
@@ -43,19 +45,6 @@ export class ScooterTrip {
 
   waitBetween([min,max]) {
     return mix(min,max,this.random())
-  }
-
-  syncFootprint() {
-    const {x,z,yaw}=this.bike, c=Math.cos(yaw),s=Math.sin(yaw)
-    for(const [i,[u,v]] of rideShape.entries()) {
-      this.footprint[i][0]=x+c*u+s*v
-      this.footprint[i][1]=z-s*u+c*v
-    }
-    if(near(this.bike,this.indexedAt,.75)) return
-    this.removeFootprint?.()
-    this.removeFootprint=this.world.add(this.footprint,1.38,0,this)
-    this.indexedAt.x=x
-    this.indexedAt.z=z
   }
 
   // Both live actors are checked explicitly, including the car while it is
@@ -81,7 +70,7 @@ export class ScooterTrip {
     p.yaw+=MathUtils.clamp(angle(yaw-p.yaw),-8*dt,8*dt)
     // Rounded pedestrian clearance also makes the approaching rider yield.
     if(this.occupied(nextX,nextZ,.25,player,car) ||
-       !this.world.clearBox(nextX,nextZ,0,.23,.23,1.8,this)) return false
+       !this.world.clearBox(nextX,nextZ,0,.23,.23,1.8)) return false
     p.x=nextX
     p.z=nextZ
     p.phase=(p.phase+step*5.65)%(2*Math.PI)
@@ -92,21 +81,27 @@ export class ScooterTrip {
   }
 
   startRide(returning) {
+    if(this.bike.state===PLAYER_DRIVING) return
+    this.bike.setState(PARKED,NPC_DRIVING)
     this.route=returning?this.trip.inbound:this.trip.outbound
     this.distance=0
     this.speed=0
     this.enter(returning?'DRIVE_HOME':'DRIVE_TO_TAMOIL')
   }
 
-  mounting(state) {
+  mounting(state,side=-1,join=null) {
+    if(!this.bike.setState(PARKED,NPC_DRIVING)) return false
+    this.mountSide=side
+    this.join=join
     this.standingYaw=this.rider.yaw
     this.enter(state)
+    return true
   }
 
   onBike(blend,swing=0,dismounting=false) {
     const b=this.bike, p=this.rider
     const yaw=b.yaw
-    const side=-mountedOffset*(1-blend), fore=riderSeatZ*blend
+    const side=(dismounting?-1:this.mountSide??-1)*scooterSide*(1-blend), fore=riderSeatZ*blend
     p.x=b.x+side*Math.cos(yaw)+fore*Math.sin(yaw)
     p.z=b.z-side*Math.sin(yaw)+fore*Math.cos(yaw)
     p.y=.06*swing
@@ -165,12 +160,94 @@ export class ScooterTrip {
     const lean=MathUtils.clamp(-Math.atan(this.speed**2*pose.bend/9.81),-.25,.25)
     bike.lean=MathUtils.damp(bike.lean,lean,7,dt)
     bike.steer=MathUtils.damp(bike.steer,MathUtils.clamp(pose.bend*1.27,-.38,.38),8,dt)
-    this.syncFootprint()
+    bike.syncFootprint()
     this.onBike(1)
     return step>=remaining
   }
 
-  update(dt,player,car) {
+  get target() {
+    return this.bike.state!==NPC_DRIVING && (this.state!=='AT_HOME' || this.health.active)
+      ? this.health : null
+  }
+
+  bikeNearby(returning) {
+    const {bike,rider}=this
+    if(bike.state!==PARKED || !near(bike,rider,5)) return false
+    const route=returning?this.trip.inbound:this.trip.outbound
+    const original=near(bike,route.start,.06) && Math.abs(angle(bike.yaw-route.start.yaw))<.05
+    if(original && near(rider,bike.point(-scooterSide),.08))
+      return this.mounting(returning?'MOUNT_HOMEWARD':'MOUNT_SCOOTER')
+    const key=Math.floor(this.time*3)
+    if(this.recoveryChecked===key) return false
+    this.recoveryChecked=key
+    const pose={}, candidates=[]
+    for(let d=0;d<route.length;d+=.75) {
+      route.sample(d,pose)
+      const gap=Math.hypot(pose.x-bike.x,pose.z-bike.z)
+      if(gap<14 && route.length-d>2) candidates.push({...pose,d,gap})
+    }
+    candidates.sort((a,b)=>a.gap-b.gap)
+    const join=original?null:candidates.find(p=>this.clearConnector(p))
+    if(!join && !original) return false
+    for(const side of [-1,1]) {
+      const point=bike.point(side*scooterSide)
+      const dx=point.x-rider.x,dz=point.z-rider.z
+      if(!this.world.clearBox(rider.x+dx/2,rider.z+dz/2,Math.atan2(dx,dz),.23,
+        Math.hypot(dx,dz)/2+.23,HEIGHT)) continue
+      if(this.state==='WALK_HOME_WITHOUT_SCOOTER')
+        this.resumeWalk={points:[[rider.x,rider.z],...this.walk.slice(this.nextPoint)],index:0}
+      this.recover={returning,side,join,x:bike.x,z:bike.z,yaw:bike.yaw}
+      this.walkTo('WALK_TO_FOUND_SCOOTER',[[rider.x,rider.z],[point.x,point.z]])
+      return true
+    }
+    return false
+  }
+
+  clearConnector(target) {
+    const b=this.bike,dx=target.x-b.x,dz=target.z-b.z
+    const gap=Math.hypot(dx,dz),yaw=gap>.1?Math.atan2(dx,dz):target.yaw
+    const steps=Math.max(1,Math.ceil(gap/.18))
+    const clear=(x,z,a)=>this.world.clearBox(x,z,a,halfWidth,halfLength,1.64,this)
+    for(const [x,z,start,end] of [[b.x,b.z,b.yaw,yaw],[target.x,target.z,yaw,target.yaw]]) {
+      const turn=angle(end-start), count=Math.ceil(Math.abs(turn)/.10)
+      for(let i=0;i<=count;i++) if(!clear(x,z,start+turn*i/(count||1))) return false
+    }
+    for(let i=0;i<=steps;i++) if(!clear(b.x+dx*i/steps,b.z+dz*i/steps,yaw)) return false
+    return true
+  }
+
+  joinStep(dt,player,car) {
+    const {bike,join}=this
+    const dx=join.x-bike.x,dz=join.z-bike.z, gap=Math.hypot(dx,dz)
+    const yaw=gap>.001?Math.atan2(dx,dz):join.yaw
+    const turn=angle(yaw-bike.yaw)
+    const step=Math.abs(turn)<.002?Math.min(gap,2*dt):0
+    const pose={x:bike.x+Math.sin(yaw)*step,z:bike.z+Math.cos(yaw)*step,
+      yaw:bike.yaw+MathUtils.clamp(turn,-2*dt,2*dt)}
+    if(!this.clearRide(pose,player,car) ||
+      !this.world.clearBox(pose.x,pose.z,pose.yaw,halfWidth,halfLength,1.64,this)) return
+    Object.assign(bike,pose)
+    bike.roll+=step/SCOOTER.tyreRadius
+    bike.syncFootprint()
+    this.onBike(1)
+    if(gap<=.001 && Math.abs(turn)<.002) {
+      this.startRide(this.route===this.trip.inbound)
+      this.distance=join.d
+      this.join=null
+    }
+  }
+
+  missing(returning) {
+    this.missingAtShop=returning
+    this.enter('MISSING_SCOOTER',7)
+  }
+
+  update(dt,player,car,observer=player,visible=()=>false,blocked,chunks) {
+    if(this.health.active) {
+      this.health.update(dt,observer??this.rider,this.world,visible,blocked,
+        !chunks || chunks.ready(this.rider.x,this.rider.z,1))
+      return
+    }
     this.time+=dt
     const p=this.rider
     this.walking=false
@@ -180,16 +257,63 @@ export class ScooterTrip {
         if(this.time>=this.wait) this.walkTo('WALK_TO_SCOOTER',this.trip.homeWalk)
         break
       case 'WALK_TO_SCOOTER':
-      case 'WALK_BACK_TO_SCOOTER':
-        if(this.walkStep(dt,player,car)) this.mounting(this.state==='WALK_TO_SCOOTER'?'MOUNT_SCOOTER':'MOUNT_HOMEWARD')
+      case 'WALK_BACK_TO_SCOOTER': {
+        const returning=this.state==='WALK_BACK_TO_SCOOTER'
+        const endpoint=this.walk.at(-1)
+        const route=returning?this.trip.inbound:this.trip.outbound
+        const moved=this.bike.state!==PARKED || !near(this.bike,route.start,.06)
+        if((moved && this.nextPoint>=this.walk.length-1 &&
+           near(p,{x:endpoint[0],z:endpoint[1]},.65)) || this.walkStep(dt,player,car)) {
+          if(!this.bikeNearby(returning)) this.missing(returning)
+        }
         break
+      }
+      case 'MISSING_SCOOTER':
+        p.idle=Math.sin(this.time*3.4)*3*Math.max(.25,1-this.time/8)
+        p.surprised=1-MathUtils.smoothstep(this.time,1,3.6)
+        if(this.bikeNearby(this.missingAtShop)) { p.surprised=0; break }
+        if(this.time>=this.wait) {
+          p.surprised=0
+          if(this.missingAtShop)
+            this.walkTo('WALK_HOME_WITHOUT_SCOOTER',[[p.x,p.z],...this.trip.footHome.slice(1)])
+          else this.walkTo('WALK_HOME',this.trip.homeWalk,true)
+        }
+        break
+      case 'WALK_HOME_WITHOUT_SCOOTER':
+        if(this.bikeNearby(true)) break
+        if(this.walkStep(dt,player,car)) this.enter('AT_HOME',this.waitBetween(SCOOTER.homeWait))
+        break
+      case 'WALK_TO_FOUND_SCOOTER': {
+        const {returning,side,join,x,z,yaw}=this.recover
+        if(this.bike.state!==PARKED || this.bike.x!==x || this.bike.z!==z || this.bike.yaw!==yaw) {
+          if(this.resumeWalk) {
+            this.walk=this.resumeWalk.points
+            this.nextPoint=this.resumeWalk.index
+            this.resumeWalk=null
+            this.enter('WALK_HOME_WITHOUT_SCOOTER')
+          } else this.missing(returning)
+        } else if(this.walkStep(dt,player,car)) {
+          this.resumeWalk=null
+          this.mounting(returning?'MOUNT_HOMEWARD':'MOUNT_SCOOTER',side,join)
+        }
+        break
+      }
       case 'MOUNT_SCOOTER':
       case 'MOUNT_HOMEWARD': {
         const t=MathUtils.clamp(this.time/1.15,0,1)
         this.onBike(MathUtils.smoothstep(t,0,1),(4*t*(1-t))**2)
-        if(t===1) this.startRide(this.state==='MOUNT_HOMEWARD')
+        if(t===1) {
+          const returning=this.state==='MOUNT_HOMEWARD'
+          if(this.join) {
+            this.route=returning?this.trip.inbound:this.trip.outbound
+            this.enter('REJOIN_ROUTE')
+          } else this.startRide(returning)
+        }
         break
       }
+      case 'REJOIN_ROUTE':
+        this.joinStep(dt,player,car)
+        break
       case 'DRIVE_TO_TAMOIL':
       case 'PARK_AT_TAMOIL':
       case 'DRIVE_HOME':
@@ -206,7 +330,7 @@ export class ScooterTrip {
       case 'DISMOUNT_AT_HOME': {
         const t=MathUtils.clamp(this.time/.95,0,1)
         const {x,z,yaw}=this.bike
-        const px=x-mountedOffset*Math.cos(yaw),pz=z+mountedOffset*Math.sin(yaw)
+        const px=x-scooterSide*Math.cos(yaw),pz=z+scooterSide*Math.sin(yaw)
         if(t<1 && this.rider.blend===1 && this.occupied(px,pz,.25,player,car)) {
           this.time=0
           break
@@ -215,6 +339,7 @@ export class ScooterTrip {
         this.bike.steer=MathUtils.damp(this.bike.steer,0,7,dt)
         this.onBike(1-MathUtils.smoothstep(t,0,1),(4*t*(1-t))**2,true)
         if(t===1) {
+          this.bike.setState(NPC_DRIVING,PARKED)
           if(this.state==='DISMOUNT_AT_HOME') this.walkTo('WALK_HOME',this.trip.homeWalk,true)
           else this.walkTo('WALK_TO_SHOP',this.trip.shopWalk)
         }
@@ -240,9 +365,12 @@ export function createScooterNPC(scene,world) {
   let pending=0, wasMoving=false, drawn=false
 
   return {
-    update(dt,session) {
+    bike:trip.bike,
+    get target() { return trip.target },
+    update(dt,session,visible,blocked,chunks) {
       const {subject,driving,player,car}=session
-      const close=near(trip.bike,subject.position,SCOOTER.view+10)
+      const close=near(trip.bike,subject.position,SCOOTER.view+10) ||
+        near(trip.rider,subject.position,SCOOTER.view+10)
       // Keep the timetable running offscreen without touching model matrices.
       // Substeps bound travel through thin colliders even on the distant tick.
       pending+=dt
@@ -250,28 +378,30 @@ export function createScooterNPC(scene,world) {
         const limit=close || near(trip.bike,car.position,27) ? .04 : .10
         while(pending>1e-8) {
           const step=Math.min(limit,pending)
-          trip.update(step,driving?null:player.position,car)
+          trip.update(step,driving?null:player.position,car,subject.position,visible,blocked,chunks)
           pending-=step
         }
       }
     },
     draw(position) {
-      const {bike,rider,state}=trip
-      const moved=state!=='AT_HOME',visible=near(bike,position,SCOOTER.view)
-      const changed=visible!==models.scooter.visible || moved!==wasMoving
+      const {bike,rider,state,health}=trip
+      const moved=state!=='AT_HOME' || health.active
+      const visible=near(bike,position,SCOOTER.view)
+      const riderVisible=moved && near(rider,position,SCOOTER.view)
+      const changed=visible!==models.scooter.visible || riderVisible!==models.rider.visible || moved!==wasMoving
       models.scooter.visible=visible
-      models.rider.visible=visible && moved
+      models.rider.visible=riderVisible
       wasMoving=moved
-      if(visible && (moved || changed || !drawn)) {
-        models.draw(bike,rider)
+      if((visible || riderVisible) && (moved || changed || !drawn || bike.state===PLAYER_DRIVING)) {
+        models.draw(bike,rider,health)
         drawn=true
       }
     },
     needsRender(position,camera,screen) {
-      if(trip.state==='AT_HOME') return models.rider.visible
-      if(!near(trip.bike,position,SCOOTER.view)) return models.scooter.visible
-      // The rider and scooter can be on opposite sides of the shop front.
+      if(trip.state==='AT_HOME' && !trip.health.active && trip.bike.state!==PLAYER_DRIVING)
+        return models.rider.visible
       for(const {x,z} of [trip.bike,trip.rider]) {
+        if(!near({x,z},position,SCOOTER.view)) continue
         screen.set(x,.9,z).project(camera)
         if(Math.abs(screen.x)<1.3 && Math.abs(screen.y)<1.45 && Math.abs(screen.z)<1) return true
       }

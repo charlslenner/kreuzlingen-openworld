@@ -23,10 +23,10 @@ export class FollowCamera {
     this.reference=null
   }
 
-  switchMode(driving) {
+  switchMode(driving,scooter=false) {
     this.reference=null
     this.alignCar=driving
-    this.targetPitch=driving ? .255 : .09
+    this.targetPitch=scooter ? .22 : driving ? .255 : .09
     this.targetYaw=this.yaw
     this.delay=0
   }
@@ -63,7 +63,7 @@ export class FollowCamera {
     this.delay=Math.max(0,this.delay-dt)
     const moving=Math.abs(subject.speed)>.1
     if(!this.looking && !this.delay && (moving || this.alignCar)) {
-      const delta=angle(subject.yaw-this.yaw)
+      const delta=angle((subject.cameraYaw ?? subject.yaw)-this.yaw)
       const step=MathUtils.clamp(delta*(1-Math.exp(-(driving?6:4.8)*dt)),-4.2*dt,4.2*dt)
       this.targetYaw=this.yaw+=step
       if(Math.abs(delta)<.002) this.alignCar=false
@@ -74,10 +74,11 @@ export class FollowCamera {
     const p=subject.position
     this.focus.x=damp(this.focus.x,p.x)
     this.focus.z=damp(this.focus.z,p.z)
-    this.focus.y=damp(this.focus.y,p.y+(driving ? 1.05 : inside ? 1.34 : 1.72))
+    const scooter=subject.cameraYaw!==undefined
+    this.focus.y=damp(this.focus.y,p.y+(scooter ? 1.36 : driving ? 1.05 : inside ? 1.34 : 1.72))
     const horizontal=Math.cos(this.pitch)
     this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
-    const desired=driving ? 7.6 : inside ? 3.8 : 5.15
+    const desired=scooter ? 4.65 : driving ? 7.6 : inside ? 3.8 : 5.15
     const limit=this.world.cameraDistance(this.focus,this.direction,Math.max(this.distance,desired)+.18)
     this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,6,dt))
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)

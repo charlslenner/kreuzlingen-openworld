@@ -37,6 +37,11 @@ export const CAR = Object.freeze({
 
 export const SCOOTER = Object.freeze({
   topSpeed: 34/3.6,
+  playerTopSpeed: 50/3.6,
+  playerAcceleration: 2.8,
+  playerBraking: 6.2,
+  wheelbase: 1.27,
+  height: 1.38,
   walkSpeed: 1.38,
   acceleration: 1.65,
   braking: 3,
@@ -47,4 +52,13 @@ export const SCOOTER = Object.freeze({
   firstDeparture: 7,
   homeWait: [120,300],
   shopWait: [15,30]
+})
+
+export const COMBAT = Object.freeze({
+  health: 100,
+  damage: 20,
+  cooldown: .6,
+  impact: .18,
+  range: 1.25,
+  respawn: 180
 })

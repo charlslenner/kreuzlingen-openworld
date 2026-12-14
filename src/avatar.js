@@ -1,6 +1,7 @@
 import { MOVEMENT } from './config.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { punchWeight } from './combat.js'
 
 // Each joint has one vertex-coloured mesh, including its clothing.
 export function createAvatar(scene) {
@@ -114,6 +115,29 @@ export function createAvatar(scene) {
       shin.rotation.x = air ? -.88 : -.07 - gait * (.14 + lift*(.65+.68*run))
       arm.rotation.x = air ? -.34-side*.92 : -.14 - swing*gait*(.44+.5*run)-.21*run
       wrist.rotation.x = air ? .83 : .29 + gait*(.21+.83*run)
+    }
+    root.rotation.z=0
+    if(player.ride) {
+      const {x,z,yaw,blend,lift,lean,side:mountSide}=player.ride
+      root.position.set(x,.06*lift,z)
+      root.rotation.set(0,yaw,-lean,'YXZ')
+      hips.position.y-=.13*blend
+      torso.rotation.x=.60*blend
+      torso.rotation.y=0
+      for(const {thigh,shin,arm,wrist,side} of limbs) {
+        thigh.rotation.x=-1.05*blend-(side===mountSide?0:.85*lift)
+        shin.rotation.x=1.55*blend
+        arm.rotation.x=-1.55*blend
+        wrist.rotation.x=.33*blend
+      }
+    } else if(player.punch) {
+      const {age,side}=player.punch,weight=punchWeight(age)
+      torso.rotation.y-=side*.42*weight
+      torso.rotation.x+=.12*weight
+      hips.position.y-=.025*weight
+      const {arm,wrist}=limbs[side<0?0:1]
+      arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-1.48,weight)
+      wrist.rotation.x=T.MathUtils.lerp(wrist.rotation.x,.10,weight)
     }
   }
 }

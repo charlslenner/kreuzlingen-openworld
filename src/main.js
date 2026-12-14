@@ -16,8 +16,9 @@ import { ChunkManager } from './chunks.js'
 import { station } from './station.js'
 import { canvasTexture } from './geometry.js'
 import { streetAt,labelsFor } from './orientation.js'
-import { createNPC,inRange,seat } from './npc.js'
+import { createNPC,inRange } from './npc.js'
 import { createScooterNPC } from './scooterNpc.js'
+import { Combat } from './combat.js'
 
 function lightScene(scene,renderer) {
   const horizon=new T.Color(0xced7dc)
@@ -83,8 +84,9 @@ function start() {
   scene.add(landmark)
   forecourt(landmark)
   station(landmark,world)
-  const updateNPC=createNPC(scene,world)
+  const lady=createNPC(scene,world)
   const scooterNPC=createScooterNPC(scene,world)
+  const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target])
   const npcScreen=new T.Vector3()
   const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
   const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
@@ -104,14 +106,29 @@ function start() {
   scene.add(shadow)
 
   const follow=new FollowCamera(camera,world)
+  const visible=({x,z})=>{
+    npcScreen.set(x,.9,z).project(camera)
+    return Math.abs(npcScreen.x)<1.23 && Math.abs(npcScreen.y)<1.35 && Math.abs(npcScreen.z)<1
+  }
   let idleSeconds=0,idleAnimation=0,closeView=false,treeShadowPending=false
   const input=setupInput(canvas,follow,()=>{
     session.reset()
+    combat.reset()
     chunks.warmStart(session.subject.position)
     renderer.shadowMap.needsUpdate=true
     idleSeconds=0
   })
-  const session=new Session(world,follow,input)
+  const session=new Session(world,follow,input,scooterNPC.bike)
+  const blocksPedestrian=(x,z)=>session.blocksPedestrian(x,z)
+  session.scooterBlocked=(x,z,yaw)=>{
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    for(const npc of [lady.health,scooterNPC.target]) {
+      if(!npc?.hp) continue
+      const dx=npc.pose.x-x,dz=npc.pose.z-z
+      if(Math.abs(dx*c-dz*s)<.65 && Math.abs(dx*s+dz*c)<1.24) return true
+    }
+    return false
+  }
   const {car,player}=session
   chunks.warmStart(player.position)
   loadModelAssets({
@@ -152,25 +169,25 @@ function start() {
       input.interact=false
       if(session.interact()) idleSeconds=0
     }
-    const {driving,subject}=session
+    let {driving,subject}=session
     const axes=input.axes(), drive=input.drive()
-    const moving=(driving ? drive.gas || drive.brake || drive.steer || car.speed!==0 :
-      axes.forward || axes.right || input.jump || !player.grounded) ||
+    const moving=(driving ? drive.gas || drive.brake || drive.steer || subject.speed!==0 || session.transition :
+      axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
       Math.abs(follow.targetPitch-follow.pitch)>.0001
     idleSeconds=moving ? 0 : idleSeconds+dt
     if (idleSeconds>1.25 && !chunks.pending) {
-      scooterNPC.update(dt,session)
+      scooterNPC.update(dt,session,visible,blocksPedestrian,chunks)
+      lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
       const riderVisible=scooterNPC.needsRender(subject.position,camera,npcScreen)
-      npcScreen.set(seat.x,.8,seat.z).project(camera)
-      const ladyVisible=inRange(subject.position) && Math.abs(npcScreen.x)<=1.25 &&
-        Math.abs(npcScreen.y)<=1.4 && Math.abs(npcScreen.z)<=1
+      const ladyVisible=inRange(subject.position,lady.health.pose) && visible(lady.health.pose)
+      input.display(session)
       if(!riderVisible && !ladyVisible) return
       idleAnimation+=dt
       if(idleAnimation<(riderVisible ? 1/30 : 1/15)) return
-      avatar.draw(player,idleAnimation,driving || closeView)
-      if(ladyVisible) updateNPC(idleAnimation,subject.position)
+      avatar.draw(player,idleAnimation,(driving && !session.scootering) || closeView)
+      lady.draw(idleAnimation,subject.position)
       scooterNPC.draw(subject.position)
       idleAnimation=0
       renderer.render(scene,camera)
@@ -184,13 +201,18 @@ function start() {
       treeShadowPending=false
     }
     session.update(dt,chunks)
-    scooterNPC.update(dt,session)
+    driving=session.driving
+    subject=session.subject
+    combat.update(dt,player,input.punch,driving)
+    input.punch=false
+    scooterNPC.update(dt,session,visible,blocksPedestrian,chunks)
+    lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
     scooterNPC.draw(subject.position)
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
     closeView=follow.update(dt,subject,inside,driving)
-    avatar.draw(player,dt,driving || closeView)
-    updateNPC(dt,subject.position)
+    avatar.draw(player,dt,(driving && !session.scootering) || closeView)
+    lady.draw(dt,subject.position)
     shadow.visible=!driving
     shadow.position.set(x,player.grounded?y+.016:.016,z)
     shadow.material.opacity=1-Math.min(.76,y*.53)

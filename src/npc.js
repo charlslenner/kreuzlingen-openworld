@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { Batch,canvasTexture,panel } from './geometry.js'
 import { WORLD } from './config.js'
+import { NpcHealth } from './combat.js'
 
 export const seat=Object.freeze({x:7.65,z:18.42,yaw:-.81})
-export const inRange=({x,z})=>(x-seat.x)**2+(z-seat.z)**2<WORLD.npcRange**2
+export const inRange=({x,z},origin=seat)=>(x-origin.x)**2+(z-origin.z)**2<WORLD.npcRange**2
 
 function plaque() {
   return canvasTexture(512,128,ctx=>{
@@ -60,16 +61,24 @@ function lady(root) {
   torso.position.y=.6
   head.position.set(0,.643,.105)
   const b=new Batch()
-  for(const s of [-1,1]) {
+  const legs=[-1,1].map(s=>{
+    const thigh=new T.Group(), shin=new T.Group()
+    root.add(thigh)
+    thigh.add(shin)
+    thigh.position.set(.104*s,.636,0)
+    shin.position.set(.016*s,-.04,.314)
     b.bush(.104*s,.636,.144,.146,.122,.285,skirt)
+    b.flush(thigh,false).position.set(-.104*s,-.636,0)
     b.bush(.12*s,.318,.347,.07,.24,.072,0xbc8b76)
     b.bush(.128*s,.088,.393,.089,.074,.152,0x4c2e33)
     b.box(.128*s,.032,.39,.147,.038,.245,rubber)
     b.bush(.128*s,.138,.321,.076,.048,.086,skirt)
-  }
+    b.flush(shin,false).position.set(-.12*s,-.596,-.314)
+    return {s,thigh,shin}
+  })
   b.box(0,.581,.327,.436,.215,.16,skirt)
   b.bush(0,.62,.314,.245,.145,.137,skirt)
-  b.flush(root,false)
+  const skirtFront=b.flush(root,false)
 
   b.bush(0,.236,.027,.256,.32,.181,coat)
   b.bush(0,.412,.04,.253,.139,.159,trim)
@@ -125,19 +134,35 @@ function lady(root) {
     torso.add(cloud)
     return cloud
   })
-  return (time,active)=>{
+  return (time,active,health)=>{
+    const stand=health?.stand ?? 0,fall=health?.fall ?? 0,recoil=health?.recoil ?? 0
+    const gait=health?.pose.gait ?? 0, phaseWalk=health?.pose.phase ?? 0
     const phase=time%11
-    const lift=T.MathUtils.smoothstep(phase,3.2,4.35)*(1-T.MathUtils.smoothstep(phase,5.85,7))
+    const lift=(health?.active?0:1)*T.MathUtils.smoothstep(phase,3.2,4.35)*
+      (1-T.MathUtils.smoothstep(phase,5.85,7))
+    const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait
+    torso.position.y=.6+rise
+    torso.rotation.x=.13*gait-.23*recoil
+    torso.rotation.z=-.14*recoil
+    skirtFront.position.y=rise-.17*stand
+    skirtFront.position.z=-.242*stand
+    for(const {s,thigh,shin} of legs) {
+      const stride=s*Math.sin(phaseWalk)*gait
+      thigh.position.y=.636+rise
+      thigh.rotation.x=1.42*stand+.43*stride
+      shin.rotation.x=-1.42*stand+.53*Math.max(0,-stride)
+    }
     torso.scale.y=1+.009*Math.sin(time*2.05)
     head.rotation.y=(1-lift)*(.27*Math.sin(time*.7)+.1*Math.sin(time*1.2))
     head.rotation.x=.035*Math.sin(time*1.5)-lift*.03
-    hand.position.set(.209-.195*lift,.182+.397*lift,.386-.123*lift)
-    elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift)
+    const swing=Math.sin(phaseWalk)*gait
+    hand.position.set(.209-.195*lift,.182+.397*lift-.20*stand,.386-.123*lift-.16*stand+.18*swing)
+    elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift-.1*stand+.10*swing)
     upper(shoulder,elbow)
     lower(elbow,hand.position)
     smoke.forEach((cloud,i)=>{
       const t=(phase-5.65-i*.32)/1.88
-      cloud.visible=active && t>0 && t<1
+      cloud.visible=active && !health?.active && !fall && t>0 && t<1
       if(!cloud.visible) return
       cloud.position.set(-.09*t+.032*Math.sin(7*t+i),.61+t*.49,.305+.29*t)
       cloud.scale.setScalar(.027+.095*t)
@@ -147,26 +172,41 @@ function lady(root) {
 }
 
 export function createNPC(scene,world) {
-  const root=new T.Group()
+  const root=new T.Group(), rollator=new T.Group()
   root.position.set(seat.x,0,seat.z)
   root.rotation.y=seat.yaw
-  scene.add(root)
-  walker(root)
+  rollator.position.copy(root.position)
+  rollator.rotation.y=seat.yaw
+  scene.add(root,rollator)
+  walker(rollator)
   const animate=lady(root)
+  const pose={...seat,gait:0,phase:0}
+  const health=new NpcHealth(pose,seat,{ignore:rollator,seated:true})
   const c=Math.cos(seat.yaw),s=Math.sin(seat.yaw)
   world.add([[-.41,-.32],[.41,-.32],[.41,.71],[-.41,.71]].map(([u,v])=>
-    [seat.x+c*u+s*v,seat.z-s*u+c*v]),1.47)
+    [seat.x+c*u+s*v,seat.z-s*u+c*v]),.98,0,rollator)
   let time=0,awake=false
   animate(0,false)
-  return (dt,position)=>{
-    root.visible=Math.hypot(position.x-seat.x,position.z-seat.z)<WORLD.medium
-    if(inRange(position)) {
-      time+=dt
-      animate(time,true)
-      awake=true
-    } else if(awake) {
-      animate(0,false)
-      awake=false
+  return {
+    health,
+    update(dt,position,visible,blocked,chunks) {
+      health.update(dt,position,world,visible,blocked,
+        !health.active || !chunks || chunks.ready(pose.x,pose.z,1))
+    },
+    draw(dt,position) {
+      const distance=Math.hypot(position.x-pose.x,position.z-pose.z)
+      root.visible=distance<WORLD.medium
+      rollator.visible=Math.hypot(position.x-seat.x,position.z-seat.z)<WORLD.medium
+      root.position.set(pose.x,.30*health.fall,pose.z)
+      root.rotation.set(0,pose.yaw,1.55*health.fall,'YXZ')
+      if(inRange(position,pose)) {
+        if(!health.active) time+=dt
+        animate(time,true,health)
+        awake=true
+      } else if(awake && !health.active) {
+        animate(0,false,health)
+        awake=false
+      }
     }
   }
 }

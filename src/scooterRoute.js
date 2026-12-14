@@ -70,5 +70,12 @@ export const scooterTrip=Object.freeze({
   // Parked scooter stays left of its rider's walking approaches. Both
   // directions cross the same open shop threshold on x=0.
   homeWalk:[[338.92,46.83],[338.92,50.6],[340.2,50.6]],
-  shopWalk:[[5.8,3.65],[.15,3.65],[0,1.8],[0,-5.6]]
+  shopWalk:[[5.8,3.65],[.15,3.65],[0,1.8],[0,-5.6]],
+  // Rückweg auf der Nordseite der Konstanzerstrasse, ab dem Vorplatz.
+  footHome:[[5.8,3.65],[7.5,3.65],[6,9],[5.8,19.7],[9,24],[10,29.5],[19,30.65],
+    [22,30.65], ...road.flatMap(([x,z],i)=>{
+      if(i===2) return [[x,z-5.3],[77.6,31.55],[80.3,31.55]]
+      if(i===5) return [[x,z-5.3],[177,34.75],[181,34.75]]
+      return [[x,z-5.3]]
+    }),[332,50],[336,48],[338.92,46.83]]
 })

@@ -122,8 +122,14 @@ export class CollisionWorld {
 
   cameraDistance(o,d,limit) {
     if (d.y<0) limit=Math.min(limit,(.19-o.y)/d.y)
-    for (const {p,base,top} of this.nearby(o)) {
+    return Math.max(.08,this.rayDistance(o,d,limit,null,false)-.18)
+  }
+
+  rayDistance(o,d,limit,ignore=null,checkOrigin=true) {
+    for (const {p,base,top,owner} of this.nearby(o)) {
+      if(ignore && owner===ignore) continue
       if (Math.max(o.y,o.y+limit*d.y)<base || Math.min(o.y,o.y+limit*d.y)>top) continue
+      if(checkOrigin && o.y>=base && o.y<=top && contains(p,o.x,o.z)) return 0
       if (d.y) {
         const t=((d.y>0 ? base : top)-o.y)/d.y
         if (t>0 && t<limit && contains(p,o.x+d.x*t,o.z+d.z*t)) limit=t
@@ -137,6 +143,6 @@ export class CollisionWorld {
         if (t>=0 && t<limit && u>=0 && u<=1 && o.y+d.y*t>=base && o.y+d.y*t<=top) limit=t
       }
     }
-    return Math.max(.08,limit-.18)
+    return limit
   }
 }

@@ -13,13 +13,15 @@ export function setupInput(canvas, camera, reset) {
   const menu = get('menu'), stick = get('stick'), knob = get('knob')
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
+  const brake=get('brake')
   let driving=false
   let x = 0, y = 0, sprint = false
   const input = {
     jump: false,
+    punch:false,
     interact:false,
     drive:()=>drivingAxes(keys,buttons),
-    setMode(value) {
+    setMode(value,scooter=false) {
       clear()
       driving=value
       get('hud').classList.toggle('driving',value)
@@ -27,13 +29,17 @@ export function setupInput(canvas, camera, reset) {
       interact.hidden=!value
       interact.disabled=false
       label.textContent=value ? 'Aussteigen' : 'Einsteigen'
+      brake.setAttribute?.('aria-label',scooter?'Bremsen':'Bremsen und rückwärtsfahren')
     },
     display(session) {
       if(!driving) {
-        interact.hidden=!session.canEnter()
+        const vehicle=session.entry()
+        interact.hidden=!vehicle
+        const text=vehicle && vehicle===session.bike ? 'Vespa fahren' : 'Einsteigen'
+        if(label.textContent!==text) label.textContent=text
         return
       }
-      const speed=session.car.speed
+      const speed=session.subject.speed
       const value=String(Math.round(Math.abs(speed)*3.6))
       if(kmh.textContent!==value) kmh.textContent=value
       const direction=speed<-.01 ? 'R' : 'D'
@@ -53,7 +59,7 @@ export function setupInput(canvas, camera, reset) {
 
   // Each surface independently captures one pointer, even if it leaves the button.
   const cancel = []
-  function bind(element, start, move, end) {
+  function bind(element, start, move, end, release=noop) {
     let id = null
     const stop = () => {
       if(id!==null && element.hasPointerCapture(id)) element.releasePointerCapture(id)
@@ -71,7 +77,8 @@ export function setupInput(canvas, camera, reset) {
       start(e)
     }
     element.onpointermove = e => { if (e.pointerId === id) move(e) }
-    element.onpointerup = element.onpointercancel = element.onlostpointercapture =
+    element.onpointerup = e => { if(e.pointerId===id) { release(e); stop() } }
+    element.onpointercancel = element.onlostpointercapture =
       e => { if (e.pointerId === id) stop() }
   }
 
@@ -88,15 +95,27 @@ export function setupInput(canvas, camera, reset) {
   bind(stick, steer, steer, () => { x = y = 0; knob.style.transform = '' })
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
+  bind(get('punch'), () => { if(!driving) input.punch=true }, noop, noop)
   for(const id of ['left','right','gas','brake'])
     bind(get(id),()=>buttons.add(id),noop,()=>buttons.delete(id))
   interact.onclick=()=>{ input.interact=true }
-  let lastX, lastY
+  let lastX, lastY, startX, startY, dragged
   const track = e => { lastX = e.clientX; lastY = e.clientY }
-  bind(canvas, e=>{camera.beginLook();track(e)}, e => {
+  bind(canvas, e=>{
+    camera.beginLook()
+    track(e)
+    startX=lastX
+    startY=lastY
+    dragged=false
+  }, e => {
+    if(e.pointerType==='mouse' && !dragged && Math.hypot(e.clientX-startX,e.clientY-startY)<5) return
+    dragged=true
     camera.drag(e.clientX - lastX, e.clientY - lastY)
     track(e)
-  }, ()=>camera.endLook())
+  }, ()=>camera.endLook(), e=>{
+    if(!driving && e.pointerType==='mouse' && !dragged &&
+      Math.hypot(e.clientX-startX,e.clientY-startY)<5) input.punch=true
+  })
 
   function clear() {
     cancel.forEach(fn => fn())
@@ -104,6 +123,7 @@ export function setupInput(canvas, camera, reset) {
     buttons.clear()
     input.interact=false
     input.jump = false
+    input.punch=false
   }
   function pause() {
     clear()

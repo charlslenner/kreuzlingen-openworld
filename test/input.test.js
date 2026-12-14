@@ -25,9 +25,12 @@ test('Switching controls cancels captures, pedal state, jump and held keys',()=>
     press('KeyW')
     touch('jump',1)
     assert.ok(input.jump)
+    touch('punch',4)
+    assert.ok(input.punch)
     input.setMode(true)
     press('KeyW',true)
     assert.equal(input.jump,false)
+    assert.equal(input.punch,false)
     assert.equal(input.drive().gas,false)
     touch('gas',2)
     touch('left',3)
@@ -42,6 +45,41 @@ test('Switching controls cancels captures, pedal state, jump and held keys',()=>
     assert.ok(input.drive().brake)
     events.blur()
     assert.equal(input.drive().brake,false)
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+  }
+})
+
+test('Canvas distinguishes a desktop click from a drag, cancelled pointer or touch gesture',()=>{
+  const elements=new Map()
+  globalThis.document={getElementById(id){
+    if(!elements.has(id)) elements.set(id,{
+      classList:{add(){},remove(){}},setPointerCapture(){},hasPointerCapture(){return false}
+    })
+    return elements.get(id)
+  },addEventListener(){}}
+  globalThis.window={addEventListener(){}}
+  try {
+    let drag=0
+    const canvas=document.getElementById('game')
+    const input=setupInput(canvas,{beginLook(){},endLook(){},drag(dx){drag+=dx}},()=>{})
+    const event=(clientX,pointerType='mouse')=>({button:0,pointerId:1,pointerType,clientX,clientY:0,preventDefault(){}})
+    canvas.onpointerdown(event(0))
+    canvas.onpointerup(event(3))
+    assert.ok(input.punch)
+    input.punch=false
+    canvas.onpointerdown(event(0))
+    canvas.onpointermove(event(20))
+    canvas.onpointerup(event(20))
+    assert.equal(drag,20)
+    assert.equal(input.punch,false)
+    canvas.onpointerdown(event(0))
+    canvas.onpointercancel(event(0))
+    assert.equal(input.punch,false)
+    canvas.onpointerdown(event(0,'touch'))
+    canvas.onpointerup(event(0,'touch'))
+    assert.equal(input.punch,false)
   } finally {
     delete globalThis.window
     delete globalThis.document
