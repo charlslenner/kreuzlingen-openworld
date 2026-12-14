@@ -1,15 +1,27 @@
 import fs from 'node:fs'
 import jpeg from 'jpeg-js'
 import { city } from './city.mjs'
+import { residentialSurvey } from './residential.mjs'
 import { local,origin } from './tiles.mjs'
 import { inside,box } from './seams.mjs'
 import { WORLD } from '../src/config.js'
+import { extraLandmarkEgids } from '../src/landmarks.js'
 import base from '../src/area.json' with {type:'json'}
 
 const radius=WORLD.detailRadius
 const paths=process.argv.slice(2)
-const {models,replaced}=await city(paths.length?paths:['.cache/swissBUILDINGS3D_3-0_1034-34.gml'],base,radius)
+if(!paths.length) paths.push('.cache/swissBUILDINGS3D_3-0_1034-34.gml')
+const {models,replaced}=await city(paths,base,radius)
 if(!models.length) throw Error('Keine passenden CityGML-Modelle')
+const landmarkSurvey=await city(paths,base,WORLD.radius,extraLandmarkEgids)
+const homes=await residentialSurvey(paths,base)
+if(landmarkSurvey.models.length!==extraLandmarkEgids.size ||
+    landmarkSurvey.replaced.some(p=>replaced.includes(p)))
+  throw Error('Vermessene Landmarken und Grundrisszuordnung prüfen')
+const otherFootprints=new Set([...replaced,...landmarkSurvey.replaced].map(String))
+if(homes.replaced.some(p=>otherFootprints.has(String(p))) ||
+    !models.some(b=>b.egid==='191351280'))
+  throw Error('Grundrisszuordnung der drei Wohnhäuser prüfen')
 const retained=base.buildings.filter(b=>!replaced.includes(b.p))
 const buildings=[...retained,...models]
 const source=JSON.parse(fs.readFileSync('.cache/osm'+radius+'.json'))
@@ -80,7 +92,8 @@ for(let i=0;i<votes.length;i++) {
 const surface={span,rle:Buffer.from(runs).toString('base64')}
 const swiss={source:'© swisstopo, swissBUILDINGS3D 3.0 Beta, SWISSIMAGE',origin,radius,replaced,models,surface}
 const osm={source:'© OpenStreetMap contributors, ODbL 1.0',radius,streets,places,parking}
-for(const [name,pack] of [['detail',swiss],['orientation',osm]]) {
+const landmarks={source:'© swisstopo, swissBUILDINGS3D 3.0 Beta',origin,...landmarkSurvey}
+for(const [name,pack] of [['detail',swiss],['orientation',osm],['landmarkSurvey',landmarks],['residentialSurvey',homes]]) {
   const json=JSON.stringify(pack)
   fs.writeFileSync('src/'+name+'.json',json+'\n')
   console.log(name,Buffer.byteLength(json))

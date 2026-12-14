@@ -70,7 +70,7 @@ export function model(xml) {
   return {egid,p,h,eave,facades:facadeHeights(p,v,wall),v,wall,roof}
 }
 
-async function* members(path,radius) {
+export async function* members(path,radius) {
   let tail=''
   for await(const data of fs.createReadStream(path,{encoding:'utf8',highWaterMark:2**21})) {
     const parts=(tail+data).split('</bldg:Building>')
@@ -91,12 +91,12 @@ function overlap(a,b) {
 
 // Replace whole groups of overlapping footprints. If a generalised outline
 // straddles the test boundary, keep the entire group on its original LOD.
-export async function city(paths,base,radius) {
+export async function city(paths,base,radius,egids) {
   const candidates=base.buildings.filter(b=>b.p.some(pt=>Math.hypot(...pt)<radius+150))
   const models=[]
   for(const path of paths) for await(const xml of members(path,radius)) {
     const m=model(xml)
-    if(!m) continue
+    if(!m || egids && !egids.has(m.egid)) continue
     const [l,t,r,b]=box(m.p)
     if(Math.hypot((l+r)/2,(t+b)/2)>radius) continue
     if([base.shop,base.canopy].some(s=>overlap(s.p,m.p)>1)) continue

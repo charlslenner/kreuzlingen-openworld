@@ -1,0 +1,394 @@
+﻿import { randomSequence } from './geometry.js'
+
+export const extraLandmarkEgids = new Set(['665390','664875'])
+
+const metal=0x545e61, dark=0x333c3d, glass=0x58727a, trim=0xe9e7d9
+const hedge=0x637942, wood=0x795c45, paving=0xaaa39b
+
+// u follows the surveyed facade, v points outwards, y is height.
+export function elevation(a,b) {
+  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
+  const c=dx/length,s=dz/length,yaw=Math.atan2(s,-c)
+  const point=(u,v)=>[a[0]+c*u+s*v,a[1]+s*u-c*v]
+  const rect=(u,v,w,d)=>[[u-w/2,v-d/2],[u+w/2,v-d/2],[u+w/2,v+d/2],[u-w/2,v+d/2]]
+    .map(q=>point(...q))
+  const local=([x,y,z])=>[(x-a[0])*c+(z-a[1])*s,(x-a[0])*s-(z-a[1])*c,y]
+  function draw(b) {
+    const box=(u,v,y,w,d,h,color,tilt=0)=>{
+      const [x,z]=point(u,v)
+      b.box(x,y,z,w,h,d,color,yaw,tilt)
+    }
+    const face=(u,v,y,w,h,color,glazed=false)=>{
+      const [x,z]=point(u,v)
+      if(glazed && b.glass) b.glass(x,y,z,w,h,color,yaw)
+      else b.face(x,y,z,w,h,color,yaw)
+    }
+    const pole=(u,v,y,r,h,color)=>{
+      const [x,z]=point(u,v)
+      b.pole(x,y,z,r,h,color)
+    }
+    const foliage=(u,v,y,w,h,d,color)=>{
+      const [x,z]=point(u,v)
+      b.bush(x,y,z,w,h,d,color,yaw)
+    }
+    const surface=(points,indices,color,reverse=false)=>{
+      b.triangles(points.map(([u,v,y])=>{const [x,z]=point(u,v);return [x,y,z]}),indices,color,reverse)
+    }
+    return {box,face,pole,foliage,surface}
+  }
+  function label(u,v,y,w,h,name,kind) {
+    const [x,z]=point(u,v)
+    return {x,z,kind,labels:[{name,yaw,y,w,h}]}
+  }
+  return {length,point,rect,local,draw,label}
+}
+
+export function survey(b,{v,wall,roof},facade,tile) {
+  if(typeof facade==='number') b.triangles(v,wall,facade)
+  else for(let i=0;i<wall.length;i+=3) {
+    const triangle=wall.slice(i,i+3)
+    b.triangles(v,triangle,facade(triangle.map(index=>v[index])))
+  }
+  b.triangles(v,roof,tile)
+  b.triangles(v,roof,tile,true)
+}
+
+function window({box,face},u,v,y,w,h,frame=trim,cells=2,shutter=0,slats=0) {
+  face(u,v+.025,y,w+.11,h+.12,dark)
+  face(u,v+.03,y,w,h,frame)
+  face(u,v+.04,y,w-.13,h-.13,glass,true)
+  for(let i=1;i<cells;i++) face(u+w*(i/cells-.5),v+.047,y,.05,h-.09,frame)
+  box(u,v+.065,y-h/2-.045,w+.17,.18,.085,frame)
+  if(shutter) {
+    const height=h*(slats ? .88 : .47)
+    face(u,v+.052,y+(h-height)/2,w-.1,height,shutter)
+    for(let i=1;i<=slats;i++)
+      face(u,v+.058,y+h/2-i*height/(slats+1),w-.12,.026,0x4b3439)
+  }
+}
+
+function garden({box,foliage},u,v,w,d,h,near) {
+  box(u,v,h*.44,w,d,h*.88,hedge)
+  if(!near) return
+  const n=Math.ceil(w/.72)
+  for(let i=0;i<n;i++) foliage(u+w*((i+.5)/n-.5),v,h*.78,w/n*.67,h*.28,d*.59,
+    [0x738749,0x688044,0x7e8d50][i%3])
+}
+
+function bench({box},u,v,w,color=wood) {
+  for(const side of [-1,1]) box(u+side*w*.37,v,.225,.095,.37,.45,metal)
+  for(const offset of [-.14,0,.14]) box(u,v+offset,.47,w,.135,.064,color)
+  for(const y of [.68,.84]) box(u,v-.235,y,w,.068,.115,color)
+  for(const side of [-1,1]) box(u+side*w*.37,v-.22,.65,.073,.073,.46,metal)
+}
+
+function timetable({box,pole},u,v) {
+  pole(u,v,.64,.045,1.28,metal)
+  box(u,v,1.09,.59,.096,.74,metal)
+  box(u,v+.052,1.09,.545,.015,.69,0xf1eee3)
+  box(u,v+.062,1.383,.55,.012,.10,0xe5ae35)
+  for(let i=0;i<7;i++) box(u-.03,v+.063,1.25-i*.064,.36,.011,.014,0xa5aa9c)
+}
+
+function obstacles(frame,rectangles) {
+  return (world,release)=>{
+    for(const [u,v,w,d,top,bottom] of rectangles)
+      release.push(world.add(frame.rect(u,v,w,d),top,bottom))
+  }
+}
+
+function weiherstrasse(building,stop) {
+  const {p}=building
+  const shop=elevation(p[17],p[20]),entry=elevation(p[13],p[15])
+  const stopU=shop.local([stop.pt[0],0,stop.pt[1]])[0]
+  const wine=0x80404c, plaster=0xd9d5ca, canopy=0x9e4e52
+  const awning=[[4.6,1.18,.11,.11,2.39],[6.57,1.18,.11,.11,2.39],[5.59,.62,2.32,1.45,2.98,2.28]]
+  const plaza=[[5.8,1.4,5.65,1,.52],[10.95,1.65,4.1,.83,.68],
+    [stopU-1.62,4.45,1.63,.43,.88],[stopU+.18,4.38,.59,.19,1.46],[stopU+.93,4.38,.48,.36,1.09]]
+  const guard=obstacles(shop,plaza),entryGuard=obstacles(entry,awning)
+  const steps=Array.from({length:4},(_,i)=>[2.48,1.29-i*.31,1.54,.33,.14*(i+1)])
+  const stepGuard=obstacles(shop,steps)
+  const labels=[entry.label(6.89,.103,2.12,.25,.16,'46','number')]
+  function* draw(b,lod) {
+    const near=lod===0
+    survey(b,building,plaster,0x645a50)
+    const face=shop.draw(b),door=entry.draw(b)
+    const {box}=face
+    for(const [u,w] of [[3.05,1.61],[5.1,1.73],[7.45,1.85]]) {
+      window(face,u,.012,1.71,w,2.19,wine,2,u===7.45?0x725661:0,near?10:0)
+      face.face(u,.063,1.02,w-.15,.68,0x7c3948)
+    }
+    face.face(3.22,.071,1.86,.86,1.14,0x739aa4)
+    face.face(5.13,.071,1.89,.92,1.15,0x8caaa9)
+    window(door,5.58,.053,1.21,1.72,2.31,wine)
+    for(const [u,y] of [[1.75,1.23],[5.59,4.12],[1.75,6.67],[5.59,6.74]])
+      window(door,u,.01,y,1.08,1.43,wine,1,0x864452,near?10:0)
+    for(const [i,u] of [3.2,5.18,7.48,11.4,13.72].entries()) {
+      for(const y of [4.1,6.72])
+        window(face,u,.015,y,i===1?.98:1.09,i===1?.83:1.58,wine,2,i===1?0:0x874957,near?11:0)
+    }
+    for(const u of [.22,9.48,14.37]) face.pole(u,.055,4.27,.039,8.54,0x837e74)
+    door.pole(7.43,.06,4.28,.044,8.56,0x837e74)
+    face.face(7.26,.026,2.95,14.49,.031,0xb1aaa0)
+    for(const [i,u] of [4.6,6.57].entries()) door.box(u,1.18,1.18,.109,.109,2.36,i?0x8e484e:canopy)
+    const roof=[[4.43,1.35,2.28],[5.59,1.35,2.94],[6.75,1.35,2.28],
+      [4.43,-.01,2.28],[5.59,-.01,2.94],[6.75,-.01,2.28]]
+    const roofFaces=[0,1,4,0,4,3,1,2,5,1,5,4]
+    door.surface(roof,roofFaces,canopy,true)
+    door.surface(roof,roofFaces,canopy)
+    door.box(5.59,1.37,2.29,2.31,.075,.11,canopy)
+    door.box(5.59,1.37,2.57,.08,.076,.55,canopy)
+    for(const slope of [-1,1]) door.box(5.59+slope*.57,1.38,2.6,1.32,.085,.12,canopy,slope*.52)
+    if(lod===2) return
+    yield
+    box(5.45,.61,.27,8.0,1.22,.54,paving)
+    for(const [u,v,w,d,h] of steps) box(u,v,h/2,w,d,h,0xa29f94)
+    for(const u of [1.64,3.32]) {
+      for(const [v,y] of [[.22,.56],[1.46,.14]]) face.pole(u,v,y+.44,.026,.88,metal)
+      face.surface([[u,1.46,.98],[u,.22,1.44],[u,.22,1.38],[u,1.46,.92]],
+        [0,1,2,0,2,3],metal)
+    }
+    for(const [u,v,w,d,h] of plaza.slice(0,2)) garden(face,u,v,w,d,h,near)
+    bench(face,stopU-1.62,4.45,1.63,0xa7ada8)
+    timetable(face,stopU+.18,4.38)
+    face.pole(stopU+.93,4.38,.45,.043,.9,metal)
+    box(stopU+.93,4.38,.91,.48,.36,.36,0xf4c523)
+    box(stopU+.93,4.575,.99,.29,.015,.045,dark)
+  }
+  return {draw,labels,obstacles(world,release) {
+    guard(world,release)
+    entryGuard(world,release)
+    stepGuard(world,release)
+    release.push(world.add(shop.rect(5.45,.61,8,1.22),.54))
+  },extent:shop.rect(5,2.6,22,7)}
+}
+
+function thaiExpress(building) {
+  const {p}=building
+  // The shop faces Konstanzerstrasse. The recessed tower follows the side street.
+  const front=elevation(p[0],p[2]),side=elevation(p[2],p[3])
+  // Local swisstopo centre line along the stop. Positive offsets enter the near lane.
+  const road=elevation([332.84,57.43],[349.87,67.03])
+  const walkway=[front.point(9,5),front.point(16,5),road.point(5,4.4),road.point(11.7,4.4)]
+  const returnWall=elevation(side.point(20.54,-8.34),side.point(20.54,-19.44))
+  const shopBand=0x52514d, yellow=0xd9c68a, cladding=0xc3c8c8
+  const shelters=[[9.62,2.32,2.16,.51,.91],[6.23,2.47,.72,.22,1.75],
+    [12.35,1.95,3.03,.67,.61],[4.18,2.4,2.2,.68,.8],[5.85,2.44,.12,.12,2.84],
+    [20.27,4.12,.32,.32,4.8]]
+  const guard=obstacles(front,[...shelters,[front.length/2,.4,front.length+.36,1.07,4.46,3.31]])
+  const floors=[6.28,9.18,12.07,14.96,17.84]
+  const balcony=obstacles(returnWall,floors.map(y=>[8.72,.38,3.05,.79,y-.25,y-1.15]))
+  const labels=[
+    front.label(15.58,.983,3.92,4.05,.79,'Thai Express','thai'),
+    front.label(8.91,.96,3.9,1.94,.48,'SALON','salon'),
+    front.label(5.85,2.44,2.5,1.43,.39,'Rebstockplatz','bus')
+  ]
+  function* draw(b,lod) {
+    const near=lod===0
+    survey(b,building,points=>{
+      const highest=Math.max(...points.map(q=>q[1]))
+      if(highest<=4.5) return yellow
+      const depth=Math.max(...points.map(q=>side.local(q)[1]))
+      return depth>-15 && highest<19.1 ? cladding : 0xb8b5a5
+    },0x666764)
+    const f=front.draw(b),s=side.draw(b),r=returnWall.draw(b)
+    f.box(front.length/2,.32,3.88,front.length+.46,1.144,1.14,shopBand)
+    f.box(front.length/2,.9,4.465,front.length+.46,.045,.052,0xc6c5bc)
+    s.box(side.length/2,.12,3.91,side.length,.42,1.08,shopBand)
+    f.box(15.58,.913,3.92,4.12,.12,.85,0x9c303b)
+    f.box(8.91,.901,3.9,2,.105,.50,shopBand)
+    for(const [u,y,w,h,c] of [[18.36,1.44,1.39,2.69,2],[15.79,1.55,3.65,2.27,2],
+      [12.9,1.72,1.36,1.54,1],[11.12,1.72,1.31,1.54,1],[8.88,1.53,2.25,2.14,2],
+      [7.08,1.4,1.08,2.57,1],[4.98,1.43,1.03,2.44,2],[3.13,1.5,1.04,2.29,1]]) {
+      window(f,u,.025,y,w,h,0xd4d7ce,c,u===8.88?0x737874:0,u===8.88&&near?13:0)
+      if(u===18.36||u===15.79) f.face(u,.082,y+.6,w-.14,.08,0xd4d7ce)
+    }
+    f.box(18.05,.114,1.19,.045,.082,.45,metal)
+    f.box(18.36,.18,.035,1.43,.36,.07,0xa5a49c)
+    window(s,1.72,.24,1.74,2.65,1.91,trim,2)
+    for(const u of [4.6,6.1,8.2])
+      window(s,u,.245,2.49,.62,.43,trim,2)
+    for(const u of [10.4,13,16.4])
+      window(s,u,.22,1.88,.93,1.19,trim,2)
+    yield
+    const random=randomSequence(665390)
+    // Joints and recessed-looking sliding windows follow the upper slab.
+    for(const [i,y] of floors.entries()) {
+      for(const u of [1.68,5.12,8.74]) window(f,u,.064,y,1.66,1.03,0xb1b8b7,2)
+      s.face(10.24,-8.192,y+1.18,19.38,.047,0x929a9c)
+      for(const [j,u] of [1.56,4.83,15.87,18.69].entries()) {
+        window(s,u,-8.199,y,1.94,.99,0xb1b8b7,3,(i+j)%3===1?0x8b9292:0)
+        if(near) s.face(u+1.76,-8.191,y,.032,2.85,0xa2a8a8)
+      }
+      s.face(10.325,-7.038,y+1.18,7.86,.041,0x929a9c)
+      for(const u of [8.29,12.41]) {
+        window(s,u,-7.041,y,1.92,1.07,0xb1b8b7,3,i%2?0x8c9493:0)
+        if(near) s.face(u+1.78,-7.033,y,.032,2.85,0xa2a8a8)
+      }
+      for(const u of [1.46,4.95]) window(r,u,.006,y,1.38,1.03,0xb1b8b7,2)
+      if(lod<2) {
+        r.box(8.72,.38,y-1.05,3.05,.79,.18,0xc9cbc4)
+        r.box(8.72,.76,y-.66,3.05,.059,.67,0x79868a)
+        for(const u of [7.23,10.21]) r.box(u,.38,y-.66,.06,.78,.67,0x858e90)
+      }
+      yield
+    }
+    for(const y of [20.67,22.76]) for(const u of [8.29,12.41])
+      window(s,u,-7.041,y,1.64,.83,0xb1b8b7,2)
+    if(lod===2) return
+    if(near) for(let i=0;i<210;i++) {
+      const u=random()*front.length,y=3.37+random()*.98
+      f.face(u,.904,y,.025+random()*.075,.014+random()*.034,
+        [0x716f65,0x77776b,0x63645d,0x8d897c][i%4])
+    }
+    f.box(10.2,1.74,.013,20.3,3.48,.026,0xa9a69b)
+    f.box(10.2,4.87,.012,20.3,2.8,.024,0xbbbab0)
+    f.box(10.2,6.24,.026,20.3,.09,.043,0xd1cdc0)
+    f.box(2.46,2.55,.028,4.7,4.86,.033,0x77797a)
+    for(const u of [.45,2.88,4.68]) f.box(u,2.96,.05,.052,3.6,.009,0xe1ded1)
+    bench(f,9.62,2.32,2.16)
+    timetable(f,6.23,2.47)
+    f.pole(5.85,2.44,1.42,.059,2.84,metal)
+    f.box(5.85,2.44,2.5,1.48,.109,.44,dark)
+    for(const [u,v,w,d,h] of shelters.slice(2,4)) garden(f,u,v,w,d,h,near)
+    f.pole(20.27,4.12,1.68,.16,3.36,wood)
+    for(const [u,v,y,scale] of [[20.27,4.12,4.44,1.63],[21.04,4.41,3.92,1.31],[19.68,3.44,4.1,1.24]])
+      f.foliage(u,v,y,scale,scale,scale,0x6c854c)
+    // Letter strokes are part of the vertex-colour batch.
+    b.prism(walkway,-.018,.006,0xb5b3a9,0xb5b3a9)
+    const paint=road.draw(b)
+    const glyphs=[
+      ['11110','10001','10001','11110','10001','10001','11110'],
+      ['10001','10001','10001','10001','10001','10001','01110'],
+      ['01111','10000','10000','01110','00001','00001','11110']
+    ]
+    for(const [i,rows] of glyphs.entries())
+      for(const [j,row] of rows.entries()) for(const run of row.matchAll(/1+/g)) {
+        const count=run[0].length,pixel=.12
+        paint.box(8.95+i*.76+(run.index+count/2)*pixel,2.15+(3-j)*.16,
+          .013,count*pixel,.16,.011,0xffd33f)
+      }
+  }
+  return {draw,labels,obstacles(world,release) {
+    guard(world,release)
+    balcony(world,release)
+  },extent:[...front.rect(front.length/2,5.4,front.length+4,13),...walkway,...road.rect(10,2.15,3,1.2),...returnWall.rect(8.72,.38,3.05,.79)]}
+}
+
+function unterseestrasse(building) {
+  const {p}=building
+  const front=elevation(p[2],p[7]),left=elevation(p[0],p[2]),right=elevation(p[7],p[8])
+  const siding=0xe1ddc8, green=0x647369, band=0x58655b, plinth=0x96948c, roof=0x574e46
+  const fixtures=[[4.87,.54,4.77,1.08,9.29,3.76],[4.87,1.94,9.97,.12,.84],
+    [4.84,.96,4.91,1.12,9.33,9.11]]
+  const labels=[front.label(9.45,.057,1.89,.17,.10,'13','houseNumber')]
+  function* draw(b,lod) {
+    const near=lod===0
+    survey(b,building,siding,roof)
+    const f=front.draw(b)
+    for(const edge of [front,left,right]) {
+      const e=edge.draw(b),n=edge.length
+      e.face(n/2,.026,.59,n,1.22,plinth)
+      e.box(n/2,.037,1.2,n,.11,.095,0xb1ae9f)
+      if(near) for(let y=1.36;y<8.08;y+=.208)
+        e.face(n/2,.029,y,n-.035,.018,0xbab7a4)
+      for(const u of [.11,n-.11]) e.pole(u,.092,4.16,.037,8.32,metal)
+    }
+    f.box(4.87,.54,6.525,4.77,1.08,5.53,green)
+    f.box(4.87,.54,3.77,4.84,1.14,.17,wood)
+    for(const [u,root,tip] of [[2.485,.02,1.08],[7.255,1.08,.02]]) {
+      const side=elevation(front.point(u,root),front.point(u,tip)).draw(b)
+      side.box(.53,-.195,3.54,1.04,.17,.18,wood,root<tip?.54:-.54)
+      for(const y of [5.19,8.11]) window(side,.53,.009,y,.49,1.29,trim,1)
+    }
+    for(const y of [5.19,8.11]) window(f,4.87,1.085,y,1.57,1.66)
+    if(near) for(let y=4;y<9.17;y+=.194) f.face(4.87,1.084,y,4.75,.018,band)
+    for(const u of [1.49,4.86,8.59]) {
+      window(f,u,.036,.65,.84,.40,0x858579,3)
+      window(f,u,.035,2.63,1.06,1.55)
+      if(u!==4.86) window(f,u,.036,5.63,1.06,1.63)
+    }
+    for(const edge of [left,right]) {
+      const e=edge.draw(b),n=edge.length
+      for(const [u,y] of [[n*.24,2.56],[n*.71,2.56],[n*.24,5.53],[n*.71,5.53],[n*.5,8.47]])
+        window(e,u,.043,y,.93,1.38)
+    }
+    for(const [u,v,y] of [[1.7,-4.13,10.96],[8.85,-4.1,10.94]]) {
+      f.box(u,v,y,.54,.61,1.33,0xa69c91)
+      f.box(u,v,y+.67,.68,.73,.12,roof)
+    }
+    if(lod===2) return
+    yield
+    f.box(4.87,1.22,.015,9.77,1.48,.031,0x747d52)
+    f.box(-1.13,-3.02,.014,2.1,9.8,.025,paving)
+    f.box(10.6,-2.1,.014,.98,8,.025,paving)
+    if(near) {
+      for(let v=-7.82;v<1.88;v+=.27) f.box(-1.13,v,.029,2.09,.012,.006,0x87847b)
+      for(const u of [-1.84,-1.49,-1.14,-.79,-.44]) f.box(u,-3.02,.028,.014,9.68,.006,0x8f8a80)
+    }
+    for(const y of [.26,.61]) f.box(4.87,1.94,y,9.76,.056,.078,dark)
+    const spacing=near?.17:.32
+    for(let u=.05;u<9.8;u+=spacing) {
+      f.box(u,1.94,.458,.077,.084,.755,0x413e36)
+      if(near) f.surface([[u-.038,1.99,.835],[u+.038,1.99,.835],[u,1.99,.909]],[0,1,2],dark,true)
+    }
+    for(const u of [.05,4.87,9.7]) f.box(u,1.94,.434,.125,.127,.862,dark)
+    garden(f,1.31,1.15,2.24,.55,.66,near)
+    garden(f,8.79,1.16,1.82,.52,.69,near)
+  }
+  return {draw,labels,obstacles:obstacles(front,fixtures),extent:front.rect(4.65,-3.5,14,14)}
+}
+
+function carWash(building) {
+  const {p}=building
+  const front=elevation(p[1],p[5]),side=elevation(p[12],p[1])
+  const blue=0x0065a4,cream=0xe1e1d9,ochre=0xc99765
+  const labels=[
+    front.label(9.25,.34,3.13,3.24,.29,'SB-WASCHANLAGE','wash'),
+    front.label(9.25,.83,3.84,3.2,.48,'TAMOIL','tamoil'),
+    side.label(5,.40,3.84,2.6,.48,'TAMOIL','tamoil')
+  ]
+  function* draw(b,lod) {
+    const f=front.draw(b),s=side.draw(b)
+    survey(b,building,points=>Math.max(...points.map(q=>q[1]))<=3.81?cream:ochre,0x69534b)
+    for(const e of [f,s]) {
+      const n=e===f?front.length:side.length
+      e.box(n/2,.025,1.64,n,.55,3.28,cream)
+      e.box(n/2,.35,3.82,n+.12,e===f?.94:.91,.54,blue)
+      e.box(n/2,.33,3.53,n+.12,.96,.075,0xf0ede0)
+      for(const y of [3.33,6.45,10.25]) e.box(n/2,.031,y,n,.17,.10,0x8e7057)
+      for(let i=0;i<Math.floor(n/2.8);i++) for(const y of [5.05,8.4]) {
+        const u=(i+.65)*2.8
+        window(e,u,.13,y,.91,1.55,0xcacbc0)
+        e.box(u,.16,y+.86,1.33,.28,.14,0x8a715a)
+      }
+    }
+    f.face(9.25,.311,1.51,3.33,3.00,0xbec4be)
+    for(let i=0;i<5;i++) for(let k=0;k<3;k++)
+      f.face(8.195+k*1.055,.32,.32+i*.57,.99,.505,i===0?0x814948:0x515e60,i>0)
+    window(f,6.31,.286,1.23,.79,2.23,trim,1)
+    f.box(7.25,.367,1.23,.24,.19,.78,metal)
+    f.box(7.25,.469,1.41,.13,.019,.23,0x454441)
+    f.box(5.06,.4,.61,.46,.46,1.22,0xc4864b)
+    if(lod<2) for(const u of [7.43,11.17]) f.pole(u,.77,.875,.052,1.75,0x8a969a)
+  }
+  return {draw,labels,obstacles(world,release) {
+    obstacles(front,[[front.length/2,.35,front.length+.12,.94,4.12,3.48],
+      [5.06,.40,.46,.46,1.22],[7.43,.77,.104,.104,1.75],[11.17,.77,.104,.104,1.75]])(world,release)
+    release.push(world.add(side.rect(side.length/2,.35,side.length+.12,.91),4.12,3.48))
+  },extent:[...front.rect(front.length/2,.36,front.length+1,2),...side.rect(side.length/2,.22,side.length+1,1.7)]}
+}
+
+export function createLandmark(building,places) {
+  switch(building.egid) {
+    case '665399': {
+      const stop=places.find(p=>p.id===984750958)
+      if(stop) return weiherstrasse(building,stop)
+      break
+    }
+    case '665390': return thaiExpress(building)
+    case '664875': return unterseestrasse(building)
+    case '665395': return carWash(building)
+  }
+}
+

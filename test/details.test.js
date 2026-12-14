@@ -11,6 +11,8 @@ import { decodeSurface } from '../src/groundTiles.js'
 import { CollisionWorld,contains } from '../src/collision.js'
 import { ChunkManager } from '../src/chunks.js'
 import { createNPC, inRange, seat } from '../src/npc.js'
+import { extraLandmarkEgids } from '../src/landmarks.js'
+import residential from '../src/residentialSurvey.json' with { type: 'json' }
 
 test('CityGML uses terrain, semantic triangles, and the projecting roof only once',()=>{
   const surface=(type,...points)=>{
@@ -32,7 +34,8 @@ test('CityGML uses terrain, semantic triangles, and the projecting roof only onc
 })
 
 test('Surveyed meshes stay local and leave the station intact',()=>{
-  const real=buildings.filter(b=>b.v)
+  const outside=new Set([...extraLandmarkEgids,...residential.models.map(b=>b.egid)])
+  const real=buildings.filter(b=>b.v && !outside.has(b.egid))
   assert.equal(WORLD.detailRadius,200)
   assert.equal(real.length,119)
   assert.equal(real.reduce((sum,b)=>sum+b.wall.length+b.roof.length,0)/3,6588)

@@ -86,7 +86,9 @@ export function orientation(distribute,owner) {
 
 const styles={
   street:['#095098','#ffffff'],de:['#ffffff','#182a39'],bus:['#fcf8e9','#1a2842'],
-  restaurant:['#943634','#fff3d1'],bar:['#192f4c','#ffcc64']
+  restaurant:['#943634','#fff3d1'],bar:['#192f4c','#ffcc64'],
+  thai:['#9c303b','#ffd059'],salon:['#52514d','#e6e6dd'],wash:['#e1e1d9','#573633'],
+  tamoil:['#0065a4','#d92d3e'],number:['#345474','#ffffff'],houseNumber:['#e1ddc8','#453f36']
 }
 
 export function signBases(batch,signs) {
@@ -125,8 +127,13 @@ export function labelsFor(signs) {
       ctx.strokeRect(6,6,500,84)
       ctx.textBaseline='middle'
       ctx.textAlign='center'
-      ctx.font='bold 63px Arial'
+      ctx.font=kind==='tamoil'?'italic 900 70px Arial':'bold 63px Arial'
       ctx.fillStyle=fg
+      if(kind==='tamoil') {
+        ctx.strokeStyle='#ffffff'
+        ctx.lineWidth=7
+        ctx.strokeText(name,256,51,471)
+      }
       ctx.fillText(name,kind==='bus'?303:256,51,kind==='bus'?376:471)
       if(kind==='bus') {
         ctx.fillStyle='#cf2735'

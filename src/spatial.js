@@ -49,7 +49,7 @@ export function createIndex(size=WORLD.chunk) {
       const extent=bounds(building.site.extent)
       // The owner also touches the station. Measure facade detail against
       // the actual house so its small fittings aren't built at spawn.
-      c.siteBounds=box
+      c.siteBounds=c.siteBounds?.map((v,i)=>i<2?Math.min(v,box[i]):Math.max(v,box[i]))??box
       c.bounds=c.bounds.map((v,i)=>i<2?Math.min(v,extent[i]):Math.max(v,extent[i]))
       distribute(extent,4,'sites',building.site)
     }

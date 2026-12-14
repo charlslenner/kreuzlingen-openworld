@@ -1,9 +1,13 @@
 import german from './konstanz.json' with { type: 'json' }
 import data from './area.json' with { type: 'json' }
 import detail from './detail.json' with { type: 'json' }
+import landmarkSurvey from './landmarkSurvey.json' with { type: 'json' }
+import residentialSurvey from './residentialSurvey.json' with { type: 'json' }
 import orientation from './orientation.json' with { type: 'json' }
 import { WORLD } from './config.js'
 import { createSchuetzen34 } from './schuetzen34.js'
+import { createLandmark } from './landmarks.js'
+import { createResidentialLandmark } from './residentialLandmarks.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -20,20 +24,27 @@ export const dataCoverage = data.coverage
 export const centre = project([0,0])
 if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
   throw Error('Detaildaten für den Testbereich neu erzeugen')
-const replaced=new Set(detail.replaced.map(String))
+if(String(residentialSurvey.origin)!==String(data.origin)) throw Error('Wohnhaus-Vermessung prüfen')
+const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced).map(String))
 const base=data.buildings.filter(b=>!replaced.has(String(b.p)))
 if(data.buildings.length-base.length!==replaced.size) throw Error('Geänderte Grundrisse prüfen')
-const surveyed=detail.models.map(m=>({
+const surveyed=detail.models.concat(landmarkSurvey.models,residentialSurvey.models).map(m=>({
   ...projectObject(m),v:m.v.map(([x,z,y])=>{
     const [u,w]=project([x,z])
     return [u,y,w]
   })
 }))
-export const buildings = base.concat(german.buildings).map(projectObject).concat(surveyed)
+export const buildings = base.concat(german.buildings,residentialSurvey.retained).map(projectObject).concat(surveyed)
 export const schuetzen34=surveyed.find(b=>b.egid==='191660695')
 if(schuetzen34) schuetzen34.site=createSchuetzen34(schuetzen34)
 export const streets=orientation.streets.map(projectObject)
 export const places=orientation.places.map(o=>({...o,pt:project(o.pt)}))
+for(const building of surveyed) {
+  if(building!==schuetzen34) {
+    const site=createLandmark(building,places) ?? createResidentialLandmark(building,project)
+    if(site) building.site=site
+  }
+}
 export const parking=orientation.parking.map(p=>p.map(project))
 export const surface=detail.surface
 export const crossings=[[-14.5,-.5],[-73,118],[168,19]].map(project)

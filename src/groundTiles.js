@@ -128,7 +128,7 @@ export function paint(ctx,cell,scale,size) {
     const {p,site}=contact
     stroke([...p,p[0]],site || contact===shop?'#b8b6a8':concrete,3.4)
   }
-  for(const site of cell.sites) site.paint(ctx)
+  for(const site of cell.sites) site.paint?.(ctx)
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()
@@ -166,7 +166,20 @@ export function groundTile(cell) {
   map.onUpdate=()=>{ map.image.width=map.image.height=1 }
   map.offset.setScalar(pad/size)
   map.repeat.setScalar(span*scale/size)
-  const mesh=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshLambertMaterial({map}))
+  const cuts=cell.sites.map(site=>site.groundCut).filter(p=>p?.every(([x,z])=>
+    x>cell.left && x<cell.left+span && z>cell.top && z<cell.top+span))
+  let geometry=new T.PlaneGeometry(span,span)
+  if(cuts.length) {
+    const midX=cell.left+span/2, midZ=cell.top+span/2, half=span/2
+    const shape=new T.Shape([[-half,-half],[half,-half],[half,half],[-half,half]]
+      .map(([x,y])=>new T.Vector2(x,y)))
+    shape.holes=cuts.map(p=>new T.Path(p.map(([x,z])=>new T.Vector2(x-midX,midZ-z))))
+    geometry.dispose()
+    geometry=new T.ShapeGeometry(shape)
+    const {position,uv}=geometry.attributes
+    for(let i=0;i<position.count;i++) uv.setXY(i,position.getX(i)/span+.5,position.getY(i)/span+.5)
+  }
+  const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map}))
   mesh.rotation.x=-Math.PI/2
   mesh.position.set(cell.left+span/2,-.02,cell.top+span/2)
   mesh.receiveShadow=true

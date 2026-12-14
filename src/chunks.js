@@ -138,8 +138,12 @@ export class ChunkManager {
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
     const next=value.flush(this.scene)
-    if(entry.target<2 && entry.cell.signs.length && this.makeLabels)
-      next.add(this.makeLabels(entry.cell.signs))
+    if(this.makeLabels) {
+      const signs=entry.target<2 ? [...entry.cell.signs] : []
+      if(entry.siteTarget<2) for(const building of entry.cell.buildings)
+        signs.push(...(building.site?.labels??[]))
+      if(signs.length) next.add(this.makeLabels(signs))
+    }
     if(next) next.visible=entry.visible
     releaseMesh(entry.mesh)
     releaseTrees(entry.trees)
