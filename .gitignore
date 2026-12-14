@@ -432,3 +432,9 @@ dist/
 
 # Local building reference images
 /schuetzenstrasse34_references/
+
+# Local landmark reference images
+/tamoil_references/
+/weiherstrasse_references/
+/thai_express_references/
+/unterseestrasse13_references/
