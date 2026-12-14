@@ -28,6 +28,10 @@ Die Hin- und Rückfahrt folgen getrennten Fahrspuren auf der Konstanzerstrasse. 
 
 Ist die Vespa bei seiner Rückkehr weg, schaut sich der Fahrer am Parkplatz um und wartet kurz. Vom Shop aus geht er danach auf dem Trottoir zum Thai Express zurück. Findet er den Roller wieder in seiner Nähe und ist der Zugang frei, kann er erneut aufsteigen. Der Fahrer und die Spielfigur benutzen dieselbe Vespa.
 
+### Tamoil-Mitarbeiter
+
+Der Mitarbeiter beginnt bei der Kasse. Er geht in ruhigem Tempo durch den Shop, hält seitlich neben dem Eingang und schaut kurz vor dem Shop nach draussen. Er benutzt die westliche Seite der offenen Tür und weicht dem Vespa-Fahrer aus. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
+
 ### Weitere Landmarken
 
 | Ort | Wiedererkennungsmerkmale |
@@ -98,9 +102,9 @@ Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Während einer durchgehen
 
 ### Nahkampf
 
-Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Beide NPCs starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Vespa-Fahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
+Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Alle drei NPCs starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Vespa-Fahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
 
-Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort der Vespa. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
+Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort der Vespa. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
 ## Steuerung im Sportwagen
 

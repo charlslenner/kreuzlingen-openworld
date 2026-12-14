@@ -3,7 +3,7 @@
 ## Dauerhafte Anforderungen
 
 - Das Spiel ist eine frei begehbare Low-Poly-Szene in Kreuzlingen TG. Die Spielgrenze liegt 1’000 m vom amtlichen Adresspunkt der Tamoil-Station an der Konstanzerstrasse 35 entfernt. Die Startfigur schaut direkt auf den Eingang.
-- Das Spiel verbindet Erkundung mit waffenlosem Nahkampf. Genau ein schwarzer Sportwagen, eine hellblaue Vespa und die beiden bestehenden NPCs sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
+- Das Spiel verbindet Erkundung mit waffenlosem Nahkampf. Genau ein schwarzer Sportwagen, eine hellblaue Vespa und drei NPCs sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
 - Three.js, JavaScript-Module, HTML, CSS und Vite verwenden. Die Ausgabe muss statisch auf GitHub Pages unter einem Unterpfad laufen. Keine Datenbank, kein Backend, keine externen Dienste zur Laufzeit.
 - Die Station bleibt der Schwerpunkt. Schriftzug, Markenfarben, Dach, Zapfsäulen, Shop mit Regalen und Kasse erhalten. Ohne Ladebildschirm durch die Tür gehen können.
 - Die menschliche Spielfigur trägt einen blauen Trainingsanzug mit weissen Streifen ohne Logo. Gehen, Rennen und Springen animieren. Schwerkraft, weiche Drehung, Kollisionen und frei schwenkbare Third-Person-Kamera erhalten.
@@ -39,6 +39,8 @@
 - Bei fehlender Vespa zuerst den ursprünglichen Parkplatz aufsuchen, dort nachsehen und kurz warten. Den festen Fussweg zum Thai Express erhalten und einen in der Nähe abgestellten Roller bei freiem Zugang wieder übernehmen. Geänderte Positionen nur über kollisionsgeprüfte Verbindungen an die bestehende Fahrstrecke anbinden.
 
 ## Waffenloser Nahkampf
+
+- Der Tamoil-Mitarbeiter bewegt sich zwischen Kasse, Shop, Eingang und Vorplatz. Die Haltepunkte halten die Tür und den Weg des Vespa-Fahrers frei. Der Mitarbeiter bleibt bei Abschnittswechseln eine einzelne Figur und nimmt am bestehenden Nahkampf teil.
 
 - Fausttaste und kurzer Linksklick lösen zu Fuss einen Schlag aus. Ziehen mit der linken Maustaste bleibt Kamerasteuerung. Abwechselnd links und rechts schlagen und die Pause von 0,6 Sekunden einhalten.
 - Treffer, Lebenspunkte und Reaktionen zentral in `src/combat.js` pflegen. 100 HP pro NPC, 20 HP pro Treffer. Distanz, Blickrichtung und freie Trefferlinie prüfen. Ein Schlag trifft höchstens einmal. Der Vespa-Fahrer ist beim Aufsteigen, Fahren und Absteigen geschützt.

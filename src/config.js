@@ -62,3 +62,9 @@ export const COMBAT = Object.freeze({
   range: 1.25,
   respawn: 180
 })
+
+export const EMPLOYEE = Object.freeze({
+  walkSpeed: 1.05,
+  radius: .25,
+  wait: [4, 9]
+})

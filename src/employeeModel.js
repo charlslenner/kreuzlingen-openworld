@@ -1,0 +1,93 @@
+import { CylinderGeometry, Group, SphereGeometry } from 'three'
+import { Batch } from './geometry.js'
+
+const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
+const skin=0xc38f73, beard=0x766056
+
+export function createEmployeeModel(root) {
+  const rounded=new SphereGeometry(1,12,8).toNonIndexed()
+  const scalp=new SphereGeometry(1,12,6,0,2*Math.PI,0,1.13).toNonIndexed()
+  const b=new Batch()
+  const oval=(...args)=>b.shape(rounded,...args)
+  function taper(x,y,z,top,bottom,length,depth,color) {
+    const geometry=new CylinderGeometry(top,bottom,length,10).toNonIndexed()
+    b.shape(geometry,x,y,z,1,1,depth,color)
+    geometry.dispose()
+  }
+  function joint(parent,x,y,z) {
+    const group=new Group()
+    group.position.set(x,y,z)
+    parent.add(group)
+    return group
+  }
+  const body=joint(root,0,.92,0)
+  oval(0,-.019,0,.174,.106,.111,denim)
+  taper(0,.23,0,.205,.166,.416,.65,jacket)
+  taper(0,.468,0,.104,.205,.061,.65,jacket)
+  taper(0,.03,0,.172,.167,.052,.66,seams)
+  taper(0,.505,0,.08,.091,.067,.91,seams)
+  taper(0,.558,.008,.06,.065,.105,.87,skin)
+  b.box(0,.245,.127,.011,.388,.009,seams)
+  b.box(0,.419,.135,.015,.027,.008,0x778392)
+  for(const side of [-1,1]) b.box(side*.105,.165,.113,.075,.011,.009,seams,side*.22,side*.34)
+  b.flush(body,false)
+
+  const head=joint(body,0,.616,.013)
+  oval(0,.085,-.012,.098,.151,.105,skin)
+  b.shape(scalp,0,.085,-.013,.099,.152,.107,0xa37e69)
+  oval(0,.032,.032,.084,.078,.082,skin)
+  oval(0,-.013,.055,.07,.036,.064,beard)
+  oval(0,.023,.108,.038,.008,.011,beard)
+  oval(0,.013,.117,.027,.006,.005,0x9f675a)
+  oval(0,.061,.112,.018,.03,.024,0xbd846b)
+  for(const side of [-1,1]) {
+    oval(side*.092,.048,-.008,.015,.031,.023,skin)
+    oval(side*.038,.08,.084,.019,.01,.013,0xb88369)
+    oval(side*.038,.081,.094,.013,.005,.005,0x5d453a)
+    oval(side*.037,.084,.098,.005,.005,.003,0x332d29)
+    b.box(side*.039,.103,.087,.031,.006,.01,beard,side*.2,side*.1)
+  }
+  b.flush(head,false)
+
+  const limbs=[-1,1].map(side=>{
+    const thigh=joint(body,side*.092,-.012,0), shin=joint(thigh,0,-.425,0)
+    const arm=joint(body,side*.198,.407,0), forearm=joint(arm,0,-.283,0)
+    taper(0,-.205,0,.091,.069,.435,1.14,denim)
+    b.flush(thigh,false)
+    oval(0,0,0,.069,.07,.078,denim)
+    taper(0,-.182,0,.07,.052,.378,1.11,denim)
+    oval(0,-.416,.05,.065,.055,.135,shoes)
+    oval(0,-.459,.051,.065,.018,.134,0x1a1d20)
+    b.flush(shin,false)
+    oval(0,-.035,0,.073,.082,.079,jacket)
+    taper(0,-.149,0,.07,.051,.286,1.03,jacket)
+    b.flush(arm,false)
+    taper(0,-.117,0,.052,.044,.252,1.06,jacket)
+    taper(0,-.239,0,.044,.041,.038,1,seams)
+    oval(0,-.291,.006,.038,.059,.033,skin)
+    b.flush(forearm,false)
+    arm.rotation.z=side*.1
+    return {side,thigh,shin,arm,forearm}
+  })
+  rounded.dispose()
+  scalp.dispose()
+
+  return ({pose,fall,recoil},time)=>{
+    const {x,z,yaw,gait,phase}=pose
+    root.position.set(x,.17*fall,z)
+    root.rotation.set(-1.56*fall,yaw,0,'YXZ')
+    body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
+    body.rotation.set(.07*gait+.12*fall-.22*recoil,.055*gait*Math.sin(phase),.17*recoil)
+    body.scale.y=1+.004*Math.sin(time*2)
+    head.rotation.y=.17*(1-gait)*(1-fall)*Math.sin(time*.75)
+    head.rotation.x=-.05*gait+.12*recoil
+    for(const {side,thigh,shin,arm,forearm} of limbs) {
+      const swing=side*Math.sin(phase)*gait
+      const lift=Math.max(0,side*Math.cos(phase))*gait
+      thigh.rotation.x=-.38*swing-.15*lift-.13*fall
+      shin.rotation.x=.42*lift+.17*fall
+      arm.rotation.x=.28*swing+.21*recoil
+      forearm.rotation.x=-.12-.23*lift-.42*recoil
+    }
+  }
+}

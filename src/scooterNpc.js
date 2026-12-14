@@ -15,10 +15,11 @@ const {PARKED,NPC_DRIVING,PLAYER_DRIVING}=VEHICLE_STATE
 // The route is validated against the same permanent and streamed colliders
 // as the player. One actor owns its state and footprint for the entire session.
 export class ScooterTrip {
-  constructor(world,{trip=scooterTrip,random=Math.random}={}) {
+  constructor(world,{trip=scooterTrip,random=Math.random,pedestrianBlocked}={}) {
     this.world=world
     this.random=random
     this.trip=trip
+    this.pedestrianBlocked=pedestrianBlocked
     this.bike=new Scooter(world,trip.outbound.start,this)
     const [[x,z]]=trip.homeWalk
     this.rider={x,z,y:0,yaw:0,phase:0,gait:0,blend:0,swing:0,idle:0}
@@ -50,6 +51,7 @@ export class ScooterTrip {
   // Both live actors are checked explicitly, including the car while it is
   // being driven and therefore absent from the parked-car collision index.
   occupied(x,z,radius,player,car) {
+    if(this.pedestrianBlocked?.(x,z,radius)) return true
     if(player && player.y<1.65 &&
        (x-player.x)**2+(z-player.z)**2<(radius+BODY)**2) return true
     if(!car) return false
@@ -360,12 +362,13 @@ export class ScooterTrip {
   }
 }
 
-export function createScooterNPC(scene,world) {
-  const trip=new ScooterTrip(world),models=createScooterModels(scene)
+export function createScooterNPC(scene,world,pedestrianBlocked) {
+  const trip=new ScooterTrip(world,{pedestrianBlocked}),models=createScooterModels(scene)
   let pending=0, wasMoving=false, drawn=false
 
   return {
     bike:trip.bike,
+    pedestrianAt(x,z) { return near(trip.rider,{x,z},.65) },
     get target() { return trip.target },
     update(dt,session,visible,blocked,chunks) {
       const {subject,driving,player,car}=session
