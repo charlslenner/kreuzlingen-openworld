@@ -145,20 +145,31 @@ function fixtures(add,owner,axis) {
   }
 }
 
-function hedgeSection(batch,f,w,depth,h,lod,s) {
+function hedgeSection(batch,f,w,depth,h,lod,s,parking=false) {
   const rise=h+.058*Math.sin(s*5)
   if(lod===2) return f.box(0,0,h/2,w,depth,h,0x5e7639)
   const random=randomSequence(Math.round(s*100))
   const start=batch.positions.length
-  const count=lod===0?Math.ceil(w/.5):3
-  const shades=[0x43592b,0x587337,0x607d38,0x79954a,0x87a24f,0x769345,0x65843e,0x537337,0x3d5527]
+  const fine=parking && lod===0
+  const count=lod===0?Math.ceil(w/(fine ? .24 : .5)):3
+  const shades=fine
+    ? [0x506e32,0x66883b,0x709342,0x85a14c,0x93ad56,0x85a14c,0x709342,0x66883b,0x506e32]
+    : [0x43592b,0x587337,0x607d38,0x79954a,0x87a24f,0x769345,0x65843e,0x537337,0x3d5527]
   let last
   for(let j=0;j<=count;j++) {
     const u=w*(j/count-.5),top=rise+random()*.088
     const radius=depth/2,bulge=()=>radius+.12*random()
-    const ring=[[-radius*.86,0],[-bulge(),top*.24],[-bulge(),top*.76],
+    // Nur an der Parknische die Schnittkante und die Enden abrunden.
+    const r=radius*(j===0 || j===count ? .68 : 1)
+    const edge=()=>r+.07*random()
+    const profile=fine?[
+      [-r*.84,0],[-edge(),.16+random()*.24],[-edge(),top*(.58+random()*.25)],
+      [-r*.93,top-.09],[-r*.65,top],[r*.65,top],[r*.93,top-.09],
+      [edge(),top*(.58+random()*.25)],[edge(),.16+random()*.24],[r*.84,0]
+    ]:[[-radius*.86,0],[-bulge(),top*.24],[-bulge(),top*.76],
       [-radius,top*.94],[-radius*.69,top],[radius*.72,top],[radius,top*.94],
-      [bulge(),top*.7],[bulge(),top*.25],[radius*.86,0]].map(([v,y])=>[u,v,y])
+      [bulge(),top*.7],[bulge(),top*.25],[radius*.86,0]]
+    const ring=profile.map(([v,y])=>[u,v,y])
     if(last) for(let t=1;t<ring.length;t++) {
       const color=shades[t-1]+Math.floor(random()*11)*0x010100
       f.surface([last[t-1],last[t],ring[t],ring[t-1]],[0,1,2,0,2,3],color,true)
@@ -171,18 +182,18 @@ function hedgeSection(batch,f,w,depth,h,lod,s) {
 
 function gardens(add,axis) {
   // Wenige unterschiedlich hohe, abgeschrägte Segmente statt einzelner Blätter.
-  function hedge(a,b,d,h,depth=1) {
+  function hedge(a,b,d,h,depth=1,parkingEnd) {
     const n=Math.ceil((b-a)/5)
     for(let i=0;i<n;i++) {
       const w=(b-a)/n,s=a+(i+.5)*w,z=axis(s)+d
       add(s,z,(batch,lod)=>{
         const frame=elevation(point(s,z),point(s+1,z)),f=frame.draw(batch)
-        hedgeSection(batch,f,w,depth,h,lod,s)
+        hedgeSection(batch,f,w,depth,h,lod,s,parkingEnd==='end' && i===n-1 || parkingEnd==='start' && i===0)
       },w,depth,h)
     }
   }
-  hedge(3.28,40.3,-3.37,2.19,1.33)
-  hedge(56.3,79.8,-3.11,2.53,1.17)
+  hedge(3.28,40.3,-3.37,2.19,1.33,'end')
+  hedge(56.3,79.8,-3.11,2.53,1.17,'start')
   hedge(61.4,65.2,3.44,1.48,1.38)
   add(-3.65,-4.06,(b,lod)=>{
     if(lod===2) return
@@ -192,10 +203,16 @@ function gardens(add,axis) {
       if(lod===0) f.foliage(j*.4,-.57,.18,.49,.23,.42,0x859d42)
     }
   },5.2,1.56,.82)
-  for(const [s,d,w,h] of [[3.64,-6.52,5.32,2.15],[39.9,-5.69,4.86,2.1],[63.97,6.77,5.9,1.62]]) {
+  // Hinter den Stellplätzen bis zum Fussweg. Die linke Flanke greift
+  // in die Querhecke, die freie Tiefe reicht für den ganzen Sportwagen.
+  add(43.55,-8.98,(b,lod)=>{
+    const frame=elevation(point(43.55,-8.98),point(44.55,-8.98))
+    hedgeSection(b,frame.draw(b),8,.98,2.13,lod,43.55,true)
+  },8,.98,2.13)
+  for(const [s,d,w,h] of [[3.64,-6.52,5.32,2.15],[39.9,-6.15,5.78,2.13],[63.97,6.77,5.9,1.62]]) {
     add(s,d,(b,lod)=>{
       const frame=elevation(point(s,d),point(s,d+1))
-      hedgeSection(b,frame.draw(b),w,.92,h,lod,s)
+      hedgeSection(b,frame.draw(b),w,.92,h,lod,s,s===39.9)
     },.92,w,h)
   }
   // Rosenbeet, geschnittener Bogen und Holztor.
@@ -207,16 +224,40 @@ function gardens(add,axis) {
     if(lod===2) return
     for(const y of [.19,.63]) f.box(0,0,y,1.29,.078,.096,0x473429)
     for(let i=-4;i<=4;i++) f.box(i*.14,-.064,.4,.104,.058,.81,0x503d32)
-    if(lod===0) for(let i=-3;i<=3;i++) f.foliage(i*.33,0,2.21,.46,.34,.64,0x517132)
+    if(lod===0) {
+      for(let i=-3;i<=3;i++) f.foliage(i*.32,0,2.16+.06*Math.cos(i),.46,.34,.64,0x517132)
+      for(const u of [-.92,.92]) for(let i=0;i<5;i++)
+        f.foliage(u,-.3,.34+i*.41,.37,.52,.29,i%2?0x486d33:0x507138)
+    }
   },[{p:gate.rect(0,0,2.43,1),top:.82},
     ...[-.92,.92].map(u=>({p:gate.rect(u,0,.6,1),top:2.4})),
     {p:gate.rect(0,0,2.43,1),top:2.4,base:1.88}])
+  add(51.45,-7.12,(b,lod)=>{
+    if(lod===2) return
+    const f=elevation(point(51.45,-7.12),point(52.45,-7.12)).draw(b)
+    for(const [u,v,h] of [[-.32,.25,1.28],[.19,.51,1.69],[.47,-.42,.89],[-.16,-.58,.72]]) {
+      f.foliage(u,v,h*.47,.47,h*.55,.52,0x537737)
+      if(lod===0) f.foliage(u-.12,v-.11,h*.72,.38,h*.32,.4,0x769249)
+    }
+  },1.57,1.92,1.52)
   add(52.88,-5.28,(b,lod)=>{
     if(lod===2) return
     const f=elevation(point(52.88,-5.28),point(53.88,-5.28)).draw(b)
-    for(let i=-4;i<=4;i++) {
-      f.foliage(i*.44,0,.47,.78,.55+(i%2===0?.3:0),.66,0x537836)
-      if(lod===0) f.foliage(i*.44,-.39,1.06,.18,.14,.19,i%2?0xd78985:0xe6b9b4)
+    const random=randomSequence(5288)
+    for(const u of [-1.56,-.81,.38,1.25]) {
+      const h=.48+random()*.32
+      f.foliage(u,.27,h*.83,.39,h,.42,0x385832)
+    }
+    for(let i=0;i<11;i++) {
+      const u=-1.96+i*.36,v=-.24+random()*.2,h=.23+random()*.18
+      f.foliage(u,v,h*.71,.4,h,.39,[0x547935,0x79934c,0x466931][i%3])
+      if(lod!==0) continue
+      f.foliage(u-.07,v-.23,.19,.25,.22,.21,0x638244)
+      if(i%3===1) continue
+      const y=h*1.7+.21
+      f.box(u,v-.19,y-.16,.018,.018,.33,0x497036)
+      for(const dx of [-.07,.045]) f.foliage(u+dx,v-.19,y+random()*.1,.085,.066,.08,
+        i%2?0xd58289:0xe5aaac)
     }
   },4.1,1.2,.96)
   function fence(a,d,c,z) {
