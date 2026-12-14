@@ -20,6 +20,12 @@ Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare 
 
 Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
 
+### Vespa-Fahrer beim Thai Express
+
+Beim Thai Express startet ein fiktiver Bewohner auf einer hellblauen Vespa mit drehenden Rädern und sichtbarer Kurvenneigung. Die erste Abfahrt beginnt rund sieben Sekunden nach dem Spielstart. Vom Startpunkt an der Tankstelle ist die Ankunft nach etwa einer Minute zu sehen. Der Fahrer parkiert rechts vom Shop-Eingang, geht durch die offene Tür in den avec-Shop und bleibt dort 15–30 Sekunden. Nach der Rückfahrt zum Thai Express wartet er am Hauseingang zwei bis fünf Minuten bis zur nächsten Abfahrt.
+
+Die Hin- und Rückfahrt folgen getrennten Fahrspuren auf der Konstanzerstrasse. Der Fahrer bremst für Spielfigur und Sportwagen und fährt bei freier Strecke weiter. Auch beim Wechsel der Kartenabschnitte läuft der Tagesablauf weiter. Figur und Vespa sind lokale Three.js-Modelle. Die [Wegpunkte](src/scooterRoute.js) beziehen sich auf die vorhandene Strassengeometrie. [Automatisierte Tests](test/scooterNpc.test.js) prüfen die Fahrspuren, die Kollisionen, den Shopbesuch und den wiederholten Rundlauf.
+
 ### Weitere Landmarken
 
 | Ort | Wiedererkennungsmerkmale |

@@ -34,3 +34,17 @@ export const CAR = Object.freeze({
   exitSpeed: .45,
   parking: Object.freeze({x:-1.68,z:19.9,yaw:-2.94})
 })
+
+export const SCOOTER = Object.freeze({
+  topSpeed: 34/3.6,
+  walkSpeed: 1.38,
+  acceleration: 1.65,
+  braking: 3,
+  halfWidth: .39,
+  halfLength: 1,
+  tyreRadius: .237,
+  view: 105,
+  firstDeparture: 7,
+  homeWait: [120,300],
+  shopWait: [15,30]
+})

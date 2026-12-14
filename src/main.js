@@ -17,6 +17,7 @@ import { station } from './station.js'
 import { canvasTexture } from './geometry.js'
 import { streetAt,labelsFor } from './orientation.js'
 import { createNPC,inRange,seat } from './npc.js'
+import { createScooterNPC } from './scooterNpc.js'
 
 function lightScene(scene,renderer) {
   const horizon=new T.Color(0xced7dc)
@@ -83,6 +84,7 @@ function start() {
   forecourt(landmark)
   station(landmark,world)
   const updateNPC=createNPC(scene,world)
+  const scooterNPC=createScooterNPC(scene,world)
   const npcScreen=new T.Vector3()
   const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
   const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
@@ -159,13 +161,17 @@ function start() {
       Math.abs(follow.targetPitch-follow.pitch)>.0001
     idleSeconds=moving ? 0 : idleSeconds+dt
     if (idleSeconds>1.25 && !chunks.pending) {
-      if(!inRange(subject.position)) return
+      scooterNPC.update(dt,session)
+      const riderVisible=scooterNPC.needsRender(subject.position,camera,npcScreen)
       npcScreen.set(seat.x,.8,seat.z).project(camera)
-      if(Math.abs(npcScreen.x)>1.25 || Math.abs(npcScreen.y)>1.4 || Math.abs(npcScreen.z)>1) return
+      const ladyVisible=inRange(subject.position) && Math.abs(npcScreen.x)<=1.25 &&
+        Math.abs(npcScreen.y)<=1.4 && Math.abs(npcScreen.z)<=1
+      if(!riderVisible && !ladyVisible) return
       idleAnimation+=dt
-      if(idleAnimation<1/15) return
+      if(idleAnimation<(riderVisible ? 1/30 : 1/15)) return
       avatar.draw(player,idleAnimation,driving || closeView)
-      updateNPC(idleAnimation,subject.position)
+      if(ladyVisible) updateNPC(idleAnimation,subject.position)
+      scooterNPC.draw(subject.position)
       idleAnimation=0
       renderer.render(scene,camera)
       return
@@ -178,6 +184,8 @@ function start() {
       treeShadowPending=false
     }
     session.update(dt,chunks)
+    scooterNPC.update(dt,session)
+    scooterNPC.draw(subject.position)
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
     closeView=follow.update(dt,subject,inside,driving)
