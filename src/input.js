@@ -13,7 +13,7 @@ export function setupInput(canvas, camera, reset) {
   const menu = get('menu'), stick = get('stick'), knob = get('knob')
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
-  const brake=get('brake')
+  const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
   let driving=false
   let x = 0, y = 0, sprint = false
   const input = {
@@ -21,21 +21,35 @@ export function setupInput(canvas, camera, reset) {
     punch:false,
     interact:false,
     drive:()=>drivingAxes(keys,buttons),
-    setMode(value,scooter=false) {
+    setMode(value,scooter=false,passenger=false) {
       clear()
       driving=value
       get('hud').classList.toggle('driving',value)
-      get('vehicleControls').hidden=!value
+      get('hud').classList.toggle('passenger',passenger)
+      get('vehicleControls').hidden=!value || passenger
+      busInfo.hidden=!passenger
       interact.hidden=!value
       interact.disabled=false
       label.textContent=value ? 'Aussteigen' : 'Einsteigen'
       brake.setAttribute?.('aria-label',scooter?'Bremsen':'Bremsen und rückwärtsfahren')
     },
     display(session) {
+      if(session.passenger) {
+        const bus=session.bus, open=bus.accessible
+        const speed=Math.round(bus.speed*3.6)+' km/h'
+        if(busSpeed.textContent!==speed) busSpeed.textContent=speed
+        const blocked=open && !session.exitPoint()
+        const text=blocked ? 'Ausstieg blockiert' : open ? 'Aussteigen · '+bus.exitSeconds+' s' :
+          session.exitRequested ? 'Ausstieg stornieren' : 'Ausstieg vormerken'
+        if(label.textContent!==text) label.textContent=text
+        interact.disabled=blocked
+        return
+      }
       if(!driving) {
         const vehicle=session.entry()
         interact.hidden=!vehicle
-        const text=vehicle && vehicle===session.bike ? 'Vespa fahren' : 'Einsteigen'
+        const text=vehicle && vehicle===session.bus ? '923 · Einsteigen' :
+          vehicle && vehicle===session.bike ? 'Vespa fahren' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
         return
       }

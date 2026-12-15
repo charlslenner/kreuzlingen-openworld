@@ -3,7 +3,9 @@ import { CAR, SCOOTER } from './config.js'
 
 // Spielroute in Szenenmetern entlang der swisstopo-Achse. Die beiden
 // Weiherstrasse-Schilder stehen bei x=20.88 und 12.62 (OSM, orientation.json).
-// Die vordere Tür liegt rund 4.4 m vor der Fahrzeugmitte.
+// Gemeinsame Türpositionen für Modell, Einstieg und Ausstieg.
+export const busDoors=Object.freeze([4.96,.97])
+const dwell=8, doorRate=1.3, accessThreshold=.9
 const west=[
   [1,34.74],[-29,34.27],[-44,34.01],[-108,33.69],[-114,33.87],
   [-149,33.80],[-173,33.79],[-211,34.27],[-228,34.49],[-234,34.55]
@@ -53,7 +55,20 @@ export class PostBus {
   speed=10
   wait=0
   next=length
-  pose=busPose(this.distance)
+  position=new Vector3()
+  velocity=new Vector3()
+
+  get yaw() { return this.pose.yaw }
+  get cameraYaw() { return this.yaw+Math.PI }
+  get doorOpen() { return Math.min(1,doorRate*Math.min(dwell-this.wait,this.wait)) }
+
+  get accessible() { return this.speed===0 && this.doorOpen>=accessThreshold }
+  get exitSeconds() { return this.accessible ? Math.max(1,Math.ceil(this.wait-accessThreshold/doorRate)) : 0 }
+
+  doorPoint(forward,offset) {
+    const {x,z,yaw}=this.pose,c=Math.cos(yaw),s=Math.sin(yaw)
+    return {x:x-c*offset+s*forward,z:z+s*offset+c*forward,yaw:this.cameraYaw}
+  }
 
   constructor(world) {
     this.world=world
@@ -64,6 +79,8 @@ export class PostBus {
     this.remove?.()
     this.pose=busPose(this.distance)
     const {x,z,yaw}=this.pose,c=Math.cos(yaw),s=Math.sin(yaw)
+    this.position.set(x,0,z)
+    this.velocity.set(s*this.speed,0,c*this.speed)
     const ring=[[-1.26,-6],[1.26,-6],[1.26,6],[-1.26,6]]
       .map(([u,v])=>[x+u*c+v*s,z-u*s+v*c])
     this.remove=this.world.add(ring,3.24,0,this)
@@ -91,13 +108,14 @@ export class PostBus {
     const step=Math.min(remaining,this.speed*dt)
     if(!step || blocked(busPose(this.distance+step))) {
       this.speed=0
+      this.velocity.set(0,0,0)
       return
     }
     this.distance+=step
     if(step===remaining) {
       this.distance=this.next%length
       this.next=this.distance===0?second:length
-      this.wait=8
+      this.wait=dwell
       this.speed=0
     }
     this.place()

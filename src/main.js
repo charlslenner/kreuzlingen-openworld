@@ -125,7 +125,7 @@ function start() {
     renderer.shadowMap.needsUpdate=true
     idleSeconds=0
   })
-  const session=new Session(world,follow,input,scooterNPC.bike)
+  const session=new Session(world,follow,input,scooterNPC.bike,bus)
   const blocksPedestrian=(x,z)=>session.blocksPedestrian(x,z)
   const blocksRider=(x,z)=>blocksPedestrian(x,z) || employee.occupies(x,z,.29)
   const blocksEmployee=(x,z)=>blocksPedestrian(x,z) || scooterNPC.pedestrianAt(x,z) ||
@@ -133,6 +133,7 @@ function start() {
   function updateNPCs(dt,subject,driving) {
     scooterNPC.update(dt,session,visible,blocksRider,chunks)
     busVisible=drawBus(bus,bus.update(dt,session),subject.position)
+    if(session.passenger) player.position.copy(bus.position)
     lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
     employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
   }
@@ -187,7 +188,7 @@ function start() {
     }
     let {driving,subject}=session
     const axes=input.axes(), drive=input.drive()
-    const moving=(driving ? drive.gas || drive.brake || drive.steer || subject.speed!==0 || session.transition :
+    const moving=session.passenger || (driving ? drive.gas || drive.brake || drive.steer || subject.speed!==0 || session.transition :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||

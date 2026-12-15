@@ -117,3 +117,19 @@ dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,
   dialog button { display:inline-grid; width:49%; margin-top:4px; height:38px; font-size:14px }
   footer { margin-top:8px }
 }
+
+#busInfo {
+  position:absolute; bottom:calc(var(--bottom) + 2vh); left:var(--left);
+  display:flex; align-items:center; gap:9px; border-radius:24px;
+  padding:8px 15px 8px 9px; font-weight:650; font-size:15px;
+}
+#busInfo b { background:#ffca05; color:#171e28; border-radius:8px; padding:5px 9px }
+#busSpeed { font-size:13px; color:#deebfa; font-variant-numeric:tabular-nums }
+.passenger #interact {
+  top:auto; bottom:calc(var(--bottom) + 2vh); left:auto; right:var(--right);
+  transform:none; font-variant-numeric:tabular-nums;
+}
+@media (max-width:520px) {
+  #busInfo { bottom:calc(var(--bottom) + 2vh + 52px) }
+  #busInfo, .passenger #interact { left:50%; right:auto; transform:translateX(-50%) }
+}

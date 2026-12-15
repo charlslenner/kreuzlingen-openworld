@@ -4,22 +4,25 @@ import { Car } from './car.js'
 import { CAR, SCOOTER } from './config.js'
 import { MathUtils } from 'three'
 import { scooterAccess, scooterDismount, scooterPose, VEHICLE_STATE } from './scooter.js'
+import { busDoors } from './postBus.js'
 import { riderSeatZ } from './scooterModel.js'
 
 export class Session {
   player=new Player()
   car=new Car()
 
-  constructor(world,follow,input,bike=null) {
+  constructor(world,follow,input,bike=null,bus=null) {
     this.world=world
     this.follow=follow
     this.input=input
     this.bike=bike
+    this.bus=bus
     this.reset()
   }
 
   get subject() { return this.vehicle ?? this.player }
   get driving() { return this.vehicle!==null }
+  get passenger() { return this.vehicle!==null && this.vehicle===this.bus }
   get scootering() { return this.vehicle!==null && this.vehicle===this.bike }
 
   park() {
@@ -30,6 +33,7 @@ export class Session {
   reset() {
     if(this.scootering) this.bike.parkPlayer()
     this.removeParked?.()
+    this.exitRequested=false
     this.player.reset(spawn)
     this.car.reset()
     this.park()
@@ -64,7 +68,34 @@ export class Session {
       Math.hypot(position.x-right.x,position.z-right.z) ? left : right
   }
 
+  // Nur von der Trottoirseite durch eine offene Tür. Prüfe auch den Weg
+  // zwischen Tür und Figur, damit kein Einstieg durch Wände möglich ist.
+  canBoard() {
+    if(this.driving || !this.bus?.accessible ||
+       !this.player.grounded || this.player.position.y>.2) return false
+    const p=this.player.position, {x,z,yaw}=this.bus.pose
+    const side=(p.z-z)*Math.sin(yaw)-(p.x-x)*Math.cos(yaw)
+    if(side<1.26 || side>4) return false
+    return busDoors.some(v=>{
+      const q=this.bus.doorPoint(v,1.38)
+      const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)
+      return d<=2.6 && Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.65 &&
+        this.world.clearBox((p.x+q.x)/2,(p.z+q.z)/2,Math.atan2(dx,dz),.15,d/2,HEIGHT,this.bus)
+    })
+  }
+
+  busExit() {
+    if(!this.bus.accessible) return null
+    for(const v of busDoors) {
+      const mid=this.bus.doorPoint(v,2.1)
+      if(this.world.clearBox(mid.x,mid.z,this.bus.yaw,1.08,BODY+.05,HEIGHT,this.bus))
+        return this.bus.doorPoint(v,2.8)
+    }
+    return null
+  }
+
   entry() {
+    if(this.canBoard()) return this.bus
     const scooter=this.scooterEntry(), car=this.canEnter()
     if(scooter && (!car || this.bike.position.distanceToSquared(this.player.position)<
       this.car.position.distanceToSquared(this.player.position))) return this.bike
@@ -72,6 +103,7 @@ export class Session {
   }
 
   exitPoint() {
+    if(this.passenger) return this.busExit()
     if(this.scootering) {
       if(this.transition || this.bike.speed>.025) return null
       return scooterDismount(this.world,this.bike,-1,HEIGHT,BODY) ??
@@ -89,6 +121,10 @@ export class Session {
   }
 
   interact() {
+    if(this.passenger && !this.bus.accessible) {
+      this.exitRequested=!this.exitRequested
+      return true
+    }
     if(this.driving) {
       const point=this.exitPoint()
       if(!point) return false
@@ -99,6 +135,13 @@ export class Session {
         return true
       }
       this.player.reset(point)
+      if(this.passenger) {
+        this.vehicle=null
+        this.exitRequested=false
+        this.input.setMode(false)
+        this.follow.reset(this.player)
+        return true
+      }
       this.park()
       this.vehicle=null
     } else {
@@ -110,14 +153,16 @@ export class Session {
         const {x,z}=this.player.position
         this.transition={point:{x,z,side,yaw:this.player.yaw},time:0,exiting:false}
         this.drawRider(0,0)
+      } else if(vehicle===this.bus) {
+        this.player.reset({...vehicle.pose,yaw:vehicle.cameraYaw})
       } else {
         this.removeParked()
         this.removeParked=null
       }
       this.vehicle=vehicle
     }
-    this.input.setMode(this.driving,this.scootering)
-    this.follow.switchMode(this.driving,this.scootering)
+    this.input.setMode(this.driving,this.scootering,this.passenger)
+    this.follow.switchMode(this.driving,this.scootering,this.passenger)
     return true
   }
 
@@ -150,13 +195,17 @@ export class Session {
   }
 
   update(dt,chunks) {
+    if(this.passenger) {
+      if(this.exitRequested && this.bus.accessible) this.interact()
+      return
+    }
     if(this.scootering) this.updateScooter(dt,chunks)
     else if(this.driving) this.car.update(dt,this.input.drive(),this.world,chunks)
     else this.player.update(dt,this.input,this.follow.movementYaw(this.input.axes()),this.world)
   }
 
   blocksPedestrian(x,z) {
-    if(!this.vehicle) return false
+    if(!this.vehicle || this.passenger) return false
     const {position,yaw}=this.vehicle, dims=this.scootering?SCOOTER:CAR
     const dx=x-position.x,dz=z-position.z
     if(dx*dx+dz*dz>9) return false

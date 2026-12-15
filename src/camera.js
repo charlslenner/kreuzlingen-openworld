@@ -6,6 +6,7 @@ const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
 export class FollowCamera {
   focus = new Vector3()
   direction = new Vector3()
+  probe = new Vector3()
 
   constructor(camera,world) {
     this.camera=camera
@@ -13,6 +14,7 @@ export class FollowCamera {
   }
 
   reset(player) {
+    this.passenger=false
     this.yaw=this.targetYaw=player.yaw
     this.pitch=this.targetPitch=.036
     this.distance=5.15
@@ -23,10 +25,11 @@ export class FollowCamera {
     this.reference=null
   }
 
-  switchMode(driving,scooter=false) {
+  switchMode(driving,scooter=false,passenger=false) {
+    this.passenger=passenger
     this.reference=null
     this.alignCar=driving
-    this.targetPitch=scooter ? .22 : driving ? .255 : .09
+    this.targetPitch=passenger ? .61 : scooter ? .22 : driving ? .255 : .09
     this.targetYaw=this.yaw
     this.delay=0
   }
@@ -54,13 +57,50 @@ export class FollowCamera {
     const delta=-x*.005
     this.targetYaw+=delta
     if(this.reference!==null) this.reference+=delta
-    this.targetPitch=MathUtils.clamp(this.targetPitch+y*.0045,-.38,1.16)
+    this.targetPitch=MathUtils.clamp(this.targetPitch+y*.0045,this.passenger ? .4 : -.38,1.16)
     this.delay=MOVEMENT.lookDelay
+  }
+
+  // Die Kollisionswelt indexiert kurze Kamerastrahlen. Für die Drohne
+  // abschnittsweise prüfen und das eigene Fahrzeug ausnehmen.
+  clearFlight(bus,distance) {
+    for(let d=0;d<distance;d+=7) {
+      const span=Math.min(7,distance-d)
+      this.probe.copy(this.focus).addScaledVector(this.direction,d)
+      if(this.world.rayDistance(this.probe,this.direction,span,bus)<span) return false
+    }
+    return true
+  }
+
+  followBus(dt,bus) {
+    // Hinter dem Bus nachziehen, auch beim Richtungswechsel über ±π.
+    if(!this.looking && !this.delay) {
+      this.targetYaw=this.yaw+angle(bus.cameraYaw-this.yaw)
+      this.targetPitch=.61
+    }
+    this.yaw=MathUtils.damp(this.yaw,this.targetYaw,this.looking?16:3.6,dt)
+    const ahead=1.2
+    this.focus.set(bus.position.x+ahead*Math.sin(bus.yaw),1.9,bus.position.z+ahead*Math.cos(bus.yaw))
+    const desired=this.camera.aspect<.8?24:20
+    this.distance=MathUtils.damp(Math.max(12,this.distance),desired,3.4,dt)
+    this.pitch=MathUtils.damp(Math.max(.4,this.pitch),this.targetPitch,4.5,dt)
+    // Bei einer Fassade hinter dem Fahrzeug höher steigen, damit das
+    // Fahrzeug im Bild bleibt und die Kamera nicht ins Dach fährt.
+    for(;;) {
+      const h=Math.cos(this.pitch)
+      this.direction.set(Math.sin(this.yaw)*h,Math.sin(this.pitch),Math.cos(this.yaw)*h)
+      if(this.pitch>=1.5 || this.clearFlight(bus,this.distance+.5)) break
+      this.pitch=Math.min(1.5,this.pitch+.045)
+    }
+    this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
+    this.camera.lookAt(this.focus)
+    return false
   }
 
   update(dt,subject,inside=false,driving=false) {
     const damp=(from,to)=>MathUtils.damp(from,to,19,dt)
     this.delay=Math.max(0,this.delay-dt)
+    if(this.passenger) return this.followBus(dt,subject)
     const moving=Math.abs(subject.speed)>.1
     if(!this.looking && !this.delay && (moving || this.alignCar)) {
       const delta=angle((subject.cameraYaw ?? subject.yaw)-this.yaw)

@@ -24,7 +24,13 @@ Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse lieg
 
 Dreh dich bei der Tamoil zur Konstanzerstrasse um. Bei freier Fahrt hält das gelbe Postauto nach rund elf Spielsekunden an der Weiherstrasse auf der Tankstellenseite. Es öffnet die Türen, wartet acht Sekunden und fährt zum Kreisel Richtung Bahnhof. Auf der Rückfahrt bedient es die gegenüberliegende Haltestelle und wendet beim Rebstockplatz. Eine Runde dauert ungefähr drei Minuten.
 
-Die Anzeige «923 Altnau» bleibt auf beiden Seiten der Runde gleich. Die [Spielroute](src/postBus.js) folgt den Strassenachsen von swisstopo und den beiden Haltepositionen aus OpenStreetMap (ODbL). Strecke und Haltezeiten sind für das Spiel gewählt. Die Fahrt nach Altnau und das Mitfahren sind nicht enthalten. Das lokale [3D-Modell](src/postBusModel.js) ist nach einer Fotovorlage gestaltet.
+Die Anzeige «923 Altnau» bleibt auf beiden Seiten der Runde gleich. Die [Spielroute](src/postBus.js) folgt den Strassenachsen von swisstopo und den beiden Haltepositionen aus OpenStreetMap (ODbL). Strecke und Haltezeiten sind für das Spiel gewählt. Altnau liegt ausserhalb der Spielkarte.
+
+**Als Fahrgast mitfahren** – Geh auf dem Trottoir zur offenen Vorder- oder Mitteltür. Tippe auf «923 · Einsteigen» oder drücke E. Die Kamera folgt dem Postauto von schräg oben. Mit Wischen oder Ziehen der Maus kannst du dich umsehen. Nach dem Loslassen richtet sich die Kamera wieder in Fahrtrichtung aus.
+
+Während der Fahrt kannst du mit «Ausstieg vormerken» oder E den Ausstieg am nächsten Halt wählen und mit derselben Taste stornieren. Bei offenen Türen steigst du mit «Aussteigen» oder E direkt aus. Bleibst du sitzen, fährt der Bus weiter. Bei einem Hindernis am Ausstieg prüft das Spiel zuerst die andere Tür. Sind beide Wege versperrt, bleibt die Figur im Bus.
+
+Das lokale [3D-Modell](src/postBusModel.js) ist nach einer Fotovorlage gestaltet.
 
 ### Vespa-Fahrer beim Thai Express
 

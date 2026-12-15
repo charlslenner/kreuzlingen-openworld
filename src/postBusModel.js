@@ -1,5 +1,6 @@
-import { Group, CylinderGeometry, MathUtils } from 'three'
+import { Group, CylinderGeometry } from 'three'
 import { Batch, canvasTexture, panel } from './geometry.js'
+import { busDoors } from './postBus.js'
 import { WORLD } from './config.js'
 
 const yellow=0xffc600, black=0x17191d, glass=0x203440, red=0xdb171b, white=0xfafafa
@@ -50,7 +51,7 @@ export function postBusModel(scene) {
       root.add(wheel)
     }
   }
-  for(const z of [4.96,.97]) {
+  for(const z of busDoors) {
     b.box(-1.26,1.53,z,.045,2.59,1.29,black)
     for(let i=0;i<3;i++) b.box(-1.29,.32+i*.14,z,.03,.036,1.17,0xffd652)
     b.box(-1.292,1.66,z+.47,.03,1.8,.04,yellow)
@@ -121,7 +122,7 @@ export function postBusModel(scene) {
     root.position.set(x,0,z)
     root.rotation.y=yaw
     for(const wheel of wheels) wheel.rotation.x+=(step||0)/.51
-    const open=MathUtils.clamp(Math.min(8-bus.wait,bus.wait)*1.3,0,1)
+    const open=bus.doorOpen
     for(const {door,z,sign} of doors)
       door.position.set(-1.33-.06*open,0,z+sign*(.32+.61*open))
     return root.visible
