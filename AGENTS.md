@@ -3,7 +3,7 @@
 ## Dauerhafte Anforderungen
 
 - Das Spiel ist eine frei begehbare Low-Poly-Szene in Kreuzlingen TG. Die Spielgrenze liegt 1’000 m vom amtlichen Adresspunkt der Tamoil-Station an der Konstanzerstrasse 35 entfernt. Die Startfigur schaut direkt auf den Eingang.
-- Das Spiel verbindet Erkundung mit waffenlosem Nahkampf. Genau ein schwarzer Sportwagen, eine hellblaue Vespa und drei NPCs sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
+- Das Spiel verbindet Erkundung mit waffenlosem Nahkampf. Genau ein schwarzer Sportwagen, eine hellblaue Vespa, ein selbstständig fahrendes Postauto 923 Altnau und drei NPCs sind vorgesehen. Keine weiteren Fahrzeuge oder NPCs, Missionen, Waffen, Dialoge, Wirtschaft oder Mehrspielermodi.
 - Three.js, JavaScript-Module, HTML, CSS und Vite verwenden. Die Ausgabe muss statisch auf GitHub Pages unter einem Unterpfad laufen. Keine Datenbank, kein Backend, keine externen Dienste zur Laufzeit.
 - Die Station bleibt der Schwerpunkt. Schriftzug, Markenfarben, Dach, Zapfsäulen, Shop mit Regalen und Kasse erhalten. Ohne Ladebildschirm durch die Tür gehen können.
 - Die menschliche Spielfigur trägt einen blauen Trainingsanzug mit weissen Streifen ohne Logo. Gehen, Rennen und Springen animieren. Schwerkraft, weiche Drehung, Kollisionen und frei schwenkbare Third-Person-Kamera erhalten.

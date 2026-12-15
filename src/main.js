@@ -19,6 +19,8 @@ import { streetAt,labelsFor } from './orientation.js'
 import { createNPC,inRange } from './npc.js'
 import { createScooterNPC } from './scooterNpc.js'
 import { createEmployeeNPC } from './employeeNpc.js'
+import { PostBus } from './postBus.js'
+import { postBusModel } from './postBusModel.js'
 import { Combat } from './combat.js'
 
 function lightScene(scene,renderer) {
@@ -88,6 +90,9 @@ function start() {
   const lady=createNPC(scene,world)
   const employee=createEmployeeNPC(scene,world)
   const scooterNPC=createScooterNPC(scene,world,employee.occupies)
+  const bus=new PostBus(world)
+  const drawBus=postBusModel(scene)
+  let busVisible=false
   const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
   const npcScreen=new T.Vector3()
   const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
@@ -127,6 +132,7 @@ function start() {
     Math.hypot(x-lady.health.pose.x,z-lady.health.pose.z)<.6
   function updateNPCs(dt,subject,driving) {
     scooterNPC.update(dt,session,visible,blocksRider,chunks)
+    busVisible=drawBus(bus,bus.update(dt,session),subject.position)
     lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
     employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
   }
@@ -193,9 +199,9 @@ function start() {
       const ladyVisible=inRange(subject.position,lady.health.pose) && visible(lady.health.pose)
       const employeeVisible=employee.needsRender(subject.position,visible)
       input.display(session)
-      if(!riderVisible && !ladyVisible && !employeeVisible) return
+      if(!busVisible && !riderVisible && !ladyVisible && !employeeVisible) return
       idleAnimation+=dt
-      if(idleAnimation<(riderVisible || employeeVisible ? 1/30 : 1/15)) return
+      if(idleAnimation<(busVisible || riderVisible || employeeVisible ? 1/30 : 1/15)) return
       avatar.draw(player,idleAnimation,(driving && !session.scootering) || closeView)
       lady.draw(idleAnimation,subject.position)
       scooterNPC.draw(subject.position)

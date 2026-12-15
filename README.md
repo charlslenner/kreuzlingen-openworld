@@ -20,6 +20,12 @@ Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare 
 
 Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
 
+### Postauto 923 Altnau
+
+Dreh dich bei der Tamoil zur Konstanzerstrasse um. Bei freier Fahrt hält das gelbe Postauto nach rund elf Spielsekunden an der Weiherstrasse auf der Tankstellenseite. Es öffnet die Türen, wartet acht Sekunden und fährt zum Kreisel Richtung Bahnhof. Auf der Rückfahrt bedient es die gegenüberliegende Haltestelle und wendet beim Rebstockplatz. Eine Runde dauert ungefähr drei Minuten.
+
+Die Anzeige «923 Altnau» bleibt auf beiden Seiten der Runde gleich. Die [Spielroute](src/postBus.js) folgt den Strassenachsen von swisstopo und den beiden Haltepositionen aus OpenStreetMap (ODbL). Strecke und Haltezeiten sind für das Spiel gewählt. Die Fahrt nach Altnau und das Mitfahren sind nicht enthalten. Das lokale [3D-Modell](src/postBusModel.js) ist nach einer Fotovorlage gestaltet.
+
 ### Vespa-Fahrer beim Thai Express
 
 Beim Thai Express startet ein fiktiver Bewohner auf einer hellblauen Vespa mit drehenden Rädern und sichtbarer Kurvenneigung. Die erste Abfahrt beginnt rund sieben Sekunden nach dem Spielstart. Vom Startpunkt an der Tankstelle ist die Ankunft nach etwa einer Minute zu sehen. Der Fahrer parkiert rechts vom Shop-Eingang, geht durch die offene Tür in den avec-Shop und bleibt dort 15–30 Sekunden. Nach der Rückfahrt zum Thai Express wartet er am Hauseingang zwei bis fünf Minuten bis zur nächsten Abfahrt.
