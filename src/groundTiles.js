@@ -134,6 +134,7 @@ export function paint(ctx,cell,scale,size) {
   }
   for(const site of cell.sites) site.paint?.(ctx)
   paintKonstanzer(ctx,cell,size/scale)
+  cell.paintGardens?.(ctx)
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()

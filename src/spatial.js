@@ -1,6 +1,7 @@
 import { markings,zebra } from './markings.js'
 import { konstanzerAxis,konstanzerStreet } from './konstanzerStreet.js'
 import { finkernStreet } from './finkernStreet.js'
+import { rebstockAxis,rebstockStreet } from './rebstockStreet.js'
 import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
@@ -46,6 +47,7 @@ export function createIndex(size=WORLD.chunk) {
     const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
+    if(building.frontage?.labels) c.signs.push(...building.frontage.labels)
     c.bounds=[Math.min(l,c.bounds[0]),Math.min(t,c.bounds[1]),
       Math.max(r,c.bounds[2]),Math.max(b,c.bounds[3])]
     distribute(box,6,'contacts',building)
@@ -72,21 +74,24 @@ export function createIndex(size=WORLD.chunk) {
   orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
   const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
   const axis=konstanzerAxis(roads)
+  const east=rebstockAxis(roads)
+  const local=new Set([...east.segments,...east.circle])
   markings(roads,(strip,road)=>{
-    if(!replacedRoads.has(road) && !ringRoads.has(road)) axis.keep(strip,road,addStrip)
+    if(!local.has(road) && !replacedRoads.has(road) && !ringRoads.has(road)) axis.keep(strip,road,addStrip)
   })
   for(const [x,z] of cut) for(const dx of [-3,3]) for(const dz of [-3,3])
     owner(x+dx,z+dz).trench=true
   bahnhofStreet(owner,addStrip)
   distribute(bounds(axis.surface),8,'streetSurfaces',axis.surface)
   konstanzerStreet(axis,owner,addStrip)
+  distribute(bounds(east.surface),8,'streetSurfaces',east.surface)
+  const paintGardens=rebstockStreet(east,owner,addStrip,trees)
+  for(const c of cells.values()) if(c.left<=375 && c.left+size>=-9 && c.top<=90 && c.top+size>=18)
+    c.paintGardens=paintGardens
   const lane=finkernStreet(roads,owner)
   for(const c of cells.values()) if(c.roads.some(r=>lane.segments.has(r))) c.finkern=lane
   for(const point of crossings) zebra(point,roads,addStrip)
-  for(let i=0;i<=4;i++) {
-    const x=8+i*29,z=30.03+.016*x
-    owner(x,z).lamps.push([x,z])
-  }
+  owner(8,30.158).lamps.push([8,30.158])
   // Empty ground is still needed for parks and the background fringe.
   return {cells,cell}
 }

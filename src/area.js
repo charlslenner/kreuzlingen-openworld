@@ -12,6 +12,8 @@ import { konstanzerFacade } from './konstanzerFacades.js'
 import { streetTrees } from './konstanzerStreet.js'
 import { finkernFacade } from './finkernFacades.js'
 import { finkernTrees } from './finkernStreet.js'
+import { rebstockFacade } from './rebstockFacades.js'
+import { rebstockTrees } from './rebstockGardens.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -55,7 +57,7 @@ for(const house of buildings) {
   const frontage=konstanzerFacade(house)
   if(frontage) house.frontage={...frontage,street:'Konstanzerstrasse'}
   else {
-    const detail=finkernFacade(house)
+    const detail=finkernFacade(house) ?? rebstockFacade(house)
     if(detail) house.frontage=detail
   }
 }
@@ -75,6 +77,7 @@ export const bays=[
 export const trees = data.trees.concat(german.trees).map(project)
 streetTrees(trees)
 finkernTrees(trees)
+rebstockTrees(trees)
 export const roads = data.roads.concat(german.roads).map(projectObject)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
