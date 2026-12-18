@@ -2,11 +2,13 @@ import { markings,zebra } from './markings.js'
 import { konstanzerAxis,konstanzerStreet } from './konstanzerStreet.js'
 import { finkernStreet } from './finkernStreet.js'
 import { rebstockAxis,rebstockStreet } from './rebstockStreet.js'
+import { unterseeStreet } from './unterseeStreet.js'
+import { emmishofenStreet } from './emmishofenStreet.js'
 import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
-import { buildings, roads, shop, trees, parking, bays, crossings } from './area.js'
+import { buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, project } from './area.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -28,7 +30,7 @@ export function createIndex(size=WORLD.chunk) {
       key,i,j,left:i*size,top:j*size,
       bounds:[i*size,j*size,(i+1)*size,(j+1)*size],
       buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],
-      parking:[],bays:[],signs:[],streets:[],sites:[],streetSurfaces:[]
+      parking:[],bays:[],signs:[],streets:[],sites:[],streetSurfaces:[],emmishofenPlots:[]
     })
     return cells.get(key)
   }
@@ -44,7 +46,7 @@ export function createIndex(size=WORLD.chunk) {
   }
 
   for(const building of buildings) {
-    const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.p), [l,t,r,b]=box
+    const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.frontage?.extent ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
     if(building.frontage?.labels) c.signs.push(...building.frontage.labels)
@@ -75,7 +77,11 @@ export function createIndex(size=WORLD.chunk) {
   const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
   const axis=konstanzerAxis(roads)
   const east=rebstockAxis(roads)
-  const local=new Set([...east.segments,...east.circle])
+  const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments])
+  emmishofenStreet(emmishofen,owner,addStrip,project,
+    plot=>distribute(bounds(plot.p),4,'emmishofenPlots',plot))
+  unterseeStreet(untersee,owner,addStrip,trees,size)
+  distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
   markings(roads,(strip,road)=>{
     if(!local.has(road) && !replacedRoads.has(road) && !ringRoads.has(road)) axis.keep(strip,road,addStrip)
   })

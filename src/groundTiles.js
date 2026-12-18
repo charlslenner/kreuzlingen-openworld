@@ -4,7 +4,7 @@ import { cut, replacedRoads } from './underpass.js'
 import { canvasTexture, randomSequence } from './geometry.js'
 import { WORLD } from './config.js'
 import { distance } from './spatial.js'
-import { centre,rotation,shop,surface } from './area.js'
+import { centre,rotation,shop,surface,emmishofen } from './area.js'
 import { surfacePixels } from './surfaces.js'
 
 import { widths } from './markings.js'
@@ -128,29 +128,44 @@ export function paint(ctx,cell,scale,size) {
       stroke([point,offset(point)],'#f4efde',.14)
     }
   }
+  function plots(roadway) {
+    for(const plot of cell.emmishofenPlots) if(plot.roadway===roadway) {
+      path(plot.p)
+      ctx.fillStyle=plot.color??asphalt
+      ctx.fill()
+    }
+  }
+  plots(false)
   for(const contact of contacts) {
     const {p,site}=contact
+    if(contact.frontage?.base) continue
     stroke([...p,p[0]],site || contact===shop?'#b8b6a8':concrete,3.4)
   }
   for(const site of cell.sites) site.paint?.(ctx)
   paintKonstanzer(ctx,cell,size/scale)
   cell.paintGardens?.(ctx)
+  for(const plot of cell.unterseePlots??[]) {
+    path(plot.p)
+    ctx.fillStyle=plot.color
+    ctx.fill()
+  }
   ctx.fillStyle='#a9acac'
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()
   for(const [extra,color] of [[3.1,concrete],[.5,'#c4c1b7'],[0,asphalt]]) {
     for(const road of roads) {
-      if(replacedRoads.has(road)) continue
+      if(replacedRoads.has(road)||emmishofen.segments.has(road)) continue
       const {kind,p}=road
       const small=(widths[kind]||2)<4
       if(small && extra) continue
       stroke(p,kind==='rail'?'#847b70':small?concrete:color,(widths[kind]||2)+extra)
     }
   }
+  plots(true)
   ctx.lineCap='butt'
   for(const p of cell.streetSurfaces) stroke(p,'#d2c6ad4a',widths.secondary)
   if(cell.finkern) paintFinkern(ctx,cell.finkern,grass,concrete)
-  for(const {p} of contacts)
+  for(const {p,frontage} of contacts) if(!frontage?.base)
     for(const r of [3,1.5,.7]) stroke([...p,p[0]],'#21223724',r)
   for(const [x,z] of shade) {
     const spot=ctx.createRadialGradient(x,z,0,x,z,3.4)

@@ -36,13 +36,10 @@ for(const {type,tags:t,id,nodes:ids} of source.elements) {
       streets.push({name:t.name,main:t.highway==='primary',p})
     if(t.amenity==='parking' && ids[0]===ids.at(-1) && t.parking!=='underground') parking.push(p.slice(0,-1))
   }
-  if(type!=='node' || !t.name) continue
+  if(type!=='node' || !t.name || t.highway!=='bus_stop') continue
   const pt=nodes.get(id)
   if(Math.hypot(...pt)>radius) continue
-  const kind=t.highway==='bus_stop'?'bus':t.amenity
-  if(!['bus','bar','restaurant','cafe','community_centre'].includes(kind)) continue
-  if(kind!=='bus' && buildings.filter(b=>inside(b.p,pt)).length!==1) continue
-  places.push({id,kind,name:t.name,pt})
+  places.push({id,kind:'bus',name:t.name,pt})
 }
 if(!streets.some(s=>s.name==='Konstanzerstrasse') || !places.length) throw Error('OSM-Ausschnitt prüfen')
 

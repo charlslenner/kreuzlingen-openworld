@@ -73,12 +73,12 @@ test('HUD follows named roads across chunks and signs reference real OSM feature
   assert.equal(stripes.filter(s=>s.x>-220).length,21)
   assert.equal(stripes.filter(s=>Math.abs(s.x+221.8)<.01).length,8)
   assert.equal(signs.filter(s=>s.kind==='street').length,9)
-  for(const {name,kind,pt} of places) {
-    const sign=signs.find(s=>s.kind===kind && s.labels[0].name===name)
-    assert.ok(sign,name)
-    if(kind!=='bus') assert.equal(buildings.filter(b=>contains(b.p,...pt)).length,1)
+  const stops=signs.filter(s=>s.kind==='bus')
+  assert.equal(stops.length,2)
+  for(const {name,kind,pt:[x,z]} of places) {
+    assert.equal(kind,'bus')
+    assert.ok(stops.some(s=>s.x===x && s.z===z && s.labels[0].name===name),name)
   }
-  assert.equal(signs.filter(s=>s.kind==='bus').length,2)
 })
 
 test('Sign atlas and post collision survive the right part of the chunk lifecycle',()=>{

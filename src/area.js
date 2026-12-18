@@ -14,6 +14,11 @@ import { finkernFacade } from './finkernFacades.js'
 import { finkernTrees } from './finkernStreet.js'
 import { rebstockFacade } from './rebstockFacades.js'
 import { rebstockTrees } from './rebstockGardens.js'
+import { unterseeFacade } from './unterseeFacades.js'
+import { unterseeAxis, unterseeTrees } from './unterseeStreet.js'
+import { emmishofenAxis } from './emmishofenAxis.js'
+import { emmishofenTrees } from './emmishofenStreet.js'
+import { emmishofenFacades } from './emmishofenFacades.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -57,7 +62,7 @@ for(const house of buildings) {
   const frontage=konstanzerFacade(house)
   if(frontage) house.frontage={...frontage,street:'Konstanzerstrasse'}
   else {
-    const detail=finkernFacade(house) ?? rebstockFacade(house)
+    const detail=finkernFacade(house) ?? rebstockFacade(house) ?? unterseeFacade(house)
     if(detail) house.frontage=detail
   }
 }
@@ -79,6 +84,11 @@ streetTrees(trees)
 finkernTrees(trees)
 rebstockTrees(trees)
 export const roads = data.roads.concat(german.roads).map(projectObject)
+export const untersee=unterseeAxis(roads)
+unterseeTrees(untersee,trees)
+export const emmishofen=emmishofenAxis(roads,project)
+emmishofenFacades(buildings,project,emmishofen)
+emmishofenTrees(emmishofen,trees)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
 export const spawn = { x: 3.2, z: 22.8, yaw: Math.atan2(3.2,22.8) }

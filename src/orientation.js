@@ -58,35 +58,13 @@ export function orientation(distribute,owner) {
     }
   }
   for(const {pt:[x,z],name,kind} of places) {
-    if(kind==='bus') {
-      owner(x,z).signs.push({x,z,kind,labels:[{name,yaw:0,y:2.45,w:2.05,h:.5}]})
-      continue
-    }
-    const block=blocks.find(b=>contains(b.p,x,z))
-    if(!block) continue
-    const outline=block.p.map(q=>new T.Vector2(...q))
-    const sign=T.ShapeUtils.isClockWise(outline)?-1:1
-    let best=Infinity,front
-    for(let i=0;i<block.p.length;i++) {
-      const [a,b]=block.p[i], [c,d]=block.p[(i+1)%block.p.length]
-      const length=Math.hypot(c-a,d-b)
-      if(length<4.2 || (block.facades?.[i]??block.h)<3.8) continue
-      const nx=sign*(d-b)/length,nz=sign*(a-c)/length
-      const u=(a+c)/2+nx*.28,v=(b+d)/2+nz*.28
-      const sight=[[u,v],[u+nx*8,v+nz*8]]
-      const screened=trees.some(([tx,tz])=>gap(tx,tz,sight)<2.35)
-      const score=Math.min(...routes.map(r=>gap(u+nx*3,v+nz*3,r.p)))+.2*Math.hypot(x-u,z-v)+(screened?9:0)
-      if(score>=best || blocks.some(b=>contains(b.p,u+nx,v+nz))) continue
-      best=score
-      front={x:u,z:v,kind,labels:[{name,yaw:Math.atan2(nx,nz),y:3.25,w:Math.min(6,length-.5),h:.94}]}
-    }
-    if(front) owner(front.x,front.z).signs.push(front)
+    if(kind!=='bus') continue
+    owner(x,z).signs.push({x,z,kind,labels:[{name,yaw:0,y:2.45,w:2.05,h:.5}]})
   }
 }
 
 const styles={
   street:['#095098','#ffffff'],de:['#ffffff','#182a39'],bus:['#fcf8e9','#1a2842'],
-  restaurant:['#943634','#fff3d1'],bar:['#192f4c','#ffcc64'],
   thai:['#9c303b','#ffd059'],salon:['#52514d','#e6e6dd'],wash:['#e1e1d9','#573633'],
   tamoil:['#0065a4','#d92d3e'],number:['#345474','#ffffff'],houseNumber:['#e1ddc8','#453f36']
 }
@@ -99,14 +77,6 @@ export function signBases(batch,signs) {
     }
     for(const {yaw,y,w,h} of labels) {
       batch.box(x,y,z,w+.05,h+.05,.1,0x34414b,yaw)
-      if(kind==='bar'||kind==='restaurant') {
-        const accent=kind==='bar'?0x244463:0xb13b31
-        for(let i=0;i<11;i++) {
-          const t=(i-5)*w/11
-          const u=x+Math.cos(yaw)*t+.26*Math.sin(yaw),v=z-Math.sin(yaw)*t+.26*Math.cos(yaw)
-          batch.box(u,2.64,v,w/11,.15,.94,i%2?0xffe6bd:accent,yaw)
-        }
-      }
     }
   }
 }
@@ -117,11 +87,11 @@ export function labelsFor(signs) {
   const positions=[],uv=[]
   const map=canvasTexture(512,rows.length*96,ctx=>{
     rows.forEach(({x,z,y,yaw,w,h,name,kind,country,paint},i)=>{
-      const [bg,fg]=styles[country==='DE'?'de':kind]??styles.restaurant
       ctx.save()
       ctx.translate(0,i*96)
       if(paint) paint(ctx)
       else {
+        const [bg,fg]=styles[country==='DE'?'de':kind]??['#943634','#fff3d1']
         ctx.fillStyle=bg
         ctx.fillRect(0,0,512,96)
         ctx.strokeStyle=fg

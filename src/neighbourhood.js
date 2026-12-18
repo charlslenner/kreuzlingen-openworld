@@ -98,7 +98,7 @@ export function treeHeight(point) {
 export function registerObstacles(cell,world) {
   const release=[]
   for(const {p,h,site,frontage} of cell.buildings) {
-    release.push(world.add(p,h))
+    release.push(world.add(frontage?.footprint??p,frontage?.top??h,frontage?.base??0))
     site?.obstacles(world,release)
     if(frontage) for(const {p,top,base} of frontage.solids) release.push(world.add(p,top,base))
   }

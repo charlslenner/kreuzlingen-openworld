@@ -101,6 +101,18 @@ Von der Bahnhofstrasse am Kreisel mit dem Schriftzug «CONSTANCIA» die Ausfahrt
 
 [underpassMesh.js](src/underpassMesh.js) nutzt dieselben Querschnitte wie die Bodenabfrage. [bahnhofStreet.js](src/bahnhofStreet.js) ergänzt die Kreisel, die Bahnseite und die Kulissen. Fassaden, Schilder, Parkbuchten, Bepflanzung und LKW an den Laderampen sind vereinfachte Platzhalter nach lokalen Bildvorlagen. Die Bilder bleiben ausserhalb der Veröffentlichung. Die [Streckentests](test/underpass.test.js) prüfen beide Richtungen, die beiden Höhenebenen, die Kamera und das erneute Laden.
 
+### Oberirdisch vom SOCAR-Kreisel zum Emmishofer Zoll
+
+Am SOCAR-Kreisel die Ausfahrt entlang des Grünstreifens nehmen. Die Leitplanken führen in die Rechtskurve. Nach der Lärmschutzwand öffnet sich rechts der Blick aufs Perron. In der Linkskurve folgen der PAILIN-Turm mit seinem senkrechten Schriftzug und der niedrige Verbindungsbau. Am Wiesentalweg steht links das Fachwerkhaus mit grünen Läden. Nach der Kreuzung Gottliebenstrasse und Brückenstrasse begleitet die gerundete Lamellenfront von GardenCity die rechte Strassenseite. An den Giebelhäusern und der gelben Eckfassade vorbei führen die Schweizer Fahnen zum offenen Zolldach.
+
+[Die Achse](src/emmishofenAxis.js) verbindet 38 Segmente der lokalen swisstopo-Karte zu einer rund 613 m langen Kurve. [Der Strassenraum](src/emmishofenStreet.js) verwendet diese Achse für Belag, Randsteine, Velostreifen, drei Mittelinseln, 34 Parkfelder, Leuchten und Baumbeete. Die Gleise, die beiden Kreisel, die Höhen der Unterführung, das SOCAR-Vordach und die bestehenden Fahrwege bleiben erhalten. Die neuen Fahrleitungsportale schliessen an die vorhandene Reihe an.
+
+[Fassaden und Überdachungen](src/emmishofenFacades.js) und [historische Häuser](src/emmishofenHouses.js) ordnen 33 vorhandene Teilgrundrisse über Eckpunkte, Eckenzahl und Kartenhöhe zu. Darunter sind das Perrondach und die Zolldächer, deren Unterseiten und Stützen getrennt kollidieren. Am Zoll überlagert eine Fläche aus [konstanz.json](src/konstanz.json) das Schweizer Dach. Diese Fläche bildet die Untersicht, damit die Durchfahrt frei bleibt. Die Kartendateien und der Spielradius bleiben unverändert.
+
+Die markierte Karte und die 19 Fotos im lokalen Referenzordner dienen ausschliesslich als Zeichenreferenz. Sie werden weder als Texturen noch im Build verwendet. Fahrbahnbreiten, Parkfelder, Querungen, Geschossaufteilungen, Dachprofile, einzelne Gebäudehöhen, der gerundete Eckvorbau und die Möblierung sind Annäherungen. Die Gebäude sind Aussenmodelle mit vereinfachten Rückseiten und Kollisionshüllen. Das Gelände bleibt auf dem bestehenden oberirdischen Niveau.
+
+[Streckentests](test/emmishofen.test.js) prüfen die Abgrenzung zur Unterführung, die Modellzuordnung und Detailstufen, Zufahrten, Parkfelder, Durchfahrtshöhen sowie Fahrten mit Sportwagen und Vespa in beiden Richtungen.
+
 ### Finkernweg von der Tamoil Richtung Minervaweg
 
 Vom Vorplatz zwischen der Waschanlage und dem Fachwerkhaus in den Finkernweg gehen. Am roten Hydranten beginnt die Zone 30. Links stehen hinter der hohen Hecke die hellen Wohnblöcke mit gestreiften Storen. Hinter dem Shop öffnet sich rechts der Garagenhof. Von hier sieht man den Quergiebel und die Treppe des beigen Hauses. Nach der Parknische und dem Gartentor öffnet sich der Blick auf die geknickten Balkone und die Wendeltreppe der Schützenstrasse 34.
@@ -241,7 +253,7 @@ Der [Pages-Workflow](.github/workflows/pages.yml) installiert die festgehaltenen
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Ergänzung für den deutschen Teil des Radius. Separate Datei [src/konstanz.json](src/konstanz.json) aus [Overpass](https://overpass-api.de/), © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). |
 | [SWISSIMAGE im Bundesgeoportal](https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.swissimage&E=2729738.269&N=1279243.952&zoom=11) | Klassifizierte Bodenflächen, Referenz für Parkfelder, Fussgängerstreifen, Dachfarben, Solardach und Vorplatz. |
 | [swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/de/landschaftmodell-swissbuildings3d-3-0-beta) | CityGML 2.0, LV95, Kachel 1034-34 aus dem Jahr 2019. Separate Wände, Dächer und Grundflächen in [detail.json](src/detail.json). |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Zehn Strassennamen, drei Parkplatzpolygone, drei Lokale und zwei Haltestellen. [orientation.json](src/orientation.json) ist ein separater Auszug unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors. |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Zehn Strassennamen, drei Parkplatzpolygone und zwei Haltestellen. [orientation.json](src/orientation.json) ist ein separater Auszug unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors. |
 
 Die [Nutzungsbedingungen von swisstopo](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) erlauben Bearbeitung und Weitergabe mit Quellenangabe. Das Pausenmenü nennt beide Datenquellen. Bei Weitergabe der bearbeiteten OSM-Daten die Quellenangabe, ODbL und den Zugang zu den separaten Datendateien erhalten.
 
@@ -258,7 +270,7 @@ Für Entwicklung, Tests und Build genügen die mitgelieferten JSON-Dateien. Zur 
 
 [details.mjs](scripts/details.mjs) wertet das JPEG mit `jpeg-js` nur beim Import aus. Die Bodenmaske unterscheidet Grün, befestigte und unklare Flächen. Dunkle Bildpunkte und Gebäude werden ausgespart, Nachbarwerte gewichtet. Aus Dachflächen wird nur eine grobe Farbklasse abgeleitet. Die Maske mit 1 m Rasterweite benötigt lauflängencodiert 15’174 Byte vor Base64. Das Spiel blendet sie über die letzten 24 m in den bisherigen Boden ein. Weder Rohfotos noch fotografierte Autos, Fassaden oder Schatten werden als Textur gezeigt. Die aktiven Bodenkacheln werden weiterhin als gewöhnliche Canvas-Texturen an die GPU übergeben. Die Kompression spart Speicher bei der Übertragung und Ablage.
 
-[orientation.js](src/orientation.js) setzt an neun Kreuzungen je zwei blaue Tafeln mit weisser Schrift auf einen Pfosten. Die Beschriftungen eines Abschnitts teilen sich eine Textur. Die beiden Haltestellen [Weiherstrasse](https://www.openstreetmap.org/node/984750958) und [Weiherstrasse gegenüber](https://www.openstreetmap.org/node/3084235525) folgen den OSM-Punkten. Für [Grödeli](https://www.openstreetmap.org/node/7098469522), [Pizza Handwärch](https://www.openstreetmap.org/node/4741614623) und [Temple of Music](https://www.openstreetmap.org/node/268152402) liegt jeweils ein benannter Punkt in einem eindeutigen Gebäude. Die Fassade wird nach Strassennähe und Sichtbarkeit gewählt. Lage der Schilder, Markisen und Schriften sind Annäherungen. Öffnungszeiten und Fortbestand der Lokale wurden nicht geprüft.
+[orientation.js](src/orientation.js) setzt an neun Kreuzungen je zwei blaue Tafeln mit weisser Schrift auf einen Pfosten. Die Beschriftungen eines Abschnitts teilen sich eine Textur. Die beiden Haltestellen [Weiherstrasse](https://www.openstreetmap.org/node/984750958) und [Weiherstrasse gegenüber](https://www.openstreetmap.org/node/3084235525) folgen den OSM-Punkten.
 
 **Erweiterung nach Konstanz**
 
