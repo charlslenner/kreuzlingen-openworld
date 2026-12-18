@@ -9,6 +9,7 @@ import { loadModelAssets } from './modelAssets.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { centre, rotation, shop } from './area.js'
+import { roadHeight } from './underpass.js'
 import { CollisionWorld, contains } from './collision.js'
 import { forecourt } from './ground.js'
 import { WORLD } from './config.js'
@@ -232,8 +233,9 @@ function start() {
     avatar.draw(player,dt,(driving && !session.scootering) || closeView)
     lady.draw(dt,subject.position)
     shadow.visible=!driving
-    shadow.position.set(x,player.grounded?y+.016:.016,z)
-    shadow.material.opacity=1-Math.min(.76,y*.53)
+    const floor=roadHeight(x,z,y)
+    shadow.position.set(x,(player.grounded?y:floor)+.016,z)
+    shadow.material.opacity=1-Math.min(.76,(y-floor)*.53)
     carModel.draw(car,car.position.distanceToSquared(subject.position)<WORLD.view**2)
     input.display(session)
     updateLight(subject.position,camera)

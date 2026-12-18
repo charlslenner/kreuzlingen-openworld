@@ -79,7 +79,7 @@ Vom Shop aus zur Strasse gehen und rechts Richtung Bahnhof abbiegen. Hinter der 
 | Weisse Reihe | EGID 9012552 und drei anschliessende Basisgrundrisse mit fortgesetzter Firsthöhe von 12,81 m sowie ein separater Abschlussbau |
 | Richtung Kreisel | Hellblaues Haus EGID 665369, gegenüber EGID 665373, danach EGID 665367 und 190351368 sowie vier Basisgrundrisse |
 
-[konstanzerStreet.js](src/konstanzerStreet.js) setzt auf den sieben vorhandenen Strassensegmenten bis zur Kreiseleinfahrt auf. Die Fahrbahnbreite von 8,6 m stammt aus der bisherigen Strassenklasse. Bestehende Trottoirs erhalten Randsteine mit Unterbrüchen an den Zufahrten. Die weisse Leitlinie und die gelben Velostreifen folgen der Achse über die Abschnittsgrenzen. Die erste Querung nutzt den bisherigen SWISSIMAGE-Punkt. Die zweite Querung, Inseln, Markierungsabstände, Laternen, Abläufe und Bepflanzung sind nach den Bildern angenähert. Die Geometrie des Kreisels bleibt unverändert.
+[konstanzerStreet.js](src/konstanzerStreet.js) setzt auf den sieben vorhandenen Strassensegmenten bis zur Kreiseleinfahrt auf. Die Fahrbahnbreite von 8,6 m stammt aus der bisherigen Strassenklasse. Bestehende Trottoirs erhalten Randsteine mit Unterbrüchen an den Zufahrten. Die weisse Leitlinie und die gelben Velostreifen folgen der Achse über die Abschnittsgrenzen. Die erste Querung nutzt den bisherigen SWISSIMAGE-Punkt. Die zweite Querung, Inseln, Markierungsabstände, Laternen, Abläufe und Bepflanzung sind nach den Bildern angenähert. Die Strassenachse des Kreisels bleibt unverändert.
 
 Die modellierten Aussenansichten sind Platzhalter für nicht vermessene Details. Dazu gehören die Fensterteilungen, die Ausführung der Loggien, die Fortsetzung der Giebel über die Basisgrundrisse und die weniger sichtbaren Gebäudeseiten. Die Glasfelder sind beidseitig schattierte Flächen mit fest eingezeichneten Lichtstreifen. Treppen, Brüstungen und Vordächer haben vereinfachte Kollisionskörper. Die Konstanzerstrasse 38 behält ihr separates Modell mit Milchglasbalkonen und Rampe.
 
@@ -92,6 +92,14 @@ Die modellierten Aussenansichten sind Platzhalter für nicht vermessene Details.
 | Bildintervall | 16,76 ms | 16,69 ms |
 
 Die Werte sind Mittel über zehn identische Spieleransichten entlang der Strecke. Pro Standort wurden die Abschnitte vollständig aufgebaut und vier Aufwärmbilder gerendert. Für die Zeit zählt der Median der nächsten elf Bildintervalle. Die Auflösung blieb fest. Kleine Zeitunterschiede liegen im Bereich der Messschwankungen. Der Test erfasst keine Nachladespitzen bei längeren Fahrten. Die Prüfung in Chrome bei 852 × 393 und 393 × 852 CSS-Pixeln deckt die beiden Fensterformate ab. Messungen in Safari auf einem echten iPhone 14 Pro stehen aus.
+
+### Vom Bahnhof unter der Bahn zur Tägerwilerstrasse
+
+Von der Bahnhofstrasse am Kreisel mit dem Schriftzug «CONSTANCIA» die Ausfahrt entlang der Gleise nehmen. Die Strasse fällt ab, biegt nach rechts unter der Bahn durch und steigt nach einer Linkskurve zum Kreisel zwischen Lebert und SOCAR an. Das Postauto 923 wendet weiterhin am ersten Kreisel.
+
+[underpass.js](src/underpass.js) verbindet die 26 Strassensegmente aus den lokalen swisstopo-Daten. Zwischen den Endpunkten an der Bahn fehlt im Datensatz ein rund 39 m langes Stück. Die interpolierte Achse und die Schnittpunkte mit den Gleisen bestimmen den Verlauf und die Lage der Brücke. Das Höhenprofil mit 5,90 m Absenkung, 33 m Überdeckung und rund 5 m lichter Höhe ist eine Modellannahme. Die oberirdische Parallelstrasse und die Gleise bleiben auf dem bisherigen Niveau.
+
+[underpassMesh.js](src/underpassMesh.js) nutzt dieselben Querschnitte wie die Bodenabfrage. [bahnhofStreet.js](src/bahnhofStreet.js) ergänzt die Kreisel, die Bahnseite und die Kulissen. Fassaden, Schilder, Parkbuchten, Bepflanzung und LKW an den Laderampen sind vereinfachte Platzhalter nach lokalen Bildvorlagen. Die Bilder bleiben ausserhalb der Veröffentlichung. Die [Streckentests](test/underpass.test.js) prüfen beide Richtungen, die beiden Höhenebenen, die Kamera und das erneute Laden.
 
 ### Finkernweg von der Tamoil Richtung Minervaweg
 
@@ -276,7 +284,7 @@ Für einen neuen Datenstand die entsprechenden Dateien `.cache/14-*.pbf` und `.c
 
 **Platzhalter und Vereinfachungen**
 
-Das Gelände ist eben. Im Testgebiet folgen die importierten Dächer und Fassaden dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Die übrigen Häuser behalten die vereinfachten Höhen und Dachformen der Basiskarte.
+Ausserhalb der Bahnunterführung bleibt das Gelände eben. Im Testgebiet folgen die importierten Dächer und Fassaden dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Die übrigen Häuser behalten die vereinfachten Höhen und Dachformen der Basiskarte.
 
 Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Stützen, Zapfsäulen, Beschilderung, Eingang, Kasse und Regale sind frei modelliert. Die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
 

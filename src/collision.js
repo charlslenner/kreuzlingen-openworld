@@ -1,5 +1,6 @@
 import { BODY, HEIGHT, RADIUS } from './player.js'
 import { centre } from './area.js'
+import { roadHeight } from './underpass.js'
 
 export function contains(p, x, z) {
   let inside = false
@@ -47,14 +48,14 @@ export class CollisionWorld {
   // Oriented box against arbitrary, including concave, footprint rings.
   // Test the corners against the playable circle and intersect each edge
   // with both slabs in box-local coordinates. A containing ring has no crossing.
-  clearBox(x,z,yaw,w,d,height,ignore=null) {
+  clearBox(x,z,yaw,w,d,height,ignore=null,y=0) {
     const c=Math.cos(yaw), s=Math.sin(yaw)
     for(const u of [-w,w]) for(const v of [-d,d]) {
       const dx=x+u*c+v*s-centre[0], dz=z-u*s+v*c-centre[1]
       if(dx*dx+dz*dz>RADIUS*RADIUS) return false
     }
     for(const {p,base,top,owner} of this.nearby({x,z})) {
-      if(base>=height || top<=0 || (ignore && owner===ignore)) continue
+      if(base>=y+height || top<=y || (ignore && owner===ignore)) continue
       const last=p[p.length-1]
       let a=(last[0]-x)*c-(last[1]-z)*s, b=(last[0]-x)*s+(last[1]-z)*c
       for(const pt of p) {
@@ -74,8 +75,8 @@ export class CollisionWorld {
     return true
   }
 
-  resolve(pos, oldY, v) {
-    let floor = 0
+  resolve(pos, oldY, v, grounded=false) {
+    let floor = -Infinity
     const obstacles = this.nearby(pos)
     for (let pass=0;pass<2;pass++) {
       const x = pos.x-centre[0], z = pos.z-centre[1]
@@ -114,14 +115,24 @@ export class CollisionWorld {
       pos.x=centre[0]+dx*RADIUS/length
       pos.z=centre[1]+dz*RADIUS/length
     }
-    if (pos.y>floor) return false
+    floor=Math.max(floor,roadHeight(pos.x,pos.z,oldY))
+    // Bergab auf der Rampe bleiben, beim Sprung frei fliegen.
+    if (pos.y>floor && !(grounded && floor<0 && v.y<=0 && oldY-floor<.012)) return false
     pos.y=floor
     v.y=0
     return true
   }
 
   cameraDistance(o,d,limit) {
-    if (d.y<0) limit=Math.min(limit,(.19-o.y)/d.y)
+    const floor=roadHeight(o.x,o.z,o.y)
+    if (floor<0 && d.y<.12) {
+      for(let t=.12;t<limit;t+=.12) {
+        if(o.y+t*d.y<roadHeight(o.x+t*d.x,o.z+t*d.z,o.y)+.19) {
+          limit=t
+          break
+        }
+      }
+    } else if (d.y<0) limit=Math.min(limit,(.19-o.y)/d.y)
     return Math.max(.08,this.rayDistance(o,d,limit,null,false)-.18)
   }
 

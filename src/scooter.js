@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { SCOOTER } from './config.js'
 import { angle } from './scooterRoute.js'
+import { roadHeight, alignVehicle } from './underpass.js'
 
 export const VEHICLE_STATE=Object.freeze({
   PARKED:'PARKED', NPC_DRIVING:'NPC_DRIVING', PLAYER_DRIVING:'PLAYER_DRIVING'
@@ -17,6 +18,8 @@ export class Scooter {
   state=PARKED
   speed=0
   roll=0
+  pitch=0
+  bank=0
   lean=0
   steer=0
   footprint=shape.map(()=>[0,0])
@@ -25,7 +28,7 @@ export class Scooter {
   constructor(world,start,owner) {
     this.world=world
     this.owner=owner
-    this.position.set(start.x,0,start.z)
+    this.position.set(start.x,start.y??0,start.z)
     this.yaw=start.yaw
     this.syncFootprint()
   }
@@ -68,7 +71,8 @@ export class Scooter {
     }
     if(Math.hypot(this.x-this.indexedAt.x,this.z-this.indexedAt.z)<.75) return
     this.removeFootprint?.()
-    this.removeFootprint=this.world.add(this.footprint,height,0,this.owner)
+    const y=this.position.y
+    this.removeFootprint=this.world.add(this.footprint,y+height,y,this.owner)
     this.indexedAt.x=this.x
     this.indexedAt.z=this.z
   }
@@ -92,19 +96,21 @@ export class Scooter {
       const travel=this.speed*h, turn=travel*Math.tan(this.steer)/wheelbase
       const heading=this.yaw+.5*turn
       const x=this.x+travel*Math.sin(heading),z=this.z+travel*Math.cos(heading),yaw=this.yaw+turn
+      const y=roadHeight(x,z,this.position.y)
       if((chunks && !chunks.ready(x,z,1.2)) ||
-         !this.world.clearBox(x,z,yaw,halfWidth+.04,halfLength+.04,1.65,this.owner) ||
+         !this.world.clearBox(x,z,yaw,halfWidth+.04,halfLength+.04,1.65,this.owner,y) ||
          blocked?.(x,z,yaw)) {
         this.stop()
         break
       }
-      this.position.set(x,0,z)
+      this.position.set(x,y,z)
       this.yaw=yaw
       this.roll=(this.roll+travel/tyreRadius)%(2*Math.PI)
     }
     const lean=MathUtils.clamp(-Math.atan(this.speed**2*Math.tan(this.steer)/(9.81*wheelbase)),-.32,.32)
     this.lean=MathUtils.damp(this.lean,lean,8,dt)
-    this.velocity.set(Math.sin(this.yaw)*this.speed,0,Math.cos(this.yaw)*this.speed)
+    alignVehicle(this,wheelbase)
+    this.velocity.set(Math.sin(this.yaw)*this.speed,-Math.sin(this.pitch)*this.speed,Math.cos(this.yaw)*this.speed)
   }
 }
 
@@ -114,14 +120,15 @@ export function scooterAccess(world,bike,position,side,height,body) {
   const dx=point.x-position.x,dz=point.z-position.z
   const gap=Math.hypot(dx,dz)
   return gap<=1.28 && world.clearBox((position.x+point.x)/2,(position.z+point.z)/2,
-    Math.atan2(dx,dz),body,gap/2+body,height,bike.owner) ? {...point,side} : null
+    Math.atan2(dx,dz),body,gap/2+body,height,bike.owner,bike.position.y) ? {...point,side} : null
 }
 
 export function scooterDismount(world,bike,side,height,body) {
   const point=bike.point(side*scooterSide)
   const middle=bike.point(side*scooterSide/2)
-  return world.clearBox(middle.x,middle.z,bike.yaw,scooterSide/2+body,body,height,bike.owner)
-    ? {...point,side,yaw:bike.cameraYaw+side*Math.PI/2} : null
+  const y=roadHeight(point.x,point.z,bike.position.y)
+  return world.clearBox(middle.x,middle.z,bike.yaw,scooterSide/2+body,body,height,bike.owner,y)
+    ? {...point,y,side,yaw:bike.cameraYaw+side*Math.PI/2} : null
 }
 
 export function scooterPose(bike,point,blend,lift,seatZ) {
@@ -130,6 +137,7 @@ export function scooterPose(bike,point,blend,lift,seatZ) {
   return {
     x:MathUtils.lerp(point.x,seat.x,blend),z:MathUtils.lerp(point.z,seat.z,blend),
     yaw:point.yaw+angle(yaw-point.yaw)*blend,blend,lift,side:point.side,
-    lean:bike.lean,steer:bike.steer
+    y:MathUtils.lerp(point.y??bike.position.y,bike.position.y-seatZ*Math.sin(bike.pitch),blend),
+    pitch:-bike.pitch*blend,lean:bike.lean+bike.bank*blend,steer:bike.steer
   }
 }

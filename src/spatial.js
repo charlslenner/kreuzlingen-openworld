@@ -1,6 +1,8 @@
 import { markings,zebra } from './markings.js'
 import { konstanzerAxis,konstanzerStreet } from './konstanzerStreet.js'
 import { finkernStreet } from './finkernStreet.js'
+import { cut, replacedRoads } from './underpass.js'
+import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
 import { buildings, roads, shop, trees, parking, bays, crossings } from './area.js'
@@ -57,7 +59,10 @@ export function createIndex(size=WORLD.chunk) {
     }
   }
   distribute(bounds(shop.p),6,'contacts',shop)
-  for(const point of trees) {
+  for(const point of trees.concat(roadsideTrees)) {
+    // Auf der Mittelinsel vor SOCAR die Sicht über die niedrigen Steine freihalten.
+    if(Math.abs(point[0]-rings[1].x)<rings[1].r &&
+      Math.hypot(point[0]-rings[1].x,point[1]-rings[1].z)<rings[1].r) continue
     owner(...point).trees.push(point)
     distribute([...point,...point],8,'shade',point)
   }
@@ -67,7 +72,12 @@ export function createIndex(size=WORLD.chunk) {
   orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
   const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
   const axis=konstanzerAxis(roads)
-  markings(roads,(strip,road)=>axis.keep(strip,road,addStrip))
+  markings(roads,(strip,road)=>{
+    if(!replacedRoads.has(road) && !ringRoads.has(road)) axis.keep(strip,road,addStrip)
+  })
+  for(const [x,z] of cut) for(const dx of [-3,3]) for(const dz of [-3,3])
+    owner(x+dx,z+dz).trench=true
+  bahnhofStreet(owner,addStrip)
   distribute(bounds(axis.surface),8,'streetSurfaces',axis.surface)
   konstanzerStreet(axis,owner,addStrip)
   const lane=finkernStreet(roads,owner)

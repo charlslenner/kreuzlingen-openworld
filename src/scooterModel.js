@@ -227,8 +227,8 @@ export function createScooterModels(scene) {
   return {
     scooter, rider,
     draw(bikePose,riderPose,health) {
-      scooter.position.set(bikePose.x,0,bikePose.z)
-      scooter.rotation.y=bikePose.yaw
+      scooter.position.copy(bikePose.position)
+      scooter.rotation.set(bikePose.pitch,bikePose.yaw,bikePose.bank,'YXZ')
       bike.rotation.z=bikePose.lean
       if(scooter.visible) drawBike(bikePose.roll,bikePose.steer)
       if(!rider.visible) return

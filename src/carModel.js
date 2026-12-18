@@ -141,7 +141,7 @@ export function createCarModel(scene) {
     root.visible=visible
     if(!visible) return
     root.position.copy(car.position)
-    root.rotation.y=car.yaw
+    root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
     for(const {pivot,hub,front} of wheels) {
       if(front) pivot.rotation.y=car.steer
       hub.rotation.x=car.roll

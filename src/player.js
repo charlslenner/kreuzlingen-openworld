@@ -10,8 +10,8 @@ export class Player {
   position = new Vector3()
   velocity = new Vector3()
 
-  reset({ x, z, yaw }) {
-    this.position.set(x, 0, z)
+  reset({ x, y=0, z, yaw }) {
+    this.position.set(x, y, z)
     this.velocity.set(0, 0, 0)
     this.yaw = yaw
     this.grounded = true
@@ -43,7 +43,7 @@ export class Player {
       v.y -= 16.5 * h
       const oldY = pos.y
       pos.addScaledVector(v, h)
-      this.grounded = world.resolve(pos, oldY, v)
+      this.grounded = world.resolve(pos, oldY, v, this.grounded)
     }
     this.speed = Math.hypot(pos.x - prevX, pos.z - prevZ) / dt
     const stride=MathUtils.smoothstep(this.speed,MOVEMENT.walk,MOVEMENT.run)

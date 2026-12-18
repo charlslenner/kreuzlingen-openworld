@@ -19,7 +19,7 @@ const left = data.shop.p[0], right = data.shop.p.at(-1)
 const X = (right[0]+left[0])/2, Z = (right[1]+left[1])/2
 export const rotation = Math.atan2(left[1]-right[1],right[0]-left[0])
 const c = Math.cos(rotation), s = Math.sin(rotation)
-function project([x,z]) {
+export function project([x,z]) {
   return [(x-X)*c-(z-Z)*s, (x-X)*s+(z-Z)*c]
 }
 function projectObject(obj) { return {...obj, p: obj.p.map(project)} }

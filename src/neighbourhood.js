@@ -2,6 +2,7 @@ import * as T from 'three'
 import { seedAt } from './spatial.js'
 import { randomSequence } from './geometry.js'
 import { NeighbourhoodBatch } from './buildingSurfaces.js'
+import { hall, lebertHall } from './bahnhofStreet.js'
 import { signBases } from './orientation.js'
 
 const walls = [0xd4cbbd,0xe1ded6,0xbdb5a9,0xe4d9c7,0xc7cccd,0xd0bba4,0xc4bbaa]
@@ -125,6 +126,7 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
   for(const building of cell.buildings) {
     if(building.site) yield* building.site.draw(b,siteLod)
     else if(building.frontage) yield* building.frontage.draw(b,building,lod)
+    else if(building===hall) yield* lebertHall(b,building,lod)
     else house(b,building,lod)
     yield
   }
@@ -133,6 +135,11 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
     const random=randomSequence(seedAt(point)+77)
     const sample=colors=>colors[Math.floor(random()*colors.length)]
     b.pole(x,.34*h,z,.21,.68*h,0x695441)
+    if(point.slender) {
+      b.bush(x,.62*h,z,h*.117,h*.42,h*.117,sample(leaves))
+      yield
+      continue
+    }
     b.bush(x,.72*h,z,h*.31,h*.43,h*.32,sample(leaves))
     if(lod===0) for(let i=0;i<4;i++) {
       const a=i*1.57+random()*.4

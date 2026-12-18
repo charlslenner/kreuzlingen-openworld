@@ -1,4 +1,6 @@
 import * as T from 'three'
+import clipping from 'polygon-clipping'
+import { cut, replacedRoads } from './underpass.js'
 import { canvasTexture, randomSequence } from './geometry.js'
 import { WORLD } from './config.js'
 import { distance } from './spatial.js'
@@ -136,7 +138,9 @@ export function paint(ctx,cell,scale,size) {
   path([[-9,32],[16,32],[13,2],[31,1],[33,-11],[18,-20],[-11,-15],[-21,8]])
   ctx.fill()
   for(const [extra,color] of [[3.1,concrete],[.5,'#c4c1b7'],[0,asphalt]]) {
-    for(const {kind,p} of roads) {
+    for(const road of roads) {
+      if(replacedRoads.has(road)) continue
+      const {kind,p}=road
       const small=(widths[kind]||2)<4
       if(small && extra) continue
       stroke(p,kind==='rail'?'#847b70':small?concrete:color,(widths[kind]||2)+extra)
@@ -163,6 +167,26 @@ export function paint(ctx,cell,scale,size) {
   ctx.restore()
 }
 
+export function groundGeometry(cell) {
+  const span=WORLD.chunk
+  const cuts=cell.sites.map(site=>site.groundCut).filter(p=>p?.every(([x,z])=>
+    x>cell.left && x<cell.left+span && z>cell.top && z<cell.top+span))
+  if(!cell.trench && !cuts.length) return new T.PlaneGeometry(span,span)
+  const {left:x,top:z}=cell
+  const tile=[[x,z],[x+span,z],[x+span,z+span],[x,z+span]]
+  // Ein Trog kann die Kachel in mehrere getrennte Flächen teilen.
+  const parts=cell.trench ? (cell.parts??=clipping.difference([tile,...cuts],[cut])) : [[tile,...cuts]]
+  const local=p=>p.map(([u,v])=>new T.Vector2(u-x-span/2,z+span/2-v))
+  const geometry=new T.ShapeGeometry(parts.map(([outline,...holes])=>{
+    const shape=new T.Shape(local(outline))
+    shape.holes=holes.map(p=>new T.Path(local(p)))
+    return shape
+  }))
+  const {position,uv}=geometry.attributes
+  for(let i=0;i<position.count;i++) uv.setXY(i,position.getX(i)/span+.5,position.getY(i)/span+.5)
+  return geometry
+}
+
 export function groundTile(cell) {
   const span=WORLD.chunk, scale=WORLD.pixelsPerMetre, size=span*scale+2*pad
   const map=canvasTexture(size,size,ctx=>paint(ctx,cell,scale,size))
@@ -171,19 +195,7 @@ export function groundTile(cell) {
   map.onUpdate=()=>{ map.image.width=map.image.height=1 }
   map.offset.setScalar(pad/size)
   map.repeat.setScalar(span*scale/size)
-  const cuts=cell.sites.map(site=>site.groundCut).filter(p=>p?.every(([x,z])=>
-    x>cell.left && x<cell.left+span && z>cell.top && z<cell.top+span))
-  let geometry=new T.PlaneGeometry(span,span)
-  if(cuts.length) {
-    const midX=cell.left+span/2, midZ=cell.top+span/2, half=span/2
-    const shape=new T.Shape([[-half,-half],[half,-half],[half,half],[-half,half]]
-      .map(([x,y])=>new T.Vector2(x,y)))
-    shape.holes=cuts.map(p=>new T.Path(p.map(([x,z])=>new T.Vector2(x-midX,midZ-z))))
-    geometry.dispose()
-    geometry=new T.ShapeGeometry(shape)
-    const {position,uv}=geometry.attributes
-    for(let i=0;i<position.count;i++) uv.setXY(i,position.getX(i)/span+.5,position.getY(i)/span+.5)
-  }
+  const geometry=groundGeometry(cell)
   const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map}))
   mesh.rotation.x=-Math.PI/2
   mesh.position.set(cell.left+span/2,-.02,cell.top+span/2)

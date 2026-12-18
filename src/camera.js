@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { soffit } from './underpass.js'
 import { MOVEMENT } from './config.js'
 
 const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -118,7 +119,14 @@ export class FollowCamera {
     this.focus.y=damp(this.focus.y,p.y+(scooter ? 1.36 : driving ? 1.05 : inside ? 1.34 : 1.72))
     const horizontal=Math.cos(this.pitch)
     this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
-    const desired=scooter ? 4.65 : driving ? 7.6 : inside ? 3.8 : 5.15
+    let desired=scooter ? 4.65 : driving ? 7.6 : inside ? 3.8 : 5.15
+    // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
+    // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.
+    if(p.y< -3 && this.direction.y>0) {
+      const clearance=soffit-.25-this.focus.y
+      const safe=Math.max(.3,clearance/this.direction.y)
+      desired=MathUtils.lerp(desired,Math.min(desired,safe),MathUtils.smoothstep(-p.y,3,5.35))
+    }
     const limit=this.world.cameraDistance(this.focus,this.direction,Math.max(this.distance,desired)+.18)
     this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,6,dt))
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)

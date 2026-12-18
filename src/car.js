@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { CAR } from './config.js'
+import { roadHeight, alignVehicle } from './underpass.js'
 
 const approach=(v,target,amount)=>v+MathUtils.clamp(target-v,-amount,amount)
 
@@ -13,7 +14,7 @@ export class Car {
     const {x,z,yaw}=CAR.parking
     this.position.set(x,0,z)
     this.yaw=yaw
-    this.roll=0
+    this.roll=this.pitch=this.bank=0
     this.stop()
   }
 
@@ -60,16 +61,18 @@ export class Car {
       const x=this.position.x-travel*Math.sin(heading)
       const z=this.position.z-travel*Math.cos(heading)
       const yaw=this.yaw+turn
+      const y=roadHeight(x,z,this.position.y)
       // The small extra margin also covers the swept corners during yaw.
       if((chunks && !chunks.ready(x,z,Math.hypot(CAR.halfWidth,CAR.halfLength)+.1)) ||
-        !world.clearBox(x,z,yaw,CAR.halfWidth+.05,CAR.halfLength+.05,CAR.height)) {
+        !world.clearBox(x,z,yaw,CAR.halfWidth+.05,CAR.halfLength+.05,CAR.height,null,y)) {
         this.speed=0
         break
       }
-      this.position.set(x,0,z)
+      this.position.set(x,y,z)
       this.yaw=yaw
       this.roll=(this.roll-travel/CAR.tyreRadius)%(2*Math.PI)
     }
-    this.velocity.set(-Math.sin(this.yaw)*this.speed,0,-Math.cos(this.yaw)*this.speed)
+    alignVehicle(this,CAR.wheelbase)
+    this.velocity.set(-Math.sin(this.yaw)*this.speed,Math.sin(this.pitch)*this.speed,-Math.cos(this.yaw)*this.speed)
   }
 }

@@ -119,8 +119,8 @@ export function createAvatar(scene) {
     root.rotation.z=0
     if(player.ride) {
       const {x,z,yaw,blend,lift,lean,side:mountSide}=player.ride
-      root.position.set(x,.06*lift,z)
-      root.rotation.set(0,yaw,-lean,'YXZ')
+      root.position.set(x,player.ride.y+.06*lift,z)
+      root.rotation.set(player.ride.pitch,yaw,-lean,'YXZ')
       hips.position.y-=.13*blend
       torso.rotation.x=.60*blend
       torso.rotation.y=0

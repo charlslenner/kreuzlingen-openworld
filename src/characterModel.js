@@ -37,9 +37,9 @@ export function characterModel(scene) {
       root.visible=!hidden
       if(hidden) return
       const ride=player.ride
-      if(ride) root.position.set(ride.x,0,ride.z)
+      if(ride) root.position.set(ride.x,ride.y,ride.z)
       else root.position.copy(player.position)
-      root.rotation.set(0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
+      root.rotation.set(ride?.pitch??0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
       const next=actions[ride ? 0 : !player.grounded ? 3 : player.speed<.15 ? 0 :
         player.speed>MOVEMENT.walk*1.35 ? 2 : 1]
       if(next!==active) {
