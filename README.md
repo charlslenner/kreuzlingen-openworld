@@ -20,6 +20,14 @@ Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare 
 
 Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
 
+### Bahnhofstrasse vom Bahnhofskreisel bis zur Apollo-Zufahrt
+
+Von der Konstanzerstrasse her am Kreisel mit «CONSTANCIA» in die Bahnhofstrasse einbiegen. In dieser Richtung folgen zuerst die Velodächer und der Parkplatz, dann das gelbe Empfangsgebäude und der Busbahnhof. Am östlichen Kreisel steht die Skulptur «1947 STADT BAHNHOF». In Gegenrichtung entspricht die Strecke der markierten Fahrt auf der Referenzkarte.
+
+Die Karte, alle 19 Aufnahmen und die Anleitung in `bahnhofstrasse_kreisel_bis_apollo_references/` bleiben lokal. Die Bilder 01–06 zeigen denselben Kreisel. Die Achsen, Gleise und Grundrisse stammen aus den bestehenden swisstopo-Daten in `src/area.json`. Die Fassaden, Schriftzüge, Dachneigungen, Platzaufteilung, Höhen einzelner Bauteile und Bepflanzung sind nach den Fotos angenähert. Der gesicherte Abgang ist ein Platzhalter ohne begehbaren Innenraum. Die Aufnahme der Baustelle, die temporären Container, parkierte Autos und die Züge wurden nicht als feste Objekte übernommen. Das Postauto 923 behält seine bisherige Route und seine Haltestellen.
+
+Nach einem Kartenimport die Zuordnungen in `src/bahnhofAxis.js` und `src/bahnhofFacades.js` mit `node --test test/bahnhof.test.js` prüfen. Die Fahrleitung setzt die Portale aus Richtung Unterführung fort. Das bestehende Inselperrondach und die Zufahrt am Apollo-Kreisel behalten ihre eigenen Modelle.
+
 ### Postauto 923 Altnau
 
 Dreh dich bei der Tamoil zur Konstanzerstrasse um. Bei freier Fahrt hält das gelbe Postauto nach rund elf Spielsekunden an der Weiherstrasse auf der Tankstellenseite. Es öffnet die Türen, wartet acht Sekunden und fährt zum Kreisel Richtung Bahnhof. Auf der Rückfahrt bedient es die gegenüberliegende Haltestelle und wendet beim Rebstockplatz. Eine Runde dauert ungefähr drei Minuten.
