@@ -75,7 +75,8 @@ export function signBases(batch,signs) {
       batch.pole(x,1.43,z,.053,2.86,0x697884)
       batch.pole(x,.14,z,.095,.28,0x535c63)
     }
-    for(const {yaw,y,w,h} of labels) {
+    for(const {yaw,y,w,h,decal} of labels) {
+      if(decal) continue
       batch.box(x,y,z,w+.05,h+.05,.1,0x34414b,yaw)
     }
   }
@@ -130,5 +131,5 @@ export function labelsFor(signs) {
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  return new T.Mesh(geometry,new T.MeshBasicMaterial({map}))
+  return new T.Mesh(geometry,new T.MeshBasicMaterial({map,alphaTest:rows.some(r=>r.decal)?.4:0}))
 }

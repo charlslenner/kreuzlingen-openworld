@@ -1,0 +1,80 @@
+import { elevation } from './landmarks.js'
+
+// Achsen aus area.json. Die Reihenfolge der Ringknoten entspricht der
+// Fahrtrichtung. Der Radius beschreibt die Fahrspur, nicht die Insel.
+const loewen=[
+  [735.74,336.72],[734.55,337.55],[732.98,339.59],[731.82,342.03],[731.88,344.44],
+  [732.32,346.44],[733.18,348.83],[734.44,350.81],[736.5,352.78],[738.94,353.93],
+  [741.37,354.28],[743.38,354.23],[745.79,353.78],[747.38,352.94],[748.97,351.7],
+  [750.54,349.65],[751.29,347.23],[751.23,344.41],[750.35,341.22],[749.1,339.24],
+  [747.44,337.26],[745,336.11],[742.96,335.35],[739.34,335.43],[736.94,336.29]
+]
+const baeren=[
+  [780.7,437.41],[777.52,439.49],[775.96,441.54],[775.19,443.57],[774.88,447.59],
+  [775.77,451.19],[777.42,453.16],[778.66,454.34],[779.89,455.12],[782.32,455.87],
+  [783.93,455.83],[786.35,455.78],[788.75,454.92],[789.94,454.09],[791.9,451.64],
+  [793.44,447.99],[793.35,443.97],[792.08,441.18],[790.01,438.82],[787.15,437.27],[783.92,436.94]
+]
+
+function path(points) {
+  const parts=[],stations=[0]
+  for(let i=1;i<points.length;i++) {
+    const part=elevation(points[i-1],points[i])
+    parts.push(part)
+    stations.push(stations.at(-1)+part.length)
+  }
+  function sample(s) {
+    let i=0
+    while(i<parts.length-1&&s>stations[i+1]) i++
+    return parts[i].point(s-stations[i],0)
+  }
+  function at(s,d=0) {
+    const a=sample(s-2),b=sample(s+2),[x,z]=sample(s)
+    const p=[(a[0]+2*x+b[0])/4,(a[1]+2*z+b[1])/4]
+    return elevation(p,[p[0]+b[0]-a[0],p[1]+b[1]-a[1]]).point(0,d)
+  }
+  return {at,length:stations.at(-1),points}
+}
+
+export function kreiselAxis(roads,project,haupt) {
+  const segments=new Set()
+  function trace(points) {
+    const nodes=points.map(project)
+    for(let i=1;i<nodes.length;i++) {
+      const [x,z]=nodes[i-1],[u,v]=nodes[i]
+      const road=roads.find(({p:[a,b]})=>
+        a[0]===x&&a[1]===z&&b[0]===u&&b[1]===v||a[0]===u&&a[1]===v&&b[0]===x&&b[1]===z)
+      if(!road) throw Error('Kreiselanschluss prüfen bei '+points[i])
+      segments.add(road)
+    }
+    return nodes
+  }
+  function ring(outline) {
+    const nodes=trace([...outline,outline[0]]).slice(1)
+    const centre=[0,1].map(i=>{
+      const values=outline.map(pt=>pt[i])
+      return (Math.max(...values)+Math.min(...values))/2
+    })
+    const [x,z]=project(centre)
+    const radius=nodes.reduce((sum,[u,v])=>sum+Math.hypot(x-u,z-v),0)/nodes.length
+    return {x,z,radius,nodes}
+  }
+  const fountain=ring(loewen),flowers=ring(baeren)
+  const link=trace([loewen[11],[744.64,356.62],[747.67,365.8],[773.1,421.91],[779.87,436.23]])
+  trace([[781.99,441],baeren[0]])
+  const start=[fountain.x,fountain.z],end=[flowers.x,flowers.z]
+  const main=path([start,...link,project(baeren[0]),end])
+  // Der parallele Weg im Park folgt dem Kartenverlauf hinter der Haltekante.
+  const walk=path(trace([loewen[14],[755.11,355.98],[757.58,358.34],[758.85,361.13],
+    [767.31,379.03],[774.54,395.75],[785.54,419.22],[786.44,423.22],
+    [786.5,426.03],[785.76,428.86],[783.01,432.54],[779.87,436.23]]))
+  trace([[747.67,365.8],[754.05,362.84],[758.85,361.13]])
+  const arm=(centre,...points)=>path([centre,...trace(points)])
+  return {segments,fountain,flowers,main,walk,
+    north:{at:(s,d=0)=>haupt.at(haupt.length+fountain.radius-s,d),length:19},
+    west:arm(start,loewen[4],[729.45,344.09],[692.86,348.52]),
+    park:arm(start,loewen[17],[755.27,344.73],[809.51,336.29]),
+    school:arm(end,baeren[17],[816.63,421.34]),
+    south:arm(end,baeren[13],[792.03,457.26],[795.36,462.01],[806.11,474.23],[817.22,484.04]),
+    bear:arm(end,baeren[5],[768.26,458.19],[765.91,461.06],[763.59,465.53],[760.91,472.02],[758.64,478.9])}
+}

@@ -8,7 +8,7 @@ import { characterModel } from './characterModel.js'
 import { loadModelAssets } from './modelAssets.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
-import { centre, rotation, shop } from './area.js'
+import { centre, rotation, shop, kreisel } from './area.js'
 import { roadHeight } from './underpass.js'
 import { CollisionWorld, contains } from './collision.js'
 import { forecourt } from './ground.js'
@@ -201,7 +201,9 @@ function start() {
       const ladyVisible=inRange(subject.position,lady.health.pose) && visible(lady.health.pose)
       const employeeVisible=employee.needsRender(subject.position,visible)
       input.display(session)
-      if(!busVisible && !riderVisible && !ladyVisible && !employeeVisible) return
+      const spray=kreisel.fountain
+      const waterVisible=Math.hypot(subject.position.x-spray.x,subject.position.z-spray.z)<WORLD.near && visible(spray)
+      if(!busVisible && !riderVisible && !ladyVisible && !employeeVisible && !waterVisible) return
       idleAnimation+=dt
       if(idleAnimation<(busVisible || riderVisible || employeeVisible ? 1/30 : 1/15)) return
       avatar.draw(player,idleAnimation,(driving && !session.scootering) || closeView)

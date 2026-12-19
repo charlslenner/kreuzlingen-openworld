@@ -6,11 +6,12 @@ import { unterseeStreet } from './unterseeStreet.js'
 import { emmishofenStreet } from './emmishofenStreet.js'
 import { brueckenStreet } from './brueckenStreet.js'
 import { hauptStreet } from './hauptStreet.js'
+import { kreiselStreet } from './kreiselStreet.js'
 import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
-import { buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, project } from './area.js'
+import { buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, kreisel, project } from './area.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -84,6 +85,8 @@ export function createIndex(size=WORLD.chunk) {
   emmishofenStreet(emmishofen,owner,addStrip,project,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
   hauptStreet(haupt,owner,addStrip,plot)
+  for(const segment of kreisel.segments) local.add(segment)
+  kreiselStreet(kreisel,owner,addStrip,plot)
   unterseeStreet(untersee,owner,addStrip,trees,size)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
   markings(roads,(strip,road)=>{

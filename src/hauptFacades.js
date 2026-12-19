@@ -72,9 +72,10 @@ const plots=[
   [705.14,247.76,8,16,'markt',0,3,11.29,white,'laden',13.4,0x943c34],
   [734.92,245.09,7,12,'sandbreite',5,3,10.41,cream,'laden',10.66,0x9b493c],
   [710.14,273.38,5,16,'marktSued',0,4,14.89,0xcac6b8,'raster'],
-  [714.24,294.59,4,17,'loewen',0,4,14.39,0xefdec0,'laden',13.76],
-  [713.9,315.5,13,19,'abschluss',1,5,18.42,0xd4d6cd,'raster']
+  [714.24,294.59,4,17,'loewen',0,4,14.39,0xefdec0,'laden',13.76]
 ]
+
+export {pane,sheet,roof,historic,modern,shops,sign}
 
 function pane(f,u,v,y,w,h,near,trim,shade=0) {
   f.face(u,v+.033,y,w+.19,h+.22,trim)

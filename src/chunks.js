@@ -13,11 +13,14 @@ export function detailLevel(metres,previous) {
 
 function releaseMesh(mesh) {
   if(!mesh) return
-  for(const label of mesh.children) {
-    label.geometry.dispose()
-    label.material.map.dispose()
-    label.material.map.image.width=label.material.map.image.height=0
-    label.material.dispose()
+  for(const child of mesh.children) {
+    child.geometry.dispose()
+    if(child.isInstancedMesh) child.dispose()
+    if(child.material.map) {
+      child.material.map.dispose()
+      child.material.map.image.width=child.material.map.image.height=0
+    }
+    child.material.dispose()
   }
   mesh.removeFromParent()
   mesh.geometry.dispose()
@@ -138,6 +141,7 @@ export class ChunkManager {
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
     const next=value.flush(this.scene)
+    for(const build of entry.cell.details??[]) build(next,entry.target)
     if(this.makeLabels) {
       const signs=entry.target<2 ? [...entry.cell.signs] : []
       if(entry.siteTarget<2) for(const building of entry.cell.buildings)

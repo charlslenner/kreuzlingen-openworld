@@ -25,6 +25,9 @@ import { brueckenTrees } from './brueckenStreet.js'
 import { hauptAxis } from './hauptAxis.js'
 import { hauptTrees } from './hauptStreet.js'
 import { hauptFacades } from './hauptFacades.js'
+import { kreiselAxis } from './kreiselAxis.js'
+import { kreiselTrees } from './kreiselStreet.js'
+import { kreiselFacades } from './kreiselFacades.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -101,6 +104,9 @@ brueckenTrees(bruecken,trees)
 export const haupt=hauptAxis(roads,project)
 hauptFacades(buildings,project,haupt)
 hauptTrees(haupt,trees)
+export const kreisel=kreiselAxis(roads,project,haupt)
+kreisel.trimmed=kreiselTrees(kreisel,trees)
+kreiselFacades(buildings,project)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
 export const spawn = { x: 3.2, z: 22.8, yaw: Math.atan2(3.2,22.8) }
