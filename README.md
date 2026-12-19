@@ -113,6 +113,16 @@ Die markierte Karte und die 19 Fotos im lokalen Referenzordner dienen ausschlies
 
 [Streckentests](test/emmishofen.test.js) prüfen die Abgrenzung zur Unterführung, die Modellzuordnung und Detailstufen, Zufahrten, Parkfelder, Durchfahrtshöhen sowie Fahrten mit Sportwagen und Vespa in beiden Richtungen.
 
+### Auf der Hauptstrasse vom Zollplatz Richtung Migros
+
+An der Brückenstrasse führt der Weg nach Norden am Hotel SiX vorbei zur Traube am Zoll und zum gewölbten Zolldach. Richtung Süden folgen die Wohnhäuser mit vorspringenden Balkonen, die bepflanzten Tröge und der dunkle Keramiksockel bei der Gartenstrasse. Hinter der Bahnquerung beginnt am historischen Eckhaus die Begegnungszone. Von dort führen die Baumreihen über BODAN, die Terrasse am Steinweg und die Schützenstrasse zu Swisscom, Raiffeisen und den Lokalen vor der Sandbreitestrasse.
+
+[hauptAxis.js](src/hauptAxis.js) verbindet 35 Segmente der lokalen swisstopo-Karte auf rund 821 m bis zur Einfahrt in den Kreisel. [hauptFacades.js](src/hauptFacades.js) ordnet 68 Grundrisse und Teilflächen über Eckpunkt, Eckenzahl und Kartenhöhe zu. Dazu zählen die Vordächer am Zoll. Das [bestehende Hotel](src/brueckenFacades.js) erhält sein dunkles Fassadenfeld zur Hauptstrasse. Der gegenüberliegende Wohnblock und die Einmündung bleiben Teil der Brückenstrasse.
+
+[hauptStreet.js](src/hauptStreet.js) zeichnet die Tempo-30-Markierungen und die gelben Querungen. Nach der Einmündung Bahnhofstrasse und Hafenstrasse folgen Tempo 20, flache Belagswechsel, blaue Parkfelder, Baumgruben, Sitzbänke, Veloabstellplätze und die Wartehalle. Markierungen und Schwellen sind optisch umgesetzt. Das Höhenprofil und die bestehenden Gleise bleiben erhalten. Die drei Detailstufen nutzen die gemeinsamen Geometriepuffer, Bauminstanzen und Schilderatlanten der Kartenabschnitte.
+
+Die rot markierte Übersicht und die 19 Ansichten im lokalen Ordner `hauptstrasse_zoll_bis_migros_references/` dienten als Zeichenreferenz. Die Bilder bleiben ausserhalb von Git und Build. Stockwerkhöhen, Dächer, Ladenfronten, Bepflanzung und Möblierung sind stilisierte Annäherungen. Die Läden sind Aussenmodelle. Die vollständige Migros-Fassade und der Kreisel sind in den Vorlagen nicht dokumentiert und bleiben im bisherigen Zustand. [Streckentests](test/haupt.test.js) prüfen die Zuordnung, Detailstufen, Parkfelder, Einmündungen und die Fahrt mit Sportwagen und Vespa in beiden Richtungen.
+
 ### Von der Hauptstrasse über die Brückenstrasse zur Döbelistrasse
 
 Bei der Einmündung gegenüber der Hauptstrasse in Richtung Westen gehen. Am Glasvordach und der grossen Ziffer 6 vorbei folgen die hellblauen und rosa Schindelfassaden. Links beginnt der separate Weg durch die Baumallee. Hinter der Dufourstrasse stehen die medbase-Stele und die Lamellenfront von GardenCity. Nach der leicht versetzten Querung der Konstanzerstrasse führt die Gottliebenstrasse zwischen dem rosa Wohnblock und den weissen Giebelhäusern bis zur Döbelistrasse.

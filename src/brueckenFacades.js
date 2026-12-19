@@ -134,8 +134,20 @@ function balcony(f,x,y,w,d,near,glass=false) {
 
 function banded(f,w,h,i,id,lod) {
   const hotel=id==='hotel',entry=id==='treppenhaus',near=!lod
+  // Nur die Front des bestehenden Hotels zur Hauptstrasse.
+  if(hotel&&i===0) {
+    f.box(w/2,.045,9.62,w,.22,12.55,white)
+    f.box(w-2.54,.169,9.62,5.12,.14,12.55,0x494844)
+    if(lod<2) for(let j=0;j<4;j++) for(let k=0;k<6;k++) {
+      const x=(k+.5)*(w-5.12)/6,y=4.86+j*3.08
+      f.face(x,.181,y,1.24,1.83,iron)
+      f.face(x,.191,y,1.08,1.68,0x65747c,true)
+      if(near) f.box(x,.235,y-.91,1.41,.18,.086,stone)
+    }
+  }
   const n=hotel?5:Math.round(h/3),step=h/n
   for(let j=0;j<n;j++) {
+    if(hotel&&i===0&&j) continue
     const y=j*step
     if(!hotel) f.box(w/2,.057,y+.61,w,.18,1.22,0xa9aeb5)
     if(lod===2) continue
@@ -304,6 +316,18 @@ function model(site,p,color,h,hip) {
   if(id==='weissWest') for(const x of [4.56,12.34,22.72,30.57]) stack(14,x,6.37,2.09,true)
   if(id==='pastell') solid(23,edges[23].length*.6,edges[23].length*.8,3.1,0,6.3)
   if(id==='hotel') {
+    for(const [name,y] of [['Hotel SiX',9.24],['Café | Bar',7.53]]) {
+      const label=edges[0].label(edges[0].length-2.54,.31,y,4.61,1.04,name,'ladenschild')
+      label.labels[0].paint=ctx=>{
+        ctx.fillStyle='#494844'
+        ctx.fillRect(0,0,512,96)
+        ctx.fillStyle='#faf7ed'
+        ctx.font='65px Arial'
+        ctx.textAlign='center'
+        ctx.fillText(name,256,72,486)
+      }
+      site.labels.push(label)
+    }
     solid(1,edges[1].length/2,edges[1].length,2.46,0,1.3)
     for(const i of [0,1,2]) solid(i,edges[i].length/2,edges[i].length,2.13,3.08,3.39)
   }

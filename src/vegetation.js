@@ -35,13 +35,13 @@ export function instanceTrees(points,lod,models) {
       batch.castShadow=lod===0
       for(const [i,{point,seed}] of bucket.entries()) {
         const [x,z]=point
-        const h=treeHeight(point), width=point.slender?h*.37:h*(.93+(seed>>>8)%15/100)
+        const h=treeHeight(point), width=point.slender?h*.37:point.avenue?h*.75:h*(.93+(seed>>>8)%15/100)
         transform.position.set(x,0,z)
         transform.rotation.y=seed%360*Math.PI/180
         transform.scale.set(width,h,width)
         transform.updateMatrix()
         batch.setMatrixAt(i,matrix.multiplyMatrices(transform.matrix,mesh.matrixWorld))
-        const shade=.78+(seed>>>16)%23/100
+        const shade=(point.avenue?1.09:.78)+(seed>>>16)%23/100
         batch.setColorAt(i,tint.setRGB(shade,shade*(.97+(seed>>>24)%8/100),shade*.92))
       }
       batch.computeBoundingSphere()

@@ -5,11 +5,12 @@ import { rebstockAxis,rebstockStreet } from './rebstockStreet.js'
 import { unterseeStreet } from './unterseeStreet.js'
 import { emmishofenStreet } from './emmishofenStreet.js'
 import { brueckenStreet } from './brueckenStreet.js'
+import { hauptStreet } from './hauptStreet.js'
 import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
-import { buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, project } from './area.js'
+import { buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, project } from './area.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -78,10 +79,11 @@ export function createIndex(size=WORLD.chunk) {
   const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
   const axis=konstanzerAxis(roads)
   const east=rebstockAxis(roads)
-  const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments])
+  const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments,...haupt.segments])
   const plot=surface=>distribute(bounds(surface.p),4,'emmishofenPlots',surface)
   emmishofenStreet(emmishofen,owner,addStrip,project,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
+  hauptStreet(haupt,owner,addStrip,plot)
   unterseeStreet(untersee,owner,addStrip,trees,size)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
   markings(roads,(strip,road)=>{
