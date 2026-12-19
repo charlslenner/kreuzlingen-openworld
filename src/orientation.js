@@ -120,7 +120,9 @@ export function labelsFor(signs) {
         const c=dir*Math.cos(yaw),s=dir*Math.sin(yaw)
         for(const [u,v] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]) {
           positions.push(x+(u-.5)*w*c+s*.057,y+(v-.5)*h,z-(u-.5)*w*s+c*.057)
-          uv.push(u,1-(i+.98-.96*v)/rows.length)
+          // Auch senkrechte Schrift nutzt die volle Breite der Atlaszeile.
+          if(rows[i].vertical) uv.push(v,1-(i+.02+.96*u)/rows.length)
+          else uv.push(u,1-(i+.98-.96*v)/rows.length)
         }
       }
     })

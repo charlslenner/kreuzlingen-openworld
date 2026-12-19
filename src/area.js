@@ -19,6 +19,9 @@ import { unterseeAxis, unterseeTrees } from './unterseeStreet.js'
 import { emmishofenAxis } from './emmishofenAxis.js'
 import { emmishofenTrees } from './emmishofenStreet.js'
 import { emmishofenFacades } from './emmishofenFacades.js'
+import { brueckenAxis } from './brueckenAxis.js'
+import { brueckenFacades } from './brueckenFacades.js'
+import { brueckenTrees } from './brueckenStreet.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -89,6 +92,9 @@ unterseeTrees(untersee,trees)
 export const emmishofen=emmishofenAxis(roads,project)
 emmishofenFacades(buildings,project,emmishofen)
 emmishofenTrees(emmishofen,trees)
+export const bruecken=brueckenAxis(roads,project)
+brueckenFacades(buildings,project)
+brueckenTrees(bruecken,trees)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
 export const spawn = { x: 3.2, z: 22.8, yaw: Math.atan2(3.2,22.8) }

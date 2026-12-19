@@ -113,6 +113,16 @@ Die markierte Karte und die 19 Fotos im lokalen Referenzordner dienen ausschlies
 
 [Streckentests](test/emmishofen.test.js) prüfen die Abgrenzung zur Unterführung, die Modellzuordnung und Detailstufen, Zufahrten, Parkfelder, Durchfahrtshöhen sowie Fahrten mit Sportwagen und Vespa in beiden Richtungen.
 
+### Von der Hauptstrasse über die Brückenstrasse zur Döbelistrasse
+
+Bei der Einmündung gegenüber der Hauptstrasse in Richtung Westen gehen. Am Glasvordach und der grossen Ziffer 6 vorbei folgen die hellblauen und rosa Schindelfassaden. Links beginnt der separate Weg durch die Baumallee. Hinter der Dufourstrasse stehen die medbase-Stele und die Lamellenfront von GardenCity. Nach der leicht versetzten Querung der Konstanzerstrasse führt die Gottliebenstrasse zwischen dem rosa Wohnblock und den weissen Giebelhäusern bis zur Döbelistrasse.
+
+[brueckenAxis.js](src/brueckenAxis.js) verbindet 21 Nebenstrassensegmente der lokalen swisstopo-Karte. Mit der Querung sind es rund 568 m. Die beiden Anschlussknoten gehören weiterhin zur [Konstanzerstrasse](src/emmishofenAxis.js). [brueckenStreet.js](src/brueckenStreet.js) ergänzt den Fussgängerstreifen beim Hotel, die Haltestelle, die Böschung am bestehenden Fussweg, Baumpflanzungen, Parkfelder und die kleine Insel vor dem bestehenden Streifen an der Konstanzerstrasse. Die Haltestelle ist eine Kulisse. Der Fahrplan des Postautos bleibt unverändert.
+
+[brueckenFacades.js](src/brueckenFacades.js) ordnet 33 vorhandenen Grundrissen und Teilflächen individuelle Aussenansichten zu. Zusammengehörige Gebäudeteile teilen sich ein Dach. Die verbliebene Häuserzeile neben Gottliebenstrasse 17 erhält die Pastellfronten und die Dachterrasse. Das vermessene Eckhaus selbst bleibt unverändert. [emmishofenFacades.js](src/emmishofenFacades.js) führt die Lamellen der vorhandenen GardenCity-Ecke entlang der Brückenstrasse weiter und ergänzt die Fassade am Parkplatz. Die Schilder verwenden den gemeinsamen Texturatlas des Abschnitts.
+
+Die rot markierte Übersicht und 19 Ansichten aus Apple Karten im lokalen Ordner `hauptstrasse_brueckenstrasse_gottliebenstrasse_references/` dienten als Zeichenreferenzen. Die Bilder bleiben ausserhalb von Git und Build. Fassadenaufteilungen, Trauf- und Firsthöhen, die weniger sichtbaren Rückseiten, Fahrbahnbreiten, Grünflächen, Schilder und Parkfelder sind angenäherte Platzhalter. Die Böschung ist optisch modelliert. Das begehbare Geländeniveau bleibt eben. Die [Streckentests](test/bruecken.test.js) prüfen beide Anschlüsse, die eindeutige Zuordnung, drei Detailstufen, Fussweg, Parkfelder, Kollisionen nach Ortswechseln und Fahrten mit Sportwagen und Vespa in beiden Richtungen.
+
 ### Finkernweg von der Tamoil Richtung Minervaweg
 
 Vom Vorplatz zwischen der Waschanlage und dem Fachwerkhaus in den Finkernweg gehen. Am roten Hydranten beginnt die Zone 30. Links stehen hinter der hohen Hecke die hellen Wohnblöcke mit gestreiften Storen. Hinter dem Shop öffnet sich rechts der Garagenhof. Von hier sieht man den Quergiebel und die Treppe des beigen Hauses. Nach der Parknische und dem Gartentor öffnet sich der Blick auf die geknickten Balkone und die Wendeltreppe der Schützenstrasse 34.

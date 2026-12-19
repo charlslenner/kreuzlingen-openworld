@@ -236,7 +236,7 @@ function modern(site,p,color,at) {
     })
     const path=[p[5],...arc,p[6],p[7]]
     footprint=[...p.slice(0,6),...arc,...p.slice(6)]
-    fronts=path.slice(1).map((q,i)=>elevation(path[i],q))
+    fronts=[edge(4),...path.slice(1).map((q,i)=>elevation(path[i],q))]
     site.extent=site.footprint=footprint
     for(const e of fronts) solids.push({p:e.rect(e.length/2,.54,e.length,1.08),base:3.9,top:8.74})
   }
@@ -295,10 +295,18 @@ function modern(site,p,color,at) {
     for(let i=0;i<p.length;i++) {
       const e=arcade?elevation(footprint[i],footprint[(i+1)%p.length]):edge(i)
       const f=e.draw(b),w=e.length
-      if(w<2.3 || garden&&(i===5||i===6)) continue
+      if(w<2.3 || garden&&[4,5,6].includes(i)) continue
       if((id==='pailin'||id==='bellevue')&&i===3 || id==='linde'&&[1,3,4].includes(i))
         apartments(e,b,id,h,lod)
-      else if(id==='lamellenturm') {
+      else if(garden&&i===3) {
+        // Schmalseite am Parkplatz der Dufourstrasse.
+        if(lod<2) shop(f,w,3.64,near)
+        f.face(w/2,.05,5.96,w,4.55,smoke,true)
+        const n=Math.ceil(w/1.88)
+        for(let j=0;j<=n;j++) f.box(w*j/n,.18,5.97,.27,.4,4.87,silver)
+        f.box(w/2,.16,3.73,w,.56,.37,metal)
+        f.box(w/2,.19,8.32,w,.43,.22,silver)
+      } else if(id==='lamellenturm') {
         f.face(w/2,.02,h*.61,w,h*.78,0x58656c)
         for(let u=.51;u<w;u+=1.68) {
           f.box(u,.28,h*.61,.82,.55,h*.78,white)
