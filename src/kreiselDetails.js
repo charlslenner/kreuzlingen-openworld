@@ -3,7 +3,7 @@ import { randomSequence } from './geometry.js'
 
 // Eigene Geometrie pro geladenem Abschnitt. Alle Exemplare eines Typs
 // teilen Material und Netz. Die Freigabe erfolgt zusammen mit dem Schilderatlas.
-function instances(parent,name,geometry,material,count,place) {
+export function instances(parent,name,geometry,material,count,place) {
   const mesh=new T.InstancedMesh(geometry,material,count)
   const pose=new T.Object3D(),tint=new T.Color()
   for(let i=0;i<count;i++) {
@@ -70,10 +70,10 @@ export function pollards(parent,lod,points) {
   const crowns=instances(parent,'Geschnittene Parkbäume',new T.DodecahedronGeometry(1),
     new T.MeshLambertMaterial({flatShading:true}),parts*points.length,(pose,i)=>{
       const pt=points[Math.floor(i/parts)],[x,z]=pt,j=i%parts,a=j*Math.PI/2+i*.03
-      const y=pt.height?pt.height*(j?.52:.65):j?3.78:4.12
+      const y=pt.height?pt.height*(j?.52:.65):j?4.8:5.19
       pose.position.set(x+(j?Math.sin(a)*1.48:0),y,z+(j?Math.cos(a)*1.48:0))
       if(pt.height) pose.scale.set(j?2.53:3.67,pt.height*(j?.31:.42),j?2.42:3.62)
-      else pose.scale.set(j?1.68:2.83,j?1.12:1.48,j?1.61:2.71)
+      else pose.scale.set(j?2.2:3.49,j?1.35:1.77,j?2.16:3.42)
       pose.rotation.y=i*.71
       return [0x659033,0x708f37,0x4c7b2b,0x61872c,0x53772d][i%5]
     })
@@ -81,10 +81,20 @@ export function pollards(parent,lod,points) {
   crowns.receiveShadow=true
 }
 
+export const platformPosts=[43,45,47,49,50,52,54,56,58,60,61,63,65,67]
 export function shelterGlass(parent,lod,e) {
+  const posts=platformPosts
+  const supports=instances(parent,'Perronstützen',new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x858f90}),
+    posts.length,(pose,i)=>{
+      const [x,z]=e.point(posts[i],0)
+      pose.position.set(x,1.66,z)
+      pose.scale.set(.118,3,.14)
+    })
+  supports.castShadow=!lod
   if(lod===2) return
-  const panes=[[0,0,2.94,18.4,.055,2.96],[0,-1.42,1.47,18,.046,2.55],
-    [-9,0,1.47,.047,2.83,2.55],[9,0,1.47,.047,2.83,2.55]]
+  const panes=[]
+  for(let s=44;s<=66;s+=2) panes.push([s,0,3.24,1.985,3.87,.055])
+  for(const s of [46,48,51,53,57,59,62,64]) panes.push([s,0,1.55,1.96,.045,2.48])
   const [x,z]=e.point(0,0),[u,v]=e.point(1,0)
   instances(parent,'Glas der Wartehalle',new T.BoxGeometry(),
     new T.MeshLambertMaterial({color:0x99c4cc,transparent:true,opacity:.28,depthWrite:false}),panes.length,(pose,i)=>{
@@ -93,4 +103,44 @@ export function shelterGlass(parent,lod,e) {
       pose.scale.set(w,k,t)
       pose.rotation.y=-Math.atan2(v-z,u-x)
     })
+}
+
+// Ortszeit des Geräts. Die zwei Seiten teilen ein einziges Netz mit
+// sieben Segmenten pro Ziffer. Nur beim Minutenwechsel neu setzen.
+export function platformClock(parent,lod,e) {
+  if(lod) return
+  const masks=[63,6,91,79,102,109,125,7,127,111]
+  const parts=[[0,.15],[.078,.075],[.078,-.075],[0,-.15],[-.078,-.075],[-.078,.075],[0,0]]
+  const [x,z]=e.point(55,0),[u,v]=e.point(55,1)
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xff4824}),60)
+  const pose=new T.Object3D()
+  mesh.name='Perronuhr'
+  mesh.position.set(x,2.75,z)
+  mesh.rotation.y=-Math.atan2(v-z,u-x)
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(),.7)
+  parent.add(mesh)
+  let last=-1
+  mesh.onBeforeRender=()=>{
+    const minute=Math.floor(Date.now()/60000)
+    if(last===minute) return
+    last=minute
+    const now=new Date(),digits=String(now.getHours()).padStart(2,'0')+String(now.getMinutes()).padStart(2,'0')
+    mesh.count=0
+    for(const side of [-1,1]) {
+      function segment(x,y,w,h) {
+        pose.position.set(side*x,y,side*.074)
+        pose.scale.set(w,h,.006)
+        pose.updateMatrix()
+        mesh.setMatrixAt(mesh.count++,pose.matrix)
+      }
+      for(const y of [-.064,.064]) segment(0,y,.033,.033)
+      for(let i=0;i<4;i++) {
+        const offset=[-.414,-.18,.18,.414][i]
+        for(const [j,[dx,dy]] of parts.entries()) if(masks[digits[i]]&(1<<j))
+          segment(offset+dx,dy,dx?.022:.133,dx?.128:.022)
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true
+  }
+  mesh.onBeforeRender()
 }

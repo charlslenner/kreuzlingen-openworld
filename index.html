@@ -24,7 +24,7 @@
       <button id="pause" class="glass" aria-label="Pause und Steuerung"><svg viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="4.5" stroke-linecap="round" d="M8 5v14M16 5v14"/></svg></button>
     </div>
     <div id="edge" class="glass" hidden></div>
-    <div id="busInfo" class="glass" hidden><b>923</b> Altnau <span id="busSpeed"></span></div>
+    <div id="busInfo" class="glass" hidden><b id="busLine">923</b> <span id="busDestination">Altnau</span> <span id="busSpeed"></span></div>
     <button id="interact" class="glass" hidden><kbd>E</kbd><span id="interactText">Einsteigen</span></button>
     <div id="vehicleControls" hidden>
       <div class="steering">
@@ -69,7 +69,7 @@
       <dt>Springen</dt><dd>Sprungtaste · Leertaste</dd>
       <dt>Schlagen</dt><dd>Fausttaste · Linksklick</dd>
       <dt>Ein- und aussteigen</dt><dd>Am Fahrzeug · E</dd>
-      <dt>Postauto 923</dt><dd>Offene Tür · E zum Mitfahren</dd>
+      <dt>Postauto und Busse</dt><dd>Offene Tür · E zum Mitfahren</dd>
       <dt>Lenken</dt><dd>Pfeile · A und D</dd>
       <dt>Gas / Bremse</dt><dd>Pedale · W und S</dd>
     </dl>

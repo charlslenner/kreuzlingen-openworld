@@ -20,6 +20,7 @@ import { streetAt,labelsFor } from './orientation.js'
 import { createNPC,inRange } from './npc.js'
 import { createScooterNPC } from './scooterNpc.js'
 import { createEmployeeNPC } from './employeeNpc.js'
+import { baerenBuses } from './baerenBus.js'
 import { PostBus } from './postBus.js'
 import { postBusModel } from './postBusModel.js'
 import { Combat } from './combat.js'
@@ -93,6 +94,7 @@ function start() {
   const scooterNPC=createScooterNPC(scene,world,employee.occupies)
   const bus=new PostBus(world)
   const drawBus=postBusModel(scene)
+  let localBuses
   let busVisible=false
   const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
   const npcScreen=new T.Vector3()
@@ -134,7 +136,17 @@ function start() {
   function updateNPCs(dt,subject,driving) {
     scooterNPC.update(dt,session,visible,blocksRider,chunks)
     busVisible=drawBus(bus,bus.update(dt,session),subject.position)
-    if(session.passenger) player.position.copy(bus.position)
+    const {x,z}=subject.position
+    const nearSquare=Math.hypot(x-kreisel.fountain.x,z-kreisel.fountain.z)<WORLD.view+140
+    if(nearSquare && !localBuses) {
+      localBuses=baerenBuses(world,kreisel).map((vehicle,i)=>{
+        session.buses.push(vehicle)
+        return {vehicle,draw:postBusModel(scene,i?'rot':'blau')}
+      })
+    }
+    if(nearSquare) for(const {vehicle,draw} of localBuses)
+      busVisible=draw(vehicle,vehicle.update(dt,session),subject.position)||busVisible
+    if(session.passenger) player.position.copy(session.bus.position)
     lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
     employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
   }
@@ -246,7 +258,7 @@ function start() {
     landmark.visible=distance<WORLD.view+50
     edge.hidden=distance<WORLD.radius-2
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
-    const name=inside?'avec. · Shop':streetAt(cell,x,z) ??
+    const name=inside?'avec. · Shop':streetAt(cell,x,z) ?? kreisel.location(x,z) ??
       (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)

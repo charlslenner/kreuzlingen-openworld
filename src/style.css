@@ -124,7 +124,7 @@ dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,
   padding:8px 15px 8px 9px; font-weight:650; font-size:15px;
 }
 #busInfo b { background:#ffca05; color:#171e28; border-radius:8px; padding:5px 9px }
-#busSpeed { font-size:13px; color:#deebfa; font-variant-numeric:tabular-nums }
+#busSpeed { white-space:nowrap; font-size:13px; color:#deebfa; font-variant-numeric:tabular-nums }
 .passenger #interact {
   top:auto; bottom:calc(var(--bottom) + 2vh); left:auto; right:var(--right);
   transform:none; font-variant-numeric:tabular-nums;

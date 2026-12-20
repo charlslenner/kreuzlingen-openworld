@@ -17,13 +17,14 @@ export class Session {
     this.follow=follow
     this.input=input
     this.bike=bike
-    this.bus=bus
+    this.buses=Array.isArray(bus)?bus:bus?[bus]:[]
     this.reset()
   }
 
   get subject() { return this.vehicle ?? this.player }
   get driving() { return this.vehicle!==null }
-  get passenger() { return this.vehicle!==null && this.vehicle===this.bus }
+  get passenger() { return this.driving && this.buses.includes(this.vehicle) }
+  get bus() { return this.passenger?this.vehicle:this.buses[0] }
   get scootering() { return this.vehicle!==null && this.vehicle===this.bike }
 
   park() {
@@ -73,32 +74,35 @@ export class Session {
 
   // Nur von der Trottoirseite durch eine offene Tür. Prüfe auch den Weg
   // zwischen Tür und Figur, damit kein Einstieg durch Wände möglich ist.
-  canBoard() {
-    if(this.driving || !this.bus?.accessible ||
+  canBoard(bus) {
+    if(!bus) return this.buses.some(candidate=>this.canBoard(candidate))
+    if(this.driving || !bus.accessible ||
        !this.player.grounded || this.player.position.y>.2) return false
-    const p=this.player.position, {x,z,yaw}=this.bus.pose
+    const p=this.player.position, {x,z,yaw}=bus.pose
     const side=(p.z-z)*Math.sin(yaw)-(p.x-x)*Math.cos(yaw)
-    if(side<1.26 || side>4) return false
+    if(side<(bus.stop?1.42:1.26) || side>(bus.stop?3.42:4)) return false
     return busDoors.some(v=>{
-      const q=this.bus.doorPoint(v,1.38)
+      const q=bus.doorPoint(v,1.38)
       const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)
       return d<=2.6 && Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))<1.65 &&
-        this.world.clearBox((p.x+q.x)/2,(p.z+q.z)/2,Math.atan2(dx,dz),.15,d/2,HEIGHT,this.bus)
+        this.world.clearBox((p.x+q.x)/2,(p.z+q.z)/2,Math.atan2(dx,dz),.15,d/2,HEIGHT,bus,bus.stop ? .16 : 0)
     })
   }
 
   busExit() {
     if(!this.bus.accessible) return null
+    const y=this.bus.stop ? .16 : 0
+    const offset=this.bus.stop ? 2.4 : 2.8
     for(const v of busDoors) {
-      const mid=this.bus.doorPoint(v,2.1)
-      if(this.world.clearBox(mid.x,mid.z,this.bus.yaw,1.08,BODY+.05,HEIGHT,this.bus))
-        return this.bus.doorPoint(v,2.8)
+      const mid=this.bus.doorPoint(v,(offset+1.4)/2)
+      if(this.world.clearBox(mid.x,mid.z,this.bus.yaw,(offset-1.4)/2+BODY+.07,BODY+.05,HEIGHT,this.bus,y))
+        return {...this.bus.doorPoint(v,offset),y}
     }
     return null
   }
 
   entry() {
-    if(this.canBoard()) return this.bus
+    for(const bus of this.buses) if(this.canBoard(bus)) return bus
     const scooter=this.scooterEntry(), car=this.canEnter()
     if(scooter && (!car || this.bike.position.distanceToSquared(this.player.position)<
       this.car.position.distanceToSquared(this.player.position))) return this.bike
@@ -157,7 +161,7 @@ export class Session {
         const {x,y,z}=this.player.position
         this.transition={point:{x,y,z,side,yaw:this.player.yaw},time:0,exiting:false}
         this.drawRider(0,0)
-      } else if(vehicle===this.bus) {
+      } else if(this.buses.includes(vehicle)) {
         this.player.reset({...vehicle.pose,yaw:vehicle.cameraYaw})
       } else {
         this.removeParked()

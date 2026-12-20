@@ -26,17 +26,24 @@ const points=[
   [389,79],[387.6,71.4],[382,65.4],[375,63.3],[367,67.5],
   [361,69.7],...lane(east,-1).reverse()
 ]
-const curve=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)),true)
-curve.arcLengthDivisions=5000
-const length=curve.getLength()
-const second=curve.getLengths(points.length*100)[points.indexOf(stops[1])*100]
 const brake=3
-const wrap=d=>(d+length)%length
-const at=d=>curve.getPointAt(wrap(d)/length)
-export function busPose(distance) {
-  const {x,z}=at(distance),a=at(distance-3),b=at(distance+3)
-  return {x,z,yaw:Math.atan2(b.x-a.x,b.z-a.z)}
+
+// Ein geschlossener Kurs mit zwei Halten. Für beide Richtungen dieselbe
+// Bogenlängentabelle verwenden, damit die Türen exakt am Haltepunkt stehen.
+export function busRoute(points,secondStop) {
+  const curve=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)),true)
+  curve.arcLengthDivisions=points.length*100
+  const lengths=curve.getLengths(),length=lengths.at(-1)
+  const second=lengths[points.indexOf(secondStop)*100]
+  const at=d=>curve.getPointAt(((d+length)%length)/length)
+  function pose(distance) {
+    const {x,z}=at(distance),a=at(distance-3),b=at(distance+3)
+    return {x,z,yaw:Math.atan2(b.x-a.x,b.z-a.z)}
+  }
+  return {length,second,pose}
 }
+const altnau=busRoute(points,stops[1])
+export const busPose=altnau.pose
 
 // Test both separating axes of each vehicle, including in the roundabouts.
 function overlaps({x,z,yaw},other,w,d) {
@@ -51,10 +58,8 @@ function overlaps({x,z,yaw},other,w,d) {
 }
 
 export class PostBus {
-  distance=length-108
   speed=10
   wait=0
-  next=length
   position=new Vector3()
   velocity=new Vector3()
 
@@ -70,14 +75,21 @@ export class PostBus {
     return {x:x-c*offset+s*forward,z:z+s*offset+c*forward,yaw:this.cameraYaw}
   }
 
-  constructor(world) {
+  constructor(world,route=altnau,start=route.length-108) {
     this.world=world
+    this.route=route
+    this.distance=start
+    this.next=start<route.second?route.second:route.length
+    if(route.stops) this.speed=5
     this.place()
   }
 
+  get stop() { return this.route.direction?.(this.distance) }
+  get destination() { return this.stop?.destination ?? 'Altnau' }
+
   place() {
     this.remove?.()
-    this.pose=busPose(this.distance)
+    this.pose=this.route.pose(this.distance)
     const {x,z,yaw}=this.pose,c=Math.cos(yaw),s=Math.sin(yaw)
     this.position.set(x,0,z)
     this.velocity.set(s*this.speed,0,c*this.speed)
@@ -86,7 +98,7 @@ export class PostBus {
     this.remove=this.world.add(ring,3.24,0,this)
   }
 
-  update(dt,{player,driving,car,bike}) {
+  update(dt,{player,driving,car,bike,buses}) {
     if(this.wait>0) {
       this.wait=Math.max(0,this.wait-dt)
       return
@@ -96,23 +108,25 @@ export class PostBus {
       overlaps(p,bike,SCOOTER.halfWidth,SCOOTER.halfLength)
     const remaining=this.next-this.distance
     const turn=this.pose.x< -207 || this.pose.x>323
-    let target=Math.min(turn?5:11,Math.sqrt(2*brake*remaining))
+    const clear=this.route.clearance?.(this,buses) ?? Infinity
+    let target=Math.min(this.route.speed ?? (turn?5:11),Math.sqrt(2*brake*Math.min(remaining,clear)))
     const horizon=Math.min(remaining,2+this.speed**2/(2*brake))
     for(let d=1;d<=horizon;d++) {
-      if(blocked(busPose(this.distance+d))) {
+      if(blocked(this.route.pose(this.distance+d))) {
         target=Math.min(target,Math.sqrt(2*brake*(d-1)))
         break
       }
     }
     this.speed=Math.max(this.speed-brake*dt,Math.min(target,this.speed+1.55*dt))
-    const step=Math.min(remaining,this.speed*dt)
-    if(!step || blocked(busPose(this.distance+step))) {
+    const step=Math.min(remaining,clear,this.speed*dt)
+    if(!step || blocked(this.route.pose(this.distance+step))) {
       this.speed=0
       this.velocity.set(0,0,0)
       return
     }
     this.distance+=step
     if(step===remaining) {
+      const {length,second}=this.route
       this.distance=this.next%length
       this.next=this.distance===0?second:length
       this.wait=dwell

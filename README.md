@@ -137,7 +137,26 @@ Beim ceha! steht die weisse Fontäne auf einer niedrigen Pflasterinsel. Gegenüb
 
 [kreiselAxis.js](src/kreiselAxis.js) übernimmt 78 Segmente aus dem lokalen swisstopo-Strassennetz. Aus den beiden geschlossenen Linienzügen ergeben sich die Kreiszentren und mittleren Fahrspurradien. Die Verbindung misst rund 110 m. [kreiselStreet.js](src/kreiselStreet.js) setzt die Fahrbahnen, Trottoirs, Inseln, Querungen und die Parkkante um. [kreiselFacades.js](src/kreiselFacades.js) verwendet 16 vorhandene Grundrisse einschliesslich Neuroth und der Dachaufbauten. [kreiselDetails.js](src/kreiselDetails.js) bündelt Wasserstrahlen, Blüten, Baumkronen und Glasscheiben als Instanzen je Abschnitt. Die [Tests](test/kreisel.test.js) prüfen die Rundfahrten, beide Fahrtrichtungen, Querungen, Fusswege und die Freigabe beim Ortswechsel.
 
-Die Karte, die README und alle 14 Ansichten aus `loewenstrasse_baerenstrasse_kreisel_references/` bleiben lokal. Die Bilder 01–06 und 11–14 zeigen jeweils einen Rundblick, 07–10 die Verbindung. Die Aufnahmen vom Juli 2024 dienen als Zeichenreferenz. Fahrbahnbreiten, Terrassen, Fensterachsen, Dachhöhen und Begrünung sind geschätzt. Wenig sichtbare Gebäuderückseiten und der Fahrplanaushang sind vereinfachte Platzhalter. Für die Haltestelle und die Restaurants fehlen gesicherte Namen. Die bestehende Postauto-Route bleibt unverändert.
+Die Karte, die README und alle 14 Ansichten aus `loewenstrasse_baerenstrasse_kreisel_references/` bleiben lokal. Die Bilder 01–06 und 11–14 zeigen jeweils einen Rundblick, 07–10 die Verbindung. Die Aufnahmen vom Juli 2024 dienen als Zeichenreferenz. Fahrbahnbreiten, Terrassen, Fensterachsen, Dachhöhen und Begrünung sind geschätzt. Wenig sichtbare Gebäuderückseiten und der Fahrplanaushang sind vereinfachte Platzhalter. Für die Restaurants fehlen gesicherte Namen. Die bestehende Postauto-Route bleibt unverändert.
+
+### Bärenplatz und Dreispitz
+
+Am Bärenplatz trennen zwei Inseln den Verkehr. Der bepflanzte Mittelstreifen gehört zur Hauptstrasse. Östlich davon liegt der rund 50 m lange, vier Meter breite Mittelperron mit Glasdach, Windschutz, Bänken, Fahrplankästen und einer Uhr mit der Ortszeit des Geräts. An beiden Enden führen gelbe Fussgängerstreifen zum Park.
+
+| Haltekante | Fahrtrichtung | Einstieg |
+| --- | --- | --- |
+| West, zur Hauptstrasse (`baeren-west`) | Löwenkreisel | Rechte Bustüren am westlichen Perronrand |
+| Ost, zum Park (`baeren-ost`) | Bärenkreisel | Rechte Bustüren am östlichen Perronrand |
+
+**Spielsimulation.** Zwei Busse fahren auf einem geschlossenen Kurs um beide Kreisel. Sie halten acht Sekunden und können einander am Perron gleichzeitig gegenüberstehen. Die Zielanzeige wechselt im Kreisel. Es gibt keinen belegten Linienfahrplan für diese Spielrunde. Das Postauto 923 Altnau bleibt auf seiner bisherigen Strecke an der Weiherstrasse. Die lokalen Busse werden bei der ersten Annäherung erzeugt und ausserhalb der Umgebung angehalten.
+
+Geh auf der gewünschten Perronseite zur offenen Vorder- oder Mitteltür. Drücke E oder tippe auf die Taste mit dem Ziel. Die Drohnenkamera folgt dem gewählten Bus. Nach der Fahrt um den Kreisel hält er am gegenüberliegenden Perronrand. Mit E oder der Taste kannst du den Ausstieg vormerken oder bei offenen Türen direkt aussteigen.
+
+Die README und alle zehn Aufnahmen in `baerenplatz_dreispitz_busverkehr_references/` bleiben lokal. Luftbild 00 und die vorhandenen swisstopo-Achsen bestimmen die Lage. Die Ansichten 01–03 und 08–09 zeigen die Haltekanten und den Strassenquerschnitt. Nach 04–07 entstanden die Kieswege, drei Baumreihen auf der erhöhten Terrasse mit vier Stufen, Steinmauern, Rasenflächen, Beete und die namenlose Bronzefigur. Das temporäre gelbe Kunstwerk von 2021 wurde ausgelassen. Die Form der Statue, Wegränder, Höhen, Haltepositionen, Kurven und das Solarfeld auf dem bestehenden Hallendach sind angenähert. Die Fahrplanaushänge sind grafische Platzhalter.
+
+- [Fahrkurs und Halte](src/baerenBus.js), [Busphysik](src/postBus.js) und [Fahrzeugdarstellung](src/postBusModel.js) verwenden die bestehenden Türen und Haltezeiten. [main.js](src/main.js), [session.js](src/session.js), [input.js](src/input.js), [index.html](index.html) und [style.css](src/style.css) verbinden die Fahrzeugwahl mit Kamera und Anzeige.
+- [Perron](src/baerenplatz.js) und [Park](src/dreispitz.js) nutzen [Achsen](src/kreiselAxis.js), [Strassen](src/kreiselStreet.js) und [Instanzen](src/kreiselDetails.js) der bestehenden Abschnitte. [kreiselFacades.js](src/kreiselFacades.js) ordnet das Hallendach zu. [neighbourhood.js](src/neighbourhood.js) und [collision.js](src/collision.js) berücksichtigen die neuen Bauteile und begehbaren Stufen.
+- [Tests am Bärenplatz](test/baerenplatz.test.js) prüfen beide Halte in derselben Sitzung, die Busflächen entlang der Kurven, eine blockierte Zufahrt, Ein- und Ausstieg, die Kamera, Querungen, Stufen und Wege. Die Sichtprüfung mit Edge umfasste Luft- und Fussgängerperspektiven sowie Fahrten mit Tastatur und emulierter Touch-Eingabe bei 1280 × 720, 844 × 390 und 390 × 844. Für ein echtes iPhone liegen keine Messwerte vor.
 
 ### Von der Hauptstrasse über die Brückenstrasse zur Döbelistrasse
 

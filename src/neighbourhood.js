@@ -106,7 +106,7 @@ export function registerObstacles(cell,world) {
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
   for(const {boxes,solids} of cell.streetObjects??[]) {
     for(const box of boxes??[]) release.push(world.box(...box))
-    for(const {p,top,base} of solids??[]) release.push(world.add(p,top,base))
+    for(const {p,top,base,step} of solids??[]) release.push(world.add(p,top,base,null,step))
   }
   for(const {kind,x,z} of cell.signs)
     if(kind==='bus'||kind==='street') release.push(world.box(x,z,.16,.16,3.2))
@@ -127,7 +127,15 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
     if(building.site) yield* building.site.draw(b,siteLod)
     else if(building.frontage) yield* building.frontage.draw(b,building,lod)
     else if(building===hall) yield* lebertHall(b,building,lod)
-    else house(b,building,lod)
+    else {
+      house(b,building,lod)
+      if(building.solar && lod<2) {
+        const f=building.solar.draw(b)
+        f.box(22,-10,9.06,38,16,.1,0x404d5d)
+        for(let i=0;i<=19;i++) f.box(3+i*2,-10,9.12,.055,16,.018,0xa9b2ba)
+        for(let j=0;j<=8;j++) f.box(22,-2-j*2,9.12,38,.06,.018,0x8f9aa3)
+      }
+    }
     yield
   }
   for(const point of proceduralTrees ? cell.trees : []) {

@@ -7,12 +7,14 @@ const yellow=0xffc600, black=0x17191d, glass=0x203440, red=0xdb171b, white=0xfaf
 const halfPi=Math.PI/2
 
 // Fahrzeugfront +Z, Einstieg rechts (-X). Statische Teile gemeinsam zeichnen.
-export function postBusModel(scene) {
+export function postBusModel(scene,variant) {
+  const body=variant==='rot'?0xb93338:variant?0xf3f4ee:yellow
+  const trim=variant==='blau'?0x2384b7:red
   const root=new Group(), b=new Batch(), wheels=[], doors=[]
   scene.add(root)
-  b.box(0,.83,0,2.5,1.12,11.96,yellow)
+  b.box(0,.83,0,2.5,1.12,11.96,body)
   b.box(0,2.19,0,2.48,1.61,11.92,black)
-  b.box(0,1.4,0,2.52,.085,12,red)
+  b.box(0,1.4,0,2.52,.085,12,trim)
   b.box(0,3,0,2.45,.15,11.86,white)
   b.box(0,3.15,-.9,1.83,.18,4.8,white)
   b.box(0,.27,0,2.24,.25,10,black)
@@ -65,49 +67,64 @@ export function postBusModel(scene) {
       doors.push({door,z,sign})
     }
   }
+  if(variant) {
+    b.box(0,.41,0,2.52,.21,11.98,trim)
+    b.box(0,.72,-5.995,.51,.14,.032,0xf6f4e8)
+    b.box(0,1.09,-5.994,2.03,.26,.03,0x353c40)
+    for(const side of [-1,1]) {
+      b.box(side*1.09,.84,-6,.19,.71,.046,black)
+      for(const y of [.61,.84,1.06]) b.box(side*1.09,y,-6.03,.16,.15,.026,y===1.06?0xffa442:0xe1382e)
+      for(let j=0;j<5;j++) b.box(side*.52,.99+j*.049,-6.015,.95,.017,.014,0x82878a)
+    }
+    b.box(0,1.16,5.99,2.43,.22,.04,trim)
+  }
   b.flush(root,false)
-  const display=canvasTexture(1024,144,ctx=>{
+  const paint=(ctx,text)=>{
     ctx.fillStyle='#101312'
     ctx.fillRect(0,0,1024,144)
     ctx.fillStyle='#ffbf41'
     ctx.font='bold 124px sans-serif'
     ctx.textAlign='center'
-    ctx.fillText('923  Altnau',512,117,982)
-  })
+    ctx.fillText(text,512,117,982)
+  }
+  let destination='923  Altnau'
+  const display=canvasTexture(1024,144,ctx=>paint(ctx,destination))
   panel(root,0,2.736,5.98,2.31,.36,display)
   panel(root,0,2.57,-6,2.12,.34,display,Math.PI)
   panel(root,-1.265,2.53,2.98,2.11,.34,display,-halfPi)
-  const badge=canvasTexture(512,128,ctx=>{
-    ctx.fillStyle='#ffc600'
-    ctx.fillRect(0,0,512,128)
-    ctx.fillStyle='#18191a'
-    ctx.lineWidth=13
-    ctx.strokeStyle='#18191a'
-    ctx.beginPath()
-    ctx.arc(201,59,40,0,2*Math.PI)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(114,69)
-    ctx.quadraticCurveTo(207,145,268,14)
-    ctx.lineTo(307,32)
-    ctx.quadraticCurveTo(210,175,114,80)
-    ctx.fill()
-    ctx.fillStyle='#e3191b'
-    ctx.fillRect(403,52,48,14)
-    ctx.fillRect(420,35,14,48)
-    ctx.fillStyle='#151619'
-    ctx.font='bold 73px sans-serif'
-    ctx.fillText('P',449,85)
-  })
-  for(const side of [-1,1]) panel(root,1.26*side,.87,-1.45,3.34,.84,badge,side*halfPi)
-  const brand=canvasTexture(256,64,ctx=>{
-    ctx.fillStyle='#ffc600'
-    ctx.fillRect(0,0,256,64)
-    ctx.fillStyle='#424951'
-    ctx.font='900 56px sans-serif'
-    ctx.fillText('IVECO',38,52)
-  })
-  panel(root,0,.9,5.99,.8,.2,brand)
+  if(!variant) {
+    const badge=canvasTexture(512,128,ctx=>{
+      ctx.fillStyle='#ffc600'
+      ctx.fillRect(0,0,512,128)
+      ctx.fillStyle='#18191a'
+      ctx.lineWidth=13
+      ctx.strokeStyle='#18191a'
+      ctx.beginPath()
+      ctx.arc(201,59,40,0,2*Math.PI)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(114,69)
+      ctx.quadraticCurveTo(207,145,268,14)
+      ctx.lineTo(307,32)
+      ctx.quadraticCurveTo(210,175,114,80)
+      ctx.fill()
+      ctx.fillStyle='#e3191b'
+      ctx.fillRect(403,52,48,14)
+      ctx.fillRect(420,35,14,48)
+      ctx.fillStyle='#151619'
+      ctx.font='bold 73px sans-serif'
+      ctx.fillText('P',449,85)
+    })
+    for(const side of [-1,1]) panel(root,1.26*side,.87,-1.45,3.34,.84,badge,side*halfPi)
+    const brand=canvasTexture(256,64,ctx=>{
+      ctx.fillStyle='#ffc600'
+      ctx.fillRect(0,0,256,64)
+      ctx.fillStyle='#424951'
+      ctx.font='900 56px sans-serif'
+      ctx.fillText('IVECO',38,52)
+    })
+    panel(root,0,.9,5.99,.8,.2,brand)
+  }
   const shadow=canvasTexture(64,64,ctx=>{
     ctx.shadowBlur=4
     ctx.shadowColor='#101225'
@@ -119,6 +136,12 @@ export function postBusModel(scene) {
   return (bus,step,observer)=>{
     const {x,z,yaw}=bus.pose
     root.visible=Math.hypot(x-observer.x,z-observer.z)<WORLD.view+7
+    if(!root.visible) return false
+    if(variant && destination!==bus.destination) {
+      destination=bus.destination
+      paint(display.image.getContext('2d'),destination)
+      display.needsUpdate=true
+    }
     root.position.set(x,0,z)
     root.rotation.y=yaw
     for(const wheel of wheels) wheel.rotation.x+=(step||0)/.51

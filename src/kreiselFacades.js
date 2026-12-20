@@ -26,10 +26,15 @@ const plots=[
 ]
 
 export function kreiselFacades(buildings,project) {
+  const [roofX,roofZ]=project([935.11,345.97])
   const specs=new Map(plots.map(([x,z,n,h,...row])=>[[...project([x,z]),n,h].join(),row]))
   for(const house of buildings) {
     if(house.site||house.frontage||house.v) continue
     const {p,h}=house,row=specs.get([...p[0],p.length,h].join())
+    if(p.length===10&&p[0][0]===roofX&&p[0][1]===roofZ&&h===9) {
+      // Bestehendes Flachdach, Solarfeld nur auf dem langen, parkseitigen Flügel.
+      house.solar=elevation(p[0],p[1])
+    }
     if(!row) continue
     const [id,edge,eave,top,color,floors,shutters,depth]=row
     const site={id,street:id==='abschluss'?'Hauptstrasse':'Löwenkreisel–Bärenkreisel',top,labels:[],solids:[]}

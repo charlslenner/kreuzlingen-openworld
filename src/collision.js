@@ -17,9 +17,9 @@ export function rectangle(x,z,w,d) {
 
 export class CollisionWorld {
   cells = new Map()
-  add(p,top,base=0,owner=null) {
+  add(p,top,base=0,owner=null,step=false) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
-    const object = {p,top,base,owner}
+    const object = {p,top,base,owner,step}
     const keys=[]
     // Index every cell within reach of either body or camera.
     for (let i=Math.floor((Math.min(...xs)-9)/10);i<=Math.floor((Math.max(...xs)+9)/10);i++)
@@ -85,7 +85,7 @@ export class CollisionWorld {
         pos.x = centre[0]+x*RADIUS/distance
         pos.z = centre[1]+z*RADIUS/distance
       }
-      for (const {p,top,base} of obstacles) {
+      for (const {p,top,base,step} of obstacles) {
         if (pos.y>top || pos.y+HEIGHT<base) continue
         let min=Infinity, nx=0, nz=0
         for (let i=0,j=p.length-1;i<p.length;j=i++) {
@@ -97,7 +97,7 @@ export class CollisionWorld {
         }
         const inside = contains(p,pos.x,pos.z)
         if (!inside && min>=BODY*BODY) continue
-        if (oldY>=top-.002 && v.y<=0) {
+        if ((oldY>=top-.002 || step && grounded && oldY>=top-.17) && v.y<=0) {
           floor=Math.max(floor,top)
         } else if (oldY+HEIGHT<=base+.002 && v.y>=0) {
           pos.y=base-HEIGHT

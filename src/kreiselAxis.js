@@ -70,7 +70,17 @@ export function kreiselAxis(roads,project,haupt) {
     [786.5,426.03],[785.76,428.86],[783.01,432.54],[779.87,436.23]]))
   trace([[747.67,365.8],[754.05,362.84],[758.85,361.13]])
   const arm=(centre,...points)=>path([centre,...trace(points)])
-  return {segments,fountain,flowers,main,walk,
+  // Durchgehend gerade Haltekanten parallel zum mittleren Achsensegment.
+  const axis=elevation(main.at(30),main.at(76))
+  const platform=elevation(axis.point(-30,9.7),axis.point(70,9.7))
+  const frame=elevation(start,end)
+  function location(x,z) {
+    if(Math.abs(x-fountain.x)>190||Math.abs(z-fountain.z)>190) return
+    const [s,d]=frame.local([x,0,z])
+    if(s>=14&&s<=97&&d>=-6&&d<14) return 'Bärenplatz'
+    if(d>=14&&d<170&&s>11+.24*d&&s<102-.26*d) return 'Dreispitz'
+  }
+  return {segments,fountain,flowers,main,walk,platform,location,
     north:{at:(s,d=0)=>haupt.at(haupt.length+fountain.radius-s,d),length:19},
     west:arm(start,loewen[4],[729.45,344.09],[692.86,348.52]),
     park:arm(start,loewen[17],[755.27,344.73],[809.51,336.29]),

@@ -1,5 +1,7 @@
+import { dreispitz, parkTrees } from './dreispitz.js'
+import { baerenplatz } from './baerenplatz.js'
 import { elevation } from './landmarks.js'
-import { fountainJets, flowerRing, pollards, shelterGlass } from './kreiselDetails.js'
+import { fountainJets, flowerRing, pollards } from './kreiselDetails.js'
 
 const white=0xfaf8ec,yellow=0xffcc35,iron=0x414748,stone=0xc3bdae,zinc=0x969e9e
 const tau=Math.PI*2
@@ -18,9 +20,8 @@ export function kreiselTrees(k,trees) {
     const [x,z]=trees[i]
     if(Math.abs(x-fountain.x)>180||Math.abs(z-fountain.z)>180) continue
     const [s,d]=frame.local([x,0,z])
-    const clip=s>22&&s<94&&d>13&&d<33
-    if(clip) trimmed.push(trees[i])
-    if(clip||[fountain,flowers].some(r=>Math.hypot(x-r.x,z-r.z)<14.6)||
+    const clip=parkTrees(frame,trees[i],s,d,trimmed)
+    if(clip||s>13&&s<98&&d>3&&d<13||[fountain,flowers].some(r=>Math.hypot(x-r.x,z-r.z)<14.6)||
       lanes.some(([u,v,w])=>Math.abs(x-u)<w&&Math.hypot(x-u,z-v)<w)) trees.splice(i,1)
   }
   for(const s of [30,42,54,66,79,92])
@@ -112,6 +113,7 @@ export function kreiselStreet(k,owner,emit,plot) {
     const core=circle(ring,water?r-1.5:r-1.22,48)
     const arms=water?[north,park,west,main]:[bear,south,school,main]
     const entries=arms.map(arm=>arm.at(!water&&arm===main?end-12:12))
+    entries.push(main.at(water?11:end-11,8.2))
     const rim=circle(ring,radius+3.15,96)
     add([x,z],(b,lod)=>{
       b.prism(circle(ring,r+.57),-.02,.005,stone,water?white:stone)
@@ -154,8 +156,7 @@ export function kreiselStreet(k,owner,emit,plot) {
   // sämtlichen Einmündungen, auch an den Abschnittsgrenzen.
   band(main,7,end-8,-12.1,10.3,'#b1ada5')
   band(main,5,47,-18,-9,'#bdb6a9')
-  band(k.walk,4,k.walk.length-4,-1.5,1.5,'#c3bca9')
-  band(main,22,92,12,13.9,'#c1b89e')
+  band(main,15,96,5,17,'#b5b0a7')
   band(school,13,42,-27,-5,'#85847e')
   band(south,11,48,-24,8,'#b6b0a6')
   band(west,9,35,-10,10,'#b5afa5')
@@ -187,8 +188,9 @@ export function kreiselStreet(k,owner,emit,plot) {
   yieldLine(main,13.1,1,4.94)
   yieldLine(main,end-13.1,-1,4.94)
   for(const s of [21,88]) crossing(main,s,4,true)
-  for(const side of [-1,1]) kerb(main,14,97,5.5*side,[21,88,side<0?83:0])
-  for(const [a,b] of [[14,18.65],[90.4,96.6]]) splitter(main,a,b,.86)
+  kerb(main,14,97,-5.5,[21,83,88])
+  dreispitz(k,{add,object,plot,detail,owner})
+  baerenplatz(k,{add,detail,owner,plot,line})
   for(let s=23.4;s<85.6;s+=2) {
     const t=Math.min(85.6,s+2)
     const p=[main.at(s,-1),main.at(t,-1),main.at(t,1),main.at(s,1)]
@@ -204,11 +206,6 @@ export function kreiselStreet(k,owner,emit,plot) {
       f.box(0,0,.18,3,1.63,.19,0x526c32)
       for(let i=-2;i<=2;i++) f.foliage(i*.56,0,.33,.59,.28+.04*Math.sin(s*i),.78,i%2?0x75893b:0x547a39)
     })
-  }
-  for(const s of [32,74]) stripe(main,s,s+4,4.77,.12,yellow)
-  for(let s=46;s<73;s+=3) {
-    line(main.at(s,5.31),main.at(s+1.5,4.44),.116,yellow)
-    line(main.at(s+1.5,4.44),main.at(s+3,5.31),.116,yellow)
   }
   for(const s of [39,61]) {
     line(main.at(s,-5.36),main.at(s,5.33),.56,0x8694a2,-.008)
@@ -229,7 +226,7 @@ function signs(k,object,owner) {
     return elevation(arm.at(s,d),arm.at(s,d-dir))
   }
   for(const arm of [north,west,park,bear,south,school,main]) {
-    const e=facing(arm,14.5,arm===north?5.34:6.22)
+    const e=facing(arm,14.5,arm===north?5.34:arm===main?14.9:6.22)
     roundabout(e)
   }
   roundabout(facing(main,main.length-14.6,-6.19,-1))
@@ -283,7 +280,7 @@ function signs(k,object,owner) {
     })
   }
   directions(facing(west,16,0),[['Zentrum',1,true],['Romanshorn',-1],['St. Gallen',-1]])
-  directions(facing(main,16,0,-1),[['Romanshorn',1],['St. Gallen',1],['Bärenplatz',1,true]])
+  directions(facing(main,16,14.7,-1),[['Romanshorn',1],['St. Gallen',1],['Bärenplatz',1,true]])
   directions(facing(main,main.length,0,-1),[['St. Gallen',1],['Romanshorn',1],['Zentrum',-1,true]])
   directions(facing(school,0,0,-1),[['Romanshorn',-1],['Zentrum',1,true]],false)
   for(const [arm,s,d] of [[north,15,-6],[north,17,-6],[north,16,5.5],[north,18,5.4],
@@ -294,7 +291,7 @@ function signs(k,object,owner) {
       f.pole(0,0,.76,.081,.081,0xd33531)
     })
   }
-  for(const [arm,s,d] of [[main,17,7.5],[main,37,-6.22],[main,47,6.6],[main,73,6.54],[main,82,-6.3],
+  for(const [arm,s,d] of [[main,37,-6.22],[main,82,-6.3],
     [school,17,-6.4],[south,19,6.33],[west,26,6.42],[park,26,6.33]]) {
     object(along(arm,s,d),.18,.18,8.6,(f,lod)=>{
       f.pole(0,0,4.1,.077,8.2,zinc)
@@ -327,26 +324,24 @@ function gardens(k,object,add,detail,owner) {
     const cell=owner(...pt)
     if(!groups.has(cell)) groups.set(cell,[])
     groups.get(cell).push(pt)
-    const [x,z]=pt,h=pt.height?pt.height*.54:3.26
+    const [x,z]=pt,h=pt.height?pt.height*.54:3.95
     add(pt,(b,lod)=>{
-      b.pole(x,h/2,z,.31,h,0x877358)
-      if(lod<2) for(const side of [-1,1]) b.box(x+side*.35,h-.41,z,.26,1.58,.26,0x75614d,0,-side*.59)
+      if(pt.height) {
+        b.pole(x,h/2,z,.31,h,0x877358)
+        if(lod<2) for(const side of [-1,1]) b.box(x+side*.35,h-.41,z,.26,1.58,.26,0x75614d,0,-side*.59)
+      } else {
+        b.pole(x,2.04,z,.313,2.94,0xa5987c)
+        if(lod===2) return
+        for(let j=0;j<5;j++) {
+          const a=j*1.257+x,c=Math.cos(a),s=Math.sin(a)
+          b.box(x+c*.49,3.57,z+s*.49,.24,1.58,.24,0x92816b,-a,-.72)
+          if(!lod) b.box(x+c*1.18,4.29,z+s*1.18,.145,1.13,.14,0x88765e,-a+.33,-.59)
+        }
+      }
     },[{p:elevation(pt,[x+1,z]).rect(0,0,.59,.59),top:h}])
   }
   for(const pts of groups.values()) detail(pts[0],pollards,pts)
-  const bench=(f,x,d)=>{
-    f.box(x,d,.49,2.52,.58,.09,0xa87749)
-    f.box(x,d-.27,.82,2.54,.08,.29,0xab7950)
-    for(const j of [-1,1]) {
-      f.box(x+j*.96,d,.23,.09,.48,.46,iron)
-      f.box(x+j*.96,d-.27,.7,.08,.09,.55,iron)
-    }
-  }
-  for(const s of [28,37,46,76,84]) {
-    object(elevation(main.at(s,14.41),main.at(s-1,14.41)),2.53,.66,.98,f=>bench(f,0,0))
-  }
-  for(const [a,b,d,h] of [[17,29,8.7,.72],[32,47,15.9,.82],[73,87,15.8,.84],
-    [32,45,-12.1,.68],[80,84,-11.8,2.8],[90,98,-12.9,3.9]]) {
+  for(const [a,b,d,h] of [[32,45,-12.1,.68],[80,84,-11.8,2.8],[90,98,-12.9,3.9]]) {
     for(let s=a;s<b;s+=3) {
       const w=Math.min(3,b-s)
       object(along(main,s+w/2,d),w,1.18,h,(f,lod)=>{
@@ -375,40 +370,5 @@ function gardens(k,object,add,detail,owner) {
     f.box(0,0,2.37,.98,.95,.17,stone)
     f.pole(0,0,2.55,.26,.22,zinc)
     f.foliage(0,0,2.78,.29,.31,.29,0x87837a)
-  })
-  const e=elevation(main.at(59,8.24),main.at(58,8.24))
-  detail(e.point(0,0),shelterGlass,e)
-  add(e.point(0,0),(b,lod)=>{
-    const f=e.draw(b)
-    for(const d of [-1.42,1.42]) {
-      f.box(0,d,2.94,18.54,.126,.16,zinc)
-      f.box(0,d,3.39,18.54,.084,.092,iron)
-      if(lod<2) for(let j=0;j<30;j++) f.box((j-14.5)*.61,d,3.17,.77,.067,.068,zinc,j%2?.63:-.63)
-    }
-    for(let j=-3;j<=3;j++) {
-      f.box(j*3,-1.42,1.49,.111,.128,3,zinc)
-      f.box(j*3,0,2.84,.112,2.98,.13,iron)
-      if(Math.abs(j)===3) f.box(j*3,1.42,1.49,.114,.123,2.96,zinc)
-    }
-    if(lod===2) return
-    for(const y of [.69,1.31,1.49,2.23]) f.box(0,-1.42,y,18,.09,.044,white)
-    for(const x of [-6,-3,3,6]) bench(f,x,-.95)
-    f.box(0,-1.32,1.56,1.41,.11,1.68,iron)
-    f.face(0,-1.24,1.56,1.31,1.58,white)
-    f.face(0,-1.22,2.25,1.29,.14,yellow)
-    if(!lod) for(let i=0;i<15;i++) f.face(0,-1.2,2.09-i*.085,1.18,.025,zinc)
-  },[{p:e.rect(0,0,18.52,3),base:2.77,top:3.45},{p:e.rect(0,-1.42,18,.11),top:2.9},
-    ...[-9,9].map(x=>({p:e.rect(x,0,.12,2.94),top:2.9})),
-    ...[-6,-3,3,6].map(x=>({p:e.rect(x,-.95,2.52,.58),top:1}))])
-  const stop=elevation(main.at(69.5,6.84),main.at(68.5,6.84))
-  object(stop,.18,.18,3.43,f=>{
-    f.pole(0,0,1.71,.065,3.42,zinc)
-    f.box(0,0,2.9,.79,.13,.82,0x235ba3)
-    f.box(0,0,3.28,.8,.14,.14,yellow)
-    f.face(0,.08,2.9,.48,.32,white)
-    f.face(0,.09,2.95,.4,.13,iron)
-    for(const j of [-1,1]) f.box(j*.157,.08,2.72,.064,.046,.102,iron)
-    f.box(0,0,1.56,.56,.13,.89,white)
-    for(let j=0;j<9;j++) f.face(0,.08,1.89-j*.08,.44,.019,zinc)
   })
 }

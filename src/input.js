@@ -14,6 +14,7 @@ export function setupInput(canvas, camera, reset) {
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
   const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
+  const line=get('busLine'), destination=get('busDestination')
   let driving=false
   let x = 0, y = 0, sprint = false
   const input = {
@@ -36,6 +37,10 @@ export function setupInput(canvas, camera, reset) {
     display(session) {
       if(session.passenger) {
         const bus=session.bus, open=bus.accessible
+        if(destination.textContent!==bus.destination) {
+          line.textContent=bus.stop?'Simulation':'923'
+          destination.textContent=bus.destination
+        }
         const speed=Math.round(bus.speed*3.6)+' km/h'
         if(busSpeed.textContent!==speed) busSpeed.textContent=speed
         const blocked=open && !session.exitPoint()
@@ -48,7 +53,7 @@ export function setupInput(canvas, camera, reset) {
       if(!driving) {
         const vehicle=session.entry()
         interact.hidden=!vehicle
-        const text=vehicle && vehicle===session.bus ? '923 · Einsteigen' :
+        const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
           vehicle && vehicle===session.bike ? 'Vespa fahren' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
         return
