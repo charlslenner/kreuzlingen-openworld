@@ -266,6 +266,14 @@ function* workshop(batch,{p},lod) {
   const g=elevation(p[4],p[7]),f=g.draw(batch)
   pitched(batch,p,(p[4][0]+p[7][0])/2,0,5.09,6.76,10.82,0xdad7cd,0x665956)
   if(lod===2) return
+  // Hofseitiges Sektionaltor direkt neben dem Shop, am selben Werkstattbau.
+  const edge=elevation(p[2],p[3]),yard=edge.draw(batch),door=edge.length-1.96
+  yard.face(door,.04,1.86,3.32,3.82,0x777d80)
+  for(let j=0;j<6;j++) {
+    const y=.32+j*.61
+    yard.face(door,.067,y,3.15,.57,0xb4b5b2)
+    if(j>=3) for(const k of [-1,0,1]) yard.face(door+k*1.03,.08,y,.92,.43,glass,true)
+  }
   f.face(g.length/2,.11,.4,g.length,.86,0x968f88)
   for(const u of [2.69,8.17,13.65,19.13]) {
     f.face(u,.132,2.23,4.51,4.27,0x733b2e)

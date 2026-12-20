@@ -92,7 +92,11 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
     }
     count++
   }
-  assert.equal(count,3904)
+  // Das Shell-Dach ist nun eine offene Konstruktion mit zwei Pumpeninseln.
+  const shell=buildings.filter(b=>b.frontage?.id==='shell')
+  assert.equal(shell.length,1)
+  assert.ok(shell[0].frontage.base>4)
+  assert.equal(count+shell.length,3904)
   assert.equal(open,31)
 })
 

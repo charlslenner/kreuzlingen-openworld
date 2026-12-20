@@ -48,6 +48,16 @@ Die Hin- und Rückfahrt folgen getrennten Fahrspuren auf der Konstanzerstrasse. 
 
 Ist die Vespa bei seiner Rückkehr weg, schaut sich der Fahrer am Parkplatz um und wartet kurz. Vom Shop aus geht er danach auf dem Trottoir zum Thai Express zurück. Findet er den Roller wieder in seiner Nähe und ist der Zugang frei, kann er erneut aufsteigen. Der Fahrer und die Spielfigur benutzen dieselbe Vespa.
 
+### Tamoil an der Konstanzerstrasse 35
+
+Die zwei Aufnahmen in `tamoil_konstanzerstrasse_35_bodenflackern_references/` dienen nur als lokale Vorlagen. Das Tor der SB-Waschanlage und das orange Servicegerät gehören zur Hofseite des Altbaus (EGID 665395). Die Garage mit Holzgiebel und dunklen Toren nutzt den bestehenden Baukörper mit EGID 400059335. Die Hofseiten von Nr. 37 und der Werkstatt bleiben Teil ihrer bisherigen Modelle. Masse der Ausstattung, Schachtdeckel, Schilder und Preise sind nach den Bildern angenähert oder Platzhalter. Die Waschanlage bleibt geschlossen.
+
+**Ursache des Flackerns.** Die frühere 24 × 29 m grosse Betonplatte lag bei Y = 0 auf den ebenfalls ebenen Geländedreiecken. Beim Schwenken wechselte die sichtbare Fläche trotz Tiefenversatz. In Edge liess sich dieser Wechsel mit getrennten Prüffarben für Platte und Gelände auch ohne Schatten reproduzieren. Beim Ausblenden der Platte blieb der Boden vollständig geschlossen.
+
+[ground.js](src/ground.js) zeichnet Belag, Rinne, Deckel, Fugen, Markierungen und Shopboden direkt in die [Geländetexturen](src/groundTiles.js). Die beiden Vorplatzkacheln verwenden dafür die doppelte Pixeldichte. Die gemeinsame Kante liegt bei X = 0. Das Höhenraster und die Berechnung der Radauflage bleiben unverändert.
+
+Nach Kartenänderungen mit `node --test test/tamoil.test.js` die drei Detailstufen, die Radauflage bei Ein- und Ausfahrt, die freie Tür und die Hindernisse prüfen. Im Spiel von der Konstanzerstrasse zum Waschtor schwenken, zwischen den Inseln anhalten, zurück auf die Strasse fahren und vom Start durch den Shop-Eingang gehen. Auch bei flacher Kamera auf den Übergang am Trottoir und die Kachelkante achten.
+
 ### Tamoil-Mitarbeiter
 
 Der Mitarbeiter beginnt bei der Kasse. Er geht in ruhigem Tempo durch den Shop, hält seitlich neben dem Eingang und schaut kurz vor dem Shop nach draussen. Er benutzt die westliche Seite der offenen Tür und weicht dem Vespa-Fahrer aus. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
@@ -400,3 +410,21 @@ In Chrome wurden Desktop und mobile Ansichten einschliesslich 852 × 393, 393 ×
 **Offen auf echter Hardware**
 
 Die Darstellung in Safari und der Homescreen-Web-App auf einem iPhone 14 Pro sowie Bildrate und Speicher über längere Fahrten müssen dort noch geprüft werden. 60 FPS bleiben das Ziel. Die Fahrphysik ist vereinfacht. Das Auto stoppt bei Kontakt. In engen Situationen hilft oft Rückwärtsfahren. Über das Pausenmenü lassen sich Auto und Figur zur Station zurücksetzen. In engen Winkeln kann die Kamera nah an die Figur rücken und sie vorübergehend ausblenden.
+
+## Löwenstrasse vom Bärenplatz zur Nationalstrasse
+
+Die 31 lokalen Vorlagen in `loewenstrasse_baerenplatz_bis_shell_references/` und die zugehörige README dienen als Zeichenreferenz. Sie bleiben ausserhalb von Git und Build. Die Strassenachsen und 36 bearbeiteten Gebäude- und Teilgrundrisse stammen aus den bestehenden swisstopo-Daten. Dachhöhen, Fensterteilungen, Bepflanzung und nicht sichtbare Hofseiten sind modelliert. Unleserliche Auslagen, Wegweiser und Preistafeln sind vereinfachte Platzhalter.
+
+| Bilder | Abschnitt | Merkmale |
+| --- | --- | --- |
+| 01–03 | Westarm des Löwenkreisels | Anschluss an NEUROTH und das Restaurant, Sperrfläche, Pappeln und Kiesparkplatz |
+| 04–10 | Kirchstrasse und Gewerbe | Rote Läden, Pavillon, abgestütztes Werkstattdach, Schaufenster und Loggien |
+| 11–16 | Bis zur Sonnenstrasse | Rosa Eckhaus, weisser Altbau, Abbiegespuren und Glasbogen |
+| 17–22 | Sonnenstrasse und Kurve | STOP auf der Seitenstrasse, Metallskulptur, Backsteinflügel, Balkone und rotlaubige Bäume |
+| 23–28 | Alleeweg | Schutzinsel, Wohnhaus mit dunklen Balkonen, Optik, blaue Läden und Markisen |
+| 29–31 | Shell und Nationalstrasse | Offenes Tankstellendach, Hotel Plaza, Doppelgiebel, bepflanzte Inseln und Anschluss zur Unterseestrasse |
+
+[loewenAxis.js](src/loewenAxis.js) verknüpft die Kartenknoten. Das Längsmass beginnt im Löwenkreisel und endet nach rund 463 m im Nationalstrassenkreisel. Positive Querabstände liegen in dieser Richtung links. [loewenStreet.js](src/loewenStreet.js) zeichnet Fahrbahnen, Trottoirs und Parkfelder auf das bestehende Geländenetz. [loewenFacades.js](src/loewenFacades.js) ordnet die Häuser anhand des ersten Kartenpunkts, der Eckenzahl und der Höhe zu. Für das Shell-Dach gilt eine offene Durchfahrt mit separaten Kollisionskörpern für die Pumpen. Das Gebäude der Tamoil bleibt unabhängig davon.
+
+Nach Kartenänderungen mit `node --test test/loewen.test.js test/kreisel.test.js test/untersee.test.js test/grading.test.js` die Anschlüsse, beide Fahrtrichtungen, die Radauflage, die Fusswege und die freie Zufahrt zu den Tankinseln prüfen. Die Rundfahrt im Test verwendet die Fahrzeugphysik mit automatischer Lenkung. Eine Prüfung auf einem echten iPhone bleibt erforderlich, um die Bildrate zu beurteilen.
+

@@ -381,44 +381,129 @@ function unterseestrasse(building) {
   },extent:front.rect(4.65,-3.5,14,14)}
 }
 
-function carWash(building) {
-  const {p}=building
-  const front=elevation(p[1],p[5]),side=elevation(p[12],p[1])
-  const blue=0x0065a4,cream=0xe1e1d9,ochre=0xc99765
-  const labels=[
-    front.label(9.25,.34,3.13,3.24,.29,'SB-WASCHANLAGE','wash'),
-    front.label(9.25,.83,3.84,3.2,.48,'TAMOIL','tamoil'),
-    side.label(5,.40,3.84,2.6,.48,'TAMOIL','tamoil')
-  ]
-  function* draw(b,lod) {
-    const f=front.draw(b),s=side.draw(b)
-    survey(b,building,points=>Math.max(...points.map(q=>q[1]))<=3.81?cream:ochre,0x69534b)
-    for(const e of [f,s]) {
-      const n=e===f?front.length:side.length
-      e.box(n/2,.025,1.64,n,.55,3.28,cream)
-      e.box(n/2,.35,3.82,n+.12,e===f?.94:.91,.54,blue)
-      e.box(n/2,.33,3.53,n+.12,.96,.075,0xf0ede0)
-      for(const y of [3.33,6.45,10.25]) e.box(n/2,.031,y,n,.17,.10,0x8e7057)
-      for(let i=0;i<Math.floor(n/2.8);i++) for(const y of [5.05,8.4]) {
-        const u=(i+.65)*2.8
-        window(e,u,.13,y,.91,1.55,0xcacbc0)
-        e.box(u,.16,y+.86,1.33,.28,.14,0x8a715a)
+// Die bestehende Remise am Tankfeld behält Wände, First und Dachüberstand
+// aus CityGML. Die beiden kurzen Hofseiten tragen die Garagentore.
+export function garageFrontage({p}) {
+  const gable=elevation(p[5],p[6]),side=elevation(p[4],p[5])
+  const solids=[{p:side.rect(.55,.48,.95,.75),top:1.12,local:true}]
+  function* draw(b,house,lod) {
+    survey(b,house,0xe4daca,0x795546)
+    const f=gable.draw(b)
+    const timber=0x734732
+    f.surface([[0,.055,4.63],[3.04,.055,6.15],[gable.length,.055,4.63]],[0,1,2],timber)
+    for(const edge of [gable,side]) {
+      const e=edge.draw(b),w=edge.length
+      e.face(w/2,.054,3.79,w,1.72,timber)
+      if(lod===2) continue
+      const door=edge===gable?w/2:2.51,width=edge===gable?5.64:2.8
+      e.face(door,.045,1.35,width+.17,2.78,0x9c9489)
+      e.face(door,.073,1.29,width,2.64,0x453636)
+      e.box(w/2,.09,2.95,w+.06,.18,.09,0x492e23)
+      if(!lod) {
+        for(let u=.09;u<w;u+=.156) {
+          const top=edge===gable?6.13-Math.abs(u-3.04)*.5:4.32
+          e.face(u,.077,(top+3)/2,.115,top-3,Math.floor(u*13)%3?0x89553d:0x6d4031)
+        }
+        for(let u=.15;u<width;u+=.15) e.face(door-width/2+u,.081,1.33,.017,2.52,0x302c2e)
+        e.face(door,.095,1.27,.24,.043,metal)
       }
     }
-    f.face(9.25,.311,1.51,3.33,3.00,0xbec4be)
-    for(let i=0;i<5;i++) for(let k=0;k<3;k++)
-      f.face(8.195+k*1.055,.32,.32+i*.57,.99,.505,i===0?0x814948:0x515e60,i>0)
-    window(f,6.31,.286,1.23,.79,2.23,trim,1)
-    f.box(7.25,.367,1.23,.24,.19,.78,metal)
-    f.box(7.25,.469,1.41,.13,.019,.23,0x454441)
-    f.box(5.06,.4,.61,.46,.46,1.22,0xc4864b)
-    if(lod<2) for(const u of [7.43,11.17]) f.pole(u,.77,.875,.052,1.75,0x8a969a)
+    if(lod===2) return
+    yield
+    for(const u of [2.32,3.8]) window(f,u,.09,4.47,1.13,1.27,0x423534)
+    const s=side.draw(b)
+    s.pole(side.length-.14,.137,2.22,.071,4.44,metal)
+    s.box(side.length/2,.65,4.29,side.length+.99,.14,.14,metal)
+    const start=b.positions.length
+    for(const u of [.3,.8]) {
+      s.box(u,.48,.25,.46,.65,.5,0xa09683)
+      s.foliage(u,.48,.7,.35,.42,.39,u<.5?0x58653c:0x7a8247)
+    }
+    b.groundFrom(start)
+  }
+  return {draw,solids}
+}
+
+function carWash(building) {
+  const {p}=building
+  // Die Strassenfront hat einen Versprung. Das Tor öffnet zum Hof.
+  const street=elevation(p[1],p[2]),wing=elevation(p[3],p[5]),yard=elevation(p[12],p[0])
+  const blue=0x125abc,cream=0xeeeae1,ochre=0xd39b69,cornice=0x90533d
+  const labels=[
+    yard.label(7.53,.15,3.12,4.13,.34,'SB-WASCHANLAGE','wash'),
+    yard.label(7.52,1.04,3.83,3.25,.47,'TAMOIL','tamoil'),
+    street.label(2.8,1.03,3.83,3.25,.47,'TAMOIL','tamoil')
+  ]
+  // Ein einziges L-förmiges Vordach mit gemeinsamer Aussenecke.
+  const awning=[street.point(8,-.06),street.point(8,1.04),street.point(-1.1,1.04),
+    yard.point(4.1,1.04),yard.point(4.1,-.06),street.point(.06,-.06)]
+  function* draw(b,lod) {
+    const s=yard.draw(b),f=street.draw(b)
+    survey(b,building,ochre,0x774d41)
+    b.slab(awning,3.485,.07,trim)
+    b.prism(awning,3.555,4.105,blue,blue)
+    for(const edge of [street,wing,yard]) {
+      const e=edge.draw(b),n=edge.length
+      e.box(n/2,.024,1.72,n,.16,3.5,cream)
+      if(lod===2) continue
+      for(const y of [3.45,6.58,10.26]) e.box(n/2,.057,y,n,.19,.105,cornice)
+      const count=edge===wing?2:3
+      for(let i=0;i<count;i++) for(const y of [5.22,8.43]) {
+        const u=(i+.5)*n/count
+        e.face(u,.043,y,1.31,1.91,cornice)
+        window(e,u,.066,y,1,1.61,0xccc7ba)
+        e.box(u,.13,y+.93,1.49,.23,.15,0x784937)
+        if(!lod) e.face(u,.123,y+.38,.95,.053,cream)
+      }
+    }
+    if(lod===2) return
+    yield
+    s.pole(10.36,.14,7.2,.066,6.21,0x98513b)
+    s.pole(.19,.12,5.16,.054,10.32,metal)
+    f.pole(.24,.78,1.75,.084,3.5,trim)
+    // Sektionaltor, verglaste Felder, roter Abschluss und seitliche Steuerung.
+    s.box(7.53,.135,1.445,4.28,.1,2.94,0x838889)
+    for(let i=0;i<5;i++) for(let k=-1;k<=1;k++) {
+      const u=7.53+k*1.38
+      s.face(u,.194,.335+i*.565,1.31,.495,i?0x61707c:0x984845,i>0)
+      if(!lod && i) s.face(u,.202,.56+i*.565,1.3,.026,0xabb2af)
+    }
+    s.box(4.89,.215,1.08,.64,.33,2.19,0xbebeb4)
+    s.face(4.89,.39,1.46,.47,.84,metal)
+    s.face(4.89,.4,1.67,.34,.21,0x86a2a1)
+    s.face(5.04,.41,1.29,.07,.39,0xb23b32)
+    window(s,3.57,.12,1.39,1.09,2.21,trim,1)
+    for(const u of [1.63,4.25,6.16]) window(f,u,.134,1.68,1.62,1.78,trim,1)
+    f.face(1.63,.21,1.67,1.07,1.32,0xcbc879)
+    f.face(1.63,.22,1.95,1,.24,0x335371)
+    f.face(3.75,.122,2.86,7.5,.06,0xae4645)
+    // Orangefarbenes Gerät mit Aufhängung an der weissen Wand.
+    s.box(1.72,.44,.78,.96,.68,1.62,0x45474b)
+    s.box(1.72,.53,.55,.87,.62,1.02,0xe77438)
+    s.face(1.72,.79,1.27,.74,.28,0xd68146)
+    s.box(1.72,.47,1.61,1.05,.83,.12,dark)
+    if(lod) return
+    const hose=[[1.48,1.22],[1.24,1.27],[1.06,.82],[.89,.77],[.62,1.19],[.55,1.86]]
+    for(let i=1;i<hose.length;i++) {
+      const [a,y]=hose[i-1],[u,h]=hose[i]
+      s.box((a+u)/2,.835,(y+h)/2,Math.hypot(a-u,y-h)+.033,.052,.052,dark,Math.atan2(y-h,u-a))
+    }
+    s.box(.55,.47,1.86,.1,.77,.14,dark)
+    // Freistehender Aufsteller mit vereinfachter Grafik.
+    s.box(7.92,.83,.055,.9,.54,.11,metal)
+    s.box(7.92,.83,.75,.88,.082,1.34,trim)
+    s.face(7.92,.88,1.26,.74,.13,0xb83737)
+    for(let i=0;i<3;i++) {
+      s.face(7.92,.88,1.04-i*.29,.68,.225,i===1?0x669cbc:0xe2b864)
+      s.face(7.92,.89,1.04-i*.29,.48,.047,trim)
+    }
   }
   return {draw,labels,obstacles(world,release) {
-    obstacles(front,[[front.length/2,.35,front.length+.12,.94,4.12,3.48],
-      [5.06,.40,.46,.46,1.22],[7.43,.77,.104,.104,1.75],[11.17,.77,.104,.104,1.75]])(world,release)
-    release.push(world.add(side.rect(side.length/2,.35,side.length+.12,.91),4.12,3.48))
-  },extent:[...front.rect(front.length/2,.36,front.length+1,2),...side.rect(side.length/2,.22,side.length+1,1.7)]}
+    release.push(world.add(awning,4.105,3.485))
+    obstacles(street,[[.24,.78,.17,.17,3.5],[3.77,.08,7.54,.16,3.45]])(world,release)
+    obstacles(yard,[[5.28,.09,10.56,.18,3.45],[1.72,.47,1.05,.83,1.67],
+      [4.89,.22,.64,.34,2.18],[7.92,.83,.9,.54,1.42]])(world,release)
+  },extent:[...awning,...yard.rect(5.28,.49,10.6,1.3)]}
 }
 
 export function createLandmark(building,places) {

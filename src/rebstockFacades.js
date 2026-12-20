@@ -175,11 +175,27 @@ function decorate(b,house,id,near,flight) {
       window(side,5.8+s*.68,9.01,.92,1.32,near,0,stone)
     }
   }
+  if(id==='anbau') {
+    const yard=end(9,10).draw(b)
+    yard.face(3.23,.045,.39,6.45,.82,0x918e8b)
+    window(yard,2.06,2.39,2.45,.88,near,0,stone)
+    yard.face(5.36,.058,1.28,1.42,2.62,iron)
+    yard.face(5.36,.071,1.64,1.22,1.42,glass,true)
+    yard.box(5.36,.37,2.84,2.12,.79,.16,0x684839)
+  }
   if(id==='weiher') {
     const f=end(7,0).draw(b)
     steps(f,4.65,1.63,.87,4,flight)
     balcony(f,4.65,3.43,3.7,1.11,near,0x99afb7)
-    window(end(0,1).draw(b),4.99,10.04,1.33,1.38,near,0,stone)
+    const side=end(0,1).draw(b)
+    window(side,4.99,10.04,1.33,1.38,near,0,stone)
+    side.face(4.87,.045,.39,9.74,.81,0x939296)
+    side.pole(.17,.12,4.44,.066,8.88,iron)
+    if(near) for(const u of [3.72,8.72]) {
+      side.face(u,.073,.46,1.25,.42,chalk)
+      side.face(u,.086,.46,1.13,.32,iron)
+      for(let k=-2;k<=2;k++) side.face(u,.095,.46+k*.058,1.13,.022,stone)
+    }
   }
   if(id==='baer') {
     const side=end(0,1), f=side.draw(b)
@@ -233,8 +249,10 @@ export function rebstockFacade(house) {
   }
   if(id==='weiher') {
     stairs(frame(7,0),4.65,1.63,.87,4)
+    labels.push(frame(0,1).label(.55,.08,2.48,.36,.17,'37','houseNumber'))
     solid(frame(7,0),4.65,3.7,1.11,4.41,3.34)
   }
+  if(id==='anbau') solid(frame(9,10),5.36,2.12,.79,2.92,2.76)
   if(id==='665397') {
     const e=frame(12,14)
     stairs(e,5.27,2.19,1.06,6)
@@ -340,6 +358,10 @@ export function rebstockFacade(house) {
             f.face(u,.066,1.26,1.83,2.52,iron)
             f.face(u,.09,1.24,1.58,2.35,glass,true)
             f.face(u,.11,1.27,.064,2.39,stone)
+          } else if(id==='weiher' && a===0 && j===0 && i>0) {
+            f.box(u,.07,y,width+.14,.14,height+.14,stone)
+            f.face(u,.15,y,width,height,0xdad9d6)
+            if(near) for(let k=-3;k<=3;k++) f.face(u,.157,y+k*.176,width,.019,0xaaa9aa)
           } else window(f,u,y,width,height,near,shutter,historic?0xbcb7ae:chalk)
           if(historic && near && (id==='665397'||!j)) {
             for(const s of [-1,1]) f.box(u+s*width*.28,.11,y+height/2+.16,width*.58,.13,.13,stone,s*.28)

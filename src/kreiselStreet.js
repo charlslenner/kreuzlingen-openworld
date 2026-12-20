@@ -178,7 +178,7 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
       if(arm===south) splitter(arm,16.6,cross-2.35,.81,true)
       else splitter(arm,14,cross-2.35,.93,arm!==west)
       splitter(arm,cross+2.35,stop,.78,arm!==west)
-      for(let s=stop+1;s<t-4;s+=6) stripe(arm,s,s+2.5,0)
+      if(arm!==west) for(let s=stop+1;s<t-4;s+=6) stripe(arm,s,s+2.5,0)
     } else for(let s=23;s<t-4;s+=6) stripe(arm,s,s+2.6,0)
   }
   band(north,8,14,-4.55,4.55,road,true)

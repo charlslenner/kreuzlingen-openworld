@@ -1,7 +1,7 @@
 import { WORLD } from './config.js'
 import { createIndex, distance, keyFor } from './spatial.js'
 import { neighbourhood, registerObstacles } from './neighbourhood.js'
-import { groundTile, releaseGround } from './ground.js'
+import { groundTile, releaseGround } from './groundTiles.js'
 import { groundGeometry } from './terrainMesh.js'
 import { conform, placeDetails } from './conform.js'
 import { foundation } from './terrain.js'

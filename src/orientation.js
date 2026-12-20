@@ -66,7 +66,7 @@ export function orientation(distribute,owner) {
 
 const styles={
   street:['#095098','#ffffff'],de:['#ffffff','#182a39'],bus:['#fcf8e9','#1a2842'],
-  thai:['#9c303b','#ffd059'],salon:['#52514d','#e6e6dd'],wash:['#e1e1d9','#573633'],
+  thai:['#9c303b','#ffd059'],salon:['#52514d','#e6e6dd'],wash:['#eeeae1','#bb2829'],
   tamoil:['#0065a4','#d92d3e'],number:['#345474','#ffffff'],houseNumber:['#e1ddc8','#453f36']
 }
 
@@ -100,7 +100,7 @@ export function labelsFor(signs) {
         ctx.fillRect(0,0,512,96)
         ctx.strokeStyle=fg
         ctx.lineWidth=3
-        ctx.strokeRect(6,6,500,84)
+        if(kind!=='wash' && kind!=='tamoil') ctx.strokeRect(6,6,500,84)
         ctx.textBaseline='middle'
         ctx.textAlign='center'
         ctx.font=kind==='tamoil'?'italic 900 70px Arial':'bold 63px Arial'

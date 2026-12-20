@@ -12,7 +12,6 @@ import { country, centre, rotation, shop, kreisel } from './area.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { forecourt } from './ground.js'
 import { WORLD } from './config.js'
 import { ChunkManager } from './chunks.js'
 import { station } from './station.js'
@@ -88,7 +87,6 @@ function start() {
   const world=new CollisionWorld()
   const landmark=new T.Group()
   scene.add(landmark)
-  forecourt(landmark)
   station(landmark,world)
   const lady=createNPC(scene,world)
   const employee=createEmployeeNPC(scene,world)

@@ -4,7 +4,7 @@ import { WORLD } from './config.js'
 
 // Eigene, längs gestreckte Schablonen nach Schweizer Bodenschriften.
 // Die Schablonen sind 3 m breit. Der freie Rand trennt auch die Mip-Stufen.
-const slots={BUS:0,20:1,30:2,Weg:3,Pfeil:4}
+const slots={BUS:0,20:1,30:2,Weg:3,Pfeil:4,STOP:5}
 const size=256
 let atlas
 function stencils(ctx) {
@@ -38,6 +38,13 @@ function stencils(ctx) {
   fill('M140 278 V87 L104 102 L150 21 L196 102 L160 87 V149 L180 129 H205 V116 L263 134 L205 152 V139 H193 L160 174 V278 Z')
   ctx.restore()
   // Velo und Fussgänger getrennt durch die bestehende Leitlinie.
+  ctx.save()
+  ctx.translate(300,600)
+  ctx.scale(1,2.8)
+  ctx.font='900 99px Arial'
+  ctx.textAlign='center'
+  ctx.fillText('STOP',150,89,261)
+  ctx.restore()
   ctx.translate(300,300)
   ctx.save()
   ctx.translate(24,0)

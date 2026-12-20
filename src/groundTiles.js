@@ -2,12 +2,13 @@ import { approachRoads } from './passages.js'
 import * as T from 'three'
 import { roadInk } from './roadInk.js'
 import { groundGeometry } from './terrainMesh.js'
+import { paintForecourt } from './ground.js'
 import { bridgeRoads, lowBridges } from './bridges.js'
 import { replacedRoads } from './underpass.js'
 import { canvasTexture, randomSequence } from './geometry.js'
 import { WORLD } from './config.js'
 import { distance } from './spatial.js'
-import { centre,rotation,shop,surface,emmishofen,bruecken,haupt,kreisel } from './area.js'
+import { centre,rotation,shop,surface,emmishofen,bruecken,haupt,kreisel,loewen } from './area.js'
 import { surfacePixels } from './surfaces.js'
 
 import { widths } from './markings.js'
@@ -166,7 +167,7 @@ export function paint(ctx,cell,scale,size) {
   ctx.fill()
   for(const [extra,color] of [[3.1,concrete],[.5,'#c4c1b7'],[0,asphalt]]) {
     for(const road of roads) {
-      if(approachRoads.has(road)||replacedRoads.has(road)||emmishofen.segments.has(road)||bruecken.segments.has(road)||haupt.segments.has(road)||kreisel.segments.has(road)||bahnhof.segments.has(road)) continue
+      if(approachRoads.has(road)||replacedRoads.has(road)||emmishofen.segments.has(road)||bruecken.segments.has(road)||haupt.segments.has(road)||kreisel.segments.has(road)||bahnhof.segments.has(road)||loewen.segments.has(road)) continue
       const {kind,p}=road
       if(bridgeRoads.has(road)) {
         // Kurze, fast bodengleiche Durchlässe am Anschluss untermalen.
@@ -187,6 +188,8 @@ export function paint(ctx,cell,scale,size) {
     ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
     ctx.fill()
   }
+  if(left<=18 && left+WORLD.chunk>=-16 && top<=31 && top+WORLD.chunk>=-13)
+    paintForecourt(ctx,shop,concrete)
   for(const {p,frontage} of contacts) if(!frontage?.base)
     for(const r of [3,1.5,.7]) stroke([...p,p[0]],'#21223724',r)
   for(const [x,z] of shade) {
@@ -206,7 +209,10 @@ export function paint(ctx,cell,scale,size) {
 }
 
 export function groundTile(cell,lod=0) {
-  const span=WORLD.chunk, scale=WORLD.pixelsPerMetre, size=span*scale+2*pad
+  // Die beiden Hofkacheln übernehmen die Details der früheren Einzeltextur.
+  const span=WORLD.chunk
+  const court=cell.top===0 && (cell.left===0 || cell.left===-span)
+  const scale=WORLD.pixelsPerMetre*(court?2:1), size=span*scale+2*pad
   const map=canvasTexture(size,size,ctx=>paint(ctx,cell,scale,size))
   // A context restore regenerates the active tiles from their spatial index.
   // Free the large CPU canvas as soon as the texture has reached the GPU.

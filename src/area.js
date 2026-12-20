@@ -8,7 +8,7 @@ import residentialSurvey from './residentialSurvey.json' with { type: 'json' }
 import orientation from './orientation.json' with { type: 'json' }
 import { WORLD } from './config.js'
 import { createSchuetzen34 } from './schuetzen34.js'
-import { createLandmark } from './landmarks.js'
+import { createLandmark, garageFrontage } from './landmarks.js'
 import { createResidentialLandmark } from './residentialLandmarks.js'
 import { konstanzerFacade } from './konstanzerFacades.js'
 import { streetTrees } from './konstanzerStreet.js'
@@ -32,6 +32,9 @@ import { kreiselTrees } from './kreiselStreet.js'
 import { kreiselFacades } from './kreiselFacades.js'
 import { bahnhofAxis } from './bahnhofAxis.js'
 import { bahnhofFacades } from './bahnhofFacades.js'
+import { loewenAxis } from './loewenAxis.js'
+import { loewenFacades } from './loewenFacades.js'
+import { loewenTrees } from './loewenStreet.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -73,6 +76,10 @@ for(const building of surveyed) {
 export const parking=orientation.parking.map(p=>p.map(project))
 for(const house of buildings) {
   if(house.site) continue
+  if(house.egid==='400059335') {
+    house.frontage=garageFrontage(house)
+    continue
+  }
   const frontage=konstanzerFacade(house)
   if(frontage) house.frontage={...frontage,street:'Konstanzerstrasse'}
   else {
@@ -115,6 +122,9 @@ kreiselFacades(buildings,project)
 export const bahnhof=bahnhofAxis(roads,project,trees)
 bahnhofFacades(buildings,project,bahnhof)
 customsRoofs(buildings,project)
+export const loewen=loewenAxis(roads,project,kreisel)
+loewenFacades(buildings,project)
+loewenTrees(loewen,trees)
 // Die dokumentierten Achsen behalten ihre Kartenanker. Sichtbare Striche
 // und Kollisionsflächen enden am amtlichen Polygon.
 const retained=buildings.flatMap(house=>{
