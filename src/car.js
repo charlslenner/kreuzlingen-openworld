@@ -14,7 +14,8 @@ export class Car {
     const {x,z,yaw}=CAR.parking
     this.position.set(x,0,z)
     this.yaw=yaw
-    this.roll=this.pitch=this.bank=this.contact=0
+    this.roll=0
+    alignVehicle(this,CAR)
     this.stop()
   }
 

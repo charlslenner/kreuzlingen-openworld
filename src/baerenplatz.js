@@ -3,13 +3,7 @@ import { shelterGlass, platformClock, platformPosts } from './kreiselDetails.js'
 import { edges } from './baerenStops.js'
 
 const yellow=0xffcc35,white=0xf4f2e7,steel=0x858f90,dark=0x3e494e
-const glyphs=[
-  [[0,0],[0,1],[.75,1],[1,.86],[1,.64],[.75,.5],[0,.5],[.75,.5],[1,.38],[1,.13],[.75,0],[0,0]],
-  [[0,1],[0,.14],[.22,0],[.78,0],[1,.14],[1,1]],
-  [[1,.92],[.8,1],[.22,1],[0,.88],[0,.65],[1,.35],[1,.12],[.78,0],[.2,0],[0,.08]]
-]
-
-export function baerenplatz({platform:e,main},{add,detail,owner,plot,line}) {
+export function baerenplatz({platform:e,main},{add,detail,owner,plot,line,legend}) {
   const at=e.point,rect=e.rect
   // Dieselbe Bodentextur wie die Hauptstrasse. Offene Zufahrten an
   // beiden Enden lassen Raum für die Schleppkurven der langen Fahrzeuge.
@@ -23,11 +17,7 @@ export function baerenplatz({platform:e,main},{add,detail,owner,plot,line}) {
   for(let s=32;s<73;s+=2) line(at(s,5.45),at(s+1.8,5.45),.15,white)
   for(let s=26;s<84;s+=5) line(at(s,-5.06),at(s+2.38,-5.06),.13,yellow)
   for(const {d} of edges) for(const s of [36,73]) {
-    const dir=Math.sign(d)
-    for(const [i,points] of glyphs.entries()) {
-      const pt=([x,y])=>at(s+dir*(y-.5)*2.8,d-dir*((i-1)*.72+(x-.5)*.48))
-      for(let j=1;j<points.length;j++) line(pt(points[j-1]),pt(points[j]),.122,yellow)
-    }
+    legend('BUS',at(s,d),at(s+Math.sign(d),d))
   }
   for(const side of [-1,1]) for(let j=0;j<2;j++) {
     const ramp=rect(55+side*(25.375+j*.75),0,.75,j?3.2:3.6),top=j ? .05 : .105

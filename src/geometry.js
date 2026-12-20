@@ -13,6 +13,15 @@ export class Batch {
   normals = []
   colors = []
 
+  // Aussenanlagen im selben Zeichenaufruf wie das Haus, aber mit
+  // eigenem Höhenbezug. Die Bereiche folgen der Zeichenreihenfolge.
+  groundFrom(start,tread) {
+    if(this.positions.length>start) {
+      this.groundRanges??=[]
+      this.groundRanges.push({start,end:this.positions.length,tread})
+    }
+  }
+
   shape(g,x,y,z,w,h,d,color,angle=0,tilt=0) {
     matrix.makeRotationFromEuler(new T.Euler(0,angle,tilt,'YXZ'))
     matrix.scale(v.set(w,h,d)).setPosition(x,y,z)

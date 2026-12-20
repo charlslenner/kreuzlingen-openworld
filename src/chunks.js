@@ -163,7 +163,7 @@ export class ChunkManager {
     if(this.makeLabels) {
       const signs=entry.target<2 ? [...entry.cell.signs] : []
       if(entry.siteTarget<2) for(const building of entry.cell.buildings)
-        for(const s of building.site?.labels??[]) signs.push({...s,anchor:foundation(building)})
+        for(const s of building.site?.labels??[]) signs.push({...s,anchor:s.local?undefined:foundation(building)})
       if(signs.length) next.add(this.makeLabels(signs))
     }
     placeDetails(next)

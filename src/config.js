@@ -33,6 +33,7 @@ export const CAR = Object.freeze({
   wheelbase: 2.74,
   halfTrack: .92,
   tyreRadius: .35,
+  suspension: .09,
   exitSpeed: .45,
   parking: Object.freeze({x:-1.68,z:19.9,yaw:-2.94})
 })
@@ -60,6 +61,8 @@ export const SCOOTER = Object.freeze({
 export const BUS = Object.freeze({
   wheelbase: 7.16,
   halfTrack: 1.15,
+  tyreRadius: .51,
+  suspension: .16,
   axleCentre: -.08,
   halfWidth: 1.55,
   halfLength: 6.1

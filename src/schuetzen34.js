@@ -1,7 +1,8 @@
+import { elevation, stairway } from './landmarks.js'
 import { randomSequence } from './geometry.js'
 
 // Site coordinates in metres. U follows Schützenstrasse towards Minervaweg,
-// V points into the two courtyards. Heights are relative to the flat world.
+// V points into the two courtyards. Die Aussenanlagen folgen dem Gelände.
 const charcoal=0x343943,edge=0x252c35,concrete=0xbab7ab,silver=0xb8bec0
 const gold=0xe3aa56,soffit=0xe7ba74,rail=0x272d35,stone=0xa5a6a2
 const spiral=[27.33,37.42]
@@ -26,6 +27,10 @@ export function createSchuetzen34(building) {
   const point=(u,v)=>[x+u*c+v*s,z+u*s-v*c]
   const polygon=points=>points.map(q=>point(...q))
   const rect=(u,v,w,d)=>polygon([[u-w/2,v-d/2],[u+w/2,v-d/2],[u+w/2,v+d/2],[u-w/2,v+d/2]])
+  const frame=elevation(p[0],p.at(-1)),steps=[]
+  const front=landings.slice(0,2).map(([u,v,w,d])=>stairway(steps,frame,3,i=>
+    [u+Math.sign(u-20)*((w-.2)/2+.14+i*.28),v,.28,d,.122*(3-i)]))
+  const rear=stairway(steps,frame,6,i=>[landings[2][0],39.93-(5-i)*.319,1.53,.32,(6-i)*.138])
   const heading=-Math.atan2(dz,dx)
   const floor=i=>base+i*(h-.22-base)/3
   // Horizontal sections through the measured folded eaves. On alternating
@@ -41,22 +46,37 @@ export function createSchuetzen34(building) {
   })
 
   function obstacles(world,release) {
-    function solid(u,v,w,d,top,bottom=0) { release.push(world.add(rect(u,v,w,d),top,bottom)) }
+    const add=local=>(u,v,w,d,top,bottom=0,step=false)=>release.push(world.add(rect(u,v,w,d),top,bottom,local,step))
+    const fixed=add(false),solid=add(true)
     for(const {at,knots,depth} of wings) {
       const lip=knots.map((t,i)=>at(t,Math.max(depth(i,0),depth(i,1))+.04))
       release.push(world.add(polygon([at(0,-.08),...lip,at(knots.at(-1),-.08)]),h))
     }
-    for(const dims of landings) solid(...dims,h)
-    for(const u of [-.33,45.02]) solid(u,10.63,.84,1.58,base)
+    // Laubengänge und oberster Tritt teilen sich den Eingang. Ein
+    // durchgehender Sperrkörper würde hier schon vor der letzten Stufe
+    // gegen den Körperradius der Figur stossen.
+    for(const [i,[u,v,w,d]] of landings.entries()) {
+      const rise=i===2?.45:0
+      fixed(u,v,w,d,base+rise,0,true)
+      fixed(u,v,w,d,h,floor(1)+rise-.21)
+      if(i===2) {
+        fixed(u,37.29,w,.062,.787,0,true)
+        for(const a of [24.99,26.46]) fixed(a,v,.13,d,base+rise+1)
+      } else {
+        fixed(u,v-d/2+.03,w,.17,h)
+        fixed(u,v+d/2-.09,w,.21,base+1)
+      }
+    }
+    for(const step of steps) release.push(world.add(step.p,step.top,0,false,true,step))
     for(const dims of hedges) solid(...dims)
     for(const [u,v] of gardenTrees) solid(u,v,.2,.2,2.76)
     for(const [u,v] of lampSites) solid(u,v,.18,.18,4.7)
     for(const [u,v] of racks) solid(u,v,.1,.1,2.27)
     solid(10.35,42.6,6.68,3.28,2.38,2.2)
     solid(10.42,42.4,5.05,1.88,1.19)
-    solid(...spiral,2.17,2.17,floor(2)+1)
-    solid(25.68,38.65,1.45,2.8,1.34)
-    solid(24,37.89,21.3,1.14,.79)
+    fixed(...spiral,2.17,2.17,floor(2)+1)
+    for(const u of [24.99,26.46]) fixed(u,38.58,.061,2.88,1.84)
+    fixed(24,37.89,21.3,1.14,.787,0,true)
     solid(45.85,30,1.13,4.95,.68)
     solid(46.03,11.12,1.22,.48,.93)
     solid(-5.89,14.4,4.46,5.1,2.48,2.28)
@@ -207,7 +227,9 @@ export function createSchuetzen34(building) {
         }
       }
       for(const [u,v,w,d] of landings) box(u,v,h/2,w,d,h,stone)
+      const outside=b.positions.length
       for(const [u,v,w,d,rise] of hedges) box(u,v,rise/2,w,d,rise,0x78874a)
+      b.groundFrom(outside)
       return
     }
     for(const [u,v] of [[-.15,-.79],[length+.12,9.49],[15.3,37.2],[33.78,34.31]]) {
@@ -292,6 +314,7 @@ export function createSchuetzen34(building) {
     }
 
     // Open walkways facing the two courtyards.
+    for(const draw of front) draw(frame.draw(b),concrete)
     for(const [u,v,w,d] of landings.slice(0,2)) {
       const count=3
       for(let f=0;f<3;f++) {
@@ -315,7 +338,6 @@ export function createSchuetzen34(building) {
         }
         const end=u+(u<20?-1:1)*(w-.2)/2
         if(f) railing([end,v-d/2],[end,v+d/2],y,silver)
-        else for(let i=0;i<3;i++) box(end+(u<20?-1:1)*(.14+i*.28),v,.061*(3-i),.28,d,.122*(3-i),concrete)
       }
       box(u,v,h-.15,w+.06,d+.1,.3,edge)
       yield
@@ -351,11 +373,12 @@ export function createSchuetzen34(building) {
       if(near) beam(helix(i+.5,1,-.07),helix(i+.5,1,.99),.026,silver)
     }
     box(24,37.89,.392,21.3,1.14,.79,concrete)
-    for(let i=0;i<6;i++) box(lu,39.93-i*.319,(i+1)*.069,1.53,.32,(i+1)*.138,stone)
+    box(lu,37.29,.39,lw,.062,.794,concrete)
+    rear(frame.draw(b),stone)
     for(const u of [24.99,26.46]) {
-      beam([u,40,.97],[u,38.17,1.81],.061,silver)
+      beam([u,40,.76],[u,38.17,1.81],.061,silver)
       beam([u,38.17,1.81],[u,37.16,1.81],.061,silver)
-      for(const [v,y] of [[40,.97],[38.17,1.81]]) pole(u,v,y-.44,.031,.91,silver)
+      for(const [v,y] of [[40,.76],[38.17,1.81]]) pole(u,v,y-.44,.031,.91,silver)
     }
     if(near) {
       for(let i=0;i<14;i++) box(13.83+i*1.52,38.466,.391,.022,.026,.773,0x878987)
@@ -364,6 +387,7 @@ export function createSchuetzen34(building) {
     }
     yield
 
+    const outside=b.positions.length
     // Light roof on four posts, separate from the parking canopy.
     for(const [u,v] of racks) pole(u,v,1.125,.058,2.25,silver)
     box(10.35,42.6,2.293,6.68,3.28,.113,0xc2c0a6)
@@ -395,7 +419,7 @@ export function createSchuetzen34(building) {
     // Keep the map's surveyed trees along the street. The low garden trees
     // and bedding in the courtyards are local details.
     for(const [u,v,w,d,rise] of hedges) {
-      box(u,v,rise*.47,w,d,rise*.84,0x62783c)
+      box(u,v,rise*.435,w,d,rise*.91,0x62783c)
       if(!near) continue
       const count=Math.ceil(Math.max(w,d)/.69)
       for(let i=0;i<count;i++) {
@@ -411,8 +435,9 @@ export function createSchuetzen34(building) {
     for(const [u,v] of planters) {
       for(let i=0;i<(near?6:2);i++) {
         const a=u+random()*1.7-.85,t=v+random()*.65-.325
-        bush(a,t,.35,.43,.26+random()*.47,i%2?0x57803a:0x829d50)
-        if(near && i%2) bush(a,t,.84,.103,.098,0xe5ad68)
+        const rise=.26+random()*.47,y=Math.min(.35,rise*.81)
+        bush(a,t,y,.43,rise,i%2?0x57803a:0x829d50)
+        if(near && i%2) bush(a,t,y+rise*.89,.103,.098,0xe5ad68)
       }
     }
     for(const [u,v] of gardenTrees) {
@@ -428,7 +453,7 @@ export function createSchuetzen34(building) {
       for(let j=0;j<6;j++) {
         const angle=j*2.4,a=u+.54*Math.cos(angle),t=v+.54*Math.sin(angle)
         const height=.48+random()*.66
-        beam([u,v,.05],[a,t,height],.038,0x61543a)
+        beam([u,v,-.025],[a,t,height],.038,0x61543a)
         bush(a,t,height,.46,.48,[0x53712f,0x7c963e,0x638443][j%3])
       }
       yield
@@ -442,6 +467,7 @@ export function createSchuetzen34(building) {
       box(u,v,4.59,.91,.36,.104,0x737f85)
       box(u,v,4.53,.83,.315,.026,0xfff8db)
     }
+    b.groundFrom(outside)
   }
   return {point,paint,draw,obstacles,extent:rect(20,19.5,58,53)}
 }

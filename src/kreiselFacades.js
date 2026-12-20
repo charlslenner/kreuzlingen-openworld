@@ -1,4 +1,4 @@
-import { elevation } from './landmarks.js'
+import { elevation, stairway } from './landmarks.js'
 import { pane,sheet,roof,historic,modern,shops,sign } from './hauptFacades.js'
 
 const white=0xf8f6eb,cream=0xf3e9ce,iron=0x333637,zinc=0x929995,stone=0xc6bfb2
@@ -84,7 +84,7 @@ function centre(site,p,faces) {
     if(e!==corner) sign(site,e,w*.58,1.13,4.26,4.26,.62,'MIGROS','#24282a','#ff8b28')
   }
   const cafe=[3.3,5.75,8.2]
-  for(const x of cafe) site.solids.push({p:corner.rect(x,1.46,2.16,1.04),top:.98})
+  for(const x of cafe) site.solids.push({p:corner.rect(x,1.46,2.16,1.04),top:.98,local:true})
   site.draw=function* (b,house,lod) {
     plaster(b,p,10.39,0xc1bdb3)
     b.prism(p,10.39,10.5,zinc,0x686b68)
@@ -118,7 +118,11 @@ function centre(site,p,faces) {
           if(j%4===1) f.face(x,.175,1.64,.76,1.16,0xc29956)
         }
       }
-      if(i===14) for(const x of cafe) table(f,x,1.46,0)
+      if(i===14) {
+        const start=b.positions.length
+        for(const x of cafe) table(f,x,1.46,0)
+        b.groundFrom(start)
+      }
       yield
     }
   }
@@ -240,7 +244,8 @@ function patio(f,lod) {
 
 function restaurant(site,p,faces,style) {
   const {id,eave,depth}=style,front=faces[0],w=front.length,bear=id==='fachwerk'
-  const solid=(x,v,width,d,top,base=0)=>site.solids.push({p:front.rect(x,v,width,d),base,top})
+  const solid=(x,v,width,d,top,base=0)=>site.solids.push({p:front.rect(x,v,width,d),base,top,local:bear})
+  let stairs
   if(bear) {
     for(const x of [3.24,8.31,13.38]) {
       solid(x,3.94,4.63,1.13,.98)
@@ -252,8 +257,8 @@ function restaurant(site,p,faces,style) {
     solid(3.21,7.92,6,.04,.74)
     solid(12.26,7.92,8,.04,.74)
   } else {
-    solid(12,2.18,20,4.36,1.29)
-    solid(13,5.37,2.43,2.1,1.29)
+    solid(12,2.18,20,4.36,1.275)
+    stairs=stairway(site.solids,front,7,j=>[13,4.51+j*.3,2.43,.31,(7-j)*.182])
     for(const x of [6.91,18.1]) solid(x,4.26,7.75,.11,2.31)
   }
   site.draw=function* (b,house,lod) {
@@ -274,7 +279,9 @@ function restaurant(site,p,faces,style) {
         }
         yield
       }
+      const outside=b.positions.length
       patio(f,lod)
+      b.groundFrom(outside)
     } else {
       historic(f,w,eave,2,style,lod,true)
       const side=faces[4].draw(b)
@@ -287,7 +294,7 @@ function restaurant(site,p,faces,style) {
         f.face(x,.157,2.57,.075,2.43,white)
       }
       f.box(12,2.18,.63,20,4.36,1.29,0xbcb4a4)
-      for(let j=0;j<7;j++) f.box(13,4.51+j*.3,(7-j)*.091,2.43,.31,(7-j)*.182,stone)
+      stairs(f,stone)
       for(const x of [6.91,18.1]) {
         f.box(x,4.26,2.29,7.75,.072,.064,iron)
         for(let j=-3;j<=3;j++) {
@@ -309,7 +316,7 @@ function neighbours(site,p,faces,style) {
   if(base) site.base=base
   const steps=id==='rot'||id==='gruen'
   const door=id==='rot'?w*.625:w/2
-  if(steps) site.solids.push({p:front.rect(door,1,2.36,2),top:1.02})
+  const flight=steps&&stairway(site.solids,front,6,i=>[door,.16+i*.327,2.36,.33,(6-i)*.166])
   if(id==='rot') for(const y of [4.04,7.19])
     site.solids.push({p:front.rect(w/2,.59,3.25,1.26),base:y-.085,top:y+1.08})
   site.draw=function* (b,house,lod) {
@@ -334,7 +341,7 @@ function neighbours(site,p,faces,style) {
       yield
     }
     if(steps) {
-      for(let i=0;i<6;i++) f.box(door,.16+i*.327,(6-i)*.083,2.36,.33,(6-i)*.166,stone)
+      flight(f,stone)
       f.box(door,.32,3.71,2.62,.85,.23,white)
       if(id==='rot') for(const y of [4.04,7.19]) {
         f.box(w/2,.59,y,3.25,1.26,.17,stone)

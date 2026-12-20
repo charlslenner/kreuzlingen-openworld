@@ -1,3 +1,4 @@
+import { addSiteGround } from './siteGround.js'
 import { approachRoads } from './passages.js'
 import { addPassages } from './passageMesh.js'
 import { foundation } from './terrain.js'
@@ -38,7 +39,7 @@ export function createIndex(size=WORLD.chunk) {
     if(!cells.has(key)) cells.set(key,{
       key,i,j,left:i*size,top:j*size,
       bounds:[i*size,j*size,(i+1)*size,(j+1)*size],
-      buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],
+      buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],legends:[],roadPolygons:[],
       parking:[],bays:[],signs:[],streets:[],sites:[],cuts:[],streetSurfaces:[],emmishofenPlots:[]
     })
     return cells.get(key)
@@ -58,7 +59,7 @@ export function createIndex(size=WORLD.chunk) {
     const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.frontage?.extent ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
-    for(const s of building.frontage?.labels??[]) c.signs.push({...s,anchor:foundation(building)})
+    for(const s of building.frontage?.labels??[]) c.signs.push({...s,anchor:s.local?undefined:foundation(building)})
     c.bounds=[Math.min(l,c.bounds[0]),Math.min(t,c.bounds[1]),
       Math.max(r,c.bounds[2]),Math.max(b,c.bounds[3])]
     distribute(box,6,'contacts',building)
@@ -84,19 +85,28 @@ export function createIndex(size=WORLD.chunk) {
   for(const p of parking) distribute(bounds(p),4,'parking',p)
   for(const row of bays) distribute(bounds(row.p),9,'bays',row)
   orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
-  const addStrip=strip=>owner(strip.x,strip.z).paint.push(strip)
+  function addStrip(strip) {
+    if(strip.p) return distribute(bounds(strip.p),3,'roadPolygons',strip)
+    owner(strip.x,strip.z).paint.push(strip)
+  }
+  function legend(kind,[x,z],[a,b]) {
+    const length=Math.hypot(a-x,b-z)
+    const ux=(a-x)/length,uz=(b-z)/length
+    const span=kind==='Pfeil'?6:3
+    distribute([x,z,x,z],Math.hypot(3,span)/2,'legends',{kind,x,z,ux,uz,span})
+  }
   const axis=konstanzerAxis(roads)
   const east=rebstockAxis(roads)
   const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments,...haupt.segments])
   const plot=surface=>distribute(bounds(surface.p),4,'emmishofenPlots',surface)
   emmishofenStreet(emmishofen,owner,addStrip,project,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
-  hauptStreet(haupt,owner,addStrip,plot)
+  hauptStreet(haupt,owner,addStrip,plot,legend)
   for(const segment of kreisel.segments) local.add(segment)
-  kreiselStreet(kreisel,owner,addStrip,plot)
+  kreiselStreet(kreisel,owner,addStrip,plot,legend)
   for(const segment of bahnhof.segments) local.add(segment)
   bahnhofPlatz(bahnhof,owner,addStrip,plot)
-  unterseeStreet(untersee,owner,addStrip,trees,size)
+  unterseeStreet(untersee,owner,addStrip,trees,size,legend)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
   // Ein schmaler Abschluss macht die sonst unsichtbare Spielgrenze
   // am Kartenrand erkennbar. Die Kollision folgt weiter dem Landespolygon.
@@ -119,6 +129,7 @@ export function createIndex(size=WORLD.chunk) {
       }})
     }
   }
+  addSiteGround(owner)
   addBridges(owner)
   addPassages(owner,p=>distribute(bounds(p),0,'cuts',p))
   markings(roads.filter(r=>!bridgeRoads.has(r)&&!approachRoads.has(r)),(strip,road)=>{
@@ -126,14 +137,14 @@ export function createIndex(size=WORLD.chunk) {
   })
   for(const [x,z] of cut) for(const dx of [-3,3]) for(const dz of [-3,3])
     owner(x+dx,z+dz).trench=true
-  bahnhofStreet(owner,addStrip)
+  bahnhofStreet(owner,addStrip,plot)
   distribute(bounds(axis.surface),8,'streetSurfaces',axis.surface)
   konstanzerStreet(axis,owner,addStrip)
   distribute(bounds(east.surface),8,'streetSurfaces',east.surface)
-  const paintGardens=rebstockStreet(east,owner,addStrip,trees)
+  const paintGardens=rebstockStreet(east,owner,addStrip,trees,legend)
   for(const c of cells.values()) if(c.left<=375 && c.left+size>=-9 && c.top<=90 && c.top+size>=18)
     c.paintGardens=paintGardens
-  const lane=finkernStreet(roads,owner)
+  const lane=finkernStreet(roads,owner,legend)
   for(const c of cells.values()) if(c.roads.some(r=>lane.segments.has(r))) c.finkern=lane
   for(const point of crossings) zebra(point,roads,addStrip)
   owner(8,30.158).lamps.push([8,30.158])

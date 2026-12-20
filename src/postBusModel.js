@@ -1,7 +1,8 @@
 import { Group, CylinderGeometry } from 'three'
 import { Batch, canvasTexture, panel } from './geometry.js'
 import { busDoors } from './postBus.js'
-import { WORLD } from './config.js'
+import { WORLD, BUS } from './config.js'
+import { wheelHeight } from './roadSurface.js'
 
 const yellow=0xffc600, black=0x17191d, glass=0x203440, red=0xdb171b, white=0xfafafa
 const halfPi=Math.PI/2
@@ -144,7 +145,10 @@ export function postBusModel(scene,variant) {
     }
     root.position.set(x,bus.contact,z)
     root.rotation.set(bus.pitch,yaw,bus.bank,'YXZ')
-    for(const wheel of wheels) wheel.rotation.x+=(step||0)/.51
+    for(const wheel of wheels) {
+      wheel.position.y=wheelHeight(bus,wheel.position,BUS.tyreRadius)
+      wheel.rotation.x+=(step||0)/BUS.tyreRadius
+    }
     const open=bus.doorOpen
     for(const {door,z,sign} of doors)
       door.position.set(-1.33-.06*open,0,z+sign*(.32+.61*open))

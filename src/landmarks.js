@@ -34,13 +34,38 @@ export function elevation(a,b) {
     const surface=(points,indices,color,reverse=false)=>{
       b.triangles(points.map(([u,v,y])=>{const [x,z]=point(u,v);return [x,y,z]}),indices,color,reverse)
     }
-    return {box,face,pole,foliage,surface}
+    function tread(step,color,detail) {
+      const start=b.positions.length
+      const {u,v,w,d,top}=step
+      box(u,v,top/2,w,d,top,color)
+      detail?.(step)
+      b.groundFrom(start,step)
+    }
+    return {box,face,pole,foliage,surface,tread}
   }
   function label(u,v,y,w,h,name,kind) {
     const [x,z]=point(u,v)
     return {x,z,kind,labels:[{name,yaw,y,w,h}]}
   }
   return {length,point,rect,local,draw,label}
+}
+
+// Von oben nach unten. Grundriss und Höhe jeder Stufe werden sowohl
+// beim Laden der Kollisionen als auch für die Darstellung verwendet.
+export function stairway(solids,frame,n,layout) {
+  const steps=Array.from({length:n},(_,i)=>{
+    const [u,v,w,d,top]=layout(i)
+    return {p:frame.rect(u,v,w,d),u,v,w,d,top,step:true}
+  })
+  const foot=frame.point(steps.at(-1).u,steps.at(-1).v)
+  for(const s of steps) {
+    s.foot=foot
+    s.fraction=s.top/steps[0].top
+    solids.push(s)
+  }
+  return (f,color,detail)=>{
+    for(const step of steps) f.tread(step,color,detail)
+  }
 }
 
 export function survey(b,{v,wall,roof},facade,tile) {
@@ -90,10 +115,23 @@ function timetable({box,pole},u,v) {
   for(let i=0;i<7;i++) box(u-.03,v+.063,1.25-i*.064,.36,.011,.014,0xa5aa9c)
 }
 
-function obstacles(frame,rectangles) {
+// Flache Beläge direkt in die Bodenkachel zeichnen. So gibt es keine
+// zweite Fahrfläche zwischen Gebäude und Strasse.
+function pavingLayer(areas) {
+  return ctx=>{
+    for(const [p,color] of areas) {
+      ctx.beginPath()
+      for(const q of p) ctx.lineTo(...q)
+      ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
+      ctx.fill()
+    }
+  }
+}
+
+function obstacles(frame,rectangles,local=false,step=false) {
   return (world,release)=>{
     for(const [u,v,w,d,top,bottom] of rectangles)
-      release.push(world.add(frame.rect(u,v,w,d),top,bottom))
+      release.push(world.add(frame.rect(u,v,w,d),top,bottom,local,step))
   }
 }
 
@@ -105,9 +143,10 @@ function weiherstrasse(building,stop) {
   const awning=[[4.6,1.18,.11,.11,2.39],[6.57,1.18,.11,.11,2.39],[5.59,.62,2.32,1.45,2.98,2.28]]
   const plaza=[[5.8,1.4,5.65,1,.52],[10.95,1.65,4.1,.83,.68],
     [stopU-1.62,4.45,1.63,.43,.88],[stopU+.18,4.38,.59,.19,1.46],[stopU+.93,4.38,.48,.36,1.09]]
-  const guard=obstacles(shop,plaza),entryGuard=obstacles(entry,awning)
+  const guard=obstacles(shop,plaza,true),entryGuard=obstacles(entry,awning)
   const steps=Array.from({length:4},(_,i)=>[2.48,1.29-i*.31,1.54,.33,.14*(i+1)])
-  const stepGuard=obstacles(shop,steps)
+  const deck=[[1.58,.26],[6.35,6.2]]
+  const stepGuard=obstacles(shop,steps,false,true)
   const labels=[entry.label(6.89,.103,2.12,.25,.16,'46','number')]
   function* draw(b,lod) {
     const near=lod===0
@@ -141,25 +180,28 @@ function weiherstrasse(building,stop) {
     for(const slope of [-1,1]) door.box(5.59+slope*.57,1.38,2.6,1.32,.085,.12,canopy,slope*.52)
     if(lod===2) return
     yield
-    box(5.45,.61,.27,8.0,1.22,.54,paving)
+    // Das Podest endet seitlich an der Treppe.
+    for(const [u,w] of deck) box(u,.61,.27,w,1.22,.54,paving)
     for(const [u,v,w,d,h] of steps) box(u,v,h/2,w,d,h,0xa29f94)
     for(const u of [1.64,3.32]) {
       for(const [v,y] of [[.22,.56],[1.46,.14]]) face.pole(u,v,y+.44,.026,.88,metal)
       face.surface([[u,1.46,.98],[u,.22,1.44],[u,.22,1.38],[u,1.46,.92]],
         [0,1,2,0,2,3],metal)
     }
+    const outside=b.positions.length
     for(const [u,v,w,d,h] of plaza.slice(0,2)) garden(face,u,v,w,d,h,near)
     bench(face,stopU-1.62,4.45,1.63,0xa7ada8)
     timetable(face,stopU+.18,4.38)
     face.pole(stopU+.93,4.38,.45,.043,.9,metal)
     box(stopU+.93,4.38,.91,.48,.36,.36,0xf4c523)
     box(stopU+.93,4.575,.99,.29,.015,.045,dark)
+    b.groundFrom(outside)
   }
   return {draw,labels,obstacles(world,release) {
     guard(world,release)
     entryGuard(world,release)
     stepGuard(world,release)
-    release.push(world.add(shop.rect(5.45,.61,8,1.22),.54))
+    for(const [u,w] of deck) release.push(world.add(shop.rect(u,.61,w,1.22),.54))
   },extent:shop.rect(5,2.6,22,7)}
 }
 
@@ -170,18 +212,28 @@ function thaiExpress(building) {
   // Local swisstopo centre line along the stop. Positive offsets enter the near lane.
   const road=elevation([332.84,57.43],[349.87,67.03])
   const walkway=[front.point(9,5),front.point(16,5),road.point(5,4.4),road.point(11.7,4.4)]
+  const areas=[
+    [front.rect(10.2,1.74,20.3,3.48),0xa9a69b],
+    [front.rect(10.2,4.87,20.3,2.8),0xbbbab0],
+    [front.rect(10.2,6.24,20.3,.09),0xd1cdc0],
+    [front.rect(2.46,2.55,4.7,4.86),0x77797a],
+    ...[.45,2.88,4.68].map(u=>[front.rect(u,2.96,.052,3.6),0xe1ded1]),
+    [front.rect(18.36,.18,1.43,.36),0xa5a49c],
+    [walkway,0xb5b3a9]
+  ]
   const returnWall=elevation(side.point(20.54,-8.34),side.point(20.54,-19.44))
   const shopBand=0x52514d, yellow=0xd9c68a, cladding=0xc3c8c8
   const shelters=[[9.62,2.32,2.16,.51,.91],[6.23,2.47,.72,.22,1.75],
     [12.35,1.95,3.03,.67,.61],[4.18,2.4,2.2,.68,.8],[5.85,2.44,.12,.12,2.84],
     [20.27,4.12,.32,.32,4.8]]
-  const guard=obstacles(front,[...shelters,[front.length/2,.4,front.length+.36,1.07,4.46,3.31]])
+  const furniture=obstacles(front,shelters,true)
+  const guard=obstacles(front,[[front.length/2,.4,front.length+.36,1.07,4.46,3.31]])
   const floors=[6.28,9.18,12.07,14.96,17.84]
   const balcony=obstacles(returnWall,floors.map(y=>[8.72,.38,3.05,.79,y-.25,y-1.15]))
   const labels=[
     front.label(15.58,.983,3.92,4.05,.79,'Thai Express','thai'),
     front.label(8.91,.96,3.9,1.94,.48,'SALON','salon'),
-    front.label(5.85,2.44,2.5,1.43,.39,'Rebstockplatz','bus')
+    {...front.label(5.85,2.44,2.5,1.43,.39,'Rebstockplatz','bus'),local:true}
   ]
   function* draw(b,lod) {
     const near=lod===0
@@ -204,7 +256,8 @@ function thaiExpress(building) {
       if(u===18.36||u===15.79) f.face(u,.082,y+.6,w-.14,.08,0xd4d7ce)
     }
     f.box(18.05,.114,1.19,.045,.082,.45,metal)
-    f.box(18.36,.18,.035,1.43,.36,.07,0xa5a49c)
+    // Der untere Türrahmen reicht bis zur bündigen Schwelle.
+    f.box(18.36,.06,.05,1.43,.055,.10,0xa5a49c)
     window(s,1.72,.24,1.74,2.65,1.91,trim,2)
     for(const u of [4.6,6.1,8.2])
       window(s,u,.245,2.49,.62,.43,trim,2)
@@ -241,11 +294,7 @@ function thaiExpress(building) {
       f.face(u,.904,y,.025+random()*.075,.014+random()*.034,
         [0x716f65,0x77776b,0x63645d,0x8d897c][i%4])
     }
-    f.box(10.2,1.74,.013,20.3,3.48,.026,0xa9a69b)
-    f.box(10.2,4.87,.012,20.3,2.8,.024,0xbbbab0)
-    f.box(10.2,6.24,.026,20.3,.09,.043,0xd1cdc0)
-    f.box(2.46,2.55,.028,4.7,4.86,.033,0x77797a)
-    for(const u of [.45,2.88,4.68]) f.box(u,2.96,.05,.052,3.6,.009,0xe1ded1)
+    const outside=b.positions.length
     bench(f,9.62,2.32,2.16)
     timetable(f,6.23,2.47)
     f.pole(5.85,2.44,1.42,.059,2.84,metal)
@@ -254,23 +303,11 @@ function thaiExpress(building) {
     f.pole(20.27,4.12,1.68,.16,3.36,wood)
     for(const [u,v,y,scale] of [[20.27,4.12,4.44,1.63],[21.04,4.41,3.92,1.31],[19.68,3.44,4.1,1.24]])
       f.foliage(u,v,y,scale,scale,scale,0x6c854c)
-    // Letter strokes are part of the vertex-colour batch.
-    b.prism(walkway,-.018,.006,0xb5b3a9,0xb5b3a9)
-    const paint=road.draw(b)
-    const glyphs=[
-      ['11110','10001','10001','11110','10001','10001','11110'],
-      ['10001','10001','10001','10001','10001','10001','01110'],
-      ['01111','10000','10000','01110','00001','00001','11110']
-    ]
-    for(const [i,rows] of glyphs.entries())
-      for(const [j,row] of rows.entries()) for(const run of row.matchAll(/1+/g)) {
-        const count=run[0].length,pixel=.12
-        paint.box(8.95+i*.76+(run.index+count/2)*pixel,2.15+(3-j)*.16,
-          .013,count*pixel,.16,.011,0xffd33f)
-      }
+    b.groundFrom(outside)
   }
-  return {draw,labels,obstacles(world,release) {
+  return {draw,labels,paving:pavingLayer(areas),obstacles(world,release) {
     guard(world,release)
+    furniture(world,release)
     balcony(world,release)
   },extent:[...front.rect(front.length/2,5.4,front.length+4,13),...walkway,...road.rect(10,2.15,3,1.2),...returnWall.rect(8.72,.38,3.05,.79)]}
 }
@@ -279,7 +316,7 @@ function unterseestrasse(building) {
   const {p}=building
   const front=elevation(p[2],p[7]),left=elevation(p[0],p[2]),right=elevation(p[7],p[8])
   const siding=0xe1ddc8, green=0x647369, band=0x58655b, plinth=0x96948c, roof=0x574e46
-  const fixtures=[[4.87,.54,4.77,1.08,9.29,3.76],[4.87,1.94,9.97,.12,.84],
+  const fixtures=[[4.87,.54,4.77,1.08,9.29,3.76],
     [4.84,.96,4.91,1.12,9.33,9.11]]
   const labels=[front.label(9.45,.057,1.89,.17,.10,'13','houseNumber')]
   function* draw(b,lod) {
@@ -319,12 +356,10 @@ function unterseestrasse(building) {
     }
     if(lod===2) return
     yield
-    f.box(4.87,1.22,.015,9.77,1.48,.031,0x747d52)
-    f.box(-1.13,-3.02,.014,2.1,9.8,.025,paving)
-    f.box(10.6,-2.1,.014,.98,8,.025,paving)
+    const outside=b.positions.length
     if(near) {
-      for(let v=-7.82;v<1.88;v+=.27) f.box(-1.13,v,.029,2.09,.012,.006,0x87847b)
-      for(const u of [-1.84,-1.49,-1.14,-.79,-.44]) f.box(u,-3.02,.028,.014,9.68,.006,0x8f8a80)
+      for(let v=-7.82;v<1.88;v+=.27) f.box(-1.13,v,.002,2.09,.012,.006,0x87847b)
+      for(const u of [-1.84,-1.49,-1.14,-.79,-.44]) f.box(u,-3.02,.001,.014,9.68,.006,0x8f8a80)
     }
     for(const y of [.26,.61]) f.box(4.87,1.94,y,9.76,.056,.078,dark)
     const spacing=near?.17:.32
@@ -335,8 +370,15 @@ function unterseestrasse(building) {
     for(const u of [.05,4.87,9.7]) f.box(u,1.94,.434,.125,.127,.862,dark)
     garden(f,1.31,1.15,2.24,.55,.66,near)
     garden(f,8.79,1.16,1.82,.52,.69,near)
+    b.groundFrom(outside)
   }
-  return {draw,labels,obstacles:obstacles(front,fixtures),extent:front.rect(4.65,-3.5,14,14)}
+  const fence=[4.87,1.94,9.97,.12,.84]
+  const areas=[[front.rect(4.87,1.22,9.77,1.48),0x747d52],
+    [front.rect(-1.13,-3.02,2.1,9.8),paving],[front.rect(10.6,-2.1,.98,8),paving]]
+  return {draw,labels,paving:pavingLayer(areas),obstacles(world,release) {
+    obstacles(front,fixtures)(world,release)
+    obstacles(front,[fence,[1.31,1.15,2.24,.55,.66],[8.79,1.16,1.82,.52,.69]],true)(world,release)
+  },extent:front.rect(4.65,-3.5,14,14)}
 }
 
 function carWash(building) {

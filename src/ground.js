@@ -30,7 +30,11 @@ export function forecourt(scene) {
   })
   const court=new T.Mesh(new T.PlaneGeometry(24,29),new T.MeshLambertMaterial({map:concrete}))
   court.rotation.x=-Math.PI/2
-  court.position.set(0,-.009,14.5)
+  court.position.set(0,0,14.5)
+  court.material.polygonOffset=true
+  // Nur die Tiefenwerte der deckungsgleichen Flächen trennen. Ein vom
+  // Blickwinkel abhängiger Versatz verdeckt Kontaktschatten und Linien.
+  court.material.polygonOffsetUnits=-2
   court.receiveShadow=true
   scene.add(court)
 }

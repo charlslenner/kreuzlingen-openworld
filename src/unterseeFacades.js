@@ -161,7 +161,7 @@ function linde(p,solids,labels) {
   const roof=[p[3],p[4],p[5],p[6],p[7]]
   solids.push({p:roof,base:4,top:4.49})
   for(const u of [w*.27,w*.73]) {
-    solids.push({p:e.rect(u,-3.85,.45,.52),top:4},{p:e.rect(u,-2.69,.92,.55),top:1.73})
+    solids.push({p:e.rect(u,-3.85,.45,.52),top:4},{p:e.rect(u,-2.69,.96,.6),top:1.7,local:true})
   }
   for(const side of [e,elevation(p[6],p[7])]) {
     const sign=side.label(side.length/2,.025,4.25,3.1,.52,'Linde','linde')
@@ -181,16 +181,18 @@ function linde(p,solids,labels) {
     const f=e.draw(b)
     for(const u of [w*.27,w*.73]) {
       f.box(u,-3.85,2,.45,.52,4,ivory)
+      const pump=b.positions.length
       f.box(u,-2.69,.85,.92,.55,1.7,ivory)
       f.box(u,-2.69,1.63,.96,.59,.14,red)
       f.box(u,-2.69,.11,.96,.6,.22,iron)
-      if(lod) continue
+      if(lod) { b.groundFrom(pump); continue }
       f.face(u,-2.39,1.31,.71,.37,iron)
       f.face(u,-2.37,1.35,.49,.14,0xb5c9b7)
       for(const s of [-1,1]) {
         f.box(u+s*.55,-2.69,.86,.064,.08,1.15,iron)
         f.box(u+s*.47,-2.69,.3,.2,.08,.07,iron)
       }
+      b.groundFrom(pump)
       f.box(u,-3.81,3.97,.27,6.9,.1,stone)
     }
   }

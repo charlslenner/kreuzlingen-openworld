@@ -48,7 +48,8 @@ export function groundGeometry(cell,lod=0) {
   }
   // Gemeinsame 2-m-Ränder an allen LOD-Übergängen. Im Fernbereich
   // halbieren wir die Rasterdichte, sofern keine Ausschnitte vorliegen.
-  const step=lines.length?2:WORLD.terrainSteps[lod]
+  const detailed=lines.length || cell.sites.length
+  const step=detailed?2:WORLD.terrainSteps[lod]
   if(lines.length || visible(left+n/2,top+n/2))
     for(let z=top;z<top+n;z+=step) for(let x=left;x<left+n;x+=step) {
       const r=x+step,b=z+step

@@ -307,7 +307,7 @@ function garages(add) {
   },[{p,top:2.69}])
 }
 
-export function finkernStreet(roads,owner) {
+export function finkernStreet(roads,owner,legend) {
   const lane=finkernAxis(roads),{axis}=lane
   function add(s,d,draw,w,depth,top) {
     const cell=owner(...point(s,d))
@@ -321,6 +321,7 @@ export function finkernStreet(roads,owner) {
   owner(x,z).signs.push({kind:'traffic',x,z,labels:[{yaw:-Math.PI/2,y:1.94,w:.5,h:.62,paint:signFace('ban')}]})
   garages(add)
   markings(add,axis)
+  legend(30,point(23,axis(23)),point(24,axis(24)))
   return lane
 }
 
@@ -345,18 +346,6 @@ function markings(add,axis) {
     if(lod===2) return
     for(const [s,c] of [[4.48,white],[4.73,0x4b78ad]])
       line(b,s,axis(s)-2.12,s,axis(s)+2.12,.21,c)
-  })
-  add(23,axis(23),(b,lod)=>{
-    if(lod===2) return
-    for(const [offset,digit] of [[-.46,[[0,0],[.57,0],[.72,.23],[.72,.76],[.56,.96],[.72,1.15],[.72,1.7],[.57,1.93],[0,1.93]]],
-      [.46,[[.14,0],[.58,0],[.72,.23],[.72,1.7],[.58,1.93],[.14,1.93],[0,1.7],[0,.23],[.14,0]]]]) {
-      const d=axis(23)+offset-.36
-      for(let i=1;i<digit.length;i++) {
-        const [x,y]=digit[i-1],[u,v]=digit[i]
-        line(b,24-y,d+x,24-v,d+u,.16,white)
-      }
-      if(offset<0) line(b,23.04,d+.12,23.04,d+.56,.16,white)
-    }
   })
   for(const [s,offset] of [[-6,1.36],[1,-.74],[21,3.58],[41,3.91],[51,-1.39],[68,.6]]) {
     const d=axis(s)+offset

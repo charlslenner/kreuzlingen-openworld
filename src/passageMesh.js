@@ -52,7 +52,7 @@ export function addPassages(owner,distribute) {
           quad([point(a,l),point(a,r),point(b,r),point(b,l)],color)
         }
         const wall=(d,l,m,h,k,color)=>quad([vertex(a,d,l),vertex(b,d,m),vertex(b,d,k),vertex(a,d,h)],color,d>0)
-        surface(-w,w,-.018,rail?0x80766b:covered?0x4d4e50:0x666668)
+        surface(-w,w,0,rail?0x80766b:covered?0x4d4e50:0x666668)
         if(covered) {
           band(-w,w,ya,yb,0x666563,true)
           if(lod<2&&Math.floor(a.s/1.7)%4===0) band(-.12,.12,ya-.04,yb-.04,0xffe8b0,true)
@@ -75,7 +75,7 @@ export function addPassages(owner,distribute) {
         for(const side of [-1,1]) {
           const d=side*w
           if(rail) surface(side*.72-.067,side*.72+.067,.013,steel)
-          else if(kind!=='minor') surface(side*(w-.52)-.07,side*(w-.52)+.07,-.004,0xeeeada)
+          else if(kind!=='minor') surface(side*(w-.52)-.07,side*(w-.52)+.07,.006,0xeeeada)
           const u=covered?ya:rim(a,d)+.085,v=covered?yb:rim(b,d)+.085
           wall(d,a.height(d)-.04,b.height(d)-.04,u,v,covered?0x85827f:concrete)
           if(covered) continue

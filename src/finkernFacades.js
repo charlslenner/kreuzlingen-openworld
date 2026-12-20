@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three'
-import { elevation, survey } from './landmarks.js'
+import { elevation, survey, stairway } from './landmarks.js'
 
 const chalk=0xf5f5ef, panel=0xe7ebec, iron=0x344251, glass=0x607888, slate=0x696968
 const brick=0xe2c6a5, walnut=0x502d29, sill=0xb6b5ae, tile=0x765143
@@ -163,7 +163,7 @@ function oldWindow(f,u,y,near,closed=false,w=1.04) {
   if(near) f.box(u,.103,y-.88,w+.29,.23,.084,0xa69987)
 }
 
-function* villa(batch,house,lod) {
+function* villa(batch,house,lod,flight) {
   const {p}=house, near=lod===0
   const street=elevation(p[5],p[7]),court=elevation(p[2],p[5])
   const f=street.draw(batch),c=court.draw(batch)
@@ -207,10 +207,7 @@ function* villa(batch,house,lod) {
   c.box(2.5,.99,4.26,2.63,2.08,.16,walnut)
   for(const u of [1.5,3.49]) c.box(u,1.68,2.93,.1,.1,2.62,walnut)
   c.box(1.52,.89,2.89,.046,1.55,2.43,0x78665e)
-  for(let i=0;i<9;i++) {
-    const h=(9-i)*.162
-    c.box(3.71+.29*i,.85,h/2,.292,1.45,h,0x898883)
-  }
+  flight(c,0x898883)
   if(!near) return
   c.box(4.87,1.55,1.68,3,.049,.053,iron,.51)
   for(let i=0;i<5;i++) c.box(3.71+i*.58,1.55,1.88-i*.324,.048,.05,.91,iron)
@@ -298,8 +295,8 @@ export function finkernFacade(house) {
   if(egid==='665337') {
     const court=elevation(p[2],p[5])
     solid(court,2.5,.87,2.13,1.74,4.35)
-    solid(court,4.87,.85,2.62,1.47,1.62)
-    return facade(villa)
+    const flight=stairway(solids,court,9,i=>[3.71+.29*i,.85,.292,1.45,(9-i)*.162])
+    return facade((batch,house,lod)=>villa(batch,house,lod,flight))
   }
   if(egid==='2753155' || egid==='2753156') {
     const front=elevation(p[5],p[0])

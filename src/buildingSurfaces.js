@@ -55,7 +55,8 @@ export class NeighbourhoodBatch extends Batch {
     const n=Math.ceil(length/1.25)
     for(let i=0;i<n;i++) {
       const t=length*((i+.5)/n-.5)
-      super.strip({...strip,x:x+t*ux,z:z+t*uz,length:length/n})
+      // Alte Markierungen bezogen sich auf die um 2 cm abgesenkte Kachel.
+      super.strip({...strip,x:x+t*ux,z:z+t*uz,length:length/n,y:((strip.y??-.004)+.02)*.4})
     }
   }
 

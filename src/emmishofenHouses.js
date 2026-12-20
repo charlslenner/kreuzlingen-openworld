@@ -1,4 +1,4 @@
-﻿import { elevation } from './landmarks.js'
+﻿import { elevation, stairway } from './landmarks.js'
 
 const dark=0x434546, glass=0x677c83, stone=0x999488, cream=0xf6f1dc
 const red=0x893139, green=0x47644d, beam=0x47372f
@@ -61,7 +61,9 @@ export function historic(site,p,color,tile,top) {
   const y=top-(blue?2.93:yellow||east?4.27:west?3.55:3.35)
   const stairs=blue?front:street
   const entry=blue?stairs.length-2.81:stairs.length/2
-  if(blue||villa) solids.push({p:stairs.rect(entry,.94,4.4,1.88),top:blue?1.33:.64})
+  const flight=blue ? stairway(solids,stairs,8,i=>[entry-.36+i*.34,.92,.345,1.84,.16*(8-i)]) :
+    villa && stairway(solids,stairs,4,i=>[entry,.235+i*.47,4.4,.47,.16+(3-i)*.153])
+  if(blue) solids.push({p:stairs.rect(entry-1.36,.92,1.68,1.84),top:1.28,step:true})
   if(inn||villa) solids.push({p:street.rect(street.length/2,.61,street.length,1.24),base:2.62,top:3.29})
   function* draw(b,house,lod) {
     const start=b.positions.length
@@ -117,9 +119,9 @@ export function historic(site,p,color,tile,top) {
     const near=lod===0
     if(blue||villa) {
       const f=stairs.draw(b)
+      flight(f,stone)
       if(blue) {
         for(let i=0;i<8;i++) {
-          f.box(entry+2.02-i*.34,.92,.08*(i+1),.345,1.84,.16*(i+1),stone)
           f.box(entry+2.02-i*.34,1.8,.16*i+.56,.041,.043,.98,dark)
         }
         f.box(entry-1.36,.92,.64,1.68,1.84,1.28,stone)
@@ -127,7 +129,6 @@ export function historic(site,p,color,tile,top) {
         f.box(entry-1.36,.73,3.63,2.36,1.72,.165,dark)
         f.face(entry-1.36,.08,2.43,1.55,2.29,dark,true)
       } else {
-        for(let i=0;i<4;i++) f.box(entry,.235*(4-i),.08+i*.153,4.4,.47*(4-i),.165,stone)
         f.face(entry,.192,1.62,1.52,2.06,dark,true)
       }
     }

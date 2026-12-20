@@ -43,7 +43,7 @@ export function rebstockAxis(roads) {
   return {at,surface,segments,circle}
 }
 
-export function rebstockStreet(axis,owner,emit,trees) {
+export function rebstockStreet(axis,owner,emit,trees,legend) {
   const {at}=axis
   function add([x,z],draw,solids=[]) {
     const cell=owner(x,z)
@@ -114,11 +114,10 @@ export function rebstockStreet(axis,owner,emit,trees) {
   for(const x of [73.45,174.12,225.35]) {
     for(let i=-2;i<=2;i++) line(x+i*.75-.23,x+i*.75+.23,-4.32,.21,white)
     const e=elevation(at(x-2,-5.12),at(x+2,-5.12))
-    add(e.point(2,0),(b,lod)=>{
-      if(lod===2) return
-      const f=e.draw(b)
-      for(let j=0;j<5;j++) f.surface([[j*.79,0,.005],[j*.79+.61,0,.005],[j*.79+.305,.52,.005]],[0,1,2],white)
-    })
+    for(let j=0;j<5;j++) {
+      const u=j*.79
+      emit({p:[e.point(u,0),e.point(u+.61,0),e.point(u+.305,.52)],color:white})
+    }
   }
   for(const [x,s] of [[48,-1],[60,1],[94.6,-1],[120,-1],[163,1],[187,1],[220,1],[248,1],
     [273,-1],[302,1],[329,1],[350,1]]) {
@@ -155,6 +154,7 @@ export function rebstockStreet(axis,owner,emit,trees) {
       strip(at(x,-6.07),at(x,-10.89),.09,white)
     }
   }
+  legend('BUS',at(342.65,-2.68),at(341.65,-2.68))
   roundabout(at,add,line,strip)
   canopyCores(trees,add)
   return rebstockGardens(axis,add)
@@ -185,8 +185,7 @@ function refuge(add,e,width,sign) {
 }
 
 function roundabout(at,add,line,strip) {
-  // Das vorhandene BUS-Feld, die Wartebank und das Schild am Rebstockplatz
-  // gehören zum Thai Express. Die Haltebalken rahmen die Schrift ein.
+  // Die Haltebalken rahmen die Schrift am Rebstockplatz ein.
   for(const x of [336.7,348.6]) strip(at(x,-4.16),at(x,-1.21),.27,yellow,.009)
   for(let i=0;i<4;i++) line(335+i*4,337.4+i*4,-4.24,.129,white)
   const wedge=(x,s)=>{

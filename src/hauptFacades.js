@@ -1,4 +1,4 @@
-import { elevation } from './landmarks.js'
+import { elevation, stairway } from './landmarks.js'
 
 const white=0xfaf9f1,cream=0xf7eed9,stone=0xc8c2b5,iron=0x393e40,zinc=0x929998
 const slate=0x514e4b,green=0x567742,glass=0x66818a
@@ -332,13 +332,8 @@ function model(site,p,style) {
     site.solids.push({p:front.rect(x,d/2,w,d),base:low,top})
   }
   function steps(x,w,n) {
-    solid(x,w,n*.324,0,n*.153)
-    details.push(f=>{
-      for(let i=0;i<n;i++) {
-        f.box(x,(i+.5)*.32,(n-i)*.076,w,.326,(n-i)*.152,stone)
-        f.box(x,(i+1)*.32,(n-i)*.152-.036,w,.04,.062,0x908b82)
-      }
-    })
+    const draw=stairway(site.solids,front,n,i=>[x,(i+.5)*.32,w,.326,(n-i)*.152])
+    details.push(f=>draw(f,stone,({v,top})=>f.box(x,v+.16,top-.036,w,.04,.062,0x908b82)))
   }
   const x=width/2
   const label=(...args)=>sign(site,front,...args)
@@ -358,8 +353,8 @@ function model(site,p,style) {
     details.push(f=>{
       f.box(x,1.39,4.5,6.46,2.87,.61,white)
       for(const k of [-1,1]) {
-        f.box(x+k*2.52,2.21,2.44,.48,.51,3.67,white)
-        f.box(x+k*2.52,2.21,.97,.6,.61,.48,stone)
+        f.box(x+k*2.52,2.21,2.14,.48,.51,4.27,white)
+        f.box(x+k*2.52,2.21,.60,.6,.61,1.22,stone)
         f.box(x+k*2.52,2.21,4.1,.6,.61,.28,stone)
       }
     })

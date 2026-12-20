@@ -1,4 +1,4 @@
-import { elevation, survey } from './landmarks.js'
+import { elevation, survey, stairway } from './landmarks.js'
 
 const chalk=0xf6f2e7, glass=0x58717b, iron=0x404951, stone=0xaaa69d, slate=0x555864
 const burgundy=0x623440, clay=0x975943, red=0xab3634, sage=0x556c55
@@ -62,14 +62,11 @@ function balcony(f,u,y,w,d,near,rail) {
   } else f.box(u,d,y+.49,w,.061,.82,rail)
 }
 
-function steps(f,u,w,top,count) {
+function steps(f,u,w,top,count,flight) {
   f.face(u,.13,top+1.31,w*.79,2.65,iron)
   f.face(u,.15,top+1.31,w*.68,2.48,glass,true)
   f.face(u,.17,top+1.31,.08,2.48,chalk)
-  for(let i=0;i<count;i++) {
-    const h=top*(count-i)/count
-    f.box(u,.14+i*.28,h/2,w,.28,h,0xb2b0ac)
-  }
+  flight(f,0xb2b0ac)
   for(const sign of [-1,1]) {
     const x=u+sign*(w/2-.055)
     for(let i=0;i<count;i+=2) f.pole(x,.16+i*.28,top*(count-i)/count+.43,.026,.88,iron)
@@ -153,12 +150,12 @@ function shop(b,edge,near) {
   f.box(w/2,.28,3.35,w,.68,.19,0xc3beb3)
 }
 
-function decorate(b,house,id,near) {
+function decorate(b,house,id,near,flight) {
   const {p}=house
   const end=(a,c)=>elevation(p[a],p[c])
   if(id==='665397') {
     const side=end(12,14).draw(b)
-    steps(side,5.27,2.19,1.06,6)
+    steps(side,5.27,2.19,1.06,6,flight)
     balcony(side,5.27,4.83,4.52,1.86,near,iron)
     for(const u of [3.2,4.32,6.22,7.34]) {
       side.pole(u,1.75,2.43,.068,4.85,iron)
@@ -167,7 +164,7 @@ function decorate(b,house,id,near) {
   }
   if(id==='665401') {
     const f=end(2,5).draw(b)
-    steps(f,1.14,2.2,1.35,7)
+    steps(f,1.14,2.2,1.35,7,flight)
     balcony(f,1.14,4.53,2.63,1.12,near,iron)
     window(f,1.14,5.82,1.14,2.55,near,0,stone)
     const side=end(5,7).draw(b)
@@ -180,7 +177,7 @@ function decorate(b,house,id,near) {
   }
   if(id==='weiher') {
     const f=end(7,0).draw(b)
-    steps(f,4.65,1.63,.87,4)
+    steps(f,4.65,1.63,.87,4,flight)
     balcony(f,4.65,3.43,3.7,1.11,near,0x99afb7)
     window(end(0,1).draw(b),4.99,10.04,1.33,1.38,near,0,stone)
   }
@@ -210,7 +207,7 @@ function decorate(b,house,id,near) {
     for(const y of [2.88,7.13]) window(centre,2.66,y,2.07,2.33,near,0,stone)
     for(let k=-1;k<=1;k++) centre.face(2.66+k*.68,.1,9.37,.43,.58,glass)
     balcony(s,5.09,5.02,4.76,1.72,near,iron)
-    steps(s,5.09,2.4,.85,5)
+    steps(s,5.09,2.4,.85,5,flight)
     for(const u of [2.94,7.24]) s.pole(u,1.59,2.51,.115,5.02,stone)
   }
 }
@@ -226,29 +223,34 @@ export function rebstockFacade(house) {
   const eave=depth?h-(id==='weiher'?3.1:id==='garten'?1.51:2.56):h
   const frame=(a,c)=>elevation(p[a],p[c])
   const solids=[],labels=[]
+  let flight
+  function stairs(edge,u,w,top,n) {
+    flight=stairway(solids,edge,n,i=>[u,.14+i*.28,w,.28,top*(n-i)/n])
+    for(const sign of [-1,1]) solids.push({p:edge.rect(u+sign*(w/2-.055),n*.14,.052,n*.28),top:top+.95})
+  }
   function solid(edge,u,w,d,top,base=0) {
     solids.push({p:edge.rect(u,d/2,w,d),top,base})
   }
   if(id==='weiher') {
-    solid(frame(7,0),4.65,1.63,1.12,1.8)
+    stairs(frame(7,0),4.65,1.63,.87,4)
     solid(frame(7,0),4.65,3.7,1.11,4.41,3.34)
   }
   if(id==='665397') {
     const e=frame(12,14)
-    solid(e,5.27,2.19,1.68,1.94)
+    stairs(e,5.27,2.19,1.06,6)
     solid(e,5.27,4.52,1.86,5.82,4.74)
     for(const u of [3.2,4.32,6.22,7.34]) solids.push({p:e.rect(u,1.75,.14,.14),top:4.85})
   }
   if(id==='665401') {
     const edge=frame(2,5)
-    solid(edge,1.14,2.2,1.96,2.25)
+    stairs(edge,1.14,2.2,1.35,7)
     solid(edge,1.14,2.63,1.12,5.54,4.44)
     solid(edge,1.14,3.08,.59,16.96,7.63)
   }
   if(id==='villa') {
     solid(frame(1,2),7.46,5.34,.71,10.4)
     const e=frame(0,1)
-    solid(e,5.09,2.4,1.4,1.68)
+    stairs(e,5.09,2.4,.85,5)
     solid(e,5.09,4.76,1.72,6,4.93)
     for(const u of [2.94,7.24]) solids.push({p:e.rect(u,1.59,.23,.23),top:5.02})
   }
@@ -352,7 +354,7 @@ export function rebstockFacade(house) {
         f.face(w*(i+.5)/n,.052,top-.81,1.04,.4,iron)
       yield
     }
-    decorate(b,house,id,near)
+    decorate(b,house,id,near,flight)
   }
   return {street:'Rebstockplatz',id,draw,solids,labels}
 }

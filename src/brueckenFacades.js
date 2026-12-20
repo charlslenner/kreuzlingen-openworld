@@ -1,4 +1,4 @@
-import { elevation } from './landmarks.js'
+import { elevation, stairway } from './landmarks.js'
 
 // Erster Kartenpunkt, Eckenzahl und Kartenhöhe identifizieren auch die
 // Teilflächen derselben Häuser. Danach Modell, Putzfarbe, Traufe und First.
@@ -187,7 +187,7 @@ function banded(f,w,h,i,id,lod) {
 }
 
 const shutters={ocker:0x6a7952,schindeln:0x557da0,rosa:0x415967,garten:0x695044,rotlaeden:0x853336}
-function traditional(f,w,h,i,id,lod) {
+function traditional(f,w,h,i,id,lod,stairs) {
   const blue=id==='schindeln',pink=id==='rosa',red=id==='rotlaeden'
   const ornate=id==='erker'||id==='altrosa',six=id==='sechs',near=!lod
   const levels=red?4:h>8?3:2,base=red?1.45:six?.13:1
@@ -235,7 +235,7 @@ function traditional(f,w,h,i,id,lod) {
   if((blue&&i===1)||(pink&&i===0)) {
     const x=w*(blue?1.5:n-1.5)/n
     doorway(f,x,.91,1.1,near)
-    for(let k=0;k<6;k++) f.box(x,.23+k*.276,.45-.075*k,1.82,.31,.9-.15*k,stone)
+    stairs(f,stone)
     for(const sign of [-1,1]) {
       for(let k=0;k<=5;k++) f.pole(x+.93*sign,.26+k*.28,1.32-.15*k,.026,.94,iron)
       const hand=[[.25,1.79],[1.68,1.04]]
@@ -328,12 +328,14 @@ function model(site,p,color,h,hip) {
       }
       site.labels.push(label)
     }
-    solid(1,edges[1].length/2,edges[1].length,2.46,0,1.3)
+    solid(1,edges[1].length/2,edges[1].length,2.45,0,.35)
+    solids.push({p:edges[1].rect(edges[1].length/2,2.39,edges[1].length,.08),top:1.315})
     for(const i of [0,1,2]) solid(i,edges[i].length/2,edges[i].length,2.13,3.08,3.39)
   }
+  let stairs
   if(id==='schindeln'||id==='rosa') {
     const i=id==='rosa'?0:1,w=edges[i].length,n=Math.round(w/3.46)
-    solid(i,w*(i?1.5:n-1.5)/n,1.95,1.82,0,1.36)
+    stairs=stairway(solids,edges[i],6,k=>[w*(i?1.5:n-1.5)/n,.23+k*.276,1.82,.31,.9-.15*k])
   }
   if(id==='erker') solid(1,edges[1].length*.43,4.65,1.93,2.87,10)
 
@@ -358,7 +360,7 @@ function model(site,p,color,h,hip) {
         if(i===3) doorway(f,1.46,0,1.42,!lod)
       } else if(bands) banded(f,w,h,i,id,lod)
       else if(apartmentsOnly) apartments(f,w,h,i,id,lod)
-      else traditional(f,w,h,i,id,lod)
+      else traditional(f,w,h,i,id,lod,stairs)
       if(!lod&&w>5&&!id.startsWith('hof')) f.pole(.16,.197,h*.5,.065,h,zinc)
       for(const row of balconies) if(row.i===i) {
         const {x,w,d,glass}=row

@@ -4,7 +4,6 @@ import { sculpture, fittings } from './bahnhofDetails.js'
 
 const iron=0x41494b,white=0xf6f4e6,yellow=0xffcd2e,stone=0xb9b6ad,metal=0x93999a,grey=0x8f8c85
 const paving='#b8b3a7',red='#bc5e54'
-const horizontal=([x,z],y)=>[x,y,z]
 
 export function bahnhofPlatz(axis,owner,emit,plot) {
   const {frame,point,lane,ring,guards}=axis
@@ -214,8 +213,8 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
     const e=elevation(point(s,v),point(s+dx,v+dv))
     for(let i=0;i<6;i++) {
       const d=-.61-i*.57
-      const triangle=[e.point(0,d-.24),e.point(0,d+.24),e.point(-.62,d)].map(p=>horizontal(p,.004))
-      add(e.point(0,d),b=>b.triangles(triangle,[0,1,2],white))
+      const triangle=[e.point(0,d-.24),e.point(0,d+.24),e.point(-.62,d)]
+      emit({p:triangle,color:white})
       line(e.point(0,-d-.18),e.point(0,-d+.18),.19)
     }
   }
@@ -247,14 +246,6 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
     }
     f.box(w/2,0,2.66,w,.42,.12,iron)
   })
-  const ramp=elevation(point(283,-10.3),point(294,-10.3))
-  add(ramp.point(5,1.4),b=>{
-    const f=ramp.draw(b)
-    f.box(5.5,1.46,.51,11.1,2.9,.34,0xba9c76,-.119)
-    for(let i=0;i<9;i++) f.box(i*1.36,2.9,.49+i*.16,.07,.07,1.07,iron)
-    f.box(5.5,2.9,1.64,11.1,.08,.08,iron,-.119)
-  },[{p:ramp.rect(5.5,1.46,11,2.9),top:1.36}])
-
   // Offene Velodächer mit beidseitigen Bügelreihen.
   for(const [a,b,v] of [[18,44,14.28],[241,251,23.4]]) {
     const w=b-a,u=(a+b)/2,posts=[]

@@ -79,7 +79,7 @@ function canopy(site,p,at) {
   const cross=zoll?elevation(at(610,8.3),at(610,-7.8)):null
   if(platform) {
     for(let u=4;u<e.length;u+=10) posts.push([e,u,-4])
-    solids.push({p,top:.28})
+    solids.push({p,top:.28,local:true})
   }
   if(zoll) {
     posts.push([cross,1.43,0],[cross,14.9,0],[e,1.24,-10.6])
@@ -92,11 +92,13 @@ function canopy(site,p,at) {
     const f=e.draw(b)
     if(platform) {
       f.box(e.length/2,-4,base,e.length,8,.14,0x605d56)
+      const start=b.positions.length
       const count=Math.ceil(e.length/2),n=e.length/count
       for(let i=0;i<count;i++) {
         f.box((i+.5)*n,-4,.13,n,7.9,.3,concrete)
         f.box((i+.5)*n,-.7,.289,n,.19,.032,white)
       }
+      b.groundFrom(start)
     }
     if(zoll) {
       const truss=cross.draw(b)
@@ -259,7 +261,8 @@ function modern(site,p,color,at) {
     solids.push({p:e.rect(.45,1.09,.9,2.2),top:site.top})
     labels.push(sign(board,3.54,.07,1.95,1.31,1.46,'P','#21599a','#ffffff'),
       sign(board,1.41,.07,1.95,2.94,1.46,'150 Parkplätze'))
-    for(const u of [.38,3.84]) solids.push({p:board.rect(u,0,.09,.09),top:2.47})
+    for(const s of labels.slice(-2)) s.local=true
+    for(const u of [.38,3.84]) solids.push({p:board.rect(u,0,.09,.09),top:2.47,local:true})
   }
   if(id==='buero') for(let i=0;i<p.length;i++) {
     const e=edge(i)
@@ -278,8 +281,10 @@ function modern(site,p,color,at) {
   return function* (b,house,lod) {
     const h=site.top-.26,near=lod===0
     if(board&&lod<2) {
+      const start=b.positions.length
       const f=board.draw(b)
       for(const u of [.38,3.84]) f.pole(u,0,1.18,.045,2.36,metal)
+      b.groundFrom(start)
     }
     const start=b.positions.length
     b.prism(footprint,-.047,arcade?3.73:h,color,metal)

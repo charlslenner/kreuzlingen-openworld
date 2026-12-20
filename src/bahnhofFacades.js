@@ -1,5 +1,5 @@
 ﻿import { ShapeUtils, Vector2 } from 'three'
-import { elevation } from './landmarks.js'
+import { elevation, stairway } from './landmarks.js'
 
 const trim=0xf8f6ea,iron=0x394248,glass=0x74939c,grey=0x96958e,stone=0xcac7bd
 const ochre=0xf2d494,tile=0x504b48,wood=0x704332,green=0x283e36
@@ -121,7 +121,7 @@ function canopy(site,p,frame) {
   const access=id==='zugang'
   const from=id==='hausperron'?109:146
   const end=id==='hausperron'?142:id==='busdach'?240:0
-  const block=(s,v,w,d,h)=>solids.push({p:frame.rect(s,v,w,d),top:h})
+  const block=(s,v,w,d,h)=>solids.push({p:frame.rect(s,v,w,d),top:h,local:h<2})
   for(let s=from;s<end;s+=9) {
     posts.push(s)
     block(s,22.4,.34,.34,4.5)
@@ -139,9 +139,11 @@ function canopy(site,p,frame) {
       f.box(s,22.4,2.27,.32,.32,4.54,iron)
       f.box(s,22.4,4.38,.22,end===240?8.35:5.8,.24,grey)
       if(s%18===2) {
+        const start=b.positions.length
         f.box(s,21,.44,3,.62,.13,wood)
         f.box(s,21.26,.69,3,.12,.44,wood)
         for(const a of [-1,1]) f.box(s+a,21,.23,.12,.5,.46,iron)
+        b.groundFrom(start)
       }
       if(lod<2) {
         for(const v of [20.2,24.4]) {
@@ -163,7 +165,9 @@ function canopy(site,p,frame) {
     }
     if(!access) return
     f.box(157,15.7,4.44,21,6,.19,iron)
+    const slab=b.positions.length
     f.box(157,16.4,.012,19,3.8,.04,iron)
+    b.groundFrom(slab)
     for(const s of [147,152,157,162,167]) {
       f.box(s,13.4,2.22,.35,1,4.44,iron)
       if(s<167) {
@@ -172,6 +176,7 @@ function canopy(site,p,frame) {
         if(!lod) f.box(s+3.4,13.43,2.24,.09,.23,4.4,iron)
       }
     }
+    const fence=b.positions.length
     for(const v of [14.5,18.3]) {
       f.box(157,v,1.05,19,.08,.09,iron)
       if(lod<2) for(let u=147.5;u<=166.5;u+=.36) f.box(u,v,.53,.045,.05,1.06,iron)
@@ -180,6 +185,7 @@ function canopy(site,p,frame) {
       f.box(s,16.4,1.05,.08,3.8,.09,iron)
       if(!lod) for(let i=0;i<=15;i++) f.box(s,14.5+.25*i,.53,.05,.04,1.06,iron)
     }
+    b.groundFrom(fence)
   }
 }
 
@@ -192,7 +198,8 @@ function station(site,edges,annex) {
       board(e,3.1,.18,3.89,2.33,.82,'avec','#fffaf4','#c52233'),
       board(end,depth-2,.16,3.64,2.19,.7,'avec','#fffaf4','#c52233'),
       board(end,depth-2,.76,2.13,1.08,.22,'Selecta','#fffcf1','#c52233'))
-    solids.push({p:end.rect(depth-1.52,.36,2.18,.76),top:2.3},
+    labels.at(-1).local=true
+    solids.push({p:end.rect(depth-1.52,.36,2.18,.76),top:2.24,local:true},
       {p:e.rect(w/2,.6,10.6,1.31),base:4.05,top:8.3})
   }
   return function* (b,house,lod) {
@@ -229,12 +236,14 @@ function station(site,edges,annex) {
       for(const u of [.16,depth-.16]) g.pole(u,.11,4.16,.078,8.32,iron)
     }
     const g=end.draw(b)
+    const vending=b.positions.length
     g.box(depth-.89,.43,.71,.74,.78,1.42,0xffc416)
     g.face(depth-.89,.84,1.14,.54,.12,iron)
     g.box(depth-2,.39,1.12,1.16,.7,2.24,iron)
     g.face(depth-2,.76,1.24,.87,1.19,0x1c303d)
     if(!lod) for(let i=0;i<4;i++) for(let j=0;j<5;j++)
       g.face(depth-2.33+i*.21,.78,.85+j*.2,.14,.15,[0xe34639,trim,0xffc246,0x5494aa][(i+j)%4])
+    b.groundFrom(vending)
   }
 }
 
@@ -242,7 +251,8 @@ function hotel(site,edges,frame) {
   const e=edges[2],corner=frame.point(115,-14),{solids,labels}=site
   const arc=r=>Array.from({length:16},(_,i)=>frame.point(115+r*Math.cos(i*Math.PI/8),-14+r*Math.sin(i*Math.PI/8)))
   const bay=elevation(frame.point(115,-14),frame.point(116,-15))
-  solids.push({p:arc(3.42),top:14.3},{p:bay.rect(0,4,3.42,1.6),top:.65})
+  solids.push({p:arc(3.42),top:14.3})
+  const flight=stairway(solids,bay,4,i=>[0,3.16+i*.38,3.45,.42,(4-i)*.16])
   labels.push(board(e,4,.15,10.1,3.27,.94,'Hotel','#ffe18c','#695333','bold 79px Georgia'),
     board(bay,0,3.51,4.13,4.36,.61,'RESTAURANT','#ffdf89','#904534','bold 76px Georgia'))
   return function* (b,house,lod) {
@@ -284,7 +294,7 @@ function hotel(site,edges,frame) {
       b.triangles([pt(a,14.3),pt(c,14.3),pt(corner,19)],[0,1,2],tile)
     }
     const door=bay.draw(b)
-    for(let i=0;i<4;i++) door.box(0,4.3-i*.38,.08+i*.16,3.45,.42,.16,0x79756f)
+    flight(door,0x79756f)
     arch(elevation(bay.point(0,3.1),bay.point(1,3.1)).draw(b),0,2.74,1.66,wood)
   }
 }
@@ -293,7 +303,7 @@ function shops(site,edges) {
   const lang=site.id==='lang',e=edges[lang?2:0],w=e.length
   if(lang) {
     site.labels.push(board(e,26,.4,3.26,4.41,.52,'Marc Lang','#2e3737','#ffde47'))
-    site.solids.push({p:e.rect(21.86,.34,3.13,.7),top:1.33},{p:e.rect(30.74,.34,4.21,.7),top:1.33})
+    site.solids.push({p:e.rect(21.86,.34,3.13,.7),top:1.125,local:true},{p:e.rect(30.74,.34,4.21,.7),top:1.125,local:true})
   } else {
     site.labels.push(board(e,3.2,.43,3.23,5.17,.57,'PIZZERIA AROMA','#fbf4e5','#b12c27'),
       board(e,10.41,.27,2.08,3.27,.51,'Café / Bar','#37474b','#ffeabe','italic 70px Georgia'),
@@ -326,13 +336,15 @@ function shops(site,edges) {
       return
     }
     if(lod===2) return
+    const appliances=b.positions.length
     for(let i=0;i<7;i++) {
       const x=[20.78,21.85,22.92,29.14,30.21,31.28,32.35][i]
-      f.box(x,.36,.57,.89,.59,1.11,i%3?trim:0xb6babe)
+      f.box(x,.36,.56,.89,.59,1.13,i%3?trim:0xb6babe)
       f.face(x,.67,.99,.72,.12,grey)
       f.face(x+.22,.68,.98,.12,.09,iron)
       if(!lod) porthole(f,x,.69,.48,.31)
     }
+    b.groundFrom(appliances)
     f.box(26,.16,4.53,1.16,.36,1.32,trim)
     porthole(f,26,.38,4.41,.36)
     f.box(25.09,.31,5.24,.47,.22,.98,0xed803c,.52)
@@ -356,7 +368,8 @@ function rows(site,edges,y) {
     site.solids.push({p:e.rect(w/2,.66,9.5,1.42),base:h-.17,top:h+1})
   if(id==='park31') {
     site.labels.push(board(e,27,2.75,2.68,1.82,.53,'Park31','#887f79','white'))
-    site.solids.push({p:e.rect(23,2.96,33,.27),top:.62},{p:e.rect(27,2.63,1.89,.29),top:3})
+    site.labels.at(-1).local=true
+    site.solids.push({p:e.rect(23,2.96,33,.27),top:.6625,local:true},{p:e.rect(27,2.63,1.89,.29),top:3,local:true})
   }
   return function* (b,house,lod) {
     if(id==='park31') {
@@ -368,14 +381,16 @@ function rows(site,edges,y) {
         f.box(x,-1.53,15.3,2.8,3.93,.16,iron)
       }
       for(let x=0;x<=w;x+=w/11) f.box(x,.06,6.71,.48,.27,13.42,0xf6e3c9)
+      const outside=b.positions.length
       f.box(23,2.96,.31,33,.27,.62,0xefd5bf)
       f.box(23,2.96,.62,33,.34,.085,grey)
       f.box(27,2.6,1.54,1.89,.18,2.95,grey)
       for(let i=0;i<6;i++) for(const j of [-1,1]) f.face(27+j*.44,2.71,.7+i*.29,.82,.24,(j+i)%3?trim:0x7a9299)
       if(lod<2) for(let x=7;x<39;x+=1.42) {
-        f.foliage(x,1.54,.59,.78,.56+.48*Math.sin(x)**2,.81,0x47613a)
+        f.foliage(x,1.54,.49,.78,.56+.48*Math.sin(x)**2,.81,0x47613a)
         if(!lod) for(let j=0;j<4;j++) f.foliage(x+j*.21,2.16,.94+.13*Math.cos(x+j),.09,.09,.09,j%2?trim:0xeb8871)
       }
+      b.groundFrom(outside)
     }
     if(id==='laeden') {
       const f=e.draw(b)

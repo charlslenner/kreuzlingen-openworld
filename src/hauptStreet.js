@@ -54,7 +54,7 @@ export const bays=[
 const thresholds=[88,155,207,284]
 const radius=s=>s<55?3.58+2.66*Math.min(1,(55-s)/29):s<365?3.58:s<389?3.84:s>806?3.2+(s-806)*.119:3.2
 
-export function hauptStreet({at,length},owner,emit,plot) {
+export function hauptStreet({at,length},owner,emit,plot,legend) {
   function add(pt,draw,solids=[]) {
     const cell=owner(...pt)
     cell.streetObjects??=[]
@@ -105,11 +105,7 @@ export function hauptStreet({at,length},owner,emit,plot) {
     emit({x:(x+u)/2,z:(z+v)/2,ux:(u-x)/3.4,uz:(v-z)/3.4,length:3.4,width:.47,color:yellow})
   }
   for(let i=-3;i<=3;i++) {
-    const pts=[[388,i*.86-.39],[388,i*.86+.39],[387.17,i*.86]].map(([s,d])=>{
-      const [x,z]=at(s,d)
-      return [x,-.004,z]
-    })
-    add(at(388),b=>b.triangles(pts,[0,2,1],cream))
+    emit({p:[at(388,i*.86-.39),at(388,i*.86+.39),at(387.17,i*.86)],color:cream})
   }
   for(const s of [7,46,235]) {
     const n=s===7?6:s===46?4:3
@@ -118,12 +114,7 @@ export function hauptStreet({at,length},owner,emit,plot) {
   for(const side of [-1,1]) {
     line(10,.13*side,25,.13*side,.138)
     const d=1.69*side,a=18+side*2
-    line(a+side*2.57,d,a-side*2.57,d,.176)
-    for(const k of [-1,1]) {
-      line(a+side*2.57,d,a+side*1.36,d+k*.47,.173)
-      line(a,d,a,d+side*1.08,.137)
-      line(a,d+side*1.08,a+k*.32,d+side*.64,.145)
-    }
+    legend('Pfeil',at(a,d),at(a+side,d))
     for(let s=11;s<29;s+=5) line(s,3.36*side,s+2.4,3.36*side)
     line(11,6.25*side,28,6.25*side,.13,yellow)
     for(const s of [11,19,28]) line(s,6.25*side,s,8.4*side,.13,yellow)
@@ -150,26 +141,17 @@ export function hauptStreet({at,length},owner,emit,plot) {
     band(s-1.88,s+1.88,-3.33,3.33,'#605f5d',true)
     for(const k of [-1,1]) for(let j=-1;j<=1;j++) {
       const t=s-k*1.78,d=k*1.72+j*.73
-      const p=[at(t,d-.333),at(t,d+.333),at(t+k*.76,d)].map(([x,z])=>[x,-.004,z])
-      add(at(t,d),b=>b.triangles(p,[0,1,2],cream))
+      const p=[at(t,d-.333),at(t,d+.333),at(t+k*.76,d)]
+      emit({p,color:cream})
     }
   }
   for(const s of [389,472,556,602,683,746,788]) {
     band(s-.74,s+.74,-6,6,'#bab8ae',true)
     for(let i=-18;i<=18;i++) line(s-.73,i*.31,s+.73,i*.31,.025,0x888980)
   }
-  for(const [s,d,n] of [[17,4.58,30],[31,-2.12,30],[75,1.6,30],[122,-1.7,30],[222,-1.68,30],
-    [267,1.62,30],[355,-1.56,30],[411,.6,20],[772,-.4,20]]) speed(s,d,n)
-  function speed(s,d,n) {
-    const dir=Math.sign(d)
-    for(let i=0;i<2;i++) {
-      const glyph=i?'abcdef':n===20?'abged':'abgcd'
-      const u=d+dir*(i-.5)*.99
-      for(const [j,[x,y,a,b]] of [[-.35,1,.35,1],[.35,1,.35,0],[.35,0,.35,-1],
-        [.35,-1,-.35,-1],[-.35,-1,-.35,0],[-.35,0,-.35,1],[-.35,0,.35,0]].entries())
-        if(glyph.includes('abcdefg'[j])) line(s+dir*y,u+dir*x,s+dir*b,u+dir*a,.15)
-    }
-  }
+  for(const [s,d,n] of [[17,4.8,30],[31,-2.12,30],[75,1.6,30],[122,-1.7,30],[222,-1.68,30],
+    [267,1.62,30],[355,-1.56,30],[411,.6,20],[772,-.4,20]])
+    legend(n,at(s,d),at(s+Math.sign(d),d))
   for(const k of [-1,1]) {
     const gaps=k>0?[[46,61],[124,135],[235,248],[366,388],[435,447],[554,568],[665,677],[700,710],[741,754]]:
       [[89,101],[235,248],[365,388],[468,481],[522,532],[675,689],[741,754]]

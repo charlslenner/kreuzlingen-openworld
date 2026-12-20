@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { wheelHeight } from './roadSurface.js'
+import { CAR } from './config.js'
 import { createCarModel } from './carModel.js'
 import { canvasTexture } from './geometry.js'
 
@@ -55,6 +57,7 @@ export function sportsCar(scene) {
       root.position.y=car.contact
       root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
       for(const {pivot,hub,front} of wheels) {
+        pivot.position.y=wheelHeight(car,pivot.position,CAR.tyreRadius)
         if(front) pivot.rotation.y=car.steer
         hub.rotation.x=car.roll
       }

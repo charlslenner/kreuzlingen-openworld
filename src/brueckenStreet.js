@@ -341,29 +341,15 @@ function streetFurniture({at,owner,add}) {
   }
   for(let j=0;j<4;j++) {
     const s=35+j*2.78
-    object(s,-7.65,2.81,4.16,1.8,(f,lod)=>{
-      for(let i=0;i<10;i++) f.box(0,i*.38-1.72,.09*(i+1),2.85,.4,.18*(i+1),concrete)
-    })
+    const e=elevation(at(s,-7.65),at(s+1,-7.65))
+    const steps=Array.from({length:10},(_,i)=>({p:e.rect(0,i*.38-1.72,2.85,.4),top:.18*(i+1),step:true}))
+    add(at(s,-7.65),b=>{
+      for(const {p,top} of steps) b.prism(p,-.01,top,concrete,concrete)
+    },steps)
   }
 }
 
 function gardens(at,add) {
-  // Die flache Böschung bleibt vor dem separaten kartierten Weg.
-  for(const [a,b,d] of [[104,126,2.86],[126,144,4.5],[144,189,2.86],[199,204,2.86],[204,240,4.99],[240,288,2.86]]) {
-    for(let s=a;s<b;s+=3) {
-      const next=Math.min(s+3,b)
-      const row=(t,h)=>[[d,-.014],[(d+7.34)/2,h],[7.34,-.014]].map(([v,y])=>{
-        const [x,z]=at(t,-v)
-        return [x,y,z]
-      })
-      const height=t=>.29*Math.min(1,(t-a)/3,(b-t)/3)
-      const p=row(s,height(s)).concat(row(next,height(next)))
-      add(at(s,-5),batch=>{
-        batch.triangles(p,[0,3,4,0,4,1],0x80994e)
-        batch.triangles(p,[1,4,5,1,5,2],0x768f4f)
-      })
-    }
-  }
   for(const s of beds) {
     const e=elevation(at(s-1.6,3.81),at(s+1.6,3.81))
     const p=[[0,-.37],[3.2,-.37],[3.2,.48],[2.8,.94],[.45,.94],[0,.49]].map(q=>e.point(...q))

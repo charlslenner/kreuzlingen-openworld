@@ -93,7 +93,8 @@ export class CollisionWorld {
         const {p,step}=obj
         const delta=obj.anchor===undefined?0:obj.anchor-terrain(pos.x,pos.z)
         const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
-        if (pos.y>top || pos.y+HEIGHT<base) continue
+        const walking=step && grounded && v.y<=0
+        if (pos.y>top+(walking?.32:0) || pos.y+HEIGHT<base) continue
         let min=Infinity, nx=0, nz=0
         for (let i=0,j=p.length-1;i<p.length;j=i++) {
           const a=p[j], b=p[i], dx=b[0]-a[0], dz=b[1]-a[1]
@@ -104,7 +105,10 @@ export class CollisionWorld {
         }
         const inside = contains(p,pos.x,pos.z)
         if (!inside && min>=BODY*BODY) continue
-        if ((oldY>=top-.002 || step && grounded && oldY>=top-.17) && v.y<=0) {
+        // Bei kurzen Tritten überlappt der Körper mehrere Stufen.
+        // Die Fussposition bestimmt die Standhöhe, nicht der äussere Radius.
+        if(step && !inside) continue
+        if ((oldY>=top-.002 || walking && oldY>=top-.32) && v.y<=0) {
           floor=Math.max(floor,top)
         } else if (oldY+HEIGHT<=base+.002 && v.y>=0) {
           pos.y=base-HEIGHT

@@ -174,7 +174,7 @@ function lady(root) {
 
 export function createNPC(scene,world) {
   const root=new T.Group(), rollator=new T.Group()
-  root.position.set(seat.x,0,seat.z)
+  root.position.set(seat.x,terrain(seat.x,seat.z),seat.z)
   root.rotation.y=seat.yaw
   rollator.position.copy(root.position)
   rollator.rotation.y=seat.yaw

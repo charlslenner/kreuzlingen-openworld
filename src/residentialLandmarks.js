@@ -7,15 +7,15 @@ const metal = 0x859093
 const dark = 0x343b40
 const paving = '#b5afa5'
 
-function property(building, draw, solids, pavingAreas, groundCut) {
-  const colliders = solids.map(([frame, u, v, width, depth, top, base]) =>
-    ({p: frame.rect(u, v, width, depth), top, base}))
+function property(building, draw, solids, pavingAreas, groundCut, localDefault = false) {
+  const colliders = solids.map(([frame, u, v, width, depth, top, base, local = localDefault]) =>
+    ({p: frame.rect(u, v, width, depth), top, base, local}))
   return {
     draw, groundCut,
     extent: [...building.p, ...colliders.flatMap(o => o.p),
       ...pavingAreas.flatMap(([frame, u, v, width, depth]) => frame.rect(u, v, width, depth))],
     obstacles(world, release) {
-      for (const {p, top, base} of colliders) release.push(world.add(p, top, base))
+      for (const {p, top, base, local} of colliders) release.push(world.add(p, top, base, local))
     },
     paint(ctx) {
       for (const [frame, u, v, width, depth, blocks = true] of pavingAreas) {
@@ -156,13 +156,13 @@ function tellstrasse(building, project) {
   const solids = [
     ...slabs.map(y => [front, balconyU, 1.18, balconyWidth, 2.53, y + 1.02, y - .15]),
     ...posts.map(u => [front, u, 2.28, .24, .24, 6.78]),
-    [front, 6.35, 5.28, 11.4, .3, 1.3],
-    [front, 12, 4.67, 1.44, .91, 2.05],
-    [front, 6.27, 3.72, .34, .34, 3.45],
+    [front, 6.35, 5.28, 11.4, .3, 1.3, 0, true],
+    [front, 12, 4.67, 1.44, .91, 2.05, 0, true],
+    [front, 6.27, 3.72, .34, .34, 3.45, 0, true],
     [front, -.93, 2.76, 3.45, 4.73, 2.57, 2.36],
     [front, -2.52, 4.96, .12, .12, 2.4], [front, .68, 4.96, .12, .12, 2.4],
     [front, -2.52, .59, .12, .12, 2.4], [front, .68, .59, .12, .12, 2.4],
-    [garage, garage.length / 2, -2.83, garage.length, 5.66, 2.63]
+    [garage, garage.length / 2, -2.83, garage.length, 5.66, 2.63, 0, true]
   ]
   function* draw(batch, lod) {
     const near = lod === 0, roof = 0x35363b
@@ -179,8 +179,10 @@ function tellstrasse(building, project) {
     }
     f.box(4.45, -4.91, 13.87, .52, .55, 1.91, 0x60534d)
     f.box(4.45, -4.91, 14.88, .68, .7, .12, roof)
+    const garageStart=batch.positions.length
     g.box(garage.length / 2, -2.83, 1.27, garage.length, 5.66, 2.54, 0xe0dfd9)
     g.box(garage.length / 2, -2.83, 2.55, garage.length + .12, 5.75, .17, 0x8d695b)
+    batch.groundFrom(garageStart)
     for (const y of slabs) f.box(balconyU, 1.18, y, balconyWidth, 2.53, .30, white)
     if (lod === 2) return
     for (const [frame, xs] of [[front, [2.14, 6.27, 8.32, 11.82]],
@@ -211,6 +213,7 @@ function tellstrasse(building, project) {
       for (const v of [.59, 4.96]) f.box(u, v, 1.2, .12, .12, 2.4, white)
     }
     for (let v = .45; v < 5.11; v += .76) f.box(-.93, v, 2.53, 3.45, .054, .056, white)
+    const outside=batch.positions.length
     for (const u of [garage.length * .26, garage.length * .75]) {
       g.face(u, .018, 1.08, 2.54, 2.14, dark)
       g.face(u, .025, 1.10, 2.39, 2.01, 0xd4d5d0)
@@ -221,6 +224,7 @@ function tellstrasse(building, project) {
     palm(f, 6.27, 3.72, near)
     for (const [u, v, size] of [[2.3, 3.6, .71], [3.49, 3.29, .62], [10.75, 3.2, .81]])
       f.foliage(u, v, size * .64, size, size, size, 0x5e7745)
+    batch.groundFrom(outside)
   }
   return property(building, draw, solids, [[front, 4.3, 2.8, 1.22, 5.6],
     [front, -1.26, 2.68, 4.05, 5.7, false], [garage, garage.length / 2 + .59, 2.29,
@@ -245,8 +249,10 @@ function gottliebenstrasse(building) {
       ? 0xe8e8e2 : 0xd8ccca, 0x858781)
     batch.plasterFrom?.(start)
     const f = west.draw(batch), d = drive.draw(batch), g = link.draw(batch)
+    const gardens=batch.positions.length
     for (const [frame, u, v, w, depth, height] of hedges)
       hedge(frame.draw(batch), u, v, w, depth, height, near)
+    batch.groundFrom(gardens)
     if (lod === 2) return
     for (const y of [1.32, 3.83, 6.57]) for (const u of [2.22, 6.62]) {
       const french = y === 3.83
@@ -278,6 +284,7 @@ function gottliebenstrasse(building) {
     for (const y of [1.48, 3.9, 6.34]) for (const u of [1.02, 3.68])
       glazing(r, u, 0, y, 1.43, 1.04, {near, store: .25})
     yield
+    const outside=batch.positions.length
     tree(d, -2.21, 3.49, 4.32, near)
     tree(f, 2.28, 3.02, 3.37, near)
     for (const [u, v, s] of stones) {
@@ -285,9 +292,10 @@ function gottliebenstrasse(building) {
       if (near) f.foliage(u + .77, v - .33, .52, .64, .78, .52, 0x6c7c46)
     }
     f.foliage(8.95, 2.2, .65, .83, .69, .84, 0x667543)
+    batch.groundFrom(outside)
   }
   return property(building, draw, solids, [[drive, 7.78, 3.04, 8.72, 8.43],
-    [west, -.18, 2.88, 1.27, 5.76]])
+    [west, -.18, 2.88, 1.27, 5.76]], undefined, true)
 }
 
 function frostedRail(frame, batch, width, height, near) {
@@ -319,8 +327,8 @@ function modernComplex(building, project) {
   const solids = [
     ...patios.flatMap(([frame, u, width, depth]) => levels.map(y =>
       [frame, u, depth / 2 - .07, width, depth + .14, y + 1.05, y - .115])),
-    [ramp, middle, -run / 2 + mouth, rampWidth + .34, run, 1.25],
-    [east, 13.38, 1.45, 2.85, .66, 1.18]
+    [ramp, middle, -run / 2 + mouth, rampWidth + .34, run, 1.25, 0, true],
+    [east, 13.38, 1.45, 2.85, .66, 1.18, 0, true]
   ]
   const groundCut = ramp.rect(middle, mouth - run / 2, rampWidth, run)
   function* draw(batch, lod) {
@@ -352,6 +360,7 @@ function modernComplex(building, project) {
       if (lod < 2) glazing(balcony, center, 0, 1.69, width > 5 ? 2.44 : 1.56, 1.62, {near, store:.57})
       yield
     }
+    const rampStart=batch.positions.length
     const a = ramp.draw(batch), far = mouth - run
     // The ramp descends below the streamed ground. A short dark portal closes
     // the recess while collision keeps the flat player and vehicle physics safe.
@@ -367,6 +376,7 @@ function modernComplex(building, project) {
       a.box(x, mouth - run / 2, .60, .40, run + .05, .085, 0xbab9b1)
     }
     a.box(middle, mouth + .026, .008, rampWidth, .11, .04, 0x5c605e)
+    batch.groundFrom(rampStart)
     if (lod === 2) return
     const entranceWall = plinth.draw(batch)
     for (const u of [2.09, 5.06, 8.14])
@@ -383,14 +393,16 @@ function modernComplex(building, project) {
         f.pole(u + .86, v + .1, 9.63, .073, 11.16, metal)
       yield
     }
+    const outside=batch.positions.length
     const [garden, u] = patios[1]
     hedge(garden.draw(batch), u, 3.72, 5.35, .77, 1.07, near)
     hedge(facade, 13.38, 1.45, 2.85, .66, 1.18, near)
     tree(patios[2][0].draw(batch), 2.91, 3.12, 3.64, near)
     for (const x of [3.07, 4.1, 5.26]) facade.foliage(x, 2.07, .48, .71, .63, .55, 0x5d7546)
+    batch.groundFrom(outside)
   }
-  solids.push([patios[1][0], patios[1][1], 3.72, 5.35, .77, 1.07],
-    [patios[2][0], 2.91, 3.12, .22, .22, 2.11])
+  solids.push([patios[1][0], patios[1][1], 3.72, 5.35, .77, 1.07, 0, true],
+    [patios[2][0], 2.91, 3.12, .22, .22, 2.11, 0, true])
   return property(building, draw, solids, grounds, groundCut)
 }
 

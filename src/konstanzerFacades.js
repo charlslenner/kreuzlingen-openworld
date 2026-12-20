@@ -1,4 +1,4 @@
-import { elevation, survey } from './landmarks.js'
+import { elevation, survey, stairway } from './landmarks.js'
 
 // Fassadenkoordinaten wie in landmarks.js. u folgt der Wand, v zeigt ins Freie.
 const white=0xfaf9f2, glass=0x617987, steel=0x43515e, wood=0x492c25, red=0xa32438
@@ -21,7 +21,7 @@ function window(f,u,y,w,h,near,shutter=0,v=.055) {
   }
 }
 
-function* timber(batch,house,lod) {
+function* timber(batch,house,lod,flight) {
   const {p}=house, near=lod===0
   survey(batch,house,white,0x39393b)
   if(lod===2) return
@@ -79,17 +79,16 @@ function* timber(batch,house,lod) {
   door.face(1.93,.082,2.86,1.17,2.31,wood)
   door.face(1.93,.101,3.27,.76,1.04,glass,true)
   f.box(.63,.81,.85,1.53,1.58,1.7,0xa7a6a0)
-  for(let i=0;i<9;i++) {
-    const h=1.7*(9-i)/10
-    f.box(-.04-.28*i,.86,h/2,.284,1.42,h,0xbbbab2)
-  }
+  flight(f,0xbbbab2)
   for(const v of [.17,1.54]) {
     for(const u of [-2.32,-1.2,-.08]) f.pole(u,v,2.08+.61*u,.028,.96,steel)
     for(const y of [2.04,2.55]) f.box(-1.2,v,y-.73,2.92,.055,.055,steel,-.545)
   }
+  const garden=batch.positions.length
   if(near) for(let i=0;i<15;i++)
-    f.foliage(2.4+i*.35,1.32+.24*Math.sin(i*5),.29,.37,.32+.13*Math.cos(i),.39,
+    f.foliage(2.4+i*.35,1.32+.24*Math.sin(i*5),.24,.37,.38+.10*Math.cos(i),.39,
       [0x647947,0x829650,0x898261][i%3])
+  batch.groundFrom(garden)
 }
 
 // Die fünf Giebel setzen den vermessenen Rhythmus über die vier angrenzenden
@@ -337,8 +336,10 @@ export function konstanzerFacade(house) {
     solids.push({p:frame.rect(u,v,w,d),top,base})
   }
   if(egid==='665372') {
-    solid(elevation(p[9],p[0]),-.52,.84,3.86,1.63,1.71)
-    return {draw:timber,solids}
+    const e=elevation(p[9],p[0])
+    solid(e,.63,.81,1.53,1.58,1.7)
+    const flight=stairway(solids,e,9,i=>[-.04-.28*i,.86,.284,1.42,1.7*(9-i)/10])
+    return {draw:(batch,b,lod)=>timber(batch,b,lod,flight),solids}
   }
   if(egid==='665417'||egid==='665396') {
     for(const [a,b,inset] of [[6,7,1.95],[7,0,2.02]]) {

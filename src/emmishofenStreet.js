@@ -107,11 +107,7 @@ export function emmishofenStreet({at,frame,length},owner,emit,project,plot) {
       if(dir!==side) continue
       for(let j=-3;j<=3;j++) {
         const v=s+j*.65
-        const tri=[[v-.25,5.35],[v+.25,5.35],[v,6.04]].map(([u,d])=>{
-          const [x,z]=at(u,side*d)
-          return [x,-.006,z]
-        })
-        add(at(s,5*side),b=>b.triangles(tri,[0,1,2],white,side>0))
+        emit({p:[at(v-.25,side*5.35),at(v+.25,side*5.35),at(v,side*6.04)],color:white})
       }
       for(let i=0;i<7;i++) strip(s-1.8,side*(7.2+i*.95),s+1.8,side*(7.2+i*.95),.48,yellow)
     }

@@ -1,3 +1,4 @@
+import { siteOffset } from './siteGround.js'
 import { contains } from './collision.js'
 import arcades from './arcades.json' with {type:'json'}
 import * as T from 'three'
@@ -122,6 +123,12 @@ export function treeHeight(point) {
   return point.height ?? (3.7+randomSequence(seedAt(point))()*5)
 }
 
+// Die oberste Stufe schliesst am Haus an. Die übrigen gleichen den
+// Höhenunterschied zum unteren Antritt in gleichmässigen Schritten aus.
+function stairDatum(ground,tread) {
+  return ground+(terrain(...tread.foot)-ground)*(1-tread.fraction)
+}
+
 // Collision is synchronous and independent of the visual LOD queue.
 export function registerObstacles(cell,world) {
   const release=[]
@@ -131,12 +138,15 @@ export function registerObstacles(cell,world) {
     const base=supports?clearance:frontage?.base??0
     release.push(world.add(frontage?.footprint??p,frontage?.top??h,base,null,false,foundation(building)))
     if(supports) for(const part of supports) release.push(world.add(part,clearance,0,null,false,building.ground))
-    const add=(p,top,base)=>world.add(p,top,base,null,false,
-      frontage?.base>0 && top<1 ? undefined : building.ground)
+    const add=(p,top,base,local=false,step=false,tread)=>world.add(p,top,base,null,step,
+      local ? undefined : tread?.foot ? stairDatum(building.ground,tread) : building.ground)
     site?.obstacles({add},release)
-    if(frontage) for(const {p,top,base} of frontage.solids) release.push(add(p,top,base))
+    for(const solid of frontage?.solids??[]) {
+      const {p,top,base,local,step}=solid
+      release.push(add(p,top,base,local,step,solid))
+    }
   }
-  for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8))
+  for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8+siteOffset(...pt)))
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
   for(const {boxes,solids} of cell.streetObjects??[]) {
     for(const box of boxes??[]) release.push(world.box(...box))
@@ -176,7 +186,17 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
       }
     }
     const supported=building.site||building.frontage||building.v||building===hall
-    b.anchors.push({start,end:b.positions.length,y:h,building:!!supported,platform:building.frontage?.id==='perron',open:building.frontage?.base>0})
+    let cursor=start
+    function fixed(end) {
+      if(cursor<end) b.anchors.push({start:cursor,end,y:h,building:!!supported,open:building.frontage?.base>0})
+    }
+    for(const range of b.groundRanges??[]) {
+      fixed(range.start)
+      if(range.tread) b.anchors.push({...range,y:stairDatum(h,range.tread),building:true})
+      cursor=range.end
+    }
+    b.groundRanges=undefined
+    fixed(b.positions.length)
     if(supported && building.foot<h-.15) {
       // Geschlossener, leicht vorspringender Sockel auch unter langen
       // Fassaden, deren tiefster Punkt zwischen zwei Ecken liegt.
@@ -197,7 +217,7 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
     b.pole(x,.34*h,z,.21,.68*h,0x695441)
     if(point.slender) {
       b.bush(x,.62*h,z,h*.117,h*.42,h*.117,sample(leaves))
-      b.anchors.push({start,end:b.positions.length,y:terrain(x,z)})
+      b.anchors.push({start,end:b.positions.length,y:terrain(x,z)+siteOffset(x,z)})
       yield
       continue
     }
@@ -206,7 +226,7 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
       const a=i*1.57+random()*.4
       b.bush(x+Math.cos(a)*h*.21,h*(.52+random()*.29),z+Math.sin(a)*h*.21,h*.23,h*.26,h*.22,sample(leaves))
     }
-    b.anchors.push({start,end:b.positions.length,y:terrain(x,z)})
+    b.anchors.push({start,end:b.positions.length,y:terrain(x,z)+siteOffset(x,z)})
     yield
   }
 

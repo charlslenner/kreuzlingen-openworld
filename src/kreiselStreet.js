@@ -39,7 +39,7 @@ export function kreiselTrees(k,trees) {
   return trimmed
 }
 
-export function kreiselStreet(k,owner,emit,plot) {
+export function kreiselStreet(k,owner,emit,plot,legend) {
   const {main,west,park,bear,school,south,north,fountain,flowers}=k
   const end=main.length
   function add(pt,draw,solids=[]) {
@@ -86,8 +86,8 @@ export function kreiselStreet(k,owner,emit,plot) {
   function yieldLine(arm,s,side,w) {
     for(let i=0;i<6;i++) {
       const d=side*(.47+(w-.7)*i/5)
-      const p=[arm.at(s,d-.33),arm.at(s,d+.33),arm.at(s+.72*side,d)].map(([x,z])=>[x,-.002,z])
-      add(arm.at(s,d),b=>b.triangles(p,[0,1,2],white,side>0))
+      const p=[arm.at(s,d-.33),arm.at(s,d+.33),arm.at(s+.72*side,d)]
+      emit({p,color:white})
     }
     for(let i=0;i<4;i++) line(arm.at(s,-side*(.25+i)),arm.at(s,-side*(.77+i)),.18)
   }
@@ -190,7 +190,7 @@ export function kreiselStreet(k,owner,emit,plot) {
   for(const s of [21,88]) crossing(main,s,4,true)
   kerb(main,14,97,-5.5,[21,83,88])
   dreispitz(k,{add,object,plot,detail,owner})
-  baerenplatz(k,{add,detail,owner,plot,line})
+  baerenplatz(k,{add,detail,owner,plot,line,legend})
   for(let s=23.4;s<85.6;s+=2) {
     const t=Math.min(85.6,s+2)
     const p=[main.at(s,-1),main.at(t,-1),main.at(t,1),main.at(s,1)]

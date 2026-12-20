@@ -1,3 +1,4 @@
+import { siteOffset } from './siteGround.js'
 import { passageOffset } from './passages.js'
 import { roadHeight } from './underpass.js'
 import { terrain } from './terrain.js'
@@ -5,11 +6,16 @@ import { deckOffset } from './bridges.js'
 
 export function floorHeight(x,z,y=0) {
   const deck=deckOffset(x,z)
-  return deck>0 && y>=deck-.38 ? deck : passageOffset(x,z,y)||roadHeight(x,z,y)
+  return deck>0 && y>=deck-.38 ? deck : passageOffset(x,z,y)||roadHeight(x,z,y)||siteOffset(x,z)
+}
+
+export function wheelHeight(vehicle,{x,z},radius) {
+  const index=(z>0?2:0)+(x>0?1:0)
+  return radius+(vehicle.travel?.[index]??0)
 }
 
 // Lokale Neigung entlang der Achsen des Modells, auch bei Schrägfahrt.
-export function alignVehicle(vehicle,{wheelbase,halfTrack:w,axleCentre=0}) {
+export function alignVehicle(vehicle,{wheelbase,halfTrack:w,axleCentre=0,suspension}) {
   const {x,y,z}=vehicle.position
   const base=terrain(x,z)+y
   const level=(u,v)=>{
@@ -23,7 +29,20 @@ export function alignVehicle(vehicle,{wheelbase,halfTrack:w,axleCentre=0}) {
   const sample=(u,v)=>level(x+u*c+v*s,z-u*s+v*c)
   const back=axleCentre-wheelbase/2,front=axleCentre+wheelbase/2
   const a=sample(-w,back),b=sample(w,back),l=sample(-w,front),r=sample(w,front)
-  vehicle.pitch=-Math.atan((l+r-a-b)/(2*wheelbase))
   vehicle.bank=Math.atan(Math.max(-.12,Math.min(.12,(r+b-a-l)/(4*w))))
-  vehicle.contact=(a+b+l+r)/4+axleCentre*Math.tan(vehicle.pitch)
+  // Beim Roller liegen die Aufstandspunkte auf der Mittellinie.
+  const rear=suspension?(a+b)/2:sample(0,back)
+  const nose=suspension?(l+r)/2:sample(0,front)
+  vehicle.pitch=-Math.atan((nose-rear)/wheelbase)
+  vehicle.contact=(rear+nose)/2+axleCentre*Math.tan(vehicle.pitch)
+  if(!suspension) return
+  // Eine starre Ebene durch den Mittelwert aller vier Räder lässt auf
+  // verwundenen Zufahrten zwei Reifen abheben. Den Rest federt jedes Rad ab.
+  const travel=vehicle.travel??=new Float32Array(4)
+  const tilt=w*Math.tan(vehicle.bank)
+  const limit=d=>Math.max(-suspension,Math.min(suspension,d))
+  travel[0]=limit(a-rear+tilt)
+  travel[1]=limit(b-rear-tilt)
+  travel[2]=limit(l-nose+tilt)
+  travel[3]=limit(r-nose-tilt)
 }

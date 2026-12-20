@@ -364,6 +364,8 @@ Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gest
 
 ## Weltaufbau und Leistung
 
+[Bodenschriften und Piktogramme](src/roadInk.js) verwenden gemeinsam eine lokal erzeugte Textur. Die Formen für BUS, Tempo 20 und Tempo 30 sind eigene Annäherungen an Schweizer Markierungen mit den [Berner Normalien für Bodenschriften](https://www.bern.ch/themen/planen-und-bauen/bern-baut/Standards-Normalien/c-normalien/2-strassenbau/2-10-strassenmarkierungen-1/2-10-5-bodenschriften.pdf/at_download/file) als Gestaltungsreferenz. Positionen und Masse sind im Spiel vereinfacht. Der Boden zeichnet die Farbe einschliesslich Richtungspfeilen und Wegsymbolen direkt auf seine Dreiecke. Für neue Schriftzüge nimmt `legend` den Mittelpunkt und einen zweiten Punkt in Fahrtrichtung entgegen. Vortrittsdreiecke werden als Polygone in die Bodentextur gemalt.
+
 [config.js](src/config.js) enthält die zentralen Einstellungen. Für einen grösseren Radius `WORLD.radius` ändern, die Karte mit `npm run geo`, `npm run details` und `npm run terrain` neu erzeugen und die Abdeckung sowie die Sollwerte in den Tests prüfen. Bei mehreren Kilometern auch die Grösse der OSM-Abfrage und der eingebetteten Daten prüfen.
 
 - [area.js](src/area.js) richtet die Karte an der Shopfassade aus. Die kompakten Vektordaten und der [räumliche Index](src/spatial.js) bleiben lokal im Arbeitsspeicher. Dadurch funktionieren auch die Offline-Datei und Kollisionen ohne Netzverbindung.

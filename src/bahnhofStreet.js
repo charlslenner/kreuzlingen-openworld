@@ -80,7 +80,7 @@ function lorry(batch,lod,u) {
     f.box(u+s*1.02,16.42,1.12,.37,.08,.21,cream)
     f.box(u+s*1.28,7.55,1.46,.04,11.9,.19,blue)
     for(const v of [3.2,4.4,5.6,11.8,14.9]) {
-      f.box(u+s*1.07,v,.54,.45,1,1,dark)
+      f.box(u+s*1.07,v,.52,.45,1.04,1,dark)
       f.box(u+s*1.31,v,.54,.08,.52,.52,grey)
     }
   }
@@ -96,7 +96,8 @@ for(const [s,d] of [[30,-8],[39,8],[53,8],[64,-8],[75,8],[110,-9],[166,-9],
   roadsideTrees.push(point)
 }
 
-export function bahnhofStreet(owner,emit) {
+export function bahnhofStreet(owner,emit,plot) {
+  const paving=(p,color)=>plot({p,color,roadway:true})
   function add([x,z],draw,solids=[]) {
     const cell=owner(x,z)
     cell.streetObjects??=[]
@@ -154,11 +155,9 @@ export function bahnhofStreet(owner,emit) {
   }
   function teeth(p,yaw) {
     const [x,z]=p, c=Math.cos(yaw),s=Math.sin(yaw)
-    add(p,b=>{
-      const at=(u,v)=>[x+c*u+s*v,.007,z-s*u+c*v]
-      for(let u=-1.5;u<=1.5;u+=.59)
-        b.triangles([at(u-.24,0),at(u,.62),at(u+.24,0)],[0,1,2],cream)
-    })
+    const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v]
+    for(let u=-1.5;u<=1.5;u+=.59)
+      emit({p:[at(u-.24,0),at(u,.62),at(u+.24,0)],color:cream})
   }
   buildUnderpass(add)
   for(const [i,{x,z,r}] of rings.entries()) {
@@ -184,8 +183,8 @@ export function bahnhofStreet(owner,emit) {
   const at=(back,side=0)=>station.point(station.length-back,side)
   const [x,z]=at(0),[u,v]=at(1),yaw=Math.atan2(u-x,v-z)
   const [bx,bz]=at(18,5.59)
+  paving(station.rect(station.length-18,5.59,11.8,2.57),'#888681')
   add([bx,bz],b=>{
-    b.prism(station.rect(station.length-18,5.59,11.8,2.57),-.03,-.002,grey,0x888681)
     for(const back of [12.2,18,23.8]) {
       const [x,z]=at(back,5.59)
       b.box(x,.003,z,2.54,.009,.118,0x70aaca,yaw)
@@ -261,18 +260,16 @@ export function bahnhofStreet(owner,emit) {
   const lettering=facade.label(16,.32,10.66,21,4.19)
   sign([lettering.x,lettering.z],label('LeBeRT',lettering.labels[0].yaw,
     10.66,21,4.19,'#e2e4e1','#285789','italic bold 77px Arial'))
-  add(facade.point(32,10),b=>{
-    b.prism(facade.rect(32,10,63,20),-.04,-.009,grey,0x97958d)
-  })
+  paving(facade.rect(32,10,63,20),'#97958d')
   for(const u of [18.09,42.74])
     add(facade.point(u,9),(b,lod)=>lorry(b,lod,u),[{p:facade.rect(u,9,2.66,15),top:4.03}])
   const canopy=elevation(project([-74.74,-437.56]),project([-65.25,-464.3]))
   const roof=canopy.rect(12,7,18,9)
+  paving(canopy.rect(12,7,21,11),'#a6a6a1')
   add(canopy.point(12,7),b=>{
     const f=canopy.draw(b)
     b.prism(roof,5.03,5.83,dark,steel)
     f.box(12,7,5,18.02,9.02,.11,cream)
-    f.box(12,7,-.03,21,11,.045,0xa6a6a1)
     for(const u of [6,12,18]) {
       f.box(u,7,2.54,.42,.5,5.08,steel)
       f.box(u,7,1.08,1.44,.86,2.16,cream)

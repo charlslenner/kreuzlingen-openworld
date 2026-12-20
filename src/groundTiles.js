@@ -1,5 +1,6 @@
 import { approachRoads } from './passages.js'
 import * as T from 'three'
+import { roadInk } from './roadInk.js'
 import { groundGeometry } from './terrainMesh.js'
 import { bridgeRoads, lowBridges } from './bridges.js'
 import { replacedRoads } from './underpass.js'
@@ -177,9 +178,15 @@ export function paint(ctx,cell,scale,size) {
     }
   }
   plots(true)
+  for(const site of cell.sites) site.paving?.(ctx)
   ctx.lineCap='butt'
   for(const p of cell.streetSurfaces) stroke(p,'#d2c6ad4a',widths.secondary)
   if(cell.finkern) paintFinkern(ctx,cell.finkern,grass,concrete)
+  for(const {p,color} of cell.roadPolygons??[]) {
+    path(p)
+    ctx.fillStyle='#'+color.toString(16).padStart(6,'0')
+    ctx.fill()
+  }
   for(const {p,frontage} of contacts) if(!frontage?.base)
     for(const r of [3,1.5,.7]) stroke([...p,p[0]],'#21223724',r)
   for(const [x,z] of shade) {
@@ -208,8 +215,9 @@ export function groundTile(cell,lod=0) {
   map.repeat.setScalar(span*scale/size)
   const geometry=groundGeometry(cell,lod)
   const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map}))
+  roadInk(mesh.material,cell)
   mesh.rotation.x=-Math.PI/2
-  mesh.position.set(cell.left+span/2,-.02,cell.top+span/2)
+  mesh.position.set(cell.left+span/2,0,cell.top+span/2)
   mesh.receiveShadow=true
   return mesh
 }

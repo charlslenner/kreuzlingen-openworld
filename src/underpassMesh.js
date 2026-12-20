@@ -1,4 +1,4 @@
-import { spans, start, end, entry, exit, width, soffit } from './underpass.js'
+import { spans, start, end, entry, exit, width, soffit, kerbEdge, kerbRise } from './underpass.js'
 
 const stone=0xbebbb1, seam=0x888880, steel=0x515759, white=0xfaf7eb
 const indices=[0,1,2,0,2,3]
@@ -24,16 +24,18 @@ function drawSpan(batch,lod,{a,b,trench,bridge}) {
   // Getrennte Bänder teilen Kanten. Bei verdrehten Vierecken in den
   // Rampenkurven könnten aufgelegte Linien im Asphalt verschwinden.
   const asphalt=bridge?0x38393a:0x626264
-  band(-.067,.067,-.012,trench?(bridge?0xadaeaa:white):asphalt)
+  const pavement=trench?0:.003
+  band(-.067,.067,pavement,trench?(bridge?0xadaeaa:white):asphalt)
   for(const side of [-1,1]) {
-    const d=side*width,kerb=side*3.98
-    band(side*.067,side*3.71,-.012,asphalt)
-    band(side*3.71,side*3.85,-.012,bridge?0xbdbcb3:white)
-    band(side*3.85,kerb,-.012,bridge?0x303232:0x4d4e50)
-    band(kerb,d,.086,bridge?0x58595a:0x98948e)
-    face(kerb,a.y-.012,b.y-.012,a.y+.086,b.y+.086,seam)
+    const d=side*width,kerb=side*kerbEdge
+    band(side*.067,side*3.71,pavement,asphalt)
+    band(side*3.71,side*3.85,pavement,bridge?0xbdbcb3:white)
+    band(side*3.85,kerb,pavement,bridge?0x303232:0x4d4e50)
+    const ya=a.y+Math.max(pavement,kerbRise(a.s)),yb=b.y+Math.max(pavement,kerbRise(b.s))
+    quad([vertex(a,kerb,ya),vertex(a,d,ya),vertex(b,d,yb),vertex(b,kerb,yb)],bridge?0x58595a:0x98948e,side<0)
+    face(kerb,a.y+pavement,b.y+pavement,ya,yb,seam)
     if(!trench) {
-      face(d,-.023,-.023,.086,.086,seam,side>0)
+      face(d,-.023,-.023,ya,yb,seam,side>0)
       continue
     }
     const top=bridge?soffit:.17
@@ -69,7 +71,7 @@ function drawSpan(batch,lod,{a,b,trench,bridge}) {
   }
   if(!bridge) return
   const edge=width+.37
-  band(-edge,edge,-.014,0x817c73,true)
+  band(-edge,edge,0,0x817c73,true)
   quad([vertex(a,-edge,soffit),vertex(a,edge,soffit),
     vertex(b,edge,soffit),vertex(b,-edge,soffit)],0x555657,true)
   // Helle Leuchten statt zusätzlicher Lichtquellen.

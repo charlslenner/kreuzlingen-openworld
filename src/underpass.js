@@ -61,6 +61,12 @@ function crossings() {
 }
 export const [entry,exit]=crossings()
 export const start=18,end=length-15
+export const kerbEdge=3.98
+// An den beiden Kreiseleinfahrten kreuzt die Fahrspur den Trottoirrand.
+// Die Absenkung gilt für das sichtbare Band und die Standhöhe.
+export function kerbRise(s) {
+  return .086*clamp((Math.min(s,length-s)-6)/8)
+}
 
 // Lokales Spielprofil, keine vermessenen Höhen. Ausrundung an beiden
 // Rampenenden, konstante Steigung dazwischen und ebene Durchfahrt.
@@ -94,7 +100,6 @@ for(let i=1;i<sections.length;i++) {
   const a=sections[i-1], b=sections[i]
   const span={a,b,trench:a.s>=start && b.s<=end,bridge:a.s>=entry && b.s<=exit}
   spans.push(span)
-  if(!span.trench) continue
   for(let x=Math.floor((a.x-9)/12);x<=Math.floor((a.x+9)/12);x++)
     for(let z=Math.floor((a.z-9)/12);z<=Math.floor((a.z+9)/12);z++) {
       const id=x*1024+z
@@ -117,7 +122,10 @@ export function roadHeight(x,z,y=0) {
     if(Math.abs(lateral)>width+.16) continue
     // Am gemeinsamen Querschnitt des ersten Portals gehört auch
     // die exakte Kante zur oberen Ebene.
-    return (bridge || b.s===entry && v<1e-8) && y>=soffit ? 0 : a.y+(b.y-a.y)*t
+    if((bridge || b.s===entry && v<1e-8) && y>=soffit) return 0
+    const rise=Math.abs(lateral)>kerbEdge && Math.abs(lateral)<=width ?
+      (1-t)*kerbRise(a.s)+t*kerbRise(b.s) : 0
+    return a.y+(b.y-a.y)*t+rise
   }
   return 0
 }

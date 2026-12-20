@@ -133,7 +133,7 @@ export function addBridges(owner) {
           batch.box(u,(top+base)/2,v,r*2,top-base,r*2,0x9a978e)
           batch.box(u,top-.22,v,1.77*w,.46,r*2+.22,0x858279,Math.atan2(dx,dz))
         }
-        band(-w,w,-.009,kind==='rail'?0x847b70:kind==='footway'?0xaca99f:0x606062)
+        band(-w,w,0,kind==='rail'?0x847b70:kind==='footway'?0xaca99f:0x606062)
         band(-w,w,-.32,0x777572,true)
         if(kind==='secondary') {
           for(let s=a+1;s<b;s+=6) {

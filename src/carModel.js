@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { wheelHeight } from './roadSurface.js'
 import { Batch, canvasTexture } from './geometry.js'
 import { CAR } from './config.js'
 
@@ -130,6 +131,12 @@ export function createCarModel(scene) {
     ctx.filter='blur(9px)'
     ctx.fillStyle='#050817ac'
     ctx.fillRect(18,24,92,208)
+    ctx.filter='blur(3px)'
+    for(const side of [-1,1]) for(const axle of [-1,1]) {
+      ctx.beginPath()
+      ctx.ellipse(64+side*CAR.halfTrack*128/2.89,128+axle*CAR.wheelbase*128/5.58,8,15,0,0,Math.PI*2)
+      ctx.fill()
+    }
   })
   const shade=new T.Mesh(new T.PlaneGeometry(2.89,5.58),
     new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
@@ -144,6 +151,7 @@ export function createCarModel(scene) {
     root.position.y=car.contact
     root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
     for(const {pivot,hub,front} of wheels) {
+      pivot.position.y=wheelHeight(car,pivot.position,CAR.tyreRadius)
       if(front) pivot.rotation.y=car.steer
       hub.rotation.x=car.roll
     }

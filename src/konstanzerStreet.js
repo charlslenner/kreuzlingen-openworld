@@ -124,14 +124,11 @@ export function konstanzerStreet(axis,owner,emit) {
   }
   for(const [x,side] of [[-28.7,-1],[-44.56,1]]) {
     const z=zAt(x)+side*6.53
-    add(x,z,(b,lod)=>{
-      if(lod===2) return
-      for(const d of [.32,1.02,1.72]) {
-        const u=x+d*side
-        b.triangles([[u-.285,.004,z],[u+.285,.004,z],[u,.004,z+side*.44]],[0,1,2],cream,side>0)
-      }
-      b.box(x+side*1.06,.001,z-side*.21,2.28,.012,.13,cream)
-    })
+    for(const d of [.32,1.02,1.72]) {
+      const u=x+d*side
+      emit({p:[[u-.285,z],[u+.285,z],[u,z+side*.44]],color:cream})
+    }
+    emit({p:elevation([x,z],[x+side,z]).rect(1.06,.21,2.28,.13),color:cream})
   }
   // Signalpaar vor der Einfahrt, im letzten Bild vor dem Ring sichtbar.
   const x=-231.5, z=zAt(x)-6

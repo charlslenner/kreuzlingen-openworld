@@ -81,7 +81,7 @@ const openings=[
     [350,370],[425,442],[461,466]]
 ]
 
-export function unterseeStreet({at,surface},owner,emit,trees,size) {
+export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
   // Ausgef?llte Kronen hinter den instanzierten Laubkarten, ohne weitere St?mme.
   for(const tree of trees) if(tree.untersee) {
     const [x,z]=tree,h=tree.height,cell=owner(x,z)
@@ -167,13 +167,10 @@ export function unterseeStreet({at,surface},owner,emit,trees,size) {
   // Wartefl?chen und Vortrittsmarkierung am ?bergang zum kombinierten Weg.
   for(const [t,s] of [[87.7,-1],[94.9,1],[142.6,1],[302,-1],[311,1],[415,-1],[436,1]]) {
     const e=elevation(at(t-2,s*6.82),at(t+2,s*6.82))
-    object(e,(f,lod)=>{
-      if(lod===2) return
-      for(let j=0;j<5;j++) {
-        const u=j*.77
-        f.surface([[u,0,.003],[u+.6,0,.003],[u+.3,-s*.49,.003]],[0,1,2],white,s>0)
-      }
-    })
+    for(let j=0;j<5;j++) {
+      const u=j*.77
+      emit({p:[e.point(u,0),e.point(u+.6,0),e.point(u+.3,-s*.49)],color:white})
+    }
   }
   for(const t of crossings) {
     const e=elevation(at(t-1),at(t+1))
@@ -224,24 +221,8 @@ export function unterseeStreet({at,surface},owner,emit,trees,size) {
     ground(a,c,s*5.7,s*7.4,'#c2beb2')
   }
 
-  // Piktogramme auf den abgesetzten Wegen, aus kurzen normalen Farbstrichen.
   for(const [t,s] of [[51,-1],[107,1],[155,-1],[291,-1],[317,-1],[419,1],[448,-1]]) {
-    const e=elevation(at(t-1,s*5.03),at(t+1,s*5.03))
-    const pen=(a,b,c,d)=>strip(e.point(a,b),e.point(c,d),.053)
-    for(const u of [.5,1.55]) for(let i=0;i<10;i++) {
-      const q=i*Math.PI/5,r=q+Math.PI/5
-      pen(u+.31*Math.cos(q),.28*Math.sin(q),u+.31*Math.cos(r),.28*Math.sin(r))
-    }
-    pen(.5,0,1,.21); pen(1,.21,1.02,-.19); pen(1.02,-.19,.5,0)
-    pen(1,.21,1.55,0); pen(1.55,0,1.02,-.19)
-    pen(1.55,0,1.69,-.26); pen(1.55,0,1.69,.26)
-    for(const k of [-1,1]) {
-      pen(.29,-1.25*s,.76,(-1.25+k*.21)*s)
-      pen(.76,(-1.25+k*.21)*s,1.09,-1.25*s)
-      pen(1.09,-1.25*s,1.47,(-1.25+k*.26)*s)
-    }
-    pen(1.09,-1.25*s,1.36,-1.25*s)
-    strip(e.point(1.56,-1.25*s),e.point(1.75,-1.25*s),.19)
+    legend('Weg',at(t,s*5.63),at(t+s,s*5.63))
   }
   for(const [t,s] of [[16,-1],[47,1],[81,-1],[116,-1],[174,1],[197,-1],[231,1],
     [253,-1],[313,-1],[352,-1],[387,1],[430,-1],[459,1],[487,-1]]) {

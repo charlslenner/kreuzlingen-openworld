@@ -11,6 +11,14 @@ Prüfstand vom 20. Dezember 2026. Der lokale Git-Zweig `sicherung/terrain-202612
 - Der Perron folgt dem Gelände in kurzen Abschnitten. An der westlichen Rampe wurden drei Bäume zurückversetzt. Eine Hecke an der Hauptstrasse gibt die seitliche Zufahrt frei. Der Stationsvorplatz bleibt eben. Ein Geländer kennzeichnet die Schweizer Landesgrenze. Die Begrenzung folgt weiterhin dem Landespolygon und dem 1’000-m-Kreis.
 - Die Fahrzeugneigung ergibt sich aus den Höhen an den Rädern. An einer Deckkante werden weit entfernte Höhen der anderen Ebene verworfen. Die seitliche Neigung der Karosserie ist auf ein Gefälle von 12 % begrenzt.
 
+## Individuelle Gebäude und Aussenanlagen
+
+Für die Geschosse gilt die gemeinsame Fundamenthöhe des Gebäudes. Hecken, Mobiliar, Einfahrten und andere bodennahe Details folgen dem Gelände an ihrem Standort. Lange Flächen werden an den Kanten des 2-m-Geländenetzes unterteilt. Ebenerdige Beläge wie der Beton vor dem Thai Express liegen als Bemalung direkt auf dem Boden. Eine zweite Platte mit eigener Höhe entfällt.
+
+Bei Treppen bestimmen der Antritt im Gelände und das Gebäude am oberen Ende die Höhe der Tritte. Die Darstellung und die Kollisionsprüfung verwenden dieselben Stufendaten. Die Seitenrampe am Bahnhof und die Böschung an der Brückenstrasse teilen ihre Dreiecke mit der Bodenabfrage. Die Garagenrampe an der Konstanzerstrasse 38 bleibt wie bisher gesperrt.
+
+Die [Standorttests](test/siteGround.test.js) erzeugen die 263 individuell bearbeiteten Gebäude in drei Detailstufen und prüfen unter anderem die Höhenbezüge und die Freigabe der Kollisionen. Strahlmessungen vergleichen sichtbare Oberflächen und Standhöhen an 137 Fassadenstufen, an den drei Aussentreppen der Schützenstrasse 34, auf dem Vorplatz des Thai Express sowie bei Dreispitz, Bärenplatz, Bahnhof und Brückenstrasse. Die sechs Hecken der Schützenstrasse 34 werden entlang ihrer Länge in allen Detailstufen abgetastet.
+
 ## Daten und Aufwand
 
 Grundlage sind die in der [README](README.md) beschriebenen lokalen Daten von swisstopo und die separat ausgewiesenen OSM-Restflächen. Der [Import](scripts/terrain.mjs) verwendet swissALTI3D mit 2 m Rasterweite und die Brücken- und Tunnelkennzeichnungen der vorhandenen Vektorkacheln. Höhen, Durchfahrtsbreiten, Rampenlängen, Stützen, Gebäudedurchgänge und der Grenzabschluss sind spielerische Modellannahmen.
@@ -19,7 +27,7 @@ Die [Aufbereitung](scripts/grading.mjs) filtert die Rohhöhen und gleicht Längs
 
 Ein erneuter Lauf von `npm run terrain` mit dem lokalen Cache erzeugte dieselben sechs Dateien bytegleich. Das Raster enthält 1’147’427 Werte einschliesslich Datenpuffer. Bei geänderten Kartendaten die Anschlussknoten in [passages.js](src/passages.js), die Stützen in [bridges.js](src/bridges.js) und die Zuordnung der Zollgebäude erneut prüfen.
 
-## Ergebnisse
+## Ergebnisse der ursprünglichen Geländeprüfung
 
 `npm test` bestand mit 148 von 148 Tests. Die [neun neuen Tests](test/grading.test.js) ergänzen die bisherigen [Geländetests](test/terrain.test.js), die Routen- und die Kollisionsprüfungen.
 
