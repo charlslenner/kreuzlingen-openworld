@@ -2,6 +2,10 @@ import { WORLD } from './config.js'
 import { createIndex, distance, keyFor } from './spatial.js'
 import { neighbourhood, registerObstacles } from './neighbourhood.js'
 import { groundTile, releaseGround } from './ground.js'
+import { groundGeometry } from './terrainMesh.js'
+import { conform, placeDetails } from './conform.js'
+import { foundation } from './terrain.js'
+import { country } from './area.js'
 import { instanceTrees } from './vegetation.js'
 
 export function detailLevel(metres,previous) {
@@ -46,7 +50,9 @@ export class ChunkManager {
     this.makeGround=makeGround
     this.makeLabels=makeLabels
     this.overhang=0
-    for(const {bounds:[l,t,r,b],left,top} of index.cells.values()) {
+    for(const cell of index.cells.values()) {
+      const {bounds:[l,t,r,b],left,top}=cell
+      cell.borderTrees=cell.trees.length && country.nearby(l-10,t-10,r+10,b+10).length>0
       this.overhang=Math.max(this.overhang,left-l,top-t,r-left-WORLD.chunk,b-top-WORLD.chunk)
     }
   }
@@ -94,12 +100,16 @@ export class ChunkManager {
         const cell=this.index.cell(i,j)
         if(reach(cell)>radius) continue
         const release=registerObstacles(cell,this.world)
+        const {left,top}=cell
+        cell.outside??=!country.inside(left+chunk/2,top+chunk/2) &&
+          !country.nearby(left,top,left+chunk,top+chunk).length
         this.active.set(cell.key,{cell,release,ground:null,mesh:null,level:undefined})
       }
 
     this.queue.length=0
     for(const entry of this.active.values()) {
       const {cell,level}=entry
+      if(cell.outside && !cell.buildings.length && !cell.streetObjects && !cell.paint.length) continue
       const d=distance(cell.bounds,x,z)
       const next=detailLevel(d,level)
       const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
@@ -107,7 +117,7 @@ export class ChunkManager {
       if(entry.mesh) entry.mesh.visible=entry.visible
       if(entry.trees) entry.trees.visible=entry.visible
       if(entry.ground) entry.ground.visible=entry.visible
-      const useModels=Boolean(this.treeModels && cell.trees.length)
+      const useModels=Boolean(this.treeModels && cell.trees.length && !cell.borderTrees)
       if(entry.target!==next || entry.siteTarget!==siteNext || entry.useModels!==useModels) entry.work=null
       entry.target=next
       entry.siteTarget=siteNext
@@ -131,9 +141,16 @@ export class ChunkManager {
     const entry=this.queue[0]
     if(!entry) return
     if(!entry.ground) {
-      entry.ground=this.makeGround(entry.cell)
+      entry.ground=this.makeGround(entry.cell,entry.target)
+      entry.groundStep=WORLD.terrainSteps[entry.target]
       entry.ground.visible=entry.visible
       this.scene.add(entry.ground)
+      return
+    }
+    if(this.makeGround===groundTile && entry.groundStep!==WORLD.terrainSteps[entry.target]) {
+      entry.ground.geometry.dispose()
+      entry.ground.geometry=groundGeometry(entry.cell,entry.target)
+      entry.groundStep=WORLD.terrainSteps[entry.target]
       return
     }
     entry.work ??= neighbourhood(entry.cell,entry.target,entry.siteTarget,!entry.useModels)
@@ -141,13 +158,15 @@ export class ChunkManager {
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
     const next=value.flush(this.scene)
+    conform(next,value.anchors)
     for(const build of entry.cell.details??[]) build(next,entry.target)
     if(this.makeLabels) {
       const signs=entry.target<2 ? [...entry.cell.signs] : []
       if(entry.siteTarget<2) for(const building of entry.cell.buildings)
-        signs.push(...(building.site?.labels??[]))
+        for(const s of building.site?.labels??[]) signs.push({...s,anchor:foundation(building)})
       if(signs.length) next.add(this.makeLabels(signs))
     }
+    placeDetails(next)
     if(next) next.visible=entry.visible
     releaseMesh(entry.mesh)
     releaseTrees(entry.trees)

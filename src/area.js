@@ -1,4 +1,6 @@
-import german from './konstanz.json' with { type: 'json' }
+import { customsRoofs } from './customs.js'
+import seam from './borderOsm.json' with {type:'json'}
+import { boundary } from './boundary.js'
 import data from './area.json' with { type: 'json' }
 import detail from './detail.json' with { type: 'json' }
 import landmarkSurvey from './landmarkSurvey.json' with { type: 'json' }
@@ -44,6 +46,7 @@ function projectObject(obj) { return {...obj, p: obj.p.map(project)} }
 
 export const dataCoverage = data.coverage
 export const centre = project([0,0])
+export const country=boundary(project,data.origin)
 if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
   throw Error('Detaildaten für den Testbereich neu erzeugen')
 if(String(residentialSurvey.origin)!==String(data.origin)) throw Error('Wohnhaus-Vermessung prüfen')
@@ -56,7 +59,7 @@ const surveyed=detail.models.concat(landmarkSurvey.models,residentialSurvey.mode
     return [u,y,w]
   })
 }))
-export const buildings = base.concat(german.buildings,residentialSurvey.retained).map(projectObject).concat(surveyed)
+export const buildings = base.concat(seam.buildings,residentialSurvey.retained).map(projectObject).concat(surveyed)
 export const schuetzen34=surveyed.find(b=>b.egid==='191660695')
 if(schuetzen34) schuetzen34.site=createSchuetzen34(schuetzen34)
 export const streets=orientation.streets.map(projectObject)
@@ -90,11 +93,11 @@ export const bays=[
   [[136,12],[146,14],4],
   [[-58,144],[-39,134],8]
 ].map(([a,b,count])=>({p:[project(a),project(b)],count}))
-export const trees = data.trees.concat(german.trees).map(project)
+export const trees = data.trees.map(project).filter(p=>country.inside(...p))
 streetTrees(trees)
 finkernTrees(trees)
 rebstockTrees(trees)
-export const roads = data.roads.concat(german.roads).map(projectObject)
+export const roads = data.roads.concat(seam.roads).map(projectObject)
 export const untersee=unterseeAxis(roads)
 unterseeTrees(untersee,trees)
 export const emmishofen=emmishofenAxis(roads,project)
@@ -111,6 +114,23 @@ kreisel.trimmed=kreiselTrees(kreisel,trees)
 kreiselFacades(buildings,project)
 export const bahnhof=bahnhofAxis(roads,project,trees)
 bahnhofFacades(buildings,project,bahnhof)
+customsRoofs(buildings,project)
+// Die dokumentierten Achsen behalten ihre Kartenanker. Sichtbare Striche
+// und Kollisionsflächen enden am amtlichen Polygon.
+const retained=buildings.flatMap(house=>{
+  const parts=country.clipBuilding(house)
+  // Eine einzelne Überdachung kann nach dem Schnitt zwei Teilflächen
+  // haben. Das individuelle Modell einmal zeichnen, beide Teile kollidieren.
+  if(parts.length>1 && house.frontage) {
+    const {solids,top,base}=house.frontage
+    for(const {p} of parts.slice(1)) solids.push({p,top,base})
+    return [parts[0]]
+  }
+  return parts
+})
+buildings.splice(0,buildings.length,...retained)
+const clipped=roads.flatMap(country.clipRoad)
+roads.splice(0,roads.length,...clipped)
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
 export const spawn = { x: 3.2, z: 22.8, yaw: Math.atan2(3.2,22.8) }

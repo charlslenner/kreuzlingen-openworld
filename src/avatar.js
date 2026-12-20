@@ -1,4 +1,5 @@
 import { MOVEMENT } from './config.js'
+import { worldY } from './terrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { punchWeight } from './combat.js'
@@ -99,7 +100,8 @@ export function createAvatar(scene) {
   let gait = 0
   return (player, dt, close) => {
     root.position.copy(player.position)
-    root.rotation.y = player.yaw
+    root.position.y=worldY(player.position)
+    root.rotation.set(player.incline??0,player.yaw,0,'YXZ')
     root.visible = !close
     const t = player.phase, air = !player.grounded
     gait = T.MathUtils.damp(gait, Math.min(1, player.speed / 2), 14, dt)
@@ -119,7 +121,7 @@ export function createAvatar(scene) {
     root.rotation.z=0
     if(player.ride) {
       const {x,z,yaw,blend,lift,lean,side:mountSide}=player.ride
-      root.position.set(x,player.ride.y+.06*lift,z)
+      root.position.set(x,worldY(player.ride)+.06*lift,z)
       root.rotation.set(player.ride.pitch,yaw,-lean,'YXZ')
       hips.position.y-=.13*blend
       torso.rotation.x=.60*blend

@@ -79,6 +79,7 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
     const a=stations[i-1],b=stations[i]
     strip(lane(a),lane(b),8.6)
   }
+  strip(axis.east.at(-1),point(307.4,23.42),8.7)
   const disk=Array.from({length:64},(_,i)=>ring.at(i*Math.PI/32,16.22))
   plot({p:disk,roadway:true})
   for(const [path,w] of [[axis.west.slice(0,4),8.75],[axis.east,8.7],[axis.south,6.65]]) {

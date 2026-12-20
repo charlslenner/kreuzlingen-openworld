@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { worldY, terrain } from './terrain.js'
 import { COMBAT } from './config.js'
 import { angle } from './scooterRoute.js'
 
@@ -170,16 +171,16 @@ export class Combat {
     if(previous>=impact || this.age<impact) return
     const p=player.position
     const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw)
-    this.origin.set(p.x,p.y+1.32,p.z)
+    this.origin.set(p.x,worldY(p)+1.32,p.z)
     let best=null, distance=range
     for(const target of this.targets) {
       const npc=target()
       if(!npc?.hp) continue
-      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z,dy=npc.targetHeight-p.y-1.32
+      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z,dy=terrain(npc.pose.x,npc.pose.z)+npc.targetHeight-this.origin.y
       const horizontal=Math.hypot(dx,dz), length=Math.hypot(dx,dy,dz)
       if(length>=distance || fx*dx+fz*dz<horizontal*.68 || Math.abs(dy)>.53) continue
       this.direction.set(dx,dy,dz).multiplyScalar(1/(length||1))
-      if(this.world.rayDistance(this.origin,this.direction,length)<length-1e-5) continue
+      if(this.world.sight(this.origin,this.direction,length)<length-1e-5) continue
       best=npc
       distance=length
     }

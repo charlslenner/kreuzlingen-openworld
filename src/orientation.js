@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrain } from './terrain.js'
 import { buildings,centre,places,roads,streets,trees } from './area.js'
 import { contains } from './collision.js'
 import { WORLD } from './config.js'
@@ -70,7 +71,8 @@ const styles={
 }
 
 export function signBases(batch,signs) {
-  for(const {x,z,kind,labels} of signs) {
+  for(const {x,z,kind,labels,anchor} of signs) {
+    const start=batch.positions.length
     if(kind==='street'||kind==='bus') {
       batch.pole(x,1.43,z,.053,2.86,0x697884)
       batch.pole(x,.14,z,.095,.28,0x535c63)
@@ -79,6 +81,7 @@ export function signBases(batch,signs) {
       if(decal) continue
       batch.box(x,y,z,w+.05,h+.05,.1,0x34414b,yaw)
     }
+    batch.anchors?.push({start,end:batch.positions.length,y:anchor??terrain(x,z)})
   }
 }
 
@@ -131,5 +134,13 @@ export function labelsFor(signs) {
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  return new T.Mesh(geometry,new T.MeshBasicMaterial({map,alphaTest:rows.some(r=>r.decal)?.4:0}))
+  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({map,alphaTest:rows.some(r=>r.decal)?.4:0}))
+  let start=0
+  mesh.userData.anchors=rows.map(({x,z,kind,anchor})=>{
+    const n=kind==='street'||kind==='bus'?36:18
+    const record={start,end:start+n,y:anchor??terrain(x,z)}
+    start+=n
+    return record
+  })
+  return mesh
 }

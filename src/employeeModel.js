@@ -1,4 +1,5 @@
 import { CylinderGeometry, Group, SphereGeometry } from 'three'
+import { terrain } from './terrain.js'
 import { Batch } from './geometry.js'
 
 const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
@@ -74,7 +75,7 @@ export function createEmployeeModel(root) {
 
   return ({pose,fall,recoil},time)=>{
     const {x,z,yaw,gait,phase}=pose
-    root.position.set(x,.17*fall,z)
+    root.position.set(x,terrain(x,z)+.17*fall,z)
     root.rotation.set(-1.56*fall,yaw,0,'YXZ')
     body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
     body.rotation.set(.07*gait+.12*fall-.22*recoil,.055*gait*Math.sin(phase),.17*recoil)

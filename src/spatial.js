@@ -1,3 +1,7 @@
+import { approachRoads } from './passages.js'
+import { addPassages } from './passageMesh.js'
+import { foundation } from './terrain.js'
+import { bridgeRoads,addBridges } from './bridges.js'
 import { markings,zebra } from './markings.js'
 import { konstanzerAxis,konstanzerStreet } from './konstanzerStreet.js'
 import { finkernStreet } from './finkernStreet.js'
@@ -13,7 +17,7 @@ import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
-import { buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, kreisel, project } from './area.js'
+import { country, centre, buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, kreisel, project } from './area.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -35,7 +39,7 @@ export function createIndex(size=WORLD.chunk) {
       key,i,j,left:i*size,top:j*size,
       bounds:[i*size,j*size,(i+1)*size,(j+1)*size],
       buildings:[],trees:[],roads:[],contacts:[],shade:[],lamps:[],paint:[],
-      parking:[],bays:[],signs:[],streets:[],sites:[],streetSurfaces:[],emmishofenPlots:[]
+      parking:[],bays:[],signs:[],streets:[],sites:[],cuts:[],streetSurfaces:[],emmishofenPlots:[]
     })
     return cells.get(key)
   }
@@ -54,7 +58,7 @@ export function createIndex(size=WORLD.chunk) {
     const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.frontage?.extent ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
-    if(building.frontage?.labels) c.signs.push(...building.frontage.labels)
+    for(const s of building.frontage?.labels??[]) c.signs.push({...s,anchor:foundation(building)})
     c.bounds=[Math.min(l,c.bounds[0]),Math.min(t,c.bounds[1]),
       Math.max(r,c.bounds[2]),Math.max(b,c.bounds[3])]
     distribute(box,6,'contacts',building)
@@ -69,6 +73,7 @@ export function createIndex(size=WORLD.chunk) {
   }
   distribute(bounds(shop.p),6,'contacts',shop)
   for(const point of trees.concat(roadsideTrees)) {
+    if(!country.inside(...point)) continue
     // Auf der Mittelinsel vor SOCAR die Sicht über die niedrigen Steine freihalten.
     if(Math.abs(point[0]-rings[1].x)<rings[1].r &&
       Math.hypot(point[0]-rings[1].x,point[1]-rings[1].z)<rings[1].r) continue
@@ -93,7 +98,30 @@ export function createIndex(size=WORLD.chunk) {
   bahnhofPlatz(bahnhof,owner,addStrip,plot)
   unterseeStreet(untersee,owner,addStrip,trees,size)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
-  markings(roads,(strip,road)=>{
+  // Ein schmaler Abschluss macht die sonst unsichtbare Spielgrenze
+  // am Kartenrand erkennbar. Die Kollision folgt weiter dem Landespolygon.
+  for(const {x,z,dx,dz} of country.edges) {
+    const n=Math.hypot(dx,dz),count=Math.ceil(n/2.6)
+    const angle=-Math.atan2(dz,dx)
+    const side=country.inside(x+dx/2-dz/n*.1,z+dz/2+dx/n*.1)?1:-1
+    for(let i=0;i<count;i++) {
+      const a=x+dx*(i+.5)/count-dz/n*.12*side
+      const b=z+dz*(i+.5)/count+dx/n*.12*side
+      if(Math.hypot(a-centre[0],b-centre[1])>WORLD.radius+WORLD.view) continue
+      const cell=owner(a,b)
+      cell.streetObjects??=[]
+      cell.streetObjects.push({draw(batch,lod) {
+        batch.box(a,.24,b,n/count+.006,.61,.21,0xaaa79d,angle)
+        batch.box(a,1.03,b,n/count+.006,.12,.125,0x596268,angle)
+        if(lod===2) return
+        batch.box(a,.77,b,.1,.52,.1,0x596268,angle)
+        batch.box(a,1.03,b,.38,.124,.129,i%2?0xe7e5db:0xcc4337,angle)
+      }})
+    }
+  }
+  addBridges(owner)
+  addPassages(owner,p=>distribute(bounds(p),0,'cuts',p))
+  markings(roads.filter(r=>!bridgeRoads.has(r)&&!approachRoads.has(r)),(strip,road)=>{
     if(!local.has(road) && !replacedRoads.has(road) && !ringRoads.has(road)) axis.keep(strip,road,addStrip)
   })
   for(const [x,z] of cut) for(const dx of [-3,3]) for(const dz of [-3,3])

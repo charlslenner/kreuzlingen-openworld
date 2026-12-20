@@ -1,6 +1,8 @@
 import { BODY, HEIGHT, RADIUS } from './player.js'
-import { centre } from './area.js'
-import { roadHeight } from './underpass.js'
+import { deckOffset } from './bridges.js'
+import { terrain } from './terrain.js'
+import { centre, country } from './area.js'
+import { floorHeight } from './roadSurface.js'
 
 export function contains(p, x, z) {
   let inside = false
@@ -17,9 +19,9 @@ export function rectangle(x,z,w,d) {
 
 export class CollisionWorld {
   cells = new Map()
-  add(p,top,base=0,owner=null,step=false) {
+  add(p,top,base=0,owner=null,step=false,anchor,absolute=false) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
-    const object = {p,top,base,owner,step}
+    const object = {p,top,base,owner,step,anchor,absolute}
     const keys=[]
     // Index every cell within reach of either body or camera.
     for (let i=Math.floor((Math.min(...xs)-9)/10);i<=Math.floor((Math.max(...xs)+9)/10);i++)
@@ -50,11 +52,13 @@ export class CollisionWorld {
   // with both slabs in box-local coordinates. A containing ring has no crossing.
   clearBox(x,z,yaw,w,d,height,ignore=null,y=0) {
     const c=Math.cos(yaw), s=Math.sin(yaw)
-    for(const u of [-w,w]) for(const v of [-d,d]) {
-      const dx=x+u*c+v*s-centre[0], dz=z-u*s+v*c-centre[1]
-      if(dx*dx+dz*dz>RADIUS*RADIUS) return false
-    }
-    for(const {p,base,top,owner} of this.nearby({x,z})) {
+    if(!country.fits(x,z,yaw,w,d)) return false
+    const deck=deckOffset(x,z)
+    if(deck>0 && deck>y+.38 && deck-.32<y+height) return false
+    for(const obj of this.nearby({x,z})) {
+      const {p,owner}=obj
+      const delta=obj.anchor===undefined?0:obj.anchor-terrain(x,z)
+      const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(base>=y+height || top<=y || (ignore && owner===ignore)) continue
       const last=p[p.length-1]
       let a=(last[0]-x)*c-(last[1]-z)*s, b=(last[0]-x)*s+(last[1]-z)*c
@@ -85,7 +89,10 @@ export class CollisionWorld {
         pos.x = centre[0]+x*RADIUS/distance
         pos.z = centre[1]+z*RADIUS/distance
       }
-      for (const {p,top,base,step} of obstacles) {
+      for (const obj of obstacles) {
+        const {p,step}=obj
+        const delta=obj.anchor===undefined?0:obj.anchor-terrain(pos.x,pos.z)
+        const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
         if (pos.y>top || pos.y+HEIGHT<base) continue
         let min=Infinity, nx=0, nz=0
         for (let i=0,j=p.length-1;i<p.length;j=i++) {
@@ -115,29 +122,47 @@ export class CollisionWorld {
       pos.x=centre[0]+dx*RADIUS/length
       pos.z=centre[1]+dz*RADIUS/length
     }
-    floor=Math.max(floor,roadHeight(pos.x,pos.z,oldY))
+    const deck=deckOffset(pos.x,pos.z)
+    if(deck>0 && deck>oldY+.38 && oldY+HEIGHT<=deck-.31 && pos.y+HEIGHT>deck-.32) {
+      pos.y=deck-.32-HEIGHT
+      v.y=0
+    }
+    floor=Math.max(floor,floorHeight(pos.x,pos.z,oldY))
     // Bergab auf der Rampe bleiben, beim Sprung frei fliegen.
-    if (pos.y>floor && !(grounded && floor<0 && v.y<=0 && oldY-floor<.012)) return false
+    if (pos.y>floor && !(grounded && floor!==0 && v.y<=0 && oldY-floor<.38)) return false
     pos.y=floor
     v.y=0
     return true
   }
 
   cameraDistance(o,d,limit) {
-    const floor=roadHeight(o.x,o.z,o.y)
-    if (floor<0 && d.y<.12) {
-      for(let t=.12;t<limit;t+=.12) {
-        if(o.y+t*d.y<roadHeight(o.x+t*d.x,o.z+t*d.z,o.y)+.19) {
-          limit=t
-          break
-        }
-      }
-    } else if (d.y<0) limit=Math.min(limit,(.19-o.y)/d.y)
-    return Math.max(.08,this.rayDistance(o,d,limit,null,false)-.18)
+    return Math.max(.08,this.sight(o,d,limit,null,false)-.18)
+  }
+
+  // Kamerastrahl in Szenenkoordinaten. Kurze Teilstücke in die örtlichen
+  // Höhen der Kollisionskörper umrechnen, auch bei positivem Gefälle.
+  sight(o,d,limit,ignore=null,checkOrigin=true) {
+    const p={x:o.x,y:o.y-terrain(o.x,o.z),z:o.z}
+    const dir={x:d.x,y:0,z:d.z}
+    for(let t=0;t<limit;) {
+      const n=Math.min(limit,t+.5),x=o.x+n*d.x,z=o.z+n*d.z
+      const y=o.y+n*d.y-terrain(x,z)
+      const deck=deckOffset(x,z)
+      if((deck>0 && y>=deck-.4 && y<deck+.19) || y<floorHeight(x,z,p.y)+.19) return t
+      dir.y=(y-p.y)/(n-t)
+      const hit=this.rayDistance(p,dir,n-t,ignore,checkOrigin)
+      if(hit<n-t) return t+hit
+      p.x=x;p.z=z;p.y=y
+      t=n
+    }
+    return limit
   }
 
   rayDistance(o,d,limit,ignore=null,checkOrigin=true) {
-    for (const {p,base,top,owner} of this.nearby(o)) {
+    for (const obj of this.nearby(o)) {
+      const {p,owner}=obj
+      const delta=obj.anchor===undefined?0:obj.anchor-terrain(o.x,o.z)
+      const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(ignore && owner===ignore) continue
       if (Math.max(o.y,o.y+limit*d.y)<base || Math.min(o.y,o.y+limit*d.y)>top) continue
       if(checkOrigin && o.y>=base && o.y<=top && contains(p,o.x,o.z)) return 0

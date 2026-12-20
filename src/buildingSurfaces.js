@@ -50,6 +50,15 @@ material.onBeforeCompile=shader=>{
 export class NeighbourhoodBatch extends Batch {
   finishes=[]
 
+  strip(strip) {
+    const {x,z,ux,uz,length}=strip
+    const n=Math.ceil(length/1.25)
+    for(let i=0;i<n;i++) {
+      const t=length*((i+.5)/n-.5)
+      super.strip({...strip,x:x+t*ux,z:z+t*uz,length:length/n})
+    }
+  }
+
   plasterFrom(start) {
     this.finishes.push({start,end:this.positions.length,kind:1})
   }

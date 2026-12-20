@@ -299,8 +299,9 @@ function furniture(at,owner,add) {
       }
     })
   }
+  // Die Seitenstrasse bei Laufmeter 128 bis zur Trottoirkante freihalten.
   for(const [a,b,d,h] of [[101,139,-8.99,2.3],[148,174,-8.91,2.2],[187,229,-9.2,2.04],
-    [127,143,10.44,1.15],[160,178,10.21,1.01],[185,195,10.21,1.04],[401,444,-11.37,1.42]]) {
+    [132,148,10.44,1.15],[160,178,10.21,1.01],[185,195,10.21,1.04],[401,444,-11.37,1.42]]) {
     for(let s=a;s<b;s+=3) {
       const w=Math.min(b-s,3)
       object(s+w/2,d,w,1,h,(f,lod)=>{

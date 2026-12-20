@@ -1,5 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { CAR, SCOOTER } from './config.js'
+import { country } from './area.js'
+import { alignVehicle } from './roadSurface.js'
+import { BUS, CAR, SCOOTER } from './config.js'
 
 // Spielroute in Szenenmetern entlang der swisstopo-Achse. Die beiden
 // Weiherstrasse-Schilder stehen bei x=20.88 und 12.62 (OSM, orientation.json).
@@ -92,7 +94,8 @@ export class PostBus {
     this.pose=this.route.pose(this.distance)
     const {x,z,yaw}=this.pose,c=Math.cos(yaw),s=Math.sin(yaw)
     this.position.set(x,0,z)
-    this.velocity.set(s*this.speed,0,c*this.speed)
+    alignVehicle(this,BUS)
+    this.velocity.set(s*this.speed,-Math.sin(this.pitch)*this.speed,c*this.speed)
     const ring=[[-1.26,-6],[1.26,-6],[1.26,6],[-1.26,6]]
       .map(([u,v])=>[x+u*c+v*s,z-u*s+v*c])
     this.remove=this.world.add(ring,3.24,0,this)
@@ -103,7 +106,7 @@ export class PostBus {
       this.wait=Math.max(0,this.wait-dt)
       return
     }
-    const blocked=p=>(!driving && overlaps(p,player,.33,.33)) ||
+    const blocked=p=>!country.fits(p.x,p.z,p.yaw,BUS.halfWidth,BUS.halfLength) || (!driving && overlaps(p,player,.33,.33)) ||
       overlaps(p,car,CAR.halfWidth,CAR.halfLength) ||
       overlaps(p,bike,SCOOTER.halfWidth,SCOOTER.halfLength)
     const remaining=this.next-this.distance

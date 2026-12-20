@@ -1,3 +1,4 @@
+import { terrain } from './terrain.js'
 import * as T from 'three'
 import { Batch } from './geometry.js'
 import { SCOOTER } from './config.js'
@@ -228,13 +229,15 @@ export function createScooterModels(scene) {
     scooter, rider,
     draw(bikePose,riderPose,health) {
       scooter.position.copy(bikePose.position)
+      scooter.position.y=bikePose.contact
       scooter.rotation.set(bikePose.pitch,bikePose.yaw,bikePose.bank,'YXZ')
       bike.rotation.z=bikePose.lean
       if(scooter.visible) drawBike(bikePose.roll,bikePose.steer)
       if(!rider.visible) return
       const fall=health?.fall ?? 0,recoil=health?.recoil ?? 0
-      rider.position.set(riderPose.x,riderPose.y+.35*fall,riderPose.z)
-      rider.rotation.set(-.18*recoil,riderPose.yaw,bikePose.lean*riderPose.blend+1.55*fall+.16*recoil,'YXZ')
+      rider.position.set(riderPose.x,riderPose.y+.35*fall+T.MathUtils.lerp(terrain(riderPose.x,riderPose.z),
+        bikePose.contact-riderSeatZ*Math.sin(bikePose.pitch),riderPose.blend),riderPose.z)
+      rider.rotation.set(bikePose.pitch*riderPose.blend-.18*recoil,riderPose.yaw,(bikePose.lean+bikePose.bank)*riderPose.blend+1.55*fall+.16*recoil,'YXZ')
       feetShadow.visible=riderPose.blend<.2 && !fall
       drawMan(riderPose)
     }

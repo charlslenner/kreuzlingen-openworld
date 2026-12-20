@@ -1,6 +1,6 @@
 import { elevation } from './landmarks.js'
 import { shelterGlass, platformClock, platformPosts } from './kreiselDetails.js'
-import { edges } from './baerenBus.js'
+import { edges } from './baerenStops.js'
 
 const yellow=0xffcc35,white=0xf4f2e7,steel=0x858f90,dark=0x3e494e
 const glyphs=[

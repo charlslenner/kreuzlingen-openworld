@@ -8,8 +8,9 @@ import { characterModel } from './characterModel.js'
 import { loadModelAssets } from './modelAssets.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
-import { centre, rotation, shop, kreisel } from './area.js'
-import { roadHeight } from './underpass.js'
+import { country, centre, rotation, shop, kreisel } from './area.js'
+import { terrain, worldY } from './terrain.js'
+import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
 import { forecourt } from './ground.js'
 import { WORLD } from './config.js'
@@ -72,7 +73,7 @@ function lightScene(scene,renderer) {
     sky.position.copy(camera.position)
     const {x,z}=position
     if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>WORLD.shadowStep) {
-      sun.target.position.set(x,0,z)
+      sun.target.position.set(x,worldY(position),z)
       sun.position.copy(sun.target.position).add(sunDirection)
       renderer.shadowMap.needsUpdate=true
     }
@@ -117,7 +118,7 @@ function start() {
 
   const follow=new FollowCamera(camera,world)
   const visible=({x,z})=>{
-    npcScreen.set(x,.9,z).project(camera)
+    npcScreen.set(x,terrain(x,z)+.9,z).project(camera)
     return Math.abs(npcScreen.x)<1.23 && Math.abs(npcScreen.y)<1.35 && Math.abs(npcScreen.z)<1
   }
   let idleSeconds=0,idleAnimation=0,closeView=false,treeShadowPending=false
@@ -171,7 +172,7 @@ function start() {
     }
   })
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
-  edge.textContent='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
+  const radialLabel='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
   let resolution=1, elapsed=0, frames=0, redraw=false
   const resize=setupViewport(canvas,renderer,camera,()=>{ idleSeconds=0; redraw=true })
@@ -247,8 +248,13 @@ function start() {
     avatar.draw(player,dt,(driving && !session.scootering) || closeView)
     lady.draw(dt,subject.position)
     shadow.visible=!driving
-    const floor=roadHeight(x,z,y)
-    shadow.position.set(x,(player.grounded?y:floor)+.016,z)
+    const floor=floorHeight(x,z,y)
+    shadow.position.set(x,terrain(x,z)+(player.grounded?y:floor)+.016,z)
+    if(shadow.visible) {
+      const height=(u,v)=>terrain(u,v)+floorHeight(u,v,y)
+      shadow.rotation.set(-Math.PI/2+Math.atan(height(x,z-.5)-height(x,z+.5)),
+        Math.atan(height(x-.5,z)-height(x+.5,z)),0)
+    }
     shadow.material.opacity=1-Math.min(.76,(y-floor)*.53)
     carModel.draw(car,car.position.distanceToSquared(subject.position)<WORLD.view**2)
     input.display(session)
@@ -256,7 +262,10 @@ function start() {
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
     const distance=Math.hypot(x-centre[0],z-centre[1])
     landmark.visible=distance<WORLD.view+50
-    edge.hidden=distance<WORLD.radius-2
+    const atBorder=distance>country.safeRadius-4 && country.nearest(x,z).d<4
+    edge.hidden=!atBorder && distance<WORLD.radius-2
+    const edgeLabel=atBorder?'Landesgrenze Schweiz':radialLabel
+    if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
     const name=inside?'avec. · Shop':streetAt(cell,x,z) ?? kreisel.location(x,z) ??
       (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')

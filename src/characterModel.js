@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { worldY } from './terrain.js'
 import { MOVEMENT } from './config.js'
 import { createAvatar } from './avatar.js'
 import { playerPose } from './playerPose.js'
@@ -39,7 +40,8 @@ export function characterModel(scene) {
       const ride=player.ride
       if(ride) root.position.set(ride.x,ride.y,ride.z)
       else root.position.copy(player.position)
-      root.rotation.set(ride?.pitch??0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
+      root.position.y=worldY(ride??player.position)
+      root.rotation.set(ride?.pitch??player.incline??0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
       const next=actions[ride ? 0 : !player.grounded ? 3 : player.speed<.15 ? 0 :
         player.speed>MOVEMENT.walk*1.35 ? 2 : 1]
       if(next!==active) {

@@ -1,4 +1,7 @@
+import { contains } from './collision.js'
+import arcades from './arcades.json' with {type:'json'}
 import * as T from 'three'
+import { terrain, foundation } from './terrain.js'
 import { seedAt } from './spatial.js'
 import { randomSequence } from './geometry.js'
 import { NeighbourhoodBatch } from './buildingSurfaces.js'
@@ -8,7 +11,19 @@ import { signBases } from './orientation.js'
 const walls = [0xd4cbbd,0xe1ded6,0xbdb5a9,0xe4d9c7,0xc7cccd,0xd0bba4,0xc4bbaa]
 const leaves = [0x58784b,0x6e8050,0x4d7256,0x7a8954,0x4b6d46,0x657e4b]
 
-function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
+// Identische Grundrisse für sichtbare Pfeiler und die Kollision unter
+// den wenigen generischen Häusern mit durchgehender Kartenachse.
+const openings=new Map(arcades.map(({key,parts})=>[key,parts]))
+function opening(building) {
+  if(building.site||building.frontage||building.v||building===hall||building.solar) return
+  if(building.piers===undefined) building.piers=openings.get(building.p.flat().map(v=>Math.round(v*100)).join())??null
+  return building.piers
+}
+const clearance=3.1
+
+function house(b,building,lod) {
+  const supports=opening(building)
+  const {p,h,eave,facades,v:vertices,wall,roof:faces,clay,ground,foot}=building
   const random=randomSequence(seedAt(p[0]))
   const sample=colors=>colors[Math.floor(random()*colors.length)]
   const nearby=lod===0
@@ -27,7 +42,12 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
     // The GML roof is a sheet. Give projecting eaves a shaded underside.
     if(nearby) b.triangles(vertices,faces,0x766c63,true)
   } else {
-    b.prism(p,-.05,height,color,cap)
+    if(supports) {
+      const tris=T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(...q)),[])
+      b.triangles(p.map(([x,z])=>[x,clearance,z]),tris.flat(),0x777770)
+      for(const part of supports) b.prism(part,foot-ground,clearance,0x9b988f,color)
+    }
+    b.prism(p,supports?clearance:foot-ground,height,color,cap)
     b.plasterFrom(wallStart)
   }
   if (lod===2) return
@@ -44,7 +64,8 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
     }
     if (nearby) {
       if(!vertices) b.wall(a,end,height,.18,.34,pitched ? 0x70443a : 0xece7dc)
-      b.wall(a,end,.31,.62,.08,0x948f86)
+      const base=foot-ground
+      if(!supports) b.wall(a,end,(base+.62)/2,.62-base,.08,0x948f86)
     }
     const available=facades?.[i]??height
     if(available<2.55) continue
@@ -59,11 +80,18 @@ function house(b,{p,h,eave,facades,v:vertices,wall,roof:faces,clay},lod) {
       for (let f=0; f<floors; f++) {
         const y=(f+.53)*available/floors
         const glass=sample([0x515e62,0x465257,0x5f6869,0x46525d])
+        if(supports&&y-.91<clearance) {
+          const onWall=supports.some(part=>[-1.12,0,1.12].every(d=>
+            contains(part,u-ox*.08+d*dx/len,v-oz*.08+d*dz/len)))
+          if(!onWall) continue
+        }
         if (k===door && f===0) {
-          b.face(u+ox*.06,1.21,v+oz*.06,1.62,2.42,0xf5f2e2,outward)
-          b.face(u+ox*.08,1.16,v+oz*.08,1.4,2.32,0x354354,outward)
-          b.glass(u+ox*.1,1.5,v+oz*.1,1.16,1.31,glass,outward)
-          b.box(u+ox*.32,2.51,v+oz*.32,2.2,.13,.83,0x62717e,angle)
+          // Der Eingang folgt der einzelnen Türschwelle am Hang.
+          const sill=Math.min(0,terrain(u+ox*.08,v+oz*.08)-ground)
+          b.face(u+ox*.06,sill+1.21,v+oz*.06,1.62,2.42,0xf5f2e2,outward)
+          b.face(u+ox*.08,sill+1.16,v+oz*.08,1.4,2.32,0x354354,outward)
+          b.glass(u+ox*.1,sill+1.5,v+oz*.1,1.16,1.31,glass,outward)
+          b.box(u+ox*.32,sill+2.51,v+oz*.32,2.2,.13,.83,0x62717e,angle)
           continue
         }
         if (nearby) {
@@ -97,16 +125,22 @@ export function treeHeight(point) {
 // Collision is synchronous and independent of the visual LOD queue.
 export function registerObstacles(cell,world) {
   const release=[]
-  for(const {p,h,site,frontage} of cell.buildings) {
-    release.push(world.add(frontage?.footprint??p,frontage?.top??h,frontage?.base??0))
-    site?.obstacles(world,release)
-    if(frontage) for(const {p,top,base} of frontage.solids) release.push(world.add(p,top,base))
+  for(const building of cell.buildings) {
+    const {p,h,site,frontage}=building
+    const supports=opening(building)
+    const base=supports?clearance:frontage?.base??0
+    release.push(world.add(frontage?.footprint??p,frontage?.top??h,base,null,false,foundation(building)))
+    if(supports) for(const part of supports) release.push(world.add(part,clearance,0,null,false,building.ground))
+    const add=(p,top,base)=>world.add(p,top,base,null,false,
+      frontage?.base>0 && top<1 ? undefined : building.ground)
+    site?.obstacles({add},release)
+    if(frontage) for(const {p,top,base} of frontage.solids) release.push(add(p,top,base))
   }
   for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8))
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
   for(const {boxes,solids} of cell.streetObjects??[]) {
     for(const box of boxes??[]) release.push(world.box(...box))
-    for(const {p,top,base,step} of solids??[]) release.push(world.add(p,top,base,null,step))
+    for(const {p,top,base,step,absolute} of solids??[]) release.push(world.add(p,top,base,null,step,absolute?0:undefined,absolute))
   }
   for(const {kind,x,z} of cell.signs)
     if(kind==='bus'||kind==='street') release.push(world.box(x,z,.16,.16,3.2))
@@ -116,14 +150,19 @@ export function registerObstacles(cell,world) {
 // Yield between objects so a dense block cannot occupy the entire frame.
 export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
   const b=new NeighbourhoodBatch()
+  b.anchors=[]
   if(lod<2) signBases(b,cell.signs)
   for(const strip of cell.paint) b.strip(strip)
   let drawn=0
   for(const object of cell.streetObjects??[]) {
+    const start=b.positions.length
     object.draw(b,lod)
+    if(object.absolute) b.anchors.push({start,end:b.positions.length,y:0})
     if(++drawn%8===0) yield
   }
   for(const building of cell.buildings) {
+    const start=b.positions.length
+    const h=foundation(building)
     if(building.site) yield* building.site.draw(b,siteLod)
     else if(building.frontage) yield* building.frontage.draw(b,building,lod)
     else if(building===hall) yield* lebertHall(b,building,lod)
@@ -136,15 +175,29 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
         for(let j=0;j<=8;j++) f.box(22,-2-j*2,9.12,38,.06,.018,0x8f9aa3)
       }
     }
+    const supported=building.site||building.frontage||building.v||building===hall
+    b.anchors.push({start,end:b.positions.length,y:h,building:!!supported,platform:building.frontage?.id==='perron',open:building.frontage?.base>0})
+    if(supported && building.foot<h-.15) {
+      // Geschlossener, leicht vorspringender Sockel auch unter langen
+      // Fassaden, deren tiefster Punkt zwischen zwei Ecken liegt.
+      const p=building.frontage?.footprint??building.p
+      const bottom=building.foot-h
+      const start=b.positions.length
+      for(let i=0,j=p.length-1;i<p.length;j=i++)
+        b.wall(p[j],p[i],bottom/2,-bottom,.039,0x938d83)
+      b.anchors.push({start,end:b.positions.length,y:h})
+    }
     yield
   }
   for(const point of proceduralTrees ? cell.trees : []) {
+    const start=b.positions.length
     const [x,z]=point, h=treeHeight(point)
     const random=randomSequence(seedAt(point)+77)
     const sample=colors=>colors[Math.floor(random()*colors.length)]
     b.pole(x,.34*h,z,.21,.68*h,0x695441)
     if(point.slender) {
       b.bush(x,.62*h,z,h*.117,h*.42,h*.117,sample(leaves))
+      b.anchors.push({start,end:b.positions.length,y:terrain(x,z)})
       yield
       continue
     }
@@ -153,6 +206,7 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
       const a=i*1.57+random()*.4
       b.bush(x+Math.cos(a)*h*.21,h*(.52+random()*.29),z+Math.sin(a)*h*.21,h*.23,h*.26,h*.22,sample(leaves))
     }
+    b.anchors.push({start,end:b.positions.length,y:terrain(x,z)})
     yield
   }
 

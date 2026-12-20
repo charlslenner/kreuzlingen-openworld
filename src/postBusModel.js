@@ -142,8 +142,8 @@ export function postBusModel(scene,variant) {
       paint(display.image.getContext('2d'),destination)
       display.needsUpdate=true
     }
-    root.position.set(x,0,z)
-    root.rotation.y=yaw
+    root.position.set(x,bus.contact,z)
+    root.rotation.set(bus.pitch,yaw,bus.bank,'YXZ')
     for(const wheel of wheels) wheel.rotation.x+=(step||0)/.51
     const open=bus.doorOpen
     for(const {door,z,sign} of doors)

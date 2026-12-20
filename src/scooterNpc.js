@@ -1,3 +1,4 @@
+import { terrain } from './terrain.js'
 import { MathUtils } from 'three'
 import { BODY, HEIGHT } from './player.js'
 import { CAR, SCOOTER } from './config.js'
@@ -405,7 +406,7 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
         return models.rider.visible
       for(const {x,z} of [trip.bike,trip.rider]) {
         if(!near({x,z},position,SCOOTER.view)) continue
-        screen.set(x,.9,z).project(camera)
+        screen.set(x,terrain(x,z)+.9,z).project(camera)
         if(Math.abs(screen.x)<1.3 && Math.abs(screen.y)<1.45 && Math.abs(screen.z)<1) return true
       }
       return false

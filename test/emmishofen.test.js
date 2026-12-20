@@ -1,7 +1,7 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
-import { buildings,emmishofen,project,roads } from '../src/area.js'
+import { buildings,emmishofen,project,roads,country } from '../src/area.js'
 import { createIndex } from '../src/spatial.js'
 import { CollisionWorld } from '../src/collision.js'
 import { ChunkManager } from '../src/chunks.js'
@@ -30,8 +30,10 @@ test('Emmishofen – nur der oberirdische Strassenzug bis zum Zoll',()=>{
 })
 
 test('Emmishofen – eindeutige Zuordnung, Detailstufen und physische Beschriftung',()=>{
-  assert.equal(houses.length,33)
-  assert.equal(new Set(houses.map(b=>b.frontage.id)).size,33)
+  // Zwei ehemalige Grundrisse liegen vollständig jenseits der Grenze.
+  assert.ok(!houses.some(h=>['zollOst','durchfahrt'].includes(h.frontage.id)))
+  assert.equal(houses.length,31)
+  assert.equal(new Set(houses.map(b=>b.frontage.id)).size,31)
   assert.ok(houses.every(b=>!b.site&&!b.v))
   assert.ok(buildings.find(b=>b.egid==='190066213').site)
   for(const house of houses) {
@@ -57,7 +59,8 @@ test('Emmishofen – beide Fahrspuren, Seitenstrassen und offene Überdachungen'
     const [x,z]=at(t)
     chunks.plan({x,z})
     for(const d of [-2.2,2.2])
-      assert.ok(world.clearBox(...at(t,d),Math.atan2(dx,dz),1.11,2.36,1.36),'Spur '+[t,d])
+      assert.equal(world.clearBox(...at(t,d),Math.atan2(dx,dz),1.11,2.36,1.36),
+        country.fits(...at(t,d),Math.atan2(dx,dz),1.11,2.36),'Spur '+[t,d])
   }
   const keys=new Set(nodes.map(String))
   for(const {p} of roads.filter(r=>r.kind==='minor'&&r.p.some(p=>keys.has(String(p))))) {
@@ -96,7 +99,7 @@ test('Emmishofen – Fahrt mit Sportwagen und Vespa in beiden Richtungen',()=>{
   const {world,chunks}=setup()
   for(const bike of [false,true]) for(const dir of [1,-1]) {
     const d=dir*2.17
-    const path=Array.from({length:Math.floor(length*4)},(_,i)=>at(.25*i,d))
+    const path=Array.from({length:Math.floor((length-(bike?1.6:3))*4)},(_,i)=>at(.25*i,d))
     if(dir<0) path.reverse()
     const [x,z]=path[0],yaw=Math.atan2(x-path[4][0],z-path[4][1])
     const body=bike?new Scooter(world,{x,z,yaw:yaw+Math.PI},{}):new Car()

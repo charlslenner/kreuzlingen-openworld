@@ -5,7 +5,7 @@ import { ChunkManager, detailLevel } from '../src/chunks.js'
 import { CollisionWorld, contains } from '../src/collision.js'
 import { createIndex, distance } from '../src/spatial.js'
 import { WORLD, coverage } from '../src/config.js'
-import { centre, dataCoverage, buildings, shop, spawn, roads, trees } from '../src/area.js'
+import { country, centre, dataCoverage, buildings, shop, spawn, roads, trees } from '../src/area.js'
 import { BODY } from '../src/player.js'
 
 function setup() {
@@ -19,13 +19,16 @@ function setup() {
   return {scene,world,chunks}
 }
 
-test('Full kilometre radius has background coverage and no repeated rings, lines or trees',()=>{
+test('Swiss part of the kilometre radius has background coverage and no repeated rings, lines or trees',()=>{
   assert.equal(WORLD.radius,1000)
   assert.ok(dataCoverage>=coverage)
   for(const features of [buildings,roads,trees]) {
     const keys=features.map(obj=>obj.p ? obj.p.map(String).sort().join('/') : String(obj))
     assert.equal(new Set(keys).size,features.length)
     for(const sign of [-1,1]) for(const axis of [0,1]) {
+      const p=centre.slice()
+      p[axis]+=sign*WORLD.radius
+      if(!country.inside(...p)) continue
       assert.ok(features.some(obj=>((obj.p?.[0]||obj)[axis]-centre[axis])*sign>WORLD.radius))
     }
   }

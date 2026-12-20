@@ -5,6 +5,7 @@ export const WORLD = Object.freeze({
   blend: 24,
   npcRange: 32,
   chunk: 64,
+  terrainSteps: Object.freeze([2,2,4]),
   near: 54,
   medium: 110,
   view: 196,
@@ -30,6 +31,7 @@ export const CAR = Object.freeze({
   halfLength: 2.31,
   height: 1.36,
   wheelbase: 2.74,
+  halfTrack: .92,
   tyreRadius: .35,
   exitSpeed: .45,
   parking: Object.freeze({x:-1.68,z:19.9,yaw:-2.94})
@@ -41,6 +43,7 @@ export const SCOOTER = Object.freeze({
   playerAcceleration: 2.8,
   playerBraking: 6.2,
   wheelbase: 1.27,
+  halfTrack: .22,
   height: 1.38,
   walkSpeed: 1.38,
   acceleration: 1.65,
@@ -52,6 +55,14 @@ export const SCOOTER = Object.freeze({
   firstDeparture: 7,
   homeWait: [120,300],
   shopWait: [15,30]
+})
+
+export const BUS = Object.freeze({
+  wheelbase: 7.16,
+  halfTrack: 1.15,
+  axleCentre: -.08,
+  halfWidth: 1.55,
+  halfLength: 6.1
 })
 
 export const COMBAT = Object.freeze({

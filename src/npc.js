@@ -1,3 +1,4 @@
+import { terrain } from './terrain.js'
 import * as T from 'three'
 import { Batch,canvasTexture,panel } from './geometry.js'
 import { WORLD } from './config.js'
@@ -197,7 +198,7 @@ export function createNPC(scene,world) {
       const distance=Math.hypot(position.x-pose.x,position.z-pose.z)
       root.visible=distance<WORLD.medium
       rollator.visible=Math.hypot(position.x-seat.x,position.z-seat.z)<WORLD.medium
-      root.position.set(pose.x,.30*health.fall,pose.z)
+      root.position.set(pose.x,terrain(pose.x,pose.z)+.30*health.fall,pose.z)
       root.rotation.set(0,pose.yaw,1.55*health.fall,'YXZ')
       if(inRange(position,pose)) {
         if(!health.active) time+=dt

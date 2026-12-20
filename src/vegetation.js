@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { terrain } from './terrain.js'
 import { seedAt } from './spatial.js'
 import { treeHeight } from './neighbourhood.js'
 
@@ -36,7 +37,7 @@ export function instanceTrees(points,lod,models) {
       for(const [i,{point,seed}] of bucket.entries()) {
         const [x,z]=point
         const h=treeHeight(point), width=point.slender?h*.37:point.avenue?h*.75:h*(.93+(seed>>>8)%15/100)
-        transform.position.set(x,0,z)
+        transform.position.set(x,terrain(x,z),z)
         transform.rotation.y=seed%360*Math.PI/180
         transform.scale.set(width,h,width)
         transform.updateMatrix()

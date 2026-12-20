@@ -6,7 +6,8 @@ import { MathUtils } from 'three'
 import { scooterAccess, scooterDismount, scooterPose, VEHICLE_STATE } from './scooter.js'
 import { busDoors } from './postBus.js'
 import { riderSeatZ } from './scooterModel.js'
-import { roadHeight } from './underpass.js'
+import { worldY } from './terrain.js'
+import { floorHeight } from './roadSurface.js'
 
 export class Session {
   player=new Player()
@@ -46,12 +47,17 @@ export class Session {
     this.follow.reset(this.player)
   }
 
+  aboveFloor() {
+    const {x,y,z}=this.player.position
+    return y-floorHeight(x,z,y)
+  }
+
   canEnter() {
-    if(this.driving || !this.player.grounded || this.player.position.y>.2) return false
+    if(this.driving || !this.player.grounded || this.aboveFloor()>.2) return false
     const {position:p}=this.player
     const {position:q,yaw}=this.car
     const dx=p.x-q.x, dz=p.z-q.z
-    if(dx*dx+dz*dz>18 || Math.abs(p.y-q.y)>.45) return false
+    if(dx*dx+dz*dz>18 || Math.abs(worldY(p)-worldY(q))>.45) return false
     const c=Math.cos(yaw), s=Math.sin(yaw)
     const u=Math.max(0,Math.abs(dx*c-dz*s)-CAR.halfWidth)
     const v=Math.max(0,Math.abs(dx*s+dz*c)-CAR.halfLength)
@@ -62,9 +68,9 @@ export class Session {
 
   scooterEntry() {
     if(this.driving || this.bike?.state!==VEHICLE_STATE.PARKED ||
-       !this.player.grounded || this.player.position.y>.2) return null
+       !this.player.grounded || this.aboveFloor()>.2) return null
     const {position}=this.player
-    if(Math.abs(position.y-this.bike.position.y)>.3) return null
+    if(Math.abs(worldY(position)-worldY(this.bike.position))>.3) return null
     const left=scooterAccess(this.world,this.bike,position,-1,HEIGHT,BODY)
     const right=scooterAccess(this.world,this.bike,position,1,HEIGHT,BODY)
     if(!left || !right) return left ?? right
@@ -77,7 +83,7 @@ export class Session {
   canBoard(bus) {
     if(!bus) return this.buses.some(candidate=>this.canBoard(candidate))
     if(this.driving || !bus.accessible ||
-       !this.player.grounded || this.player.position.y>.2) return false
+       !this.player.grounded || this.aboveFloor()>.2) return false
     const p=this.player.position, {x,z,yaw}=bus.pose
     const side=(p.z-z)*Math.sin(yaw)-(p.x-x)*Math.cos(yaw)
     if(side<(bus.stop?1.42:1.26) || side>(bus.stop?3.42:4)) return false
@@ -121,7 +127,8 @@ export class Session {
     for(const side of [-1,1]) for(const v of [0,.86,-.86,1.6,-1.6]) {
       const [x,z]=this.car.point(side*(CAR.halfWidth+.72),v)
       const [mx,mz]=this.car.point(side*(CAR.halfWidth+.36),v)
-      const y=roadHeight(x,z,this.car.position.y)
+      const y=floorHeight(x,z,this.car.position.y)
+      if(Math.abs(worldY({x,y,z})-worldY(this.car.position))>.45) continue
       if(this.world.clearBox(mx,mz,this.car.yaw,.36+BODY,BODY+.06,HEIGHT,null,y))
         return {x,y,z,yaw:this.car.yaw}
     }

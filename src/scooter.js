@@ -1,7 +1,8 @@
 import { MathUtils, Vector3 } from 'three'
 import { SCOOTER } from './config.js'
+import { terrain, worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
-import { roadHeight, alignVehicle } from './underpass.js'
+import { floorHeight, alignVehicle } from './roadSurface.js'
 
 export const VEHICLE_STATE=Object.freeze({
   PARKED:'PARKED', NPC_DRIVING:'NPC_DRIVING', PLAYER_DRIVING:'PLAYER_DRIVING'
@@ -64,6 +65,7 @@ export class Scooter {
 
   syncFootprint() {
     if(this.state===PLAYER_DRIVING) return
+    alignVehicle(this,SCOOTER)
     for(const [i,[u,v]] of shape.entries()) {
       const {x,z}=this.point(u,v)
       this.footprint[i][0]=x
@@ -96,8 +98,8 @@ export class Scooter {
       const travel=this.speed*h, turn=travel*Math.tan(this.steer)/wheelbase
       const heading=this.yaw+.5*turn
       const x=this.x+travel*Math.sin(heading),z=this.z+travel*Math.cos(heading),yaw=this.yaw+turn
-      const y=roadHeight(x,z,this.position.y)
-      if((chunks && !chunks.ready(x,z,1.2)) ||
+      const y=floorHeight(x,z,this.position.y)
+      if(Math.abs(y-this.position.y)>.45 || (chunks && !chunks.ready(x,z,1.2)) ||
          !this.world.clearBox(x,z,yaw,halfWidth+.04,halfLength+.04,1.65,this.owner,y) ||
          blocked?.(x,z,yaw)) {
         this.stop()
@@ -109,7 +111,7 @@ export class Scooter {
     }
     const lean=MathUtils.clamp(-Math.atan(this.speed**2*Math.tan(this.steer)/(9.81*wheelbase)),-.32,.32)
     this.lean=MathUtils.damp(this.lean,lean,8,dt)
-    alignVehicle(this,wheelbase)
+    alignVehicle(this,SCOOTER)
     this.velocity.set(Math.sin(this.yaw)*this.speed,-Math.sin(this.pitch)*this.speed,Math.cos(this.yaw)*this.speed)
   }
 }
@@ -126,7 +128,8 @@ export function scooterAccess(world,bike,position,side,height,body) {
 export function scooterDismount(world,bike,side,height,body) {
   const point=bike.point(side*scooterSide)
   const middle=bike.point(side*scooterSide/2)
-  const y=roadHeight(point.x,point.z,bike.position.y)
+  const y=floorHeight(point.x,point.z,bike.position.y)
+  if(Math.abs(worldY({...point,y})-worldY(bike.position))>.35) return null
   return world.clearBox(middle.x,middle.z,bike.yaw,scooterSide/2+body,body,height,bike.owner,y)
     ? {...point,y,side,yaw:bike.cameraYaw+side*Math.PI/2} : null
 }
@@ -134,10 +137,12 @@ export function scooterDismount(world,bike,side,height,body) {
 export function scooterPose(bike,point,blend,lift,seatZ) {
   const seat=bike.point(0,seatZ)
   const yaw=bike.cameraYaw
+  const x=MathUtils.lerp(point.x,seat.x,blend),z=MathUtils.lerp(point.z,seat.z,blend)
   return {
-    x:MathUtils.lerp(point.x,seat.x,blend),z:MathUtils.lerp(point.z,seat.z,blend),
+    x,z,
     yaw:point.yaw+angle(yaw-point.yaw)*blend,blend,lift,side:point.side,
-    y:MathUtils.lerp(point.y??bike.position.y,bike.position.y-seatZ*Math.sin(bike.pitch),blend),
+    y:MathUtils.lerp(terrain(point.x,point.z)+(point.y??bike.position.y),
+      bike.contact-seatZ*Math.sin(bike.pitch),blend)-terrain(x,z),
     pitch:-bike.pitch*blend,lean:bike.lean+bike.bank*blend,steer:bike.steer
   }
 }

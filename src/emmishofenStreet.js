@@ -29,7 +29,8 @@ export function emmishofenTrees({at},trees) {
   row([37,61,85,115,136,158,184,197],-11.5,12)
   row([24,38,52,68,80,95,151,224],8.1,6.4)
   row([248,260],-8.1,8)
-  row([285,293,301],12.2,7.5)
+  // Baumreihe hinter der offenen Rampe, ausserhalb der Stützmauer.
+  row([285,293,301],17.6,7.5)
   row([400,417,447],-7.6,10)
   row(avenues,6.65,6.5)
   row([565,578],-22.5,13,true)

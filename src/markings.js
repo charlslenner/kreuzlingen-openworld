@@ -1,7 +1,7 @@
 // Continue dashes through degree-two nodes, including clipped source-tile
 // endpoints. Split long paint strips for chunk ownership, never at a dash
 // restart. Their colour and widths are illustrative like the road surface.
-export const widths={primary:10,secondary:8.6,minor:4.5,footway:1.8,path:1.4,track:2.7,rail:3}
+export const widths={motorway:7.6,service:3.6,primary:10,secondary:8.6,minor:4.5,footway:1.8,path:1.4,track:2.7,rail:3}
 
 // Snap the SWISSIMAGE reference point to the generalised carriageway.
 export function zebra([x,z],roads,emit) {

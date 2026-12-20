@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3, Scene, PerspectiveCamera, CatmullRomCurve3, Mesh, MeshBasicMaterial, Texture } from 'three'
+import { terrain } from '../src/terrain.js'
 import { project, roads } from '../src/area.js'
 import { roadHeight, frame, length, spans, entry, exit, soffit, replacedRoads } from '../src/underpass.js'
 import { rings, ringRoads } from '../src/bahnhofStreet.js'
@@ -173,8 +174,9 @@ test('Steile Fahrzeugkamera zieht vor dem Portal ein und kehrt sanft zurück',()
     const prev=follow.distance
     follow.update(1/60,car,false,true)
     const q=follow.camera.position
-    assert.ok(!world.nearby(q).some(o=>o.base<q.y && q.y<o.top && contains(o.p,q.x,q.z)))
-    if(s>=entry && s<=exit) assert.ok(q.y<soffit-.1 && follow.distance<5)
+    const localY=q.y-terrain(q.x,q.z)
+    assert.ok(!world.nearby(q).some(o=>o.base<localY && localY<o.top && contains(o.p,q.x,q.z)))
+    if(s>=entry && s<=exit) assert.ok(localY<soffit-.1 && follow.distance<5)
     assert.ok(follow.distance-prev<.35)
   }
   assert.ok(follow.distance>7.5)
@@ -230,7 +232,8 @@ function driveLoop({session,follow,chunks},mode) {
     assert.ok(gap(path[i])<1.65,'Abweichung bei '+i)
     follow.update(dt,subject,false,!walking)
     const q=follow.camera.position
-    assert.ok(q.y>roadHeight(q.x,q.z,q.y),'Kamera im Boden bei '+i)
+    const localY=q.y-terrain(q.x,q.z)
+    assert.ok(localY>roadHeight(q.x,q.z,localY),'Kamera im Boden bei '+i)
     if(p.y< -5.89 && !below) { passes++; below=true }
     if(p.y> -1) below=false
   }

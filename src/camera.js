@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { terrain, worldY } from './terrain.js'
 import { soffit } from './underpass.js'
 import { MOVEMENT } from './config.js'
 
@@ -20,7 +21,7 @@ export class FollowCamera {
     this.pitch=this.targetPitch=.036
     this.distance=5.15
     this.focus.copy(player.position)
-    this.focus.y+=1.72
+    this.focus.y=worldY(player.position)+1.72
     this.delay=0
     this.looking=this.alignCar=false
     this.reference=null
@@ -68,7 +69,7 @@ export class FollowCamera {
     for(let d=0;d<distance;d+=7) {
       const span=Math.min(7,distance-d)
       this.probe.copy(this.focus).addScaledVector(this.direction,d)
-      if(this.world.rayDistance(this.probe,this.direction,span,bus)<span) return false
+      if(this.world.sight(this.probe,this.direction,span,bus)<span) return false
     }
     return true
   }
@@ -81,7 +82,7 @@ export class FollowCamera {
     }
     this.yaw=MathUtils.damp(this.yaw,this.targetYaw,this.looking?16:3.6,dt)
     const ahead=1.2
-    this.focus.set(bus.position.x+ahead*Math.sin(bus.yaw),1.9,bus.position.z+ahead*Math.cos(bus.yaw))
+    this.focus.set(bus.position.x+ahead*Math.sin(bus.yaw),worldY(bus.position)+1.9,bus.position.z+ahead*Math.cos(bus.yaw))
     const desired=this.camera.aspect<.8?24:20
     this.distance=MathUtils.damp(Math.max(12,this.distance),desired,3.4,dt)
     this.pitch=MathUtils.damp(Math.max(.4,this.pitch),this.targetPitch,4.5,dt)
@@ -116,14 +117,14 @@ export class FollowCamera {
     this.focus.x=damp(this.focus.x,p.x)
     this.focus.z=damp(this.focus.z,p.z)
     const scooter=subject.cameraYaw!==undefined
-    this.focus.y=damp(this.focus.y,p.y+(scooter ? 1.36 : driving ? 1.05 : inside ? 1.34 : 1.72))
+    this.focus.y=damp(this.focus.y,worldY(p)+(scooter ? 1.36 : driving ? 1.05 : inside ? 1.34 : 1.72))
     const horizontal=Math.cos(this.pitch)
     this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
     let desired=scooter ? 4.65 : driving ? 7.6 : inside ? 3.8 : 5.15
     // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
     // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.
     if(p.y< -3 && this.direction.y>0) {
-      const clearance=soffit-.25-this.focus.y
+      const clearance=terrain(p.x,p.z)+soffit-.25-this.focus.y
       const safe=Math.max(.3,clearance/this.direction.y)
       desired=MathUtils.lerp(desired,Math.min(desired,safe),MathUtils.smoothstep(-p.y,3,5.35))
     }
@@ -131,6 +132,6 @@ export class FollowCamera {
     this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,6,dt))
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
     this.camera.lookAt(this.focus)
-    return this.camera.position.distanceToSquared(p)<2.45 || this.distance<.86
+    return this.camera.position.distanceToSquared(this.probe.set(p.x,worldY(p),p.z))<2.45 || this.distance<.86
   }
 }

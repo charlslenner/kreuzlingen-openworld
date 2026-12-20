@@ -92,8 +92,11 @@ function canopy(site,p,at) {
     const f=e.draw(b)
     if(platform) {
       f.box(e.length/2,-4,base,e.length,8,.14,0x605d56)
-      f.box(e.length/2,-4,.13,e.length,7.9,.3,concrete)
-      f.box(e.length/2,-.7,.289,e.length,.19,.032,white)
+      const count=Math.ceil(e.length/2),n=e.length/count
+      for(let i=0;i<count;i++) {
+        f.box((i+.5)*n,-4,.13,n,7.9,.3,concrete)
+        f.box((i+.5)*n,-.7,.289,n,.19,.032,white)
+      }
     }
     if(zoll) {
       const truss=cross.draw(b)

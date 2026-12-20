@@ -9,6 +9,7 @@
     "standalone": "vite build --mode standalone && node scripts/standalone.mjs",
     "preview": "vite preview",
     "test": "node --test",
+    "terrain": "node scripts/terrain.mjs",
     "geo": "node scripts/geo.mjs",
     "details": "node scripts/details.mjs"
   },

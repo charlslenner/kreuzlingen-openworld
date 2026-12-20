@@ -115,19 +115,9 @@ export function roadHeight(x,z,y=0) {
     const t=u/(u+v)
     const lateral=(1-t)*((z-a.z)*a.dx-(x-a.x)*a.dz)+t*((z-b.z)*b.dx-(x-b.x)*b.dz)
     if(Math.abs(lateral)>width+.16) continue
-    return bridge && y>=soffit ? 0 : a.y+(b.y-a.y)*t
+    // Am gemeinsamen Querschnitt des ersten Portals gehört auch
+    // die exakte Kante zur oberen Ebene.
+    return (bridge || b.s===entry && v<1e-8) && y>=soffit ? 0 : a.y+(b.y-a.y)*t
   }
   return 0
-}
-
-// Lokale Neigung entlang der Achsen des Modells, auch bei Schrägfahrt.
-export function alignVehicle(vehicle,wheelbase) {
-  const {x,y,z}=vehicle.position
-  vehicle.pitch=vehicle.bank=0
-  if(!grid.has(key(x,z))) return
-  const c=Math.cos(vehicle.yaw),s=Math.sin(vehicle.yaw)
-  const slope=(dx,dz,span)=>(roadHeight(x+dx*span/2,z+dz*span/2,y)-
-    roadHeight(x-dx*span/2,z-dz*span/2,y))/span
-  vehicle.pitch=-Math.atan(slope(s,c,wheelbase))
-  vehicle.bank=Math.atan(slope(c,-s,.5))
 }
