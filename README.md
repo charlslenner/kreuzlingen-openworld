@@ -370,7 +370,11 @@ Für einen neuen Datenstand die entsprechenden Dateien `.cache/14-*.pbf` und `.c
 
 Im Testgebiet folgen die importierten Dächer und Fassaden dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Die übrigen Häuser behalten die vereinfachten Höhen und Dachformen der Basiskarte.
 
-Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Stützen, Zapfsäulen, Beschilderung, Eingang, Kasse und Regale sind frei modelliert. Die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
+Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Kasse und Regale im Shop, die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
+
+An der Tamoil dienten die drei Bilder und die README in `tamoil_avec_eingang_drei_zapfsaeulen_preistafel_references/` als lokale Zeichenvorlagen. [Die Shopfront](src/shopfront.js) folgt dem Blick von den Zapfsäulen auf den Eingang. [Die drei Tankinseln](src/forecourt.js) stehen quer zur Zufahrt. Der einzelne beidseitig beschriftete Preispylon steht am Rand vor Haus 37. Die Masse und Abstände in `STATION` in [config.js](src/config.js) sind angenähert. Auslagen, Werbung und Beschriftungen sind vereinfacht nachgebildet. Fotos und ZIP bleiben ausserhalb von Git und Build.
+
+Die Pflasterrinne, Schachtdeckel und Markierungen liegen auf der vorhandenen Geländetextur. Nach Änderungen prüft `node --test test/tamoil.test.js` die Bodenhöhe, die Durchgänge, die Standorte und die Anfahrt zu allen drei Zapfsäulen.
 
 ## Weltaufbau und Leistung
 

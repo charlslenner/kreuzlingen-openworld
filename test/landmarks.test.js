@@ -125,7 +125,7 @@ test('Tamoil keeps a clear shop entrance, fuel lane and car parking on the full 
   chunks.plan(spawn)
   for(let z=-2;z<=spawn.z;z+=.3) assert.ok(world.clearBox(0,z,0,.25,.25,1.78),String(z))
   assert.ok(!world.clearBox(3,0,0,.23,.23,1.78))
-  assert.ok(!world.clearBox(4.45,6.43,0,.23,.23,1.78))
+  assert.ok(!world.clearBox(4.45,9.35,0,.23,.23,1.78))
   for(let z=4;z<30;z+=.4)
     assert.ok(world.clearBox(0,z,0,CAR.halfWidth,CAR.halfLength,CAR.height),String(z))
   assert.ok(world.clearBox(CAR.parking.x,CAR.parking.z,CAR.parking.yaw,

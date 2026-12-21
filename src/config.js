@@ -18,6 +18,16 @@ export const WORLD = Object.freeze({
 
 export const coverage = WORLD.radius + WORLD.view + WORLD.preload + WORLD.chunk
 
+// Lokale Modellmasse nach den drei Ansichten, keine Vermessung.
+export const STATION = Object.freeze({
+  pumps: Object.freeze([-10.92,-3.58,4.45]),
+  row: 8.65,
+  islandWidth: 1.38,
+  islandLength: 4.6,
+  pylon: Object.freeze({x:11.53,z:26.88,yaw:-.12}),
+  container: Object.freeze({x:12.28,z:25.27})
+})
+
 export const MOVEMENT = Object.freeze({
   walk: 12/3.6,
   run: 30/3.6,

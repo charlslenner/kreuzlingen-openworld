@@ -268,12 +268,17 @@ function* workshop(batch,{p},lod) {
   if(lod===2) return
   // Hofseitiges Sektionaltor direkt neben dem Shop, am selben Werkstattbau.
   const edge=elevation(p[2],p[3]),yard=edge.draw(batch),door=edge.length-1.96
-  yard.face(door,.04,1.86,3.32,3.82,0x777d80)
-  for(let j=0;j<6;j++) {
-    const y=.32+j*.61
-    yard.face(door,.067,y,3.15,.57,0xb4b5b2)
-    if(j>=3) for(const k of [-1,0,1]) yard.face(door+k*1.03,.08,y,.92,.43,glass,true)
+  yard.face(door,.04,1.89,3.52,4.06,iron)
+  for(let j=0;j<7;j++) {
+    const y=.205+j*.56
+    yard.face(door,.065,y,3.32,.539,0x95a7ba)
+    if(j>=3 && j<=5) for(const k of [-1,0,1])
+      yard.face(door+k*1.094,.083,y,1.006,.455,j===5?glass:0x344253,true)
   }
+  for(const s of [-1,1]) yard.face(door+s*.546,.096,1.05,.05,2.32,0xbcc7d1)
+  yard.face(door,.096,2.216,1.14,.062,0xbcc7d1)
+  yard.face(door+.426,.109,.947,.159,.042,iron)
+  yard.box(door,.109,3.94,3.58,.19,.113,0xc9d0d8)
   f.face(g.length/2,.11,.4,g.length,.86,0x968f88)
   for(const u of [2.69,8.17,13.65,19.13]) {
     f.face(u,.132,2.23,4.51,4.27,0x733b2e)

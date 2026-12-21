@@ -1,4 +1,5 @@
 import { randomSequence } from './geometry.js'
+import { STATION } from './config.js'
 
 // Alle Details in Szenenmetern auf die vorhandene Geländetextur malen.
 // Auch am Kachelrand x=0 müssen Zufallsfolge und Strichanfänge übereinstimmen.
@@ -46,10 +47,21 @@ export function paintForecourt(ctx,shop,concrete) {
     ctx.fill()
   }
   line([[-13,16],[13,16]],.075,'#64635e')
-  for(const x of [-4.45,4.45]) {
+  // Kontaktbereiche unter den Einbauten direkt auf dem Asphalt.
+  ctx.fillStyle='#26252a42'
+  ctx.fillRect(-9.34,0,7.97,1.19)
+  ctx.fillRect(2.92,0,2.18,1.18)
+  for(const x of STATION.pumps) {
+    ctx.fillRect(x-STATION.islandWidth/2-.06,STATION.row-STATION.islandLength/2-.04,
+      STATION.islandWidth+.12,STATION.islandLength+.08)
     line([[x,0],[x,16]],.055,'#676862a6')
-    for(const z of [4.3,14.35]) line([[x-.93,z],[x+.93,z]],.09,'#e5e1cf')
+    for(const d of [-1,1]) {
+      const z=STATION.row+d*(STATION.islandLength/2+.38)
+      line([[x-.79,z],[x+.79,z]],.09,'#e5e1cf')
+    }
   }
+  line([[-9.35,1.37],[9.35,1.37]],.095,'#4d4c49')
+  line([[-1.18,.15],[1.18,.15]],.16,'#343435')
   for(const [x,z] of [[6.4,15.2],[6.7,24.9]]) {
     line([[x-.61,z],[x+.61,z]],.11,'#e1decd')
     line([[x,z-.49],[x,z+.49]],.11,'#e1decd')
@@ -60,7 +72,7 @@ export function paintForecourt(ctx,shop,concrete) {
     line(path,.042,'#625c545c')
   }
   for(const [x,z,r] of [[-3.1,26.9,.36],[-2.78,25.24,.33],[-2.46,23.6,.33],
-    [1.65,22.8,.39],[3.3,14.84,.36],[10.65,15.78,.43]]) {
+    [1.65,22.8,.39],[3.3,14.84,.36],[10.65,15.78,.43],[2.54,4.12,.38]]) {
     disc(x,z,r+.045,'#8a847a')
     disc(x,z,r,'#555555')
     disc(x,z,r-.068,z>23?'#c9c6bc':'#797976')

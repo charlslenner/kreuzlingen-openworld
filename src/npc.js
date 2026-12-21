@@ -1,10 +1,10 @@
 import { terrain } from './terrain.js'
 import * as T from 'three'
 import { Batch,canvasTexture,panel } from './geometry.js'
-import { WORLD } from './config.js'
+import { STATION, WORLD } from './config.js'
 import { NpcHealth } from './combat.js'
 
-export const seat=Object.freeze({x:7.65,z:18.42,yaw:-.81})
+export const seat=Object.freeze({x:STATION.pylon.x-.95,z:STATION.pylon.z-1.94,yaw:-1.52})
 export const inRange=({x,z},origin=seat)=>(x-origin.x)**2+(z-origin.z)**2<WORLD.npcRange**2
 
 function plaque() {
