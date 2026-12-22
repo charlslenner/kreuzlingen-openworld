@@ -10,9 +10,19 @@ Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an 
 | --- | --- | --- |
 | Schwarzer Sportwagen | [Spectral GT RS von Jaron K. Bragg](https://github.com/JaronKBragg7337/spectral-gt-rs), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 31’244 Dreiecke. Schwarzer Lack, statische Himmelsreflexion, texturierte Reifen und Carbonteile, vier drehende Räder und lenkbare Vorderräder. Die Abmessungen folgen der Fahrzeugkonfiguration. |
 | Spielfigur | [Ultimate Modular Men Pack von Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), bezogen als [GLB aus Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator) | 6’270 Dreiecke. Oberteil und Kopf von Casual, lange Hose von Worker, Texturen für den blauen Trainingsanzug mit weissen Streifen. Stillstehen, Gehen und Rennen stammen aus dem Paket, der Sprung wurde auf demselben Skelett ergänzt. |
-| Zwei Ahorne und eine Kiefer | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) und [Pine Trees Pack](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) von LOLIPOP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) | 1’477–4’822 Dreiecke im Nahbereich, 710–1’752 in mittlerer Entfernung und 16–36 auf den entferntesten Bildflächen. Geometrie und Texturen reduziert, je nach Abschnitt gemeinsam instanziert. |
+| Zwei Ahorne und eine Kiefer | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) und [Pine Trees Pack](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) von LOLIPOP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) | 1’477–4’822 Dreiecke im Nahbereich, 710–1’752 in mittlerer Entfernung und 16–36 auf den entferntesten Bildflächen. Geometrie und Texturen reduziert, nach Art und Detailstufe gemeinsam instanziert. |
 
-Die drei lokalen GLB-Dateien belegen zusammen rund 1,43 MB. Meshopt komprimiert die Geometrie. Die Webversion lädt die Modelle parallel und die eigenständige HTML-Datei enthält sie direkt. Bei einem Ladefehler verwendet das Spiel das jeweilige bisherige Modell.
+Die drei lokalen GLB-Dateien belegen zusammen rund 1,43 MB. Meshopt komprimiert die Geometrie. Die Webversion lädt die Modelle parallel und die eigenständige HTML-Datei enthält sie direkt. Bei einem Ladefehler bleibt das jeweilige Ersatzmodell aktiv.
+
+## Vegetation
+
+[vegetation.js](src/vegetation.js) bündelt Kartenbäume über die geladenen Abschnitte hinweg nach Art und Detailstufe. Beim Annähern wechselt jeder Baum bei 94 und 24 m die Stufe. Beim Entfernen kommen jeweils 12 m Toleranz hinzu. Die Werte stehen in [config.js](src/config.js). Das Sichtfeld begrenzt die Instanzen. Für die Schattenkarte zählen auch Bäume hinter der Kamera. An der Landesgrenze werden überstehende Teile der betroffenen Modelle zugeschnitten.
+
+Für neue Kartenbäume genügen die bisherigen Punkte in `cell.trees`. Höhe, Art und Wuchsform lassen sich mit `height`, `species`, `avenue` und `slender` vorgeben. Deren sonstige Variation ergibt sich aus dem Standort. Die Wurzeln folgen dem Höhenraster und den lokalen Böschungen. Baumarten und Pflanzungen sind gestalterische Annäherungen.
+
+Für Beete und Gärten stehen `Batch.plant` und die lokale Funktion `foliage` zur Verfügung. Die Varianten `shrub`, `crown`, `pine`, `cover`, `flower`, `perennial` und `grass` teilen sich den lokal erzeugten [Texturatlas](src/plantTextures.js). Bei `perennial` bestimmt der Parameter `h` die Länge des Stiels. Geschnittene Hecken verwenden `hedge` oder `hedgeFrom`. Bei Gebäuden bleiben die Pflanzen am jeweiligen Geschoss verankert. Aussenanlagen mit `groundFrom` dem Gelände zuordnen. Für gerundete Gegenstände ohne Bewuchs dient `oval`.
+
+Die [Vegetationstests](test/vegetation.test.js) und [Modelltests](test/models.test.js) prüfen Höhen, Instanzpuffer, Sichtfeld, Grenzschnitt und Detailwechsel. Für Bildvergleiche eignen sich die Hecke am Finkernweg, die Baumreihen am Dreispitz, der Bärenkreisel, der Bahnhof und die Konstanzerstrasse Richtung Rebstockplatz.
 
 ## Rundgang durch das Testgebiet
 
@@ -165,8 +175,27 @@ Geh auf der gewünschten Perronseite zur offenen Vorder- oder Mitteltür. Drück
 Die README und alle zehn Aufnahmen in `baerenplatz_dreispitz_busverkehr_references/` bleiben lokal. Luftbild 00 und die vorhandenen swisstopo-Achsen bestimmen die Lage. Die Ansichten 01–03 und 08–09 zeigen die Haltekanten und den Strassenquerschnitt. Nach 04–07 entstanden die Kieswege, drei Baumreihen auf der erhöhten Terrasse mit vier Stufen, Steinmauern, Rasenflächen, Beete und die namenlose Bronzefigur. Das temporäre gelbe Kunstwerk von 2021 wurde ausgelassen. Die Form der Statue, Wegränder, Höhen, Haltepositionen, Kurven und das Solarfeld auf dem bestehenden Hallendach sind angenähert. Die Fahrplanaushänge sind grafische Platzhalter.
 
 - [Fahrkurs und Halte](src/baerenBus.js), [Busphysik](src/postBus.js) und [Fahrzeugdarstellung](src/postBusModel.js) verwenden die bestehenden Türen und Haltezeiten. [main.js](src/main.js), [session.js](src/session.js), [input.js](src/input.js), [index.html](index.html) und [style.css](src/style.css) verbinden die Fahrzeugwahl mit Kamera und Anzeige.
-- [Perron](src/baerenplatz.js) und [Park](src/dreispitz.js) nutzen [Achsen](src/kreiselAxis.js), [Strassen](src/kreiselStreet.js) und [Instanzen](src/kreiselDetails.js) der bestehenden Abschnitte. [kreiselFacades.js](src/kreiselFacades.js) ordnet das Hallendach zu. [neighbourhood.js](src/neighbourhood.js) und [collision.js](src/collision.js) berücksichtigen die neuen Bauteile und begehbaren Stufen.
+- [Perron](src/baerenplatz.js) und [Park](src/dreispitz.js) nutzen [Achsen](src/kreiselAxis.js), [Strassen](src/kreiselStreet.js) und [Instanzen](src/kreiselDetails.js) der bestehenden Abschnitte. [neighbourhood.js](src/neighbourhood.js) und [collision.js](src/collision.js) berücksichtigen die neuen Bauteile und begehbaren Stufen.
 - [Tests am Bärenplatz](test/baerenplatz.test.js) prüfen beide Halte in derselben Sitzung, die Busflächen entlang der Kurven, eine blockierte Zufahrt, Ein- und Ausstieg, die Kamera, Querungen, Stufen und Wege. Die Sichtprüfung mit Edge umfasste Luft- und Fussgängerperspektiven sowie Fahrten mit Tastatur und emulierter Touch-Eingabe bei 1280 × 720, 844 × 390 und 390 × 844. Für ein echtes iPhone liegen keine Messwerte vor.
+
+### Um den Dreispitz vom Löwenplatz zum Parkhof
+
+Verlasse den Löwenplatz-Kreisel beim ceha! in die Parkstrasse. Folge der Hecke bis zur Parkspitze und biege dort rechts in die Pestalozzistrasse ab. Am Sport- und Kulturzentrum vorbei gelangst du zum Bärenplatz-Kreisel. Die markierte Strecke endet auf der Hauptstrasse bei der Zufahrt gegenüber dem Parkhof. Die rote Linie der Vorlage gibt die Blickfolge vor. Beide Fahrtrichtungen sind offen.
+
+| Vorlagen | Nachgebildeter Abschnitt |
+| --- | --- |
+| 01–04 | ceha! mit Glasfront, Treppen und Geländer, Querparkierung und Schutzinsel |
+| 05–11 | Blau verkleideter Wohn- und Geschäftsbau, blaue Parkfelder, Zone 30 und Einmündung Sandbreitestrasse |
+| 12–16 | Gartenmauern und Zäune, Rechtsbogen zur Schulstrasse, Villa mit Erker und Balkon |
+| 17–20 | Sport- und Kulturzentrum mit Fensterband, Freitreppe und Solarfeld, Fahnen, Sportwiese und Parkhecke |
+| 21–24 | Kreiselzufahrt, Parking Bärenplatz mit drei Doppelreihen, Post und Zufahrten |
+| 25–28 | Eckhaus mit runden Balkonen, Parkhof mit Ladenzeile, Grünstreifen und Abzweigung zum Oberen Schulweg |
+
+Die [Strassendetails](src/dreispitzStreet.js) und [Fassaden](src/dreispitzFacades.js) verwenden die vorhandenen swisstopo-Achsen, Grundrisse und Geländehöhen. Die Aussenkanten der beiden Teilgrundrisse der Villa bilden einen gemeinsamen Baukörper. Die bisherigen Modelle von ceha! und Eckhaus werden in [kreiselFacades.js](src/kreiselFacades.js) ergänzt. Die [Streckentests](test/dreispitz.test.js) prüfen Hin- und Rückfahrt, Seitenstrassen, Parkgassen, Trottoirs und Stufen.
+
+Karte 00, README und alle 28 Ansichten im Ordner `dreispitz_parkstrasse_pestalozzistrasse_hauptstrasse_references/` bleiben lokale Modellierhilfen. Fassadenhöhen, Bepflanzung, Stellplätze und Markierungen sind angenähert. Die Aushänge an den Informationsstelen sind grafische Platzhalter. Die Zufahrt und die erste Reihe am Oberen Schulweg liegen innerhalb des Spielkreises. Die äusseren Parkfelder und Teile des Schulareals sind jenseits der unveränderten 1’000-m-Grenze nur sichtbar.
+
+Die Sichtprüfung in Edge umfasste beide Fahrtrichtungen mit dem Sportwagen und laufendem Busverkehr, Perspektiven vom Trottoir und aus der Luft sowie mobile Emulation mit 852 × 393 und 393 × 852 CSS-Pixeln. Für diese Strecke liegen keine Messungen auf einem echten iPhone vor.
 
 ### Von der Hauptstrasse über die Brückenstrasse zur Döbelistrasse
 

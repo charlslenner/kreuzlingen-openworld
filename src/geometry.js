@@ -2,8 +2,10 @@ import * as T from 'three'
 
 const cube = new T.BoxGeometry().toNonIndexed()
 const facade = new T.PlaneGeometry().toNonIndexed()
-const leaf = new T.DodecahedronGeometry(1,0)
+const oval = new T.DodecahedronGeometry(1,0)
 const pole = new T.CylinderGeometry(.5,.5,1,8).toNonIndexed()
+const limb = new T.CylinderGeometry(.48,1,1,7,1,true).toNonIndexed().rotateZ(-Math.PI/2)
+limb.computeVertexNormals()
 const matrix = new T.Matrix4(), normal = new T.Matrix3(), v = new T.Vector3()
 const rgb = new T.Color()
 
@@ -12,10 +14,23 @@ export class Batch {
   positions = []
   normals = []
   colors = []
+  plants = []
+
+  plant(x,y,z,w,h,d,color,yaw=0,kind='shrub') {
+    this.plants.push({x,y,z,w,h,d,color,yaw,kind,datum:this.datum,start:this.positions.length})
+  }
+
+  hedge(...args) {
+    const start=this.positions.length
+    this.box(...args)
+    this.hedgeFrom?.(start)
+  }
 
   // Aussenanlagen im selben Zeichenaufruf wie das Haus, aber mit
   // eigenem Höhenbezug. Die Bereiche folgen der Zeichenreihenfolge.
   groundFrom(start,tread) {
+    for(let i=this.plants.length-1;i>=0&&this.plants[i].start>=start;i--)
+      this.plants[i].datum=undefined
     if(this.positions.length>start) {
       this.groundRanges??=[]
       this.groundRanges.push({start,end:this.positions.length,tread})
@@ -55,7 +70,12 @@ export class Batch {
     }
   }
   face(x,y,z,w,h,color,angle) { this.shape(facade,x,y,z,w,h,1,color,angle) }
-  bush(...args) { this.shape(leaf,...args) }
+  oval(...args) { this.shape(oval,...args) }
+  limb([x,y,z],[u,v,t],r,color) {
+    const run=Math.hypot(u-x,t-z)
+    this.shape(limb,(x+u)/2,(y+v)/2,(z+t)/2,Math.hypot(run,v-y),r,r,color,
+      -Math.atan2(t-z,u-x),Math.atan2(v-y,run))
+  }
   pole(x,y,z,r,h,color) { this.shape(pole,x,y,z,r*2,h,r*2,color) }
 
   strip({x,z,ux,uz,length,width,color,y=-.004}) {

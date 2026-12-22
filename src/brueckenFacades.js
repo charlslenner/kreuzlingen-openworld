@@ -127,7 +127,7 @@ function balcony(f,x,y,w,d,near,glass=false) {
     f.face(x,d+.048,y+.95,w,.069,0xe2efec)
     if(y<5&&x<16) for(let j=0;j<2;j++) {
       f.box(x-w*.27+j*1.02,d+.18,y+1,.97,.29,.23,0x775744)
-      for(let k=0;k<5;k++) f.foliage(x-w*.34+j*1.02+k*.18,d+.24,y+1.14,.16,.13,.17,k%2?0xdd6451:0x638140)
+      for(let k=0;k<5;k++) f.foliage(x-w*.34+j*1.02+k*.18,d+.24,y+1.14,.16,.13,.17,k%2?0xdd6451:0x638140,k%2?'flower':'shrub')
     }
   }
 }

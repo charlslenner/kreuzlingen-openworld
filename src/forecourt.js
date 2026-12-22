@@ -184,9 +184,9 @@ export function roadside(b,world,sign) {
     const x=10.13+random()*2.67,z=26.09+random()*1.72
     if(!contains(bed,x,z) || Math.abs((x-px)*s+(z-pz)*c)<.31) continue
     const r=.045+.07*random()
-    b.bush(x,.114,z,r,r*.66,r*.85,[0x837d76,0xc4bbaa,0xe5ddce][i%3])
+    b.oval(x,.114,z,r,r*.66,r*.85,[0x837d76,0xc4bbaa,0xe5ddce][i%3])
     if(i%13===0) for(const k of [-1,1])
-      b.bush(x+k*.044,.19,z,.047,.17,.068,k===1?0x739442:0x92aa58,0,k*.46)
+      b.plant(x+k*.044,.23,z,.14,.13,.14,k===1?0x739442:0x92aa58,k*.46,'grass')
   }
   const sx=10.34,sz=27.24
   b.pole(sx,.81,sz,.043,1.42,steel)

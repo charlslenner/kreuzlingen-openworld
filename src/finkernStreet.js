@@ -147,7 +147,7 @@ function fixtures(add,owner,axis) {
 
 function hedgeSection(batch,f,w,depth,h,lod,s,parking=false) {
   const rise=h+.058*Math.sin(s*5)
-  if(lod===2) return f.box(0,0,h/2,w,depth,h,0x5e7639)
+  if(lod===2) return f.hedge(0,0,h/2,w,depth,h,0x5e7639)
   const random=randomSequence(Math.round(s*100))
   const start=batch.positions.length
   const fine=parking && lod===0
@@ -177,7 +177,16 @@ function hedgeSection(batch,f,w,depth,h,lod,s,parking=false) {
     if(!j || j===count) f.surface(ring,[0,1,8,0,8,9,1,2,7,1,7,8,2,3,6,2,6,7,3,4,5,3,5,6],0x587434,j===count)
     last=ring
   }
-  batch.plasterFrom(start)
+  batch.hedgeFrom(start)
+  if(!lod) for(let i=0;i<w;i+=.37) {
+    const u=i-w/2+.14
+    f.foliage(u,0,rise-.07,.35,.14+random()*.08,depth*.61,0x719347)
+    for(const side of [-1,1]) {
+      const y=.31+random()*(rise-.48)
+      if(random()<.38) continue
+      f.foliage(u,side*depth*.465,y,.39,.33,.18,0x769744)
+    }
+  }
 }
 
 function gardens(add,axis) {
@@ -219,8 +228,8 @@ function gardens(add,axis) {
   const gate=elevation(point(54.96,-3.93),point(55.96,-3.93))
   add(54.96,-3.93,(b,lod)=>{
     const f=gate.draw(b)
-    for(const u of [-.92,.92]) f.box(u,0,1.04,.6,.98,2.08,0x44632d)
-    f.box(0,0,2.14,2.41,.94,.51,0x547536)
+    for(const u of [-.92,.92]) f.hedge(u,0,1.04,.6,.98,2.08,0x44632d)
+    f.hedge(0,0,2.14,2.41,.94,.51,0x547536)
     if(lod===2) return
     for(const y of [.19,.63]) f.box(0,0,y,1.29,.078,.096,0x473429)
     for(let i=-4;i<=4;i++) f.box(i*.14,-.064,.4,.104,.058,.81,0x503d32)
@@ -257,7 +266,7 @@ function gardens(add,axis) {
       const y=h*1.7+.21
       f.box(u,v-.19,y-.16,.018,.018,.33,0x497036)
       for(const dx of [-.07,.045]) f.foliage(u+dx,v-.19,y+random()*.1,.085,.066,.08,
-        i%2?0xd58289:0xe5aaac)
+        i%2?0xd58289:0xe5aaac,'flower')
     }
   },4.1,1.2,.96)
   function fence(a,d,c,z) {

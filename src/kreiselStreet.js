@@ -1,4 +1,5 @@
 import { dreispitz, parkTrees } from './dreispitz.js'
+import { parkStreet, avenueTrees } from './dreispitzStreet.js'
 import { baerenplatz } from './baerenplatz.js'
 import { elevation } from './landmarks.js'
 import { fountainJets, flowerRing, pollards } from './kreiselDetails.js'
@@ -36,6 +37,7 @@ export function kreiselTrees(k,trees) {
       }
     }
   }
+  avenueTrees(k.dreispitz,trees)
   return trimmed
 }
 
@@ -125,11 +127,13 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
         b.prism(circle(ring,1.66),.15,.19,zinc,0x89b4c0)
         b.prism(circle(ring,.6),.19,.22,white,0xd8edef)
       } else {
-        b.prism(core,.015,.16,stone,0x83a83d)
+        const bed=b.positions.length
+        b.prism(core,.015,.16,stone,0x72923b)
         b.prism(circle(ring,3.21),.16,.42,0x5d802b,0x56822e)
-        for(let i=0;i<36;i++) {
-          const a=i*tau/36
-          b.bush(x+2.56*Math.cos(a),.56,z+2.56*Math.sin(a),.84,.39,.83,i%2?0x668636:0x4d7c31)
+        b.hedgeFrom(bed)
+        for(let i=0;i<28;i++) {
+          const a=i*tau/28
+          b.plant(x+2.56*Math.cos(a),.57,z+2.56*Math.sin(a),.77,.28,.76,i%2?0x668636:0x4d7c31,0,'cover')
         }
       }
       if(lod===2) return
@@ -157,29 +161,23 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
   band(main,7,end-8,-12.1,10.3,'#b1ada5')
   band(main,5,47,-18,-9,'#bdb6a9')
   band(main,15,96,5,17,'#b5b0a7')
-  band(school,13,42,-27,-5,'#85847e')
-  band(south,11,48,-24,8,'#b6b0a6')
   band(west,9,35,-10,10,'#b5afa5')
-  band(park,10,53,-9,9,'#b5b0a7')
   band(north,9,31,-12,12,'#b3afa5')
   const road='#696865'
-  for(const arm of [west,park,bear,south,school]) {
-    const broad=arm===west||arm===park,w=broad?5:4.62,t=arm.length
+  for(const arm of [park,south,school]) yieldLine(arm,12.95,1,4.6)
+  for(const arm of [west,bear]) {
+    const broad=arm===west,w=broad?5:4.62,t=arm.length
     const width=s=>w+Math.max(0,16-s)*.23-(broad?0:Math.max(0,s-t+9)*((w-2.25)/9))
     band(arm,8,t,-w-2.6,w+2.6,'#b6b1a9')
     band(arm,8,t,s=>-width(s),width,road,true)
-    const split=arm===west||arm===bear||arm===south
-    const cross=arm===west?20:arm===south?28:arm===bear?17:19
+    const cross=broad?20:17
     for(const side of [-1,1]) kerb(arm,16,Math.floor(t-9),side*w,[cross])
     yieldLine(arm,12.95,1,4.6)
-    crossing(arm,cross,4,split)
-    if(split) {
-      const stop=arm===south?34:arm===west?29:24
-      if(arm===south) splitter(arm,16.6,cross-2.35,.81,true)
-      else splitter(arm,14,cross-2.35,.93,arm!==west)
-      splitter(arm,cross+2.35,stop,.78,arm!==west)
-      if(arm!==west) for(let s=stop+1;s<t-4;s+=6) stripe(arm,s,s+2.5,0)
-    } else for(let s=23;s<t-4;s+=6) stripe(arm,s,s+2.6,0)
+    crossing(arm,cross,4,true)
+    const stop=broad?29:24
+    splitter(arm,14,cross-2.35,.93,!broad)
+    splitter(arm,cross+2.35,stop,.78,!broad)
+    if(!broad) for(let s=stop+1;s<t-4;s+=6) stripe(arm,s,s+2.5,0)
   }
   band(north,8,14,-4.55,4.55,road,true)
   yieldLine(north,13.1,1,4.14)
@@ -203,18 +201,14 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
   for(const s of [26,30,42,54,66,79,84]) {
     const e=along(main,s)
     object(e,2.98,1.61,.48,(f,lod)=>{
-      f.box(0,0,.18,3,1.63,.19,0x526c32)
+      f.hedge(0,0,.18,3,1.63,.19,0x526c32)
       for(let i=-2;i<=2;i++) f.foliage(i*.56,0,.33,.59,.28+.04*Math.sin(s*i),.78,i%2?0x75893b:0x547a39)
     })
   }
   for(const s of [39,61]) {
     line(main.at(s,-5.36),main.at(s,5.33),.56,0x8694a2,-.008)
   }
-  // Die Stämme entlang des Trottoirs stehen vor der ersten Parkreihe.
-  for(const d of [-10,-21]) for(let s=17;s<39;s+=2.65) {
-    stripe(school,s,s+2.38,d,.098)
-    line(school.at(s,d),school.at(s,d-5),.11)
-  }
+  parkStreet(k.dreispitz,{add,object,plot,band,line,legend,splitter,owner})
   signs(k,object,owner)
   gardens(k,object,add,detail,owner)
 }
@@ -292,7 +286,7 @@ function signs(k,object,owner) {
     })
   }
   for(const [arm,s,d] of [[main,37,-6.22],[main,82,-6.3],
-    [school,17,-6.4],[south,19,6.33],[west,26,6.42],[park,26,6.33]]) {
+    [school,17,-6.4],[west,26,6.42],[park,26,6.33]]) {
     object(along(arm,s,d),.18,.18,8.6,(f,lod)=>{
       f.pole(0,0,4.1,.077,8.2,zinc)
       if(lod===2) return
@@ -326,18 +320,23 @@ function gardens(k,object,add,detail,owner) {
     groups.get(cell).push(pt)
     const [x,z]=pt,h=pt.height?pt.height*.54:3.95
     add(pt,(b,lod)=>{
-      if(pt.height) {
-        b.pole(x,h/2,z,.31,h,0x877358)
-        if(lod<2) for(const side of [-1,1]) b.box(x+side*.35,h-.41,z,.26,1.58,.26,0x75614d,0,-side*.59)
-      } else {
-        b.pole(x,2.04,z,.313,2.94,0xa5987c)
-        if(lod===2) return
-        for(let j=0;j<5;j++) {
-          const a=j*1.257+x,c=Math.cos(a),s=Math.sin(a)
-          b.box(x+c*.49,3.57,z+s*.49,.24,1.58,.24,0x92816b,-a,-.72)
-          if(!lod) b.box(x+c*1.18,4.29,z+s*1.18,.145,1.13,.14,0x88765e,-a+.33,-.59)
+      const base=pt.height?0:.57,wood=pt.height?0x76573d:0x88745e
+      const fork=h-.74
+      const start=b.positions.length
+      b.limb([x,base,z],[x,h,z],.325,wood)
+      if(lod===2) return b.barkFrom(start)
+      for(let j=0;j<5;j++) {
+        const a=j*1.257+x,c=Math.cos(a),s=Math.sin(a)
+        const run=.86+.22*Math.sin(2*a)
+        const joint=[x+c*run,h+.14+.31*Math.cos(a),z+s*run]
+        b.limb([x,fork-.22,z],joint,.175,wood)
+        for(const side of [-1,1]) {
+          const end=[joint[0]+c*.88-s*side*.42,h+.64+.21*side,joint[2]+s*.88+c*side*.42]
+          b.limb(joint,end,.088,0x756049)
+          if(!lod) b.limb(end,[end[0]+c*.69,end[1]+.66,end[2]+s*.69],.042,0x604f3b)
         }
       }
+      b.barkFrom(start)
     },[{p:elevation(pt,[x+1,z]).rect(0,0,.59,.59),top:h}])
   }
   for(const pts of groups.values()) detail(pts[0],pollards,pts)
@@ -345,7 +344,7 @@ function gardens(k,object,add,detail,owner) {
     for(let s=a;s<b;s+=3) {
       const w=Math.min(3,b-s)
       object(along(main,s+w/2,d),w,1.18,h,(f,lod)=>{
-        f.box(0,0,h*.42,w,1.15,h*.86,0x497035)
+        f.hedge(0,0,h*.42,w,1.15,h*.86,0x497035)
         if(lod<2) for(let j=-2;j<=2;j++) f.foliage(w*j/5,0,h*.81,.55,.34*h,.69,j%2?0x598135:0x698e39)
       })
     }
@@ -369,6 +368,6 @@ function gardens(k,object,add,detail,owner) {
     if(!lod) for(let j=1;j<10;j++) f.box(0,0,j*.223,.751,.762,.026,0x91887c)
     f.box(0,0,2.37,.98,.95,.17,stone)
     f.pole(0,0,2.55,.26,.22,zinc)
-    f.foliage(0,0,2.78,.29,.31,.29,0x87837a)
+    f.oval(0,0,2.78,.29,.31,.29,0x87837a)
   })
 }

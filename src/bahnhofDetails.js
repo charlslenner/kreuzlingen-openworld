@@ -1,3 +1,4 @@
+import { plantInstances } from './foliage.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
 import { elevation } from './landmarks.js'
@@ -65,28 +66,32 @@ export function sculpture({ring,point},owner,add) {
   cell.signs.push(label)
   add(centre,(b,lod)=>{
     b.prism(circle(7.47),-.03,.088,iron,0xa8a59c)
+    const bed=b.positions.length
     b.prism(circle(6.74),.08,.22,0x86857d,0x667942)
+    b.hedgeFrom(bed)
     panels(e.draw(b))
-    for(let i=0;i<(lod===2?42:126);i++) {
+    for(let i=0;i<(lod===2?38:78);i++) {
       const [x,z]=at(i*2.4,6.02*Math.sqrt((i*.618)%1))
-      b.bush(x,.34,z,.78+lod*.2,.29+.19*Math.cos(i),.72+lod*.2,i%2?0x617b35:0x809342)
+      b.plant(x,.34,z,.64+lod*.14,.23+.11*Math.cos(i),.61+lod*.14,i%2?0x617b35:0x809342,0,'cover')
     }
   },[{p:circle(7.46),top:.22},{p:e.rect(0,0,6,.14),top:3.16}])
   cell.details??=[]
   cell.details.push((parent,lod)=>{
     if(lod===2) return
     const random=randomSequence(1947)
-    instances(parent,'Ziergras',new T.ConeGeometry(1,1,3,1,true),lod?460:1600,(pose,i)=>{
+    plantInstances(parent,'Ziergras','grass',lod,lod?202:402,(pose,i)=>{
       const [x,z]=at(i*2.4,6.44*Math.sqrt(random())),h=.36+random()*.57
       pose.position.set(x,.23+h/2,z)
-      pose.scale.set(.064+lod*.1,h,.086)
-      pose.rotation.set(random()-.5,i,random()-.5)
+      pose.scale.set(.208+lod*.08,h*.5,.208+lod*.08)
+      pose.rotation.set(.22*Math.sin(i),i,.23*Math.cos(i*2))
       return [0x849d4a,0xacc05d,0x516829,0x6a8735][i%4]
     })
-    instances(parent,'Helle Blüten',new T.IcosahedronGeometry(1),lod?80:245,(pose,i)=>{
-      const [x,z]=at(i*2.4,6.32*Math.sqrt(random()))
-      pose.position.set(x,.6+random()*.16,z)
-      pose.scale.set(.047,.068,.047)
+    const bloom=randomSequence(74)
+    plantInstances(parent,'Helle Blüten','perennial',lod,lod?80:245,(pose,i)=>{
+      const [x,z]=at(i*2.4,6.32*Math.sqrt(bloom()))
+      pose.position.set(x,.55+bloom()*.14,z)
+      pose.rotation.y=i
+      pose.scale.set(.067,pose.position.y-.22,.067)
       return i%3?0xfff9db:0xe3dc96
     })
   })

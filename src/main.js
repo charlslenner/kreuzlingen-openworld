@@ -98,6 +98,7 @@ function start() {
   const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
   const npcScreen=new T.Vector3()
   const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
+  scene.onBeforeRender=(renderer,_,camera)=>chunks.treeLayer?.prepare(camera,renderer.shadowMap.needsUpdate)
   const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
   const carModel=sportsCar(scene)
   const avatar=characterModel(scene)

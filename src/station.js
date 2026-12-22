@@ -1,3 +1,4 @@
+import { plantBatches } from './vegetation.js'
 import * as T from 'three'
 import { Batch, canvasTexture, panel, randomSequence } from './geometry.js'
 import { canopy, shop } from './area.js'
@@ -144,4 +145,5 @@ export function station(scene,world) {
   for(const z of [-2,-5.6,-9.1]) for(const x of [-5,0,5])
     box(x,3.51,z,2.75,.065,.42,0xffffff)
   b.flush(scene)
+  plantBatches(scene,b.plants,0)
 }

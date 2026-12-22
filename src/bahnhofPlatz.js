@@ -47,7 +47,7 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
   }
   function hedge(a,b,w=.93,h=.57) {
     solid(a,b,w,h,(f,length,lod)=>{
-      f.box(length/2,0,h*.43,length,w,h*.86,0x536b33)
+      f.hedge(length/2,0,h*.43,length,w,h*.86,0x536b33)
       if(lod===2) return
       for(let x=.44;x<length;x+=.91)
         f.foliage(x,0,h*.78,.72,h*.29,w*.61,x%2<1?0x758b40:0x667d3c)
@@ -231,9 +231,10 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
         f.box(s+x,v,2.36,.15,.15,4.73,0xe3dccb,x*.34)
         if(!lod) for(let i=0;i<6;i++) f.box(s+x+(i*.55-1.5)*x*.34,v,1+i*.55,.16,.16,.077,iron,x*.34)
       }
-      for(let j=0;j<(lod?3:9);j++)
+      f.pole(s,v,5.71,.105,3.21,0x86755a)
+      for(let j=0;j<9;j+=lod?2:1)
         f.foliage(s+Math.cos(j*2)*.83,v+Math.sin(j*2)*.66,8.24-j*.33,1.18,1.68,1.17,
-          [0x7e9b47,0x557339,0x749348][j%3])
+          [0x7e9b47,0x557339,0x749348][j%3],'crown')
     },[{p:frame.rect(s,v,.63,.26),top:4.6}])
   }
 
@@ -300,7 +301,7 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
       f.foliage(s,d,1.19,3.72,1.56,2.18,0x698442)
       if(Math.cos(s*.86)<-.24) return
       f.pole(s,d,1.96,.18,3.92,0x755c46)
-      f.foliage(s,d,5.18,3.11,3.54,2.71,0x58733d)
+      f.foliage(s,d,5.18,3.11,3.54,2.71,0x58733d,'crown')
       if(!lod) f.foliage(s+1.83,d-.74,5.56,2.08,2.78,2.18,0x73964a)
     },[{p:frame.rect(s,d,3.9,2.5),top:2.51}])
   }

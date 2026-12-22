@@ -167,11 +167,16 @@ test('Fontäne, Blumen, Glas und Baumkronen werden mit dem Abschnitt abgebaut',(
       assert.ok(mesh?.isInstancedMesh,name)
       if(name==='Fontäne') assert.ok(mesh.material.transparent)
       mesh.addEventListener('dispose',()=>disposed++)
-      mesh.material.addEventListener('dispose',()=>disposed++)
-      mesh.geometry.addEventListener('dispose',()=>disposed++)
+      const plant=name==='Gelber Blumenring'||name==='Geschnittene Parkbäume'
+      assert.equal(!!mesh.userData.sharedPlant,plant)
+      for(const resource of [mesh.material,mesh.geometry])
+        resource.addEventListener('dispose',()=>{
+          assert.ok(!plant,'Gemeinsame Ressourcen bleiben erhalten')
+          disposed++
+        })
     }
     chunks.plan(spawn)
-    assert.equal(disposed,15)
+    assert.equal(disposed,11)
     assert.equal(world.nearby(fountain).length,0)
     assert.equal(world.nearby(flowers).length,0)
   }

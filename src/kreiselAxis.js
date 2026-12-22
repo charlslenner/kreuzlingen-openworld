@@ -38,14 +38,14 @@ function path(points) {
 
 export function kreiselAxis(roads,project,haupt) {
   const segments=new Set()
-  function trace(points) {
+  function trace(points,target=segments) {
     const nodes=points.map(project)
     for(let i=1;i<nodes.length;i++) {
       const [x,z]=nodes[i-1],[u,v]=nodes[i]
       const road=roads.find(({p:[a,b]})=>
         a[0]===x&&a[1]===z&&b[0]===u&&b[1]===v||a[0]===u&&a[1]===v&&b[0]===x&&b[1]===z)
       if(!road) throw Error('Kreiselanschluss prüfen bei '+points[i])
-      segments.add(road)
+      target.add(road)
     }
     return nodes
   }
@@ -80,11 +80,32 @@ export function kreiselAxis(roads,project,haupt) {
     if(s>=14&&s<=97&&d>=-6&&d<14) return 'Bärenplatz'
     if(d>=14&&d<170&&s>11+.24*d&&s<102-.26*d) return 'Dreispitz'
   }
-  return {segments,fountain,flowers,main,walk,platform,location,
+  const park=arm(start,loewen[17],[755.27,344.73],[809.51,336.29])
+  const school=arm(end,baeren[17],[816.63,421.34])
+  const south=arm(end,baeren[13],[792.03,457.26],[795.36,462.01],[806.11,474.23],[817.22,484.04])
+  // Die drei bestehenden Kreiselarme nur verlängern. Die Buskurven
+  // verwenden weiter ihre ursprünglichen Bezugspunkte und Längen.
+  const extra=new Set()
+  const extend=(base,...points)=>path([...base.points,...trace(points,extra).slice(1)])
+  const branch=(...points)=>path(trace(points,extra))
+  const tip=[938,331.03],sand=[861.36,329.11],east=[967.74,308.26]
+  const dreispitz={
+    segments:extra,
+    park:extend(park,[809.51,336.29],sand,[868.98,327.34],[918.77,318.19],
+      [923.2,318.09],[926.86,319.22],[930.95,321.94],[934.25,325.49],tip),
+    school:extend(school,[816.63,421.34],[828.52,411.84],[850.75,396.07],[890.81,366.24],tip,east),
+    south:extend(south,[817.22,484.04],[836.08,498.49],[843.45,503.55],[874.18,525.78]),
+    sand:branch(sand,[859.36,311.87],[857.58,304.28]),
+    approach:branch([828.52,411.84],[835.23,423.75],[836.12,427.34],[836.57,429.34],[835.06,434.2]),
+    drive:branch([843.45,503.55],[851.3,493.73],[857.97,485.54],[870.15,471.21],[875.29,466.67],[879.64,462.96],[889.59,457.11],[891.97,455.05]),
+    lane:branch([795.36,462.01],[805.69,455.35],[811.5,462.46],[817.69,469.15],[823.87,475.05],[841.94,489.92],[836.08,498.49])
+  }
+  // Generalisierte Wege im Park liegen unter den modellierten Kieswegen.
+  branch([868.98,327.34],[869.86,330.93],[869.1,332.96],[867.93,334.59],[886.25,360.72],[890.81,366.24])
+  branch([805.69,455.35],[807.67,453.7])
+  branch([841.94,489.92],[843.5,487.47])
+  return {segments,fountain,flowers,main,walk,platform,location,park,school,south,dreispitz,
     north:{at:(s,d=0)=>haupt.at(haupt.length+fountain.radius-s,d),length:19},
     west:arm(start,loewen[4],[729.45,344.09],[692.86,348.52]),
-    park:arm(start,loewen[17],[755.27,344.73],[809.51,336.29]),
-    school:arm(end,baeren[17],[816.63,421.34]),
-    south:arm(end,baeren[13],[792.03,457.26],[795.36,462.01],[806.11,474.23],[817.22,484.04]),
     bear:arm(end,baeren[5],[768.26,458.19],[765.91,461.06],[763.59,465.53],[760.91,472.02],[758.64,478.9])}
 }

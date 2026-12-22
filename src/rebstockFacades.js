@@ -113,7 +113,7 @@ function turret(b,frame) {
     side.draw(b).face(side.length/2,-.216,9.76,.64,1.33,glass,true)
   }
   b.pole(x,16.36,z,.046,1.36,iron)
-  b.bush(x,15.98,z,.16,.21,.16,0xb69660)
+  b.oval(x,15.98,z,.16,.21,.16,0xb69660)
 }
 
 // Geneigte Dächer nur für pauschale Basishöhen. First und Traufe folgen

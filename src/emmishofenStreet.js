@@ -194,12 +194,12 @@ function railway(at,project,add,post) {
       const [x,z]=at(t,d)
       add([x,z],(batch,lod)=>{
         const h=1.45+.4*Math.sin(t)
-        batch.bush(x,.88,z,2,h,2,t%2?0x567437:0x65833b)
+        batch.plant(x,.88,z,2,h,2,t%2?0x567437:0x65833b)
         if(lod<2) {
-          batch.bush(x+.64,1.53,z-.43,1.55,h*.85,1.65,0x769344)
+          batch.plant(x+.64,1.53,z-.43,1.55,h*.85,1.65,0x769344)
           if(!lod) for(let j=0;j<5;j++) {
             const [u,v]=at(t+j*.69,d-Math.sign(d)*(1.3+.25*Math.sin(j+t)))
-            batch.bush(u,1.32+Math.sin(t*j)*.54,v,.65,.81,.68,j%2?0x58763c:0x6b8b43)
+            batch.plant(u,1.32+Math.sin(t*j)*.54,v,.65,.81,.68,j%2?0x58763c:0x6b8b43)
           }
         }
       },[post([x,z],1.52,1.05)])
@@ -262,7 +262,7 @@ function furnishings(at,frame,add,post) {
         f.box(1,side*.065,2.33,1.56,.08,.112,wood)
         if(!lod) for(let i=0;i<4;i++) {
           f.foliage(.19+.53*i,.46*side,.21,.38,.22,.34,0x658447)
-          f.foliage(.19+.53*i,.46*side,.39,.11,.097,.11,i%2?0xab83aa:0xe5ae4c)
+          f.foliage(.19+.53*i,.46*side,.39,.11,.097,.11,i%2?0xab83aa:0xe5ae4c,'flower')
         }
       }
     },[{p:e.rect(1,0,2.64,1.65),top:.12},...[-1,1].map(i=>post(e.point(1+.66*i,0),2.54))])

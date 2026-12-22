@@ -105,8 +105,7 @@ function flowers(f,x,v,y,w,lod) {
   f.foliage(x,v,y+.53,w*.57,.34,.4,leaf)
   if(!lod) for(let j=-2;j<=2;j++) {
     const u=x+j*w*.21,h=y+.72+.09*Math.sin(j*3+x)
-    f.surface([[u-.16,v+.25,h],[u,v+.14,h+.16],[u+.16,v+.25,h],[u,v+.35,h-.16],[u,v+.45,h]],
-      [0,1,4,1,2,4,2,3,4,3,0,4],j%2?0xcf4248:0xff9e74)
+    f.foliage(u,v+.28,h,.16,.16,.16,j%2?0xcf4248:0xff9e74,'flower')
   }
 }
 function shop(f,w,lod,color=iron) {

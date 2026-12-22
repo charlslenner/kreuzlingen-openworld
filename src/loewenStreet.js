@@ -109,10 +109,10 @@ export function loewenStreet(axis,owner,emit,plot,legend) {
     b.prism(core,-.04,.13,stone,0x68773c)
     for(let i=0;i<24;i++) {
       const a=i*tau/24,x=Math.cos(a),z=Math.sin(a)
-      b.bush(ring[0]+x*5.35,.39,ring[1]+z*5.35,1.09,.48,1.07,i%3?0x766587:0x65557c)
-      if(!lod&&i%2) b.bush(ring[0]+x*3.8,.52,ring[1]+z*3.8,1.48,.71,1.41,green)
+      b.plant(ring[0]+x*5.35,.39,ring[1]+z*5.35,1.09,.48,1.07,i%3?0x766587:0x65557c)
+      if(!lod&&i%2) b.plant(ring[0]+x*3.8,.52,ring[1]+z*3.8,1.48,.71,1.41,green)
     }
-    b.bush(ring[0],.49,ring[1],3.56,1.3,3.56,0x486333)
+    b.plant(ring[0],.49,ring[1],3.56,1.3,3.56,0x486333)
   },[{p:core,top:1.6}])
 
   // Randsteine ausserhalb der Radspuren. Einfahrten und Querungen bleiben eben.
@@ -194,7 +194,7 @@ export function loewenStreet(axis,owner,emit,plot,legend) {
       if(lod<2) for(let i=0;i<p.length;i++) b.wall(p[i],p[(i+1)%p.length],.105,.06,.13,stone)
       if(flowers) for(let s=a+.69;s<c-.4;s+=.76) {
         const [x,z]=point(s,0)
-        b.bush(x,.32,z,.69,.29+.11*Math.cos(s),.58,s%2<1?0x796888:0x61577b)
+        b.plant(x,.32,z,.69,.29+.11*Math.cos(s),.58,s%2<1?0x796888:0x61577b)
       }
     },[{p,top:flowers?.62:.14}])
   }
@@ -282,7 +282,7 @@ function gardens({along,object,add,at,plot}) {
       } else for(let i=0;i<4;i++) {
         const r=type===2?5.4-i*1.17:1.46-i*.14
         f.foliage(.17*(i%2),0,h*(.37+i*.16),r,h*.19,r,
-          type===2?(i%2?0x45625b:0x34534e):(i%2?0x627b38:0x486533))
+          type===2?(i%2?0x45625b:0x34534e):(i%2?0x627b38:0x486533),type===2?'pine':'crown')
       }
     })
   }
@@ -291,7 +291,7 @@ function gardens({along,object,add,at,plot}) {
     for(let s=a;s<b;s+=2) {
       const w=Math.min(2,b-s)
       object(along(s+w/2,d),w,.81,h,(f,lod)=>{
-        f.box(0,0,h*.42,w,.79,h*.89,0x46612e)
+        f.hedge(0,0,h*.42,w,.79,h*.89,0x46612e)
         if(lod<2) for(let j=-1;j<=1;j++) f.foliage(j*w*.3,0,h*.81,w*.25,h*.39,.47,green)
       })
     }
@@ -301,7 +301,7 @@ function gardens({along,object,add,at,plot}) {
       f.pole(0,0,.32,.48,.66,0x887966)
       f.foliage(0,0,.95,.74,.79,.74,0x475f30)
       if(!lod) for(let i=0;i<16;i++)
-        f.foliage(.65*Math.cos(i*2.4),.65*Math.sin(i*2.4),.99+.29*Math.sin(i*4),.18,.18,.16,i%2?0xcb3738:0xf77380)
+        f.foliage(.65*Math.cos(i*2.4),.65*Math.sin(i*2.4),.99+.29*Math.sin(i*4),.18,.18,.16,i%2?0xcb3738:0xf77380,'flower')
     })
   }
   // Die Schirme und der Verkaufsstand stehen ausserhalb der Fusswegachse.
@@ -311,8 +311,8 @@ function gardens({along,object,add,at,plot}) {
     f.box(0,0,.16,3.32,2.08,.21,iron)
     if(lod===2) return
     for(let i=-5;i<=5;i++) f.box(i*.31,0,2.39,.24,2.25,.081,0xc75948)
-    f.foliage(0,0,2.52,1.17,.27,.71,0xb73932)
-    f.foliage(.48,0,2.68,.69,.14,.47,green)
+    f.oval(0,0,2.52,1.17,.27,.71,0xb73932)
+    f.oval(.48,0,2.68,.69,.14,.47,green)
   })
   // Gartenwirtschaft vor der seitlichen Ladenwand, östlich der Durchfahrt.
   const cafe=along(82,-8.94)
@@ -342,7 +342,7 @@ function gardens({along,object,add,at,plot}) {
     for(const k of [-1,1]) {
       sheet(f,[[0,0,2.49],[k*2.44,.42,.49],[k*.18,.54,1.78]],0xb5aba0)
       sheet(f,[[0,0,2.49],[k*2.44,.42,.49],[k*.56,-.47,1.9]],0x706357)
-      if(!lod&&k===1) f.foliage(0,.28,2.42,.17,.22,.19,0x9b948d)
+      if(!lod&&k===1) f.oval(0,.28,2.42,.17,.22,.19,0x9b948d)
     }
   })
 }

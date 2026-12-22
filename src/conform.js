@@ -110,7 +110,7 @@ export function conform(mesh,anchors) {
 
 // Senkrechte Dreiecke lassen sich nicht als Grundriss schneiden. Stattdessen
 // jede betroffene Fläche entlang der Grenzsegmente teilen, mit Attributen.
-function clipGeometry(g,edges) {
+export function clipGeometry(g,edges) {
   const attrs=Object.entries(g.attributes)
   const output=attrs.map(()=>[])
   const pos=g.attributes.position

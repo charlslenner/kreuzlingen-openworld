@@ -78,8 +78,8 @@ function bars(box, u, v, y, width, height, color, near) {
     box(u + width * (i / count - .5), v, y + height / 2, .025, .027, height, color)
 }
 
-function hedge({box, foliage}, u, v, width, depth, height, near) {
-  box(u, v, height * .41, width, depth * .86, height * .82, 0x4c6536)
+function hedge({hedge:trimmed, foliage}, u, v, width, depth, height, near) {
+  trimmed(u, v, height * .41, width, depth * .86, height * .82, 0x4c6536)
   const count = Math.ceil(width / (near ? .34 : .68))
   const random = randomSequence(count * 14)
   for (let i = 0; i < count; i++) {
@@ -114,11 +114,11 @@ function palm({pole, surface}, u, v, near) {
       [u + x * length * .61 + z * .24, v + z * length * .61 - x * .24, 3.55 + loft]]
     const color = [0x405e35, 0x58763d, 0x69864c][i % 3]
     for (const reverse of [false, true]) surface(points, [0, 1, 2, 0, 2, 3], color, reverse)
-    if (near) for (const side of [-1, 1]) for (const t of [.34, .51, .68, .82]) {
+    if (near) for (const side of [-1, 1]) for (const t of Array.from({length:14},(_,j)=>.17+j*.056)) {
       const x0 = u + x * length * t, z0 = v + z * length * t
       const y = 3.43 + Math.sin(Math.PI * t) * loft
-      const tips = [[x0, z0, y], [x0 + x * .14, z0 + z * .14, y],
-        [x0 + x * .25 + side * z * .31, z0 + z * .25 - side * x * .31, y - .11]]
+      const tips = [[x0, z0, y], [x0 + x * .067, z0 + z * .067, y],
+        [x0 + x * .29 + side * z * .38, z0 + z * .29 - side * x * .38, y - .11]]
       for (const reverse of [false, true]) surface(tips, [0, 1, 2], color, reverse)
     }
   }
@@ -288,7 +288,7 @@ function gottliebenstrasse(building) {
     tree(d, -2.21, 3.49, 4.32, near)
     tree(f, 2.28, 3.02, 3.37, near)
     for (const [u, v, s] of stones) {
-      f.foliage(u, v, s * .37, s, s * .59, s * .73, 0x777a72)
+      f.oval(u, v, s * .37, s, s * .59, s * .73, 0x777a72)
       if (near) f.foliage(u + .77, v - .33, .52, .64, .78, .52, 0x6c7c46)
     }
     f.foliage(8.95, 2.2, .65, .83, .69, .84, 0x667543)

@@ -379,7 +379,7 @@ function gardens(at,add) {
       add(e.point(w/2,0),(batch,lod)=>{
         const f=e.draw(batch)
         if(hedge) {
-          f.box(w/2,0,h*.43,w+.038,.89,h*.86,h<.7?0x98a83c:0x446635)
+          f.hedge(w/2,0,h*.43,w+.038,.89,h*.86,h<.7?0x98a83c:0x446635)
           for(let j=0;j<(lod===2?1:4);j++) {
             const x=w*(j+.5)/(lod===2?1:4)
             f.foliage(x,.02,h*.77,lod===2?w*.72:.49,h*(.29+.08*Math.sin(s+j)),.53,

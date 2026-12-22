@@ -82,7 +82,7 @@ const openings=[
 ]
 
 export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
-  // Ausgef?llte Kronen hinter den instanzierten Laubkarten, ohne weitere St?mme.
+  // Zweige im Inneren der Krone, ohne weitere Stämme.
   for(const tree of trees) if(tree.untersee) {
     const [x,z]=tree,h=tree.height,cell=owner(x,z)
     cell.streetObjects??=[]
@@ -90,13 +90,13 @@ export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
       if(tree.slender) {
         for(let i=0;i<3;i++) {
           const r=h*(.17-.038*i)
-          b.bush(x,h*(.32+.21*i),z,r,h*.259,r,i===1?0x476239:0x425d38)
+          b.plant(x,h*(.32+.21*i),z,r,h*.259,r,i===1?0x476239:0x425d38,0,'pine')
         }
       } else {
         const r=h*.245
-        b.bush(x,.628*h,z,r,h*.294,r,0x526c38)
+        b.plant(x,.628*h,z,r,h*.294,r,0x526c38)
         if(!lod) for(const k of [-1,1])
-          b.bush(x+r*k*.44,.61*h,z-r*k*.43,r*.76,r*.89,r*.77,k<0?0x647e3f:0x486637)
+          b.plant(x+r*k*.44,.61*h,z-r*k*.43,r*.76,r*.89,r*.77,k<0?0x647e3f:0x486637)
       }
     }})
   }
@@ -153,7 +153,7 @@ export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
   // Schmale bepflanzte Insel und auslaufende Sperrfläche hinter dem Ring.
   span(3.3,9.6,0,(f,lod,w)=>{
     f.box(w/2,0,.064,w,1.18,.17,concrete)
-    f.box(w/2,0,.17,w-.25,.94,.16,leaf)
+    f.hedge(w/2,0,.17,w-.25,.94,.16,leaf)
     if(!lod) for(let i=.5;i<w;i+=.58) f.foliage(i,0,.26,.49,.22,.48,0x78964a)
   },1.18,.32)
   for(const s of [-1,1]) {
@@ -263,7 +263,7 @@ function gardens({at,ground,span,line,strip,object,solid}) {
 
   function hedge(a,c,d,h) {
     span(a,c,d,(f,lod,w)=>{
-      f.box(w/2,0,h*.48,w,.83,h*.96,leaf)
+      f.hedge(w/2,0,h*.48,w,.83,h*.96,leaf)
       if(!lod) for(let i=.48;i<w;i+=.99)
         f.foliage(i,0,h*.9,.66,.24,.47,i%3<1?0x6c8841:0x648039)
     },.83,h)
@@ -320,7 +320,7 @@ function gardens({at,ground,span,line,strip,object,solid}) {
     object(e,(f,lod)=>{
       f.box(w/2,-2.86,1.46,w,5.72,2.92,slots?0xad8967:0xe8dfcc)
       f.box(w/2,-2.86,2.97,w+.23,6.14,.29,concrete)
-      f.box(w/2,-1.04,3.62,w-.73,1.54,1.18,0x536e36)
+      f.hedge(w/2,-1.04,3.62,w-.73,1.54,1.18,0x536e36)
       if(!lod) for(let x=.95;x<w-.4;x+=1.24) f.foliage(x,-1,4,.82,.36,.86,leaf)
       if(slots) for(let i=0;i<slots;i++) {
         const u=(i+.5)*w/slots

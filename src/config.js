@@ -6,6 +6,8 @@ export const WORLD = Object.freeze({
   npcRange: 32,
   chunk: 64,
   terrainSteps: Object.freeze([2,2,4]),
+  treeNear: 24,
+  treeMedium: 94,
   near: 54,
   medium: 110,
   view: 196,

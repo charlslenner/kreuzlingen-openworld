@@ -27,9 +27,17 @@ export function elevation(a,b) {
       const [x,z]=point(u,v)
       b.pole(x,y,z,r,h,color)
     }
-    const foliage=(u,v,y,w,h,d,color)=>{
+    const foliage=(u,v,y,w,h,d,color,kind)=> {
       const [x,z]=point(u,v)
-      b.bush(x,y,z,w,h,d,color,yaw)
+      b.plant(x,y,z,w,h,d,color,yaw,kind)
+    }
+    const oval=(u,v,y,w,h,d,color)=>{
+      const [x,z]=point(u,v)
+      b.oval(x,y,z,w,h,d,color,yaw)
+    }
+    const hedge=(u,v,y,w,d,h,color)=>{
+      const [x,z]=point(u,v)
+      b.hedge(x,y,z,w,h,d,color,yaw)
     }
     const surface=(points,indices,color,reverse=false)=>{
       b.triangles(points.map(([u,v,y])=>{const [x,z]=point(u,v);return [x,y,z]}),indices,color,reverse)
@@ -41,7 +49,7 @@ export function elevation(a,b) {
       detail?.(step)
       b.groundFrom(start,step)
     }
-    return {box,face,pole,foliage,surface,tread}
+    return {box,face,pole,foliage,oval,hedge,surface,tread}
   }
   function label(u,v,y,w,h,name,kind) {
     const [x,z]=point(u,v)
@@ -92,8 +100,8 @@ function window({box,face},u,v,y,w,h,frame=trim,cells=2,shutter=0,slats=0) {
   }
 }
 
-function garden({box,foliage},u,v,w,d,h,near) {
-  box(u,v,h*.44,w,d,h*.88,hedge)
+function garden({hedge:trimmed,foliage},u,v,w,d,h,near) {
+  trimmed(u,v,h*.44,w,d,h*.88,hedge)
   if(!near) return
   const n=Math.ceil(w/.72)
   for(let i=0;i<n;i++) foliage(u+w*((i+.5)/n-.5),v,h*.78,w/n*.67,h*.28,d*.59,

@@ -166,7 +166,7 @@ export function bahnhofStreet(owner,emit,plot) {
       b.prism(circle(x,z,r+.89),-.016,.007,grey,0xb8ad99)
       b.prism(p,.006,.41,0x817d73,0x9ea285)
       b.prism(circle(x,z,r-.19),.406,.49,0x758449,0x869e53)
-      b.bush(x,.42,z,r-.22,.57,r-.22,0x809848)
+      b.plant(x,.42,z,r-.22,.57,r-.22,0x809848)
       if(lod===0) for(const [u,v] of circle(x,z,r,96)) b.pole(u,.23,v,.042,.42,0x5a5b56)
       if(i) {
         b.box(x+2.28,1.25,z+.9,3.63,1.32,.39,0xbcbcb6,1.87)
@@ -217,13 +217,13 @@ export function bahnhofStreet(owner,emit,plot) {
   for(const point of roadsideTrees) if(point.slender) {
     const [x,z]=point,h=point.height
     add(point,(b,lod)=>{
-      b.bush(x,h*.61,z,1.39,h*.37,1.37,0x557341)
-      if(!lod) b.bush(x+.27,h*.63,z,1.36,h*.29,1.21,0x6a8248)
+      b.plant(x,h*.61,z,1.39,h*.37,1.37,0x557341,0,'crown')
+      if(!lod) b.plant(x+.27,h*.63,z,1.36,h*.29,1.21,0x6a8248,0,'crown')
     })
   }
   for(let s=199;s<270;s+=3.3) {
     const p=frame(s).point(6.84)
-    add(p,b=>b.bush(p[0],1.06,p[1],1.87,1.38+(s%1),1.93,0x517138))
+    add(p,b=>b.plant(p[0],1.06,p[1],1.87,1.38+(s%1),1.93,0x517138))
   }
   // Bestehende Schienen bleiben auf Geländeniveau. Portalmasten der Fahrleitung.
   const track=elevation(project([87.56,-243.41]),project([-19.57,-275.21]))

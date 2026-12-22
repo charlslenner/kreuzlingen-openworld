@@ -25,7 +25,7 @@ let groundPatterns
 function patterns(ctx) {
   const size=repeatMetres*WORLD.pixelsPerMetre
   groundPatterns ??= [
-    [52,[117,132,88],[[3,23],[9,29],[24,22]],40], // Grass
+    [52,[112,134,77],[[3,18],[9,22],[24,20],[48,17]],27], // Gras
     [93,[91,91,88],[[4,12],[13,14],[35,16]],36], // Asphalt
     [24,[171,167,158],[[4,20],[14,18],[40,10]],23] // Concrete
   ].map(([seed,color,scales,grain])=>{
@@ -167,7 +167,7 @@ export function paint(ctx,cell,scale,size) {
   ctx.fill()
   for(const [extra,color] of [[3.1,concrete],[.5,'#c4c1b7'],[0,asphalt]]) {
     for(const road of roads) {
-      if(approachRoads.has(road)||replacedRoads.has(road)||emmishofen.segments.has(road)||bruecken.segments.has(road)||haupt.segments.has(road)||kreisel.segments.has(road)||bahnhof.segments.has(road)||loewen.segments.has(road)) continue
+      if(approachRoads.has(road)||replacedRoads.has(road)||emmishofen.segments.has(road)||bruecken.segments.has(road)||haupt.segments.has(road)||kreisel.segments.has(road)||kreisel.dreispitz.segments.has(road)||bahnhof.segments.has(road)||loewen.segments.has(road)) continue
       const {kind,p}=road
       if(bridgeRoads.has(road)) {
         // Kurze, fast bodengleiche Durchlässe am Anschluss untermalen.

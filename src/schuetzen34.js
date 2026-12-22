@@ -142,9 +142,9 @@ export function createSchuetzen34(building) {
       const [a,k]=point(u,v)
       b.pole(a,y,k,r,height,color)
     }
-    function bush(u,v,y,r,rise,color) {
+    function bush(u,v,y,r,rise,color,kind) {
       const [a,k]=point(u,v)
-      b.bush(a,y,k,r,rise,r,color)
+      b.plant(a,y,k,r,rise,r,color,0,kind)
     }
     function beam([u,v,y],[a,t,q],width,color,depth=width) {
       const run=Math.hypot(a-u,t-v)
@@ -428,7 +428,9 @@ export function createSchuetzen34(building) {
         const x=u+(w>d?w*t:0),z=v+(w>d?0:d*t)
         box(x,z,cap*.6,w>d?.735:w+.05,d>w?.735:d+.05,cap*.77,
           [0x7b8c4a,0x748447,0x798844,0x788d47][i%4],random()*.12-.06)
-        if(i%3===0) bush(x,z,cap*.86,.39,.16,0x85924c)
+        bush(x,z,cap*.89,.46,.18,0x85924c)
+        for(const side of [-1,1])
+          bush(x+(w<d?side*w*.44:0),z+(w>d?side*d*.44:0),cap*.52,.37,cap*.51,0x69813c)
       }
       yield
     }
@@ -437,7 +439,7 @@ export function createSchuetzen34(building) {
         const a=u+random()*1.7-.85,t=v+random()*.65-.325
         const rise=.26+random()*.47,y=Math.min(.35,rise*.81)
         bush(a,t,y,.43,rise,i%2?0x57803a:0x829d50)
-        if(near && i%2) bush(a,t,y+rise*.89,.103,.098,0xe5ad68)
+        if(near && i%2) bush(a,t,y+rise*.89,.103,.098,0xe5ad68,'flower')
       }
     }
     for(const [u,v] of gardenTrees) {

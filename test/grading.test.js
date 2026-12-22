@@ -96,7 +96,11 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   const shell=buildings.filter(b=>b.frontage?.id==='shell')
   assert.equal(shell.length,1)
   assert.ok(shell[0].frontage.base>4)
-  assert.equal(count+shell.length,3904)
+  // Die Villa an der Schulstrasse fasst Hauptteil und Erker zusammen.
+  const villa=buildings.filter(b=>b.frontage?.street==='Dreispitz'&&b.frontage.id==='villa')
+  assert.equal(villa.length,1)
+  assert.deepEqual(villa[0].p[6],project([954.92,330.25]))
+  assert.equal(count+shell.length,3903)
   assert.equal(open,31)
 })
 

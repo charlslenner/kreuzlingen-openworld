@@ -157,12 +157,12 @@ function gardens(add) {
     [-213,42.17,16,1.03,.9],[-32.66,24.07,1.01,5.81,.35]
   ]) {
     add(x,z,(b,lod)=>{
-      b.box(x,h*.42,z,w,h*.84,d,0x536c38)
+      b.hedge(x,h*.42,z,w,h*.84,d,0x536c38)
       if(lod!==0) return
       const n=Math.ceil(Math.max(w,d)/1.62)
       for(let i=0;i<n;i++) {
         const t=(i+.5)/n-.5
-        b.bush(x+(w>d?w*t:0),h*.76,z+(w>d?0:d*t),w>d?1.12:w*.69,
+        b.plant(x+(w>d?w*t:0),h*.76,z+(w>d?0:d*t),w>d?1.12:w*.69,
           h*(.36+.068*Math.sin(i*4)),w>d?d*.69:1.09,[0x748e42,0x607e39,0x6b863e][i%3])
       }
     },[[x,z,w,d,h]])
@@ -170,7 +170,7 @@ function gardens(add) {
   for(const [x,z] of [[-76,43.6],[-95,44.2],[-51,47.8],[-151.8,42.1],[-183,43.2],[-57,24.8]]) {
     add(x,z,(b,lod)=>{
       if(lod!==0) return
-      for(let k=0;k<4;k++) b.bush(x+Math.sin(k*2)*.87,.61,z+Math.cos(k*2)*.51,.79,k%2?.91:.72,.74,k%2?0x788f36:0x657937)
+      for(let k=0;k<4;k++) b.plant(x+Math.sin(k*2)*.87,.61,z+Math.cos(k*2)*.51,.79,k%2?.91:.72,.74,k%2?0x788f36:0x657937)
     },[[x,z,2.3,1.36,1.05]])
   }
   add(-52,27.43,(b,lod)=>{

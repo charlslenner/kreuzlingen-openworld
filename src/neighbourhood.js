@@ -16,7 +16,7 @@ const leaves = [0x58784b,0x6e8050,0x4d7256,0x7a8954,0x4b6d46,0x657e4b]
 // den wenigen generischen Häusern mit durchgehender Kartenachse.
 const openings=new Map(arcades.map(({key,parts})=>[key,parts]))
 function opening(building) {
-  if(building.site||building.frontage||building.v||building===hall||building.solar) return
+  if(building.site||building.frontage||building.v||building===hall) return
   if(building.piers===undefined) building.piers=openings.get(building.p.flat().map(v=>Math.round(v*100)).join())??null
   return building.piers
 }
@@ -166,6 +166,7 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
   let drawn=0
   for(const object of cell.streetObjects??[]) {
     const start=b.positions.length
+    b.datum=object.absolute?0:undefined
     object.draw(b,lod)
     if(object.absolute) b.anchors.push({start,end:b.positions.length,y:0})
     if(++drawn%8===0) yield
@@ -173,18 +174,11 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
   for(const building of cell.buildings) {
     const start=b.positions.length
     const h=foundation(building)
+    b.datum=h
     if(building.site) yield* building.site.draw(b,siteLod)
     else if(building.frontage) yield* building.frontage.draw(b,building,lod)
     else if(building===hall) yield* lebertHall(b,building,lod)
-    else {
-      house(b,building,lod)
-      if(building.solar && lod<2) {
-        const f=building.solar.draw(b)
-        f.box(22,-10,9.06,38,16,.1,0x404d5d)
-        for(let i=0;i<=19;i++) f.box(3+i*2,-10,9.12,.055,16,.018,0xa9b2ba)
-        for(let j=0;j<=8;j++) f.box(22,-2-j*2,9.12,38,.06,.018,0x8f9aa3)
-      }
-    }
+    else house(b,building,lod)
     const supported=building.site||building.frontage||building.v||building===hall
     let cursor=start
     function fixed(end) {
@@ -209,24 +203,19 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
     }
     yield
   }
+  // Auch vor dem Laden der GLB-Datei bleiben die Kronen durchbrochen.
   for(const point of proceduralTrees ? cell.trees : []) {
     const start=b.positions.length
-    const [x,z]=point, h=treeHeight(point)
-    const random=randomSequence(seedAt(point)+77)
-    const sample=colors=>colors[Math.floor(random()*colors.length)]
-    b.pole(x,.34*h,z,.21,.68*h,0x695441)
-    if(point.slender) {
-      b.bush(x,.62*h,z,h*.117,h*.42,h*.117,sample(leaves))
-      b.anchors.push({start,end:b.positions.length,y:terrain(x,z)+siteOffset(x,z)})
-      yield
-      continue
-    }
-    b.bush(x,.72*h,z,h*.31,h*.43,h*.32,sample(leaves))
-    if(lod===0) for(let i=0;i<4;i++) {
-      const a=i*1.57+random()*.4
-      b.bush(x+Math.cos(a)*h*.21,h*(.52+random()*.29),z+Math.sin(a)*h*.21,h*.23,h*.26,h*.22,sample(leaves))
-    }
-    b.anchors.push({start,end:b.positions.length,y:terrain(x,z)+siteOffset(x,z)})
+    const [x,z]=point,h=treeHeight(point),seed=seedAt(point)>>>0
+    const pine=point.species?point.species==='Pine1':seed%3===2
+    const width=h*(point.slender?.12:pine?.22:point.avenue?.30:.4)
+    b.datum=terrain(x,z)+siteOffset(x,z)
+    b.pole(x,.34*h,z,.021*h,.68*h,0x695441)
+    if(pine) for(let i=0;i<3;i++) {
+      const r=width*(1-.27*i)
+      b.plant(x,(.44+i*.19)*h,z,r,h*.19,r,0x456345,0,'pine')
+    } else b.plant(x,.64*h,z,width,h*.36,width,leaves[seed%leaves.length],0,'crown')
+    b.anchors.push({start,end:b.positions.length,y:b.datum})
     yield
   }
 

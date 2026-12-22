@@ -4,13 +4,18 @@ import { WORLD } from './config.js'
 
 // Eigene, längs gestreckte Schablonen nach Schweizer Bodenschriften.
 // Die Schablonen sind 3 m breit. Der freie Rand trennt auch die Mip-Stufen.
-const slots={BUS:0,20:1,30:2,Weg:3,Pfeil:4,STOP:5}
+const slots={BUS:0,20:1,30:2,Weg:3,Pfeil:4,STOP:5,ZONE:6}
 const size=256
 let atlas
 function stencils(ctx) {
   ctx.scale(size/300,size/300)
   ctx.strokeStyle=ctx.fillStyle='#fff'
   ctx.lineWidth=13
+  ctx.save()
+  ctx.font='900 92px Arial'
+  ctx.textAlign='center'
+  ctx.fillText('ZONE',150,1084,257)
+  ctx.restore()
   const stroke=path=>ctx.stroke(new Path2D(path))
   const fill=path=>ctx.fill(new Path2D(path))
   // BUS. Zwei verschieden grosse Bögen, offene Rundung am U.
@@ -72,7 +77,7 @@ function stencils(ctx) {
 // Rasterweite und den Ausschnitten für Unterführungen. Keine zweite Fläche.
 export function roadInk(material,{left,top,legends}) {
   if(!legends?.length) return
-  atlas??=canvasTexture(2*size,3*size,stencils)
+  atlas??=canvasTexture(2*size,4*size,stencils)
   const frames=[],tiles=[]
   for(const {x,z,ux,uz,kind,span} of legends) {
     frames.push(new Vector4(x-left-WORLD.chunk/2,z-top-WORLD.chunk/2,ux,uz))
@@ -96,7 +101,7 @@ export function roadInk(material,{left,top,legends}) {
         vec4 f=roadFrame[i], tile=roadTile[i];
         vec2 delta=groundXZ-f.xy;
         vec2 q=vec2(dot(delta,vec2(-f.w,f.z)),-dot(delta,f.zw))/vec2(3.0,tile.w);
-        vec2 uv=(tile.xy+0.5+q)/vec2(2.0,3.0);
+        vec2 uv=(tile.xy+0.5+q)/vec2(2.0,4.0);
         uv.y=1.0-uv.y;
         vec2 dx=dFdx(uv), dy=dFdy(uv);
         float footprint=max(length(dx),length(dy));

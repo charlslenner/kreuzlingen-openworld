@@ -209,7 +209,7 @@ function roundabout(at,add,line,strip) {
     b.prism(rim(5.67),.12,.27,0xa19c8a,0x7c944a)
     for(let i=0;i<12;i++) {
       const a=i*Math.PI/6
-      b.bush(x+3.76*Math.cos(a),.61,z+3.76*Math.sin(a),1.47,i%3?.73:1,1.35,i%2?0x65813a:0x537536)
+      b.plant(x+3.76*Math.cos(a),.61,z+3.76*Math.sin(a),1.47,i%3?.73:1,1.35,i%2?0x65813a:0x537536)
     }
     if(lod===0) for(let j=0;j<36;j++) {
       const a=j*Math.PI/18

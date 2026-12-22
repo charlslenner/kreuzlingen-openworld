@@ -1,3 +1,4 @@
+import { hedgeMap } from './plantTextures.js'
 import * as T from 'three'
 import { Batch } from './geometry.js'
 import { surfacePixels } from './surfaces.js'
@@ -15,6 +16,7 @@ plaster.needsUpdate=true
 
 const material=new T.MeshLambertMaterial({vertexColors:true})
 material.onBeforeCompile=shader=>{
+  shader.uniforms.hedgeMap={value:hedgeMap()}
   shader.uniforms.plaster={value:plaster}
   shader.vertexShader=shader.vertexShader
     .replace('#include <common>',`
@@ -30,11 +32,18 @@ material.onBeforeCompile=shader=>{
     .replace('#include <common>',`
       #include <common>
       uniform sampler2D plaster;
+      uniform sampler2D hedgeMap;
       varying vec3 vSurface;
     `)
     .replace('#include <color_fragment>',`
       #include <color_fragment>
-      if (vSurface.z > 1.5) {
+      if (vSurface.z > 3.5) {
+        float grain = texture2D(plaster, vSurface.xy).r;
+        float groove = texture2D(plaster, vSurface.xy * vec2(3.8, 1.2)).r;
+        diffuseColor.rgb *= clamp(1.05 + (grain + groove - 1.84) * 3.4, 0.38, 1.47);
+      } else if (vSurface.z > 2.5) {
+        diffuseColor.rgb *= 1.55 * texture2D(hedgeMap, vSurface.xy).rgb;
+      } else if (vSurface.z > 1.5) {
         // A darker interior at the sill and a muted sky reflection at the top.
         float reflection = smoothstep(0.04, 0.95, vSurface.y);
         diffuseColor.rgb *= mix(vec3(0.47, 0.49, 0.46), vec3(1.20, 1.36, 1.49), reflection);
@@ -60,6 +69,14 @@ export class NeighbourhoodBatch extends Batch {
     }
   }
 
+  barkFrom(start) {
+    this.finishes.push({start,end:this.positions.length,kind:4})
+  }
+
+  hedgeFrom(start) {
+    this.finishes.push({start,end:this.positions.length,kind:3})
+  }
+
   plasterFrom(start) {
     this.finishes.push({start,end:this.positions.length,kind:1})
   }
@@ -75,7 +92,17 @@ export class NeighbourhoodBatch extends Batch {
     const surface=new Float32Array(this.positions.length)
     for(const {start,end,kind,sill,height} of this.finishes) {
       for(let i=start;i<end;i+=3) {
-        if(kind===1) {
+        if(kind===4) {
+          const x=this.positions[i],z=this.positions[i+2]
+          surface[i]=(x*this.normals[i+2]-z*this.normals[i])*1.75
+          surface[i+1]=this.positions[i+1]*.57
+        } else if(kind===3) {
+          const x=this.positions[i],y=this.positions[i+1],z=this.positions[i+2]
+          const top=Math.abs(this.normals[i+1])>.72
+          const east=Math.abs(this.normals[i])>Math.abs(this.normals[i+2])
+          surface[i]=(top||!east?x:z)/1.54
+          surface[i+1]=(top?z:y)/1.54
+        } else if(kind===1) {
           if(Math.abs(this.normals[i+1])>.5) continue // Skip caps and roof sheets.
           surface[i]=(this.positions[i]*this.normals[i+2]-this.positions[i+2]*this.normals[i])/4
           surface[i+1]=this.positions[i+1]/4

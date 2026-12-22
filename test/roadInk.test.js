@@ -10,7 +10,7 @@ const {cells,cell}=createIndex()
 const all=[...new Set([...cells.values()].flatMap(c=>c.legends))]
 
 test('Bodenschriften bleiben über Abschnittsgrenzen vollständig und unverzerrt',()=>{
-  for(const [kind,n] of [['BUS',5],[20,2],[30,8],['Pfeil',2],['Weg',7]])
+  for(const [kind,n] of [['BUS',5],[20,2],[30,11],['ZONE',1],['Pfeil',2],['Weg',7]])
     assert.equal(all.filter(m=>m.kind===kind).length,n)
   for(const mark of all) {
     const {x,z,ux,uz,span}=mark
@@ -30,6 +30,11 @@ test('BUS und Richtungspfeile folgen der jeweiligen Fahrspur',()=>{
     assert.ok((a-x)*mark.ux+(b-z)*mark.uz>.98*Math.hypot(a-x,b-z))
   }
   const {at}=rebstockAxis(roads)
+  const {park,school}=kreisel.dreispitz
+  check('ZONE',park.at(58.33,-1.78),park.at(59.33,-1.78))
+  check(30,park.at(56,-1.78),park.at(57,-1.78))
+  check(30,park.at(109,1.8),park.at(108,1.8))
+  check(30,school.at(98,1.85),school.at(97,1.85))
   check('BUS',at(342.65,-2.68),at(340,-2.68))
   const point=kreisel.platform.point
   for(const {d} of edges) for(const s of [36,73])

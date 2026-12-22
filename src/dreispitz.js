@@ -1,4 +1,5 @@
-import { BoxGeometry, DodecahedronGeometry, MeshLambertMaterial } from 'three'
+import { plantInstances } from './foliage.js'
+import { BoxGeometry, MeshLambertMaterial } from 'three'
 import { elevation } from './landmarks.js'
 import { instances } from './kreiselDetails.js'
 import { randomSequence } from './geometry.js'
@@ -66,8 +67,8 @@ export function dreispitz({main},{add,object,plot,detail,owner}) {
       const f=e.draw(b),rand=randomSequence(d)
       for(let j=0;j<w*t;j++) {
         const x=s+(rand()-.5)*(w-.7),z=d+(rand()-.5)*(t-.7)
-        f.foliage(x,z,.17,.52,.22,.54,j%2?0x718b3d:0x598237)
-        if(!lod) f.foliage(x,z,.39,.14,.12,.14,j%3?0xbb7898:0xf8d76c)
+        f.foliage(x,z,.17,.52,.22,.54,j%2?0x718b3d:0x598237,'cover')
+        if(!lod) f.foliage(x,z,.39,.14,.39,.14,j%3?0xbb7898:0xf8d76c,'perennial')
       }
     })
   }
@@ -133,7 +134,7 @@ export function dreispitz({main},{add,object,plot,detail,owner}) {
   }
   for(const [s,d,w] of [[49,93,8],[61,106,13],[66,115,8],[45.7,130,5],[59,150,5]]) {
     for(let j=0;j<w;j++) shrubs.push([s+j-w/2,d,.59,.79,.57,.62])
-    add(at(s,d),b=>e.draw(b).box(s-.5,d,.25,w,.88,.53,0x526e33),
+    add(at(s,d),b=>e.draw(b).hedge(s-.5,d,.25,w,.88,.53,0x526e33),
       [{p:rect(s-.5,d,w,1.1),top:1.12}])
   }
   function groups(items,make) {
@@ -172,7 +173,7 @@ function benches(parent,lod,{items,e}) {
 }
 
 function bushes(parent,lod,{items,e}) {
-  const mesh=instances(parent,'Formschnitt',new DodecahedronGeometry(1),new MeshLambertMaterial(),
+  const mesh=plantInstances(parent,'Formschnitt','shrub',lod,
     items.length,(pose,i)=>{
       const [s,d,y,w,h,t]=items[i],[x,z]=e.point(s,d)
       pose.position.set(x,y,z)
@@ -205,31 +206,35 @@ function island(e,add,detail) {
     f.pole(0,0,.54,.55,.65,0x65685d)
     const bronze=0x36483e,light=0x496054
     for(const side of [-1,1]) {
-      f.foliage(side*.18,-.07,.92,.123,.075,.205,bronze)
+      f.oval(side*.18,-.07,.92,.123,.075,.205,bronze)
       f.box(side*.16,0,1.22,.185,.22,.61,bronze,side*.08)
       f.box(side*.125,0,1.69,.237,.27,.51,light,side*.045)
     }
-    f.foliage(0,0,1.97,.314,.31,.216,bronze)
-    f.foliage(0,0,2.32,.33,.45,.214,light)
+    f.oval(0,0,1.97,.314,.31,.216,bronze)
+    f.oval(0,0,2.32,.33,.45,.214,light)
     f.pole(0,0,2.74,.107,.25,bronze)
-    f.foliage(0,-.041,2.98,.193,.257,.212,light)
-    f.foliage(0,0,3.09,.212,.186,.22,bronze)
+    f.oval(0,-.041,2.98,.193,.257,.212,light)
+    f.oval(0,0,3.09,.212,.186,.22,bronze)
     f.box(-.343,0,2.35,.16,.18,.5,bronze,-.19)
     f.box(-.416,-.064,1.93,.124,.141,.435,light,-.11)
     f.box(.42,0,2.5,.49,.163,.175,bronze,-.24)
     f.box(.704,-.046,2.65,.133,.16,.55,light,.26)
-    f.foliage(.78,-.07,2.98,.095,.157,.087,bronze)
+    f.oval(.78,-.07,2.98,.095,.157,.087,bronze)
   },[{p:rim,top:.25},{p:bed.rect(0,0,.87,.87),top:3.27}])
   detail(centre,(parent,lod)=>{
-    const rand=randomSequence(8457),n=[210,100,48][lod]
-    instances(parent,'Blüten und Bodendecker',new DodecahedronGeometry(1),new MeshLambertMaterial(),
-      n,(pose,i)=>{
-        const a=i*2.4,r=3.86*Math.sqrt(rand()),flower=i%4===0
-        const [x,z]=bed.point(r*Math.cos(a),r*Math.sin(a))
-        pose.position.set(x,flower?.72:.35,z)
-        const w=(flower?.11:.46+rand()*.21)*(1+lod*.24)
-        pose.scale.set(w,flower?.09:.35,w)
-        return flower?[0xffdb59,0xffefe0,0xbf607d][i%3]:[0x687f30,0x7c9133,0x537528][i%3]
-      })
+    const n=[210,100,48][lod]
+    for(const flower of [false,true]) {
+      const rand=randomSequence(flower?8678:8457)
+      plantInstances(parent,flower?'Blüten':'Blüten und Bodendecker',flower?'perennial':'cover',lod,
+        Math.ceil(n*(flower?.25:.75)),(pose,i)=>{
+          const a=i*2.4,r=3.86*Math.sqrt(rand())
+          const [x,z]=bed.point(r*Math.cos(a),r*Math.sin(a))
+          pose.position.set(x,flower?.64:.45,z)
+          pose.rotation.y=a
+          const w=(flower?.13:.46+rand()*.21)*(1+lod*.24)
+          pose.scale.set(w,flower?.39:.29,w)
+          return flower?[0xffdb59,0xffefe0,0xbf607d][i%3]:[0x687f30,0x7c9133,0x537528][i%3]
+        })
+    }
   })
 }

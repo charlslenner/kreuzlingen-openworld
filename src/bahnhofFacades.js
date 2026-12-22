@@ -350,7 +350,7 @@ function shops(site,edges) {
     f.box(25.09,.31,5.24,.47,.22,.98,0xed803c,.52)
     f.box(25.6,.35,4.97,.89,.2,.28,0x256175,.4)
     f.box(25.86,.35,4.53,.27,.23,.87,0x256175)
-    f.foliage(25.24,.36,5.89,.24,.21,.22,0xc9835a)
+    f.oval(25.24,.36,5.89,.24,.21,.22,0xc9835a)
     f.box(24.58,.31,4.84,.13,.19,.91,wood,-.6)
   }
 }
@@ -388,7 +388,7 @@ function rows(site,edges,y) {
       for(let i=0;i<6;i++) for(const j of [-1,1]) f.face(27+j*.44,2.71,.7+i*.29,.82,.24,(j+i)%3?trim:0x7a9299)
       if(lod<2) for(let x=7;x<39;x+=1.42) {
         f.foliage(x,1.54,.49,.78,.56+.48*Math.sin(x)**2,.81,0x47613a)
-        if(!lod) for(let j=0;j<4;j++) f.foliage(x+j*.21,2.16,.94+.13*Math.cos(x+j),.09,.09,.09,j%2?trim:0xeb8871)
+        if(!lod) for(let j=0;j<4;j++) f.foliage(x+j*.21,2.16,.94+.13*Math.cos(x+j),.09,.09,.09,j%2?trim:0xeb8871,'flower')
       }
       b.groundFrom(outside)
     }

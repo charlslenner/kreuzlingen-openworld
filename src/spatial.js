@@ -104,6 +104,7 @@ export function createIndex(size=WORLD.chunk) {
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
   hauptStreet(haupt,owner,addStrip,plot,legend)
   for(const segment of kreisel.segments) local.add(segment)
+  for(const segment of kreisel.dreispitz.segments) local.add(segment)
   kreiselStreet(kreisel,owner,addStrip,plot,legend)
   for(const segment of loewen.segments) local.add(segment)
   loewenStreet(loewen,owner,addStrip,plot,legend)

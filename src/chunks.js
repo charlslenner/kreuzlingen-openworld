@@ -1,3 +1,4 @@
+import { Group } from 'three'
 import { WORLD } from './config.js'
 import { createIndex, distance, keyFor } from './spatial.js'
 import { neighbourhood, registerObstacles } from './neighbourhood.js'
@@ -6,7 +7,7 @@ import { groundGeometry } from './terrainMesh.js'
 import { conform, placeDetails } from './conform.js'
 import { foundation } from './terrain.js'
 import { country } from './area.js'
-import { instanceTrees } from './vegetation.js'
+import { TreeLayer, plantBatches, treeRecords } from './vegetation.js'
 
 export function detailLevel(metres,previous) {
   const {near,medium,hysteresis}=WORLD
@@ -18,6 +19,10 @@ export function detailLevel(metres,previous) {
 function releaseMesh(mesh) {
   if(!mesh) return
   for(const child of mesh.children) {
+    if(child.userData.sharedPlant) {
+      child.dispose()
+      continue
+    }
     child.geometry.dispose()
     if(child.isInstancedMesh) child.dispose()
     if(child.material.map) {
@@ -27,14 +32,8 @@ function releaseMesh(mesh) {
     child.material.dispose()
   }
   mesh.removeFromParent()
-  mesh.geometry.dispose()
+  mesh.geometry?.dispose()
   // Material is shared across all batches and the permanent station.
-}
-
-function releaseTrees(trees) {
-  if(!trees) return
-  trees.removeFromParent()
-  for(const batch of trees.children) batch.dispose()
 }
 
 export class ChunkManager {
@@ -115,9 +114,8 @@ export class ChunkManager {
       const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
       entry.visible=d<=view
       if(entry.mesh) entry.mesh.visible=entry.visible
-      if(entry.trees) entry.trees.visible=entry.visible
       if(entry.ground) entry.ground.visible=entry.visible
-      const useModels=Boolean(this.treeModels && cell.trees.length && !cell.borderTrees)
+      const useModels=Boolean(this.treeModels && cell.trees.length)
       if(entry.target!==next || entry.siteTarget!==siteNext || entry.useModels!==useModels) entry.work=null
       entry.target=next
       entry.siteTarget=siteNext
@@ -127,6 +125,7 @@ export class ChunkManager {
       entry.priority=Math.min(d,ahead)+(level===undefined ? 0 : 12)
       this.queue.push(entry)
     }
+    this.syncTrees()
     this.queue.sort((a,b)=>a.priority-b.priority)
   }
 
@@ -135,6 +134,17 @@ export class ChunkManager {
   warmStart(position) {
     this.plan(position)
     while(this.queue[0]?.priority<=WORLD.near) this.step()
+    this.syncTrees()
+  }
+
+  syncTrees() {
+    if(!this.treeModels) return
+    if(!this.treeLayer) {
+      this.treeLayer=new TreeLayer(this.treeModels)
+      this.scene.add(this.treeLayer)
+    }
+    this.treeLayer.update(this.active.values(),this.lastX,this.lastZ)
+    this.treesChanged=false
   }
 
   step() {
@@ -157,8 +167,12 @@ export class ChunkManager {
     const {done,value}=entry.work.next()
     if(!done) return
     // Keep the old mesh until its complete replacement is ready.
-    const next=value.flush(this.scene)
+    let next=value.flush(this.scene)
     conform(next,value.anchors)
+    if(!next && (value.plants.length||entry.cell.details?.length)) {
+      next=new Group()
+      this.scene.add(next)
+    }
     for(const build of entry.cell.details??[]) build(next,entry.target)
     if(this.makeLabels) {
       const signs=entry.target<2 ? [...entry.cell.signs] : []
@@ -167,13 +181,12 @@ export class ChunkManager {
       if(signs.length) next.add(this.makeLabels(signs))
     }
     placeDetails(next)
+    plantBatches(next,value.plants,entry.target)
     if(next) next.visible=entry.visible
     releaseMesh(entry.mesh)
-    releaseTrees(entry.trees)
-    entry.trees=entry.useModels ? instanceTrees(entry.cell.trees,entry.target,this.treeModels) : null
-    if(entry.trees) {
-      entry.trees.visible=entry.visible
-      this.scene.add(entry.trees)
+    if(entry.useModels && !entry.trees) {
+      entry.trees=treeRecords(entry.cell)
+      this.treesChanged=true
     }
     entry.mesh=next
     entry.level=entry.target
@@ -188,18 +201,20 @@ export class ChunkManager {
       this.step()
       if(performance.now()>=deadline) break
     }
+    if(this.treesChanged) this.syncTrees()
   }
 
   unload(entry) {
     entry.release()
     entry.work=null
     releaseMesh(entry.mesh)
-    releaseTrees(entry.trees)
     if(entry.ground) releaseGround(entry.ground)
   }
 
   dispose() {
     for(const entry of this.active.values()) this.unload(entry)
+    this.treeLayer?.dispose()
+    this.treeLayer=null
     this.active.clear()
     this.queue.length=0
     this.lastX=this.lastZ=Infinity

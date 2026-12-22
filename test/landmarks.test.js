@@ -98,7 +98,10 @@ test('Landmark labels, geometry and colliders reload consistently',()=>{
     const {cell,mesh}=entry
     assert.ok(mesh.children.length)
     let disposed=0
-    for(const child of mesh.children) child.material.map.addEventListener('dispose',()=>disposed++)
+    for(const child of mesh.children) {
+      const owned=child.userData.sharedPlant?child:child.material.map
+      owned.addEventListener('dispose',()=>disposed++)
+    }
     const original=mesh.geometry.attributes.position.array
     visit([-800,300])
     assert.ok(!chunks.active.has(cell.key))

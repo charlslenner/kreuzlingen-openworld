@@ -1,4 +1,5 @@
 import { elevation, stairway } from './landmarks.js'
+import { dreispitzFacades, cornerBalconies, handrail } from './dreispitzFacades.js'
 import { pane,sheet,roof,historic,modern,shops,sign } from './hauptFacades.js'
 
 const white=0xf8f6eb,cream=0xf3e9ce,iron=0x333637,zinc=0x929995,stone=0xc6bfb2
@@ -22,19 +23,15 @@ const plots=[
   [770.96,470.99,5,15,'fachwerk',0,6.93,15,white,2,0,13.39],
   [788.11,480.66,5,15,'ladenSued',0,10.8,15,0xf4edda,3,0x698063,11.7],
   [799.55,487.24,7,14,'giebelSued',0,10.13,14,white,3,red,11.4],
-  [816.3,497.32,6,15,'bandSued',0,14.7,15,0xe2d5b9,4]
+  [816.3,497.32,6,15,'bandSued',0,11.26,15,0xf3f1e7,3,0,11.42]
 ]
 
 export function kreiselFacades(buildings,project) {
-  const [roofX,roofZ]=project([935.11,345.97])
+  dreispitzFacades(buildings,project)
   const specs=new Map(plots.map(([x,z,n,h,...row])=>[[...project([x,z]),n,h].join(),row]))
   for(const house of buildings) {
     if(house.site||house.frontage||house.v) continue
     const {p,h}=house,row=specs.get([...p[0],p.length,h].join())
-    if(p.length===10&&p[0][0]===roofX&&p[0][1]===roofZ&&h===9) {
-      // Bestehendes Flachdach, Solarfeld nur auf dem langen, parkseitigen Flügel.
-      house.solar=elevation(p[0],p[1])
-    }
     if(!row) continue
     const [id,edge,eave,top,color,floors,shutters,depth]=row
     const site={id,street:id==='abschluss'?'Hauptstrasse':'Löwenkreisel–Bärenkreisel',top,labels:[],solids:[]}
@@ -84,10 +81,23 @@ function centre(site,p,faces) {
     if(e!==corner) sign(site,e,w*.58,1.13,4.26,4.26,.62,'MIGROS','#24282a','#ff8b28')
   }
   const cafe=[3.3,5.75,8.2]
+  const entry=stairway(site.solids,side,8,j=>[9.3,.19+j*.354,4.4,.354,(8-j)*.055])
+  const terrace=faces[11]
+  site.solids.push({p:terrace.rect(6.83,1.52,13.66,3.04),top:.39,step:true})
+  site.solids.push({p:terrace.rect(6.83,3,13.66,.1),top:1.36})
+  const descent=elevation(terrace.point(0,0),terrace.point(0,3.04))
+  const steps=stairway(site.solids,descent,12,j=>[1.52,.17+j*.34,3.04,.34,(12-j)*.0325])
   for(const x of cafe) site.solids.push({p:corner.rect(x,1.46,2.16,1.04),top:.98,local:true})
   site.draw=function* (b,house,lod) {
     plaster(b,p,10.39,0xc1bdb3)
     b.prism(p,10.39,10.5,zinc,0x686b68)
+    entry(side.draw(b),stone)
+    const walk=terrace.draw(b)
+    walk.box(6.83,1.52,.185,13.66,3.04,.41,0xaaa69a)
+    walk.box(6.83,3,1.35,13.66,.069,.072,zinc)
+    for(let j=0;j<=12;j++) walk.box(j*1.135,3,.86,.062,.064,.99,iron)
+    if(!lod) for(let j=0;j<76;j++) walk.box(j*.179,3,.86,.025,.03,.91,zinc)
+    steps(descent.draw(b),stone,step=>{ if(lod<2) handrail(b,descent,step,1,.193) })
     yield
     for(const [i,e] of faces.entries()) {
       if(e.length<1.7) continue
@@ -105,7 +115,7 @@ function centre(site,p,faces) {
         f.face(x,.107,5.81,dx-.064,2.12,0x3f4a50,true)
         f.face(j*dx,.035,8.71,.033,3.24,0x797d7a)
         if(!retail) continue
-        const door=i===15||i===16&&j>=10&&j<13
+        const door=i===15||i===16&&j>=10&&j<13||i===13&&Math.abs(x-9.3)<2.1||i===11&&j===3
         f.face(x,.119,1.91,dx-.09,3.52,[0x344345,0x465658,0x344142][j%3],true)
         f.box(x,.144,3.12,dx,.073,.081,iron)
         if(door) {
@@ -228,7 +238,7 @@ function patio(f,lod) {
     f.pole(x,6.56,.56,.51,.123,stone)
     f.foliage(x,6.56,.96,.69,.68,.63,i%2?0x899c48:0x607d36)
     if(!lod) for(let j=0;j<12;j++) f.foliage(x+.53*Math.sin(j*2.4),6.56+.5*Math.cos(j*2.4),
-      1.31+.28*Math.sin(j),.118,.124,.123,i%2?0xb67fbc:0xffeaba)
+      1.31+.28*Math.sin(j),.118,.124,.123,i%2?0xb67fbc:0xffeaba,'flower')
   }
   for(let i=0;i<=8;i++) {
     const x=.2+i*2.01
@@ -315,6 +325,7 @@ function neighbours(site,p,faces,style) {
   const base={mansarde:11.64,kamin:12.81,dachRot:10.5}[id]
   if(base) site.base=base
   const steps=id==='rot'||id==='gruen'
+  const balconies=id==='bandSued'&&cornerBalconies(site,front)
   const door=id==='rot'?w*.625:w/2
   const flight=steps&&stairway(site.solids,front,6,i=>[door,.16+i*.327,2.36,.33,(6-i)*.166])
   if(id==='rot') for(const y of [4.04,7.19])
@@ -340,6 +351,7 @@ function neighbours(site,p,faces,style) {
       else historic(side,e.length,eave,floors,style,lod,store)
       yield
     }
+    if(balconies) balconies(f,lod)
     if(steps) {
       flight(f,stone)
       f.box(door,.32,3.71,2.62,.85,.23,white)

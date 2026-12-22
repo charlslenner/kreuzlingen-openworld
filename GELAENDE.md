@@ -45,7 +45,7 @@ Die Profilprüfung umfasst 105’863 Messpunkte im Spielkreis. Sie prüft in hö
 | Zufahrt | 36 | 6,4 % | 2,5 % |
 | Gleis | 12’380 | 6,8 % | 4,7 % |
 
-- Die Sockelprüfung umfasst 3’904 Grundrisse. 21 offene Konstruktionen mit erhöhtem Boden oder Dach sind von der geschlossenen Sockelprüfung ausgenommen.
+- Die Sockelprüfung umfasst 3’902 geschlossene Grundrisse. An der Schulstrasse bilden Villa und Erker einen gemeinsamen Sockel. 22 offene Konstruktionen mit erhöhtem Boden oder Dach werden separat behandelt.
 - Die Brückenprüfung erfasst 55 Abschnitte aus 38 Kartenlinien einschliesslich Datenpuffer. Für Strassenbrücken wird die Fahrzeugfläche geprüft, für Fussbrücken die Spielfigur. Die Schnittprüfung der oberirdischen Strassen- und Gleisachsen im Spielkreis findet sechs getrennte und acht niveaugleiche Querungen. Die zusätzlichen Tunnel und die Konstanzerstrasse werden gesondert geprüft.
 - Sportwagen und Vespa durchfuhren die sechs neuen Strassentunnel in beiden Richtungen in 24 Simulationen. An den Autobahnröhren endet die Testfahrt vor der Spielgrenze. Die Prüfungen für Buslinien, Vespa-Fahrer, NPCs, Tamoil, individuelle Fassaden, Kamera, Eingaben und Abschnittswechsel bestanden ebenfalls.
 - Die Kollisionsprüfung sucht mit Fahrzeugabmessungen und 5 cm Reserve an 57’391 Strassenquerschnitten eine freie Position. Alle 9’761 geprüften Hauptachsenpunkte haben Platz. Diese Stichprobe prüft die Fahrzeugfläche an einzelnen Orten. Durchgehende Lenkmanöver werden separat auf den modellierten Routen getestet.

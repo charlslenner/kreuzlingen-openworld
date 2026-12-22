@@ -1,3 +1,4 @@
+import { plantInstances } from './foliage.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
 
@@ -52,33 +53,26 @@ export function fountainJets(parent,lod,ring) {
 
 export function flowerRing(parent,lod,ring) {
   const rand=randomSequence(143)
-  const count=[470,248,90][lod]
-  const petals=instances(parent,'Gelber Blumenring',new T.IcosahedronGeometry(1),
-    new T.MeshLambertMaterial(),count,(pose,i)=>{
-      const a=i*2.39996,r=1.9+rand()*1.45
-      pose.position.set(r*Math.cos(a),.73+rand()*.27-.22*(r-2.3)**2,r*Math.sin(a))
-      const w=.09+rand()*.065+lod*.05
-      pose.scale.set(w,w*.86,w)
-      return [0xffd21a,0xffb512,0xffe43b,0xffee76,0xffc000][i%5]
-    })
-  petals.position.set(ring.x,0,ring.z)
-  petals.receiveShadow=true
+  const count=[352,210,90][lod]
+  plantInstances(parent,'Gelber Blumenring','perennial',lod,count,(pose,i)=>{
+    const a=i*2.39996,r=1.9+rand()*1.28
+    pose.position.set(ring.x+r*Math.cos(a),.77+rand()*.23-.22*(r-2.3)**2,ring.z+r*Math.sin(a))
+    pose.rotation.y=i*1.61
+    const w=.095+rand()*.056+lod*.05
+    pose.scale.set(w,pose.position.y-.42,w)
+    return [0xffd21a,0xffb512,0xffe43b,0xffee76,0xffc000][i%5]
+  })
 }
 
 export function pollards(parent,lod,points) {
-  const parts=lod===2?1:lod?3:5
-  const crowns=instances(parent,'Geschnittene Parkbäume',new T.DodecahedronGeometry(1),
-    new T.MeshLambertMaterial({flatShading:true}),parts*points.length,(pose,i)=>{
-      const pt=points[Math.floor(i/parts)],[x,z]=pt,j=i%parts,a=j*Math.PI/2+i*.03
-      const y=pt.height?pt.height*(j?.52:.65):j?4.8:5.19
-      pose.position.set(x+(j?Math.sin(a)*1.48:0),y,z+(j?Math.cos(a)*1.48:0))
-      if(pt.height) pose.scale.set(j?2.53:3.67,pt.height*(j?.31:.42),j?2.42:3.62)
-      else pose.scale.set(j?2.2:3.49,j?1.35:1.77,j?2.16:3.42)
-      pose.rotation.y=i*.71
-      return [0x659033,0x708f37,0x4c7b2b,0x61872c,0x53772d][i%5]
-    })
-  crowns.castShadow=lod===0
-  crowns.receiveShadow=true
+  plantInstances(parent,'Geschnittene Parkbäume','crown',lod,points.length,(pose,i)=>{
+    const pt=points[i],[x,z]=pt
+    pose.position.set(x,pt.height?pt.height*.65:5.14,z)
+    if(pt.height) pose.scale.set(3.85,pt.height*.41,3.81)
+    else pose.scale.set(3.72,1.96,3.64)
+    pose.rotation.y=x*2.4+z*.71
+    return [0x659033,0x708f37,0x4c7b2b,0x61872c,0x53772d][i%5]
+  })
 }
 
 export const platformPosts=[43,45,47,49,50,52,54,56,58,60,61,63,65,67]

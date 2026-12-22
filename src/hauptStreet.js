@@ -225,7 +225,7 @@ function furniture(at,owner,add) {
     })
   }
   for(const d of [-9,-7.1,-5.2,5.2,7.1,9]) object(-6.74,d,.79,.79,.76,f=>{
-    f.foliage(0,0,.36,.42,.42,.42,zinc)
+    f.oval(0,0,.36,.42,.42,.42,zinc)
   })
   for(const [s,d] of [[13,8.77],[39,-7.7],[70,6.08],[96,6.21],[125,-6.12],[158,6.1],[187,-6.11],
     [223,6.24],[251,-6.04],[287,6.21],[314,-6.1],[337,5.18],[366,-4.85]]) {
@@ -277,7 +277,7 @@ function furniture(at,owner,add) {
       for(let i=0;i<(lod?6:22);i++) {
         const x=Math.cos(i*2.4)*.71,z=Math.sin(i*2.4)*.56,y=1.08+Math.sin(i*4.1+s)*.26
         f.box(x,z,(y+.55)/2,.031,.032,y-.55,0x69852d)
-        f.foliage(x,z,y,.127,.12,.119,i%5?0xffca22:0xf6e8cb)
+        f.foliage(x,z,y,.127,.12,.119,i%5?0xffca22:0xf6e8cb,'flower')
       }
     })
   }
@@ -287,7 +287,7 @@ function furniture(at,owner,add) {
     for(let s=a;s<b;s+=3) {
       const w=Math.min(b-s,3)
       object(s+w/2,d,w,1,h,(f,lod)=>{
-        f.box(0,0,h*.43,w+.05,.89,h*.87,0x537338)
+        f.hedge(0,0,h*.43,w+.05,.89,h*.87,0x537338)
         if(lod<2) for(let j=-2;j<=2;j++)
           f.foliage(j*w/5,0,h*.84,.58,.48+.088*Math.cos(j+s),.63,j%2?0x678b3a:0x80994b)
       })
@@ -382,8 +382,8 @@ function furniture(at,owner,add) {
   // Findling vor dem Steinweg
   object(517,-9.11,1.84,1.37,1.72,f=>{
     f.box(0,0,.18,2.16,1.77,.37,zinc)
-    f.foliage(0,0,.92,.87,.78,.69,stone)
-    f.foliage(.17,0,1.28,.56,.59,.5,0xe2ddd0)
+    f.oval(0,0,.92,.87,.78,.69,stone)
+    f.oval(.17,0,1.28,.56,.59,.5,0xe2ddd0)
   })
   for(const [s,d,n,parasol] of [[10,12.41,4,false],[424,5.56,2,false],[533,5.09,4,true],[589,8.04,3,false],
     [691,8.84,2,false],[716,-6.12,4,true],[709,8.38,1,false]]) {

@@ -34,8 +34,7 @@ export function rebstockTrees(trees) {
     trees.push(Object.assign([x,z],{height,species,rebstock:true}))
 }
 
-// Kompakte innere Kronen hinter den transparenten Blättern der schlanken
-// Bauminstanzen. Kein zweiter Stamm, keine zusätzliche Materialgruppe.
+// Locker verteilte Zweige ergänzen die schmalen Kronen ohne zweiten Stamm.
 export function canopyCores(trees,add) {
   for(const tree of trees) {
     const [x,z]=tree,h=tree.height
@@ -47,16 +46,16 @@ export function canopyCores(trees,add) {
       if(pine) {
         for(let i=0;i<4;i++) {
           const width=h*(.155-i*.026)
-          b.bush(x,h*(.34+i*.157),z,width,h*.203,width,i%2?0x455e39:0x39573e)
+          b.plant(x,h*(.34+i*.157),z,width,h*.203,width,i%2?0x455e39:0x39573e,0,'pine')
         }
         return
       }
-      b.bush(x,.647*h,z,r*.87,h*.277,r,0x496436)
+      b.plant(x,.647*h,z,r*.87,h*.277,r,0x496436)
       if(lod===2) return
       const n=alley?6:4
       for(let j=0;j<n;j++) {
         const a=x+j*Math.PI*2/n
-        b.bush(x+r*.58*Math.cos(a),h*(.6+.104*Math.sin(a*3)),z+r*.69*Math.sin(a),
+        b.plant(x+r*.58*Math.cos(a),h*(.6+.104*Math.sin(a*3)),z+r*.69*Math.sin(a),
           r*.69,.19*h,r*.68,[0x55743c,0x577438,0x486431,0x607a40][j%4])
       }
     })
@@ -96,7 +95,7 @@ export function rebstockGardens({at},add) {
   for(const bed of beds) {
     const h=bed[3]
     border(bed,.91,h,(f,w,lod)=>{
-      f.box(w/2,0,h*.49,w,.91,h*.98,0x576f35)
+      f.hedge(w/2,0,h*.49,w,.91,h*.98,0x576f35)
       if(lod!==0) return
       const count=Math.ceil(w/1.28)
       for(let j=0;j<count;j++)
@@ -137,7 +136,7 @@ export function rebstockGardens({at},add) {
     add([u,z],(b,lod)=>{
       b.box(u,.24,z,.96,.48,.68,0x596465)
       if(lod!==2) for(let i=-1;i<=1;i++)
-        b.bush(u+.22*i,.64,z,.22,i?.34:.54,.26,0x8f9e51)
+        b.plant(u+.22*i,.64,z,.22,i?.34:.54,.26,0x8f9e51)
     },[{p:elevation([u-.5,z],[u+.5,z]).rect(.5,0,.96,.68),top:.65}])
   }
   for(const [x,d] of [[57,7.8],[69,9],[86,8],[146,11.2],[224,8],[269,8.9],[275,9.2],[292,-7.3],[354,-8.8]]) {
@@ -145,8 +144,8 @@ export function rebstockGardens({at},add) {
     add([u,z],(b,lod)=>{
       if(lod===2) return
       for(let i=-1;i<=1;i++) {
-        b.bush(u+i*.61,.44,z,.75,.53,.61,0x567237)
-        if(!lod) b.bush(u+i*.61,.86,z,.41,.21,.32,x===269||x===292?0xc8676e:0xe6dfa7)
+        b.plant(u+i*.61,.44,z,.75,.53,.61,0x567237)
+        if(!lod) b.plant(u+i*.61,.86,z,.41,.21,.32,x===269||x===292?0xc8676e:0xe6dfa7,0,'flower')
       }
     })
   }

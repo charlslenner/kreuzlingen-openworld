@@ -139,7 +139,7 @@ function historic(f,w,h,floors,style,lod,shop) {
     if(ornate||id==='restauration') f.box(w/2,.077,base+j*step,w,.204,.128,stone)
     for(let i=0;i<n;i++) {
       const x=pitch*(i+.5),a=Math.min(pitch*(shutters?.415:.54),palace?2:1.62),b=Math.min(step*.56,2.28)
-      if(!shop&&!j&&i===Math.floor(n/2)&&!palace) {
+      if(!shop&&!j&&i===Math.floor(n/2)&&!palace&&style.entry!==false) {
         f.box(x,.098,base+1.31,1.94,.23,2.64,stone)
         f.face(x,.237,base+1.23,1.62,2.46,iron)
         f.face(x,.256,base+1.43,1.39,1.86,glass,true)
@@ -391,8 +391,8 @@ function model(site,p,style) {
       f.box(x,.68,4.12,width,1.48,1.58,color)
       f.box(x,.71,3.39,width,1.52,.13,iron)
       for(let i=0;i<7;i++) f.box(i*width/6,.85,4.05,.16,1.44,1.79,0x9c9187)
-      f.foliage(width*.18+3.37,1.49,4.1,.41,.44,.33,0x3974aa)
-      f.foliage(width*.18+3.23,1.57,4.23,.29,.32,.28,0xbe343b)
+      f.oval(width*.18+3.37,1.49,4.1,.41,.44,.33,0x3974aa)
+      f.oval(width*.18+3.23,1.57,4.23,.29,.32,.28,0xbe343b)
     })
   }
   if(id==='neptun') label(x,1.51,3.32,5.58,.72,'RAIFFEISEN','#473c39','#fd6755')
