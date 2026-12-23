@@ -56,3 +56,33 @@ export function setupViewport(canvas,renderer,camera,wake) {
   apply()
   return value=>{ scale=value; schedule() }
 }
+
+// Zwei langsame Messfenster vor einer Reduktion, vier schnelle vor
+// einer Erhöhung. Ladepausen und die Rückkehr aus dem Hintergrund
+// beeinflussen die nächste Entscheidung nicht.
+export class ResolutionControl {
+  scale=1
+  elapsed=0
+  frames=0
+  trend=0
+
+  sample(seconds) {
+    if(seconds<=0 || seconds>.25) {
+      this.elapsed=this.frames=this.trend=0
+      return this.scale
+    }
+    this.frames++
+    this.elapsed+=seconds
+    if(this.elapsed<3) return this.scale
+    const fps=this.frames/this.elapsed
+    this.elapsed=this.frames=0
+    if(fps<39) this.trend=Math.min(0,this.trend)-1
+    else if(fps>56) this.trend=Math.max(0,this.trend)+1
+    else this.trend=0
+    if(this.trend<=-2 || this.trend>=4) {
+      this.scale=Math.min(1,Math.max(.85,Math.round((this.scale+Math.sign(this.trend)*.05)*100)/100))
+      this.trend=0
+    }
+    return this.scale
+  }
+}

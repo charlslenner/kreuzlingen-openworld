@@ -51,7 +51,6 @@ function house(b,building,lod) {
     b.prism(p,supports?clearance:foot-ground,height,color,cap)
     b.plasterFrom(wallStart)
   }
-  if (lod===2) return
   if(!vertices) b.prism(p,height,height+.32,cap,cap)
   const mid = p.reduce(([a,b],[u,v])=>[a+u/p.length,b+v/p.length],[0,0])
   const winding=T.ShapeUtils.isClockWise(p.map(([u,v])=>new T.Vector2(u,v))) ? -1 : 1
@@ -72,6 +71,11 @@ function house(b,building,lod) {
     if(available<2.55) continue
     const floors=Math.max(1,Math.round(available/3.15))
     const count=Math.floor(len/2.9)
+    if(lod===2) continue
+    if(b.windowGrid && !vertices && !supports) {
+      b.windowGrid(wallStart+i*18,count,floors,height)
+      continue
+    }
     const angle=-Math.atan2(dz,dx), ox=winding*dz/len, oz=-winding*dx/len
     const outward=Math.atan2(ox,oz)
     // A simple recessed-looking doorway on longer street facades.
@@ -158,7 +162,7 @@ export function registerObstacles(cell,world) {
 }
 
 // Yield between objects so a dense block cannot occupy the entire frame.
-export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
+export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true,buildingLod=lod) {
   const b=new NeighbourhoodBatch()
   b.anchors=[]
   if(lod<2) signBases(b,cell.signs)
@@ -171,6 +175,33 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
     if(object.absolute) b.anchors.push({start,end:b.positions.length,y:0})
     if(++drawn%8===0) yield
   }
+  yield* drawBuildings(b,cell,buildingLod,siteLod)
+  // Auch vor dem Laden der GLB-Datei bleiben die Kronen durchbrochen.
+  for(const point of proceduralTrees ? cell.trees : []) {
+    const start=b.positions.length
+    const [x,z]=point,h=treeHeight(point),seed=seedAt(point)>>>0
+    const pine=point.species?point.species==='Pine1':seed%3===2
+    const width=h*(point.slender?.12:pine?.22:point.avenue?.30:.4)
+    b.datum=terrain(x,z)+siteOffset(x,z)
+    b.pole(x,.34*h,z,.021*h,.68*h,0x695441)
+    if(pine) for(let i=0;i<3;i++) {
+      const r=width*(1-.27*i)
+      b.plant(x,(.44+i*.19)*h,z,r,h*.19,r,0x456345,0,'pine')
+    } else b.plant(x,.64*h,z,width,h*.36,width,leaves[seed%leaves.length],0,'crown')
+    b.anchors.push({start,end:b.positions.length,y:b.datum})
+    yield
+  }
+
+  for (const [x,z] of cell.lamps) {
+    b.pole(x,3,z,.085,6,0x465466)
+    b.box(x,5.98,z+.85,.12,.12,1.8,0x465466)
+    b.box(x,5.96,z+1.87,.46,.16,1.18,0x343943)
+    b.box(x,5.87,z+1.87,.4,.04,1,0xfffae2)
+  }
+  return b
+}
+
+export function* drawBuildings(b,cell,lod,siteLod=lod) {
   for(const building of cell.buildings) {
     const start=b.positions.length
     const h=foundation(building)
@@ -203,27 +234,4 @@ export function* neighbourhood(cell,lod,siteLod=lod,proceduralTrees=true) {
     }
     yield
   }
-  // Auch vor dem Laden der GLB-Datei bleiben die Kronen durchbrochen.
-  for(const point of proceduralTrees ? cell.trees : []) {
-    const start=b.positions.length
-    const [x,z]=point,h=treeHeight(point),seed=seedAt(point)>>>0
-    const pine=point.species?point.species==='Pine1':seed%3===2
-    const width=h*(point.slender?.12:pine?.22:point.avenue?.30:.4)
-    b.datum=terrain(x,z)+siteOffset(x,z)
-    b.pole(x,.34*h,z,.021*h,.68*h,0x695441)
-    if(pine) for(let i=0;i<3;i++) {
-      const r=width*(1-.27*i)
-      b.plant(x,(.44+i*.19)*h,z,r,h*.19,r,0x456345,0,'pine')
-    } else b.plant(x,.64*h,z,width,h*.36,width,leaves[seed%leaves.length],0,'crown')
-    b.anchors.push({start,end:b.positions.length,y:b.datum})
-    yield
-  }
-
-  for (const [x,z] of cell.lamps) {
-    b.pole(x,3,z,.085,6,0x465466)
-    b.box(x,5.98,z+.85,.12,.12,1.8,0x465466)
-    b.box(x,5.96,z+1.87,.46,.16,1.18,0x343943)
-    b.box(x,5.87,z+1.87,.4,.04,1,0xfffae2)
-  }
-  return b
 }

@@ -57,21 +57,7 @@ export function plantMaterial(options,unlit=false) {
         if (diffuseColor.a <= 0.0) discard;
       `)
     if(unlit) return
-    // Radialer Dunst auch an den Rändern breiter Displays. Das Licht
-    // bleibt gefiltert und läuft vor dem Rand der Schattenkarte aus.
-    shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>',`
-      #ifdef USE_FOG
-        vFogDepth = length(mvPosition.xyz);
-      #endif
-    `)
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <fog_fragment>',`
-        #include <fog_fragment>
-        #ifdef USE_FOG
-          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor,
-            smoothstep(${WORLD.treeFogStart.toFixed(1)}, ${WORLD.treeFogEnd.toFixed(1)}, vFogDepth));
-        #endif
-      `)
       .replace('#include <shadowmap_pars_fragment>',leafShadow)
       .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace(
         'getShadow( directionalShadowMap','leafShadow( directionalShadowMap'))

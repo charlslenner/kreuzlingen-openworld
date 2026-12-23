@@ -1,12 +1,26 @@
 ﻿import { canvasTexture } from './geometry.js'
-import { Vector4 } from 'three'
+import { Mesh, MeshLambertMaterial, Vector4 } from 'three'
 import { WORLD } from './config.js'
 
 // Eigene, längs gestreckte Schablonen nach Schweizer Bodenschriften.
 // Die Schablonen sind 3 m breit. Der freie Rand trennt auch die Mip-Stufen.
 const slots={BUS:0,20:1,30:2,Weg:3,Pfeil:4,STOP:5,ZONE:6}
 const size=256
-let atlas
+let atlas,template
+
+// Ein langlebiges Programm für alle aktuellen Kacheln mit Aufschriften.
+// Das erste BUS-Symbol soll während der Fahrt keinen Shader kompilieren.
+export function prepareRoadInk(renderer,camera,scene,cell) {
+  if(!cell) return
+  if(!template) {
+    const material=new MeshLambertMaterial()
+    roadInk(material,cell)
+    material.map=atlas
+    template=new Mesh(undefined,material)
+  }
+  renderer.initTexture(atlas)
+  renderer.compile(template,camera,scene)
+}
 function stencils(ctx) {
   ctx.scale(size/300,size/300)
   ctx.strokeStyle=ctx.fillStyle='#fff'
@@ -84,8 +98,14 @@ export function roadInk(material,{left,top,legends}) {
     const slot=slots[kind]
     tiles.push(new Vector4(slot%2,Math.floor(slot/2),kind==='Weg'||kind==='BUS'?1:0,span))
   }
-  material.defines={ROAD_COUNT:frames.length}
+  const capacity=Math.max(4,frames.length)
+  while(frames.length<capacity) {
+    frames.push(new Vector4())
+    tiles.push(new Vector4())
+  }
+  material.defines={ROAD_COUNT:capacity}
   material.onBeforeCompile=shader=>{
+    shader.uniforms.roadCount={value:legends.length}
     shader.uniforms.roadAtlas={value:atlas}
     shader.uniforms.roadFrame={value:frames}
     shader.uniforms.roadTile={value:tiles}
@@ -93,11 +113,13 @@ export function roadInk(material,{left,top,legends}) {
       '#include <begin_vertex>\n groundXZ=vec2(position.x,-position.y);')
     shader.fragmentShader=`
       varying vec2 groundXZ;
+      uniform int roadCount;
       uniform sampler2D roadAtlas;
       uniform vec4 roadFrame[ROAD_COUNT], roadTile[ROAD_COUNT];
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       for(int i=0;i<ROAD_COUNT;i++) {
+        if(i>=roadCount) break;
         vec4 f=roadFrame[i], tile=roadTile[i];
         vec2 delta=groundXZ-f.xy;
         vec2 q=vec2(dot(delta,vec2(-f.w,f.z)),-dot(delta,f.zw))/vec2(3.0,tile.w);

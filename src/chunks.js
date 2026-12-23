@@ -6,7 +6,8 @@ import { groundTile, releaseGround } from './groundTiles.js'
 import { groundGeometry } from './terrainMesh.js'
 import { conform, placeDetails } from './conform.js'
 import { foundation } from './terrain.js'
-import { country } from './area.js'
+import { skyline, SkylineLayer } from './skyline.js'
+import { country, centre, dataCoverage } from './area.js'
 import { TreeLayer, plantBatches, treeRecords } from './vegetation.js'
 
 export function detailLevel(metres,previous) {
@@ -36,25 +37,39 @@ function releaseMesh(mesh) {
   // Material is shared across all batches and the permanent station.
 }
 
+function outside(cell) {
+  const {left,top}=cell,n=WORLD.chunk
+  return cell.outside??=!country.inside(left+n/2,top+n/2) && !country.nearby(left,top,left+n,top+n).length
+}
+
 export class ChunkManager {
   active=new Map()
   queue=[]
+  staging=new Group()
+  distant=new Map()
+  distantQueue=[]
   lastX=Infinity
   lastZ=Infinity
 
-  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels,prepareInstances}={}) {
+  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels,prepareInstances,multiDraw=false}={}) {
     this.scene=scene
+    this.skylineGroup=new SkylineLayer(multiDraw)
     this.world=world
     this.index=index
     this.makeGround=makeGround
     this.makeLabels=makeLabels
     this.prepareInstances=prepareInstances
     this.overhang=0
+    let diagonal=WORLD.chunk*Math.SQRT2
     for(const cell of index.cells.values()) {
       const {bounds:[l,t,r,b],left,top}=cell
+      diagonal=Math.max(diagonal,Math.hypot(r-l,b-t))
       cell.borderTrees=cell.trees.length && country.nearby(l-10,t-10,r+10,b+10).length>0
       this.overhang=Math.max(this.overhang,left-l,top-t,r-left-WORLD.chunk,b-top-WORLD.chunk)
     }
+    // Nächster Punkt der ausgedehnten Kachel bis zum gegenüberliegenden
+    // Dach, einschliesslich Höhe und Abstand der Buskamera.
+    this.cameraFar=WORLD.buildingView+diagonal+WORLD.chunk
   }
 
   ready(x,z,margin=0) {
@@ -65,7 +80,7 @@ export class ChunkManager {
     return true
   }
 
-  get pending() { return this.queue.length>0 }
+  get pending() { return this.queue.length>0 || this.distantQueue.length>0 }
 
   useTreeModels(models,subject) {
     this.treeModels=models
@@ -75,8 +90,12 @@ export class ChunkManager {
 
   // Update before physics. Data is bundled, so colliders can never be held
   // up by a network request, GPU upload or an unfinished detail transition.
-  plan({x,z},velocity={x:0,z:0}) {
-    if(Math.hypot(x-this.lastX,z-this.lastZ)<1) return
+  plan({x,z},velocity={x:0,z:0},yaw=0) {
+    if(Math.hypot(x-this.lastX,z-this.lastZ)<1 && Math.cos(yaw-this.yaw)>.97 &&
+      Math.hypot(velocity.x-this.vx,velocity.z-this.vz)<3) return
+    this.yaw=yaw
+    this.vx=velocity.x
+    this.vz=velocity.z
     this.lastX=x
     this.lastZ=z
     const {chunk,view,preload,hysteresis}=WORLD
@@ -87,6 +106,9 @@ export class ChunkManager {
     const lead=Math.min(chunk,Math.max(0,speed-9)*3)
     const aheadX=x+velocity.x*lead/(speed||1), aheadZ=z+velocity.z*lead/(speed||1)
     const range=radius+this.overhang+lead
+    const lookX=x-chunk*Math.sin(yaw),lookZ=z-chunk*Math.cos(yaw)
+    const priority=(cell,d)=>Math.min(d,distance(cell.bounds,aheadX,aheadZ),
+      distance(cell.bounds,lookX,lookZ)+chunk/3)
     const reach=cell=>Math.min(distance(cell.bounds,x,z),distance(cell.bounds,aheadX,aheadZ))
     for(const [key,entry] of this.active) {
       if(reach(entry.cell)>radius+hysteresis) {
@@ -100,9 +122,7 @@ export class ChunkManager {
         const cell=this.index.cell(i,j)
         if(reach(cell)>radius) continue
         const release=registerObstacles(cell,this.world)
-        const {left,top}=cell
-        cell.outside??=!country.inside(left+chunk/2,top+chunk/2) &&
-          !country.nearby(left,top,left+chunk,top+chunk).length
+        outside(cell)
         this.active.set(cell.key,{cell,release,ground:null,mesh:null,level:undefined})
       }
 
@@ -113,11 +133,13 @@ export class ChunkManager {
       const d=distance(cell.bounds,x,z)
       const next=detailLevel(d,level)
       const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
-      entry.visible=d<=view
-      if(entry.mesh) entry.mesh.visible=entry.visible
-      if(entry.ground) entry.ground.visible=entry.visible
+      entry.distance=d
+      this.present(cell.key)
       const useModels=Boolean(this.treeModels && cell.trees.length)
-      if(entry.target!==next || entry.siteTarget!==siteNext || entry.useModels!==useModels) entry.work=null
+      if(entry.target!==next || entry.siteTarget!==siteNext || entry.useModels!==useModels) {
+        entry.work?.return()
+        entry.work=null
+      }
       entry.target=next
       entry.siteTarget=siteNext
       entry.useModels=useModels
@@ -125,12 +147,74 @@ export class ChunkManager {
       // für Gebäude und Boden bereitstellen, auch bei schneller Fahrt.
       if(useModels && !entry.trees && level===undefined) entry.trees=treeRecords(cell)
       if(next===level && entry.siteLevel===siteNext && useModels===Boolean(entry.trees)) continue
-      const ahead=distance(cell.bounds,x+velocity.x*3,z+velocity.z*3)
-      entry.priority=Math.min(d,ahead)+(level===undefined ? 0 : 12)
+      entry.priority=priority(cell,d)+(level===undefined ? 0 : 12)
       this.queue.push(entry)
     }
+    this.planSkyline(x,z,lead,reach,priority)
     this.syncTrees()
     this.queue.sort((a,b)=>a.priority-b.priority)
+  }
+
+  // Die Fernansicht besitzt weder Hindernisse noch Texturen. Sie bleibt
+  // während der Vorbereitung der nächsten Stufe als vollständige Kachel da.
+  planSkyline(x,z,lead,reach,priority) {
+    const {chunk,buildingView,buildingMedium,preload,hysteresis}=WORLD
+    const radius=buildingView+preload
+    const range=radius+this.overhang+lead+hysteresis
+    this.distantQueue.length=0
+    for(const [key,item] of this.distant) {
+      const near=this.active.get(key)
+      if(reach(item.cell)>radius+hysteresis ||
+        near?.visible && near.distance<buildingMedium-chunk-hysteresis) {
+        this.skylineGroup.release(item)
+        this.distant.delete(key)
+      }
+    }
+    for(let i=Math.floor((x-range)/chunk);i<=Math.floor((x+range)/chunk);i++)
+      for(let j=Math.floor((z-range)/chunk);j<=Math.floor((z+range)/chunk);j++) {
+        const key=keyFor(i,j)
+        let item=this.distant.get(key)
+        if(!item) {
+          if(this.active.get(key)?.distance<buildingMedium-chunk) continue
+          if(Math.hypot((i+.5)*chunk-centre[0],(j+.5)*chunk-centre[1])>dataCoverage+chunk) continue
+          const cell=this.index.cell(i,j)
+          if(reach(cell)>radius || outside(cell) && !cell.buildings.length) continue
+          item={cell}
+          this.distant.set(key,item)
+        }
+        const d=distance(item.cell.bounds,x,z)
+        item.inRange=d<=buildingView+(item.inRange?hysteresis:0)
+        this.present(key)
+        if(!item.done) {
+          item.priority=priority(item.cell,d)+(this.active.get(key)?.visible?chunk:0)
+          this.distantQueue.push(item)
+        }
+      }
+    this.distantQueue.sort((a,b)=>a.priority-b.priority)
+  }
+
+  present(key) {
+    const entry=this.active.get(key),far=this.distant.get(key)
+    if(entry) {
+      const limit=WORLD.buildingMedium+(entry.visible?WORLD.hysteresis:0)
+      const keep=!far?.done && (entry.visible || entry.distance<=WORLD.view)
+      entry.visible=entry.level!==undefined && (entry.distance<=limit || keep)
+      if(entry.mesh) entry.mesh.visible=entry.visible
+      if(entry.ground) entry.ground.visible=entry.visible
+    }
+    if(far?.done) this.skylineGroup.show(far,far.inRange && !entry?.visible)
+  }
+
+  buildSkyline(item) {
+    item.work??=skyline(item.cell)
+    const {done,value}=item.work.next()
+    if(!done) return
+    if(!this.skylineGroup.parent) this.scene.add(this.skylineGroup)
+    this.skylineGroup.install(item,value)
+    item.work=null
+    item.done=true
+    this.present(item.cell.key)
+    this.distantQueue.shift()
   }
 
   // Build the immediate neighbourhood before first display or a reset.
@@ -153,6 +237,8 @@ export class ChunkManager {
 
   step() {
     const entry=this.queue[0]
+    const far=this.distantQueue[0]
+    if(far && (!entry || far.priority<entry.priority)) return this.buildSkyline(far)
     if(!entry) return
     if(!entry.ground) {
       entry.ground=this.makeGround(entry.cell,entry.target)
@@ -162,34 +248,16 @@ export class ChunkManager {
       return
     }
     if(this.makeGround===groundTile && entry.groundStep!==WORLD.terrainSteps[entry.target]) {
+      const geometry=groundGeometry(entry.cell,entry.target)
       entry.ground.geometry.dispose()
-      entry.ground.geometry=groundGeometry(entry.cell,entry.target)
+      entry.ground.geometry=geometry
       entry.groundStep=WORLD.terrainSteps[entry.target]
       return
     }
-    entry.work ??= neighbourhood(entry.cell,entry.target,entry.siteTarget,!entry.useModels)
-    const {done,value}=entry.work.next()
+    entry.work??=this.build(entry)
+    const {done,value:next}=entry.work.next()
     if(!done) return
-    // Keep the old mesh until its complete replacement is ready.
-    let next=value.flush(this.scene)
-    conform(next,value.anchors)
-    if(!next && (value.plants.length||entry.cell.details?.length)) {
-      next=new Group()
-      this.scene.add(next)
-    }
-    for(const build of entry.cell.details??[]) build(next,entry.target)
-    if(this.makeLabels) {
-      const signs=entry.target<2 ? [...entry.cell.signs] : []
-      if(entry.siteTarget<2) for(const building of entry.cell.buildings)
-        for(const s of building.site?.labels??[]) signs.push({...s,anchor:s.local?undefined:foundation(building)})
-      if(signs.length) next.add(this.makeLabels(signs))
-    }
-    placeDetails(next)
-    plantBatches(next,value.plants,entry.target)
-    if(next && this.prepareInstances) {
-      for(const child of next.children) if(child.isInstancedMesh) this.prepareInstances(child)
-    }
-    if(next) next.visible=entry.visible
+    if(next) this.scene.add(next)
     releaseMesh(entry.mesh)
     if(entry.useModels && !entry.trees) {
       entry.trees=treeRecords(entry.cell)
@@ -197,9 +265,42 @@ export class ChunkManager {
     }
     entry.mesh=next
     entry.level=entry.target
+    this.present(entry.cell.key)
     entry.siteLevel=entry.siteTarget
     entry.work=null
     this.queue.shift()
+  }
+
+  // Geometrie, Geländeanpassung und Schilderatlas sind getrennte Schritte.
+  // Bei einer Richtungsänderung entsorgt return() auch halbfertige Arbeit.
+  *build(entry) {
+    const {cell,target,siteTarget}=entry
+    const buildings=Math.min(1,target),sites=Math.min(1,siteTarget??buildings)
+    const value=yield* neighbourhood(cell,target,sites,!entry.useModels,buildings)
+    let next,ready=false
+    try {
+      next=value.flush(this.staging)
+      yield
+      conform(next,value.anchors)
+      if(!next && (value.plants.length||cell.details?.length||cell.signs.length)) next=new Group()
+      for(const build of cell.details??[]) build(next,target)
+      yield
+      if(this.makeLabels) {
+        const signs=target<2 ? [...cell.signs] : []
+        if(siteTarget<2) for(const building of cell.buildings)
+          for(const s of building.site?.labels??[]) signs.push({...s,anchor:s.local?undefined:foundation(building)})
+        if(signs.length) next.add(this.makeLabels(signs))
+      }
+      placeDetails(next)
+      plantBatches(next,value.plants,target)
+      if(next && this.prepareInstances) {
+        for(const child of next.children) if(child.isInstancedMesh) this.prepareInstances(child)
+      }
+      ready=true
+      return next
+    } finally {
+      if(!ready) releaseMesh(next)
+    }
   }
 
   pump(budget=WORLD.buildBudgetMs) {
@@ -213,6 +314,7 @@ export class ChunkManager {
 
   unload(entry) {
     entry.release()
+    entry.work?.return()
     entry.work=null
     releaseMesh(entry.mesh)
     if(entry.ground) releaseGround(entry.ground)
@@ -222,6 +324,10 @@ export class ChunkManager {
     for(const entry of this.active.values()) this.unload(entry)
     this.treeLayer?.dispose()
     this.treeLayer=null
+    for(const item of this.distant.values()) this.skylineGroup.release(item)
+    this.skylineGroup.removeFromParent()
+    this.distant.clear()
+    this.distantQueue.length=0
     this.active.clear()
     this.queue.length=0
     this.lastX=this.lastZ=Infinity

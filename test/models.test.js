@@ -41,8 +41,12 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     assert.ok(skinned>0 && clothingMaps>0)
 
     const models=treeModels(trees.scene)
-    // Auf beiden Seiten der bisherigen Wechsel samt Hysterese muss
-    // derselbe Baum ohne erneuten Upload gezeichnet werden.
+    // Beide Stufen stammen aus derselben GLB und teilen die Blattmaske.
+    for(const {near,medium} of models) {
+      const triangles=meshes=>meshes.reduce((n,m)=>n+m.geometry.index.count/3,0)
+      assert.ok(triangles(medium)<triangles(near)*.7)
+      assert.equal(medium[1].material,near[1].material)
+    }
     const road=new TreeLayer(models)
     const points=['Maple1','Maple3','Pine1'].map((species,i)=>Object.assign([(i-1)*3,0],{species,height:7}))
     const entries=[{visible:true,trees:treeRecords({trees:points})}]
@@ -57,7 +61,7 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     assert.equal(road.children.length,6)
     const batches=[...road.children]
     const versions=batches.map(m=>[m.instanceMatrix.version,m.instanceColor.version])
-    for(const distance of [23,24,25,36,37,93,94,95,106,107,156,110,94,33,24,12]) {
+    for(const distance of [23,24,25,36,37,67,69,76,67,33,24,12]) {
       drive(distance)
       assert.equal(road.children.length,batches.length)
       for(const [i,m] of road.children.entries()) {
@@ -65,11 +69,22 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
         assert.equal(m.count,1)
         assert.deepEqual([m.instanceMatrix.version,m.instanceColor.version],versions[i])
         assert.ok(m.geometry.index.count/3>500)
-        assert.ok(m.castShadow&&m.receiveShadow)
+        assert.ok(!m.castShadow&&m.receiveShadow)
         if(m.material.alphaTest) assert.ok(m.material.depthWrite&&!m.material.transparent)
       }
     }
-    drive(WORLD.treeFogEnd+10)
+    drive(90)
+    assert.ok(batches.every(m=>!m.visible&&m.count===0))
+    const reduced=road.children.filter(m=>m.visible)
+    assert.equal(reduced.length,6)
+    const uploads=reduced.map(m=>m.instanceMatrix.version)
+    for(const d of [93,94,95,106,107,156,110,94,71]) {
+      drive(d)
+      assert.ok(reduced.every(m=>m.visible&&!m.castShadow&&m.count===1))
+      assert.deepEqual(reduced.map(m=>m.instanceMatrix.version),uploads)
+    }
+    drive(WORLD.treeView+10)
+    assert.ok(reduced.every(m=>!m.visible&&m.count===0))
     assert.ok(batches.every(m=>!m.visible&&m.count===0))
     drive(12)
     assert.ok(batches.every(m=>m.visible&&m.count===1))
@@ -92,9 +107,17 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     layer.prepare(camera)
     assert.ok(layer.children.every(batch=>batch.count===1))
     layer.prepare(camera,shadows)
-    assert.ok(layer.children.every(batch=>batch.count===2))
+    const casters=layer.children.filter(m=>m.castShadow)
+    assert.equal(casters.length,2)
+    for(const m of casters) {
+      assert.equal(m.count,0)
+      m.onBeforeShadow()
+      assert.equal(m.count,2)
+      m.onAfterShadow()
+      assert.equal(m.count,0)
+    }
     layer.prepare(camera)
-    assert.ok(layer.children.every(batch=>batch.count===1))
+    assert.ok(layer.children.every(m=>m.count===(m.castShadow?0:1)))
     layer.dispose()
 
     const border=new TreeLayer(models)

@@ -2,7 +2,7 @@ import * as T from 'three'
 import './style.css'
 import { Session } from './session.js'
 import { sportsCar } from './sportsCar.js'
-import { setupViewport } from './viewport.js'
+import { setupViewport, ResolutionControl } from './viewport.js'
 import { FollowCamera } from './camera.js'
 import { characterModel } from './characterModel.js'
 import { loadModelAssets } from './modelAssets.js'
@@ -15,6 +15,8 @@ import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
 import { WORLD } from './config.js'
 import { ChunkManager } from './chunks.js'
+import { prepareRoadInk } from './roadInk.js'
+import { stationOutline } from './skyline.js'
 import { station } from './station.js'
 import { canvasTexture } from './geometry.js'
 import { streetAt,labelsFor } from './orientation.js'
@@ -30,8 +32,7 @@ function lightScene(scene,renderer) {
   const horizon=new T.Color(0xced7dc)
   const sunDirection=new T.Vector3(-38,56,36)
   scene.background=horizon
-  scene.fog=new T.FogExp2(horizon,1.86/WORLD.view)
-  const sky=new T.Mesh(new T.SphereGeometry(WORLD.view+8,32,24),new T.ShaderMaterial({
+  const sky=new T.Mesh(new T.SphereGeometry(WORLD.buildingView+8,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{
       horizon:{value:horizon},
@@ -92,7 +93,11 @@ function lightScene(scene,renderer) {
 
 async function start() {
   const canvas=document.getElementById('game')
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  // Die Blattmaske nutzt Alpha für MSAA. Die Webseite darf an diesen
+  // Kanten nicht durch den fertigen Frame scheinen.
+  const options={antialias:true,alpha:false,powerPreference:'high-performance'}
+  const context=canvas.getContext('webgl2',options)
+  const renderer=new T.WebGLRenderer({canvas,context,...options})
   configureFoliage(renderer)
   const scene=new T.Scene()
   const {updateLight,sun}=lightScene(scene,renderer)
@@ -100,6 +105,7 @@ async function start() {
   const landmark=new T.Group()
   scene.add(landmark)
   station(landmark,world)
+  const outline=stationOutline(scene)
   const lady=createNPC(scene,world)
   const employee=createEmployeeNPC(scene,world)
   const scooterNPC=createScooterNPC(scene,world,employee.occupies)
@@ -109,15 +115,23 @@ async function start() {
   let busVisible=false
   const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
   const npcScreen=new T.Vector3()
-  const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
-  // Neue Instanzmaterialien schon beim Vorladen kompilieren. Sonst kann
-  // der erste Blick auf einen Abschnitt ein ganzes Fahrbild anhalten.
+  const camera=new T.PerspectiveCamera(58,1,.1,WORLD.buildingView)
+  // Nur langlebige Materialien vorab kompilieren. Ein kurzlebiges
+  // Detail kann schon vor dem ersten Zeichnen wieder entladen sein.
   let prepared=new WeakSet()
-  const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor,prepareInstances(mesh) {
-    if(prepared.has(mesh.material)) return
-    renderer.compile(mesh,camera,scene)
-    prepared.add(mesh.material)
-  }})
+  const chunks=new ChunkManager(scene,world,{
+    multiDraw:renderer.extensions.has('WEBGL_multi_draw'),
+    makeLabels:labelsFor,
+    prepareInstances(mesh) {
+      if(!mesh.userData.sharedPlant || prepared.has(mesh.material)) return
+      renderer.compile(mesh,camera,scene)
+      prepared.add(mesh.material)
+    }
+  })
+  const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
+  prepareRoadInk(renderer,camera,scene,inkCell)
+  camera.far=chunks.cameraFar
+  camera.updateProjectionMatrix()
   scene.onBeforeRender=(renderer,_,camera)=>{
     const shadows=renderer.shadowMap.needsUpdate
     if(shadows) sun.shadow.updateMatrices(sun)
@@ -194,11 +208,20 @@ async function start() {
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
   const radialLabel='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
-  let resolution=1, elapsed=0, frames=0, redraw=false
+  const quality=new ResolutionControl()
+  let resolution=1, redraw=false
   const resize=setupViewport(canvas,renderer,camera,()=>{ idleSeconds=0; redraw=true })
-  canvas.addEventListener('webglcontextrestored',()=>{
-    prepared=new WeakSet()
+  // Alte WebGL-Objekte gehören ausschliesslich zum verlorenen Kontext.
+  // Vor dem Wiederaufbau freigeben und bis dahin keine Kacheln erzeugen.
+  let contextLost=false
+  canvas.addEventListener('webglcontextlost',()=>{
+    contextLost=true
     chunks.dispose()
+  })
+  canvas.addEventListener('webglcontextrestored',()=>{
+    contextLost=false
+    prepared=new WeakSet()
+    prepareRoadInk(renderer,camera,scene,inkCell)
     chunks.warmStart(session.subject.position)
     renderer.shadowMap.needsUpdate=true
     resize(resolution)
@@ -207,7 +230,7 @@ async function start() {
   renderer.setAnimationLoop(time=>{
     const frame=(time-last)/1000
     last=time
-    if (frame<=0) return
+    if (contextLost || frame<=0) return
     if (input.paused) {
       // Resizing clears WebGL. Redraw the frozen scene once, without physics.
       if(redraw) renderer.render(scene,camera)
@@ -249,7 +272,7 @@ async function start() {
       return
     }
     idleAnimation=0
-    chunks.plan(subject.position,subject.velocity)
+    chunks.plan(subject.position,subject.velocity,follow.yaw)
     chunks.pump()
     session.update(dt,chunks)
     driving=session.driving
@@ -278,7 +301,8 @@ async function start() {
     updateLight(subject.position,camera)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
     const distance=Math.hypot(x-centre[0],z-centre[1])
-    landmark.visible=distance<WORLD.view+50
+    landmark.visible=distance<WORLD.buildingMedium+(landmark.visible?WORLD.hysteresis:0)
+    outline.visible=!landmark.visible && distance<WORLD.buildingView+(outline.visible?WORLD.hysteresis:0)
     const atBorder=distance>country.safeRadius-4 && country.nearest(x,z).d<4
     edge.hidden=!atBorder && distance<WORLD.radius-2
     const edgeLabel=atBorder?'Landesgrenze Schweiz':radialLabel
@@ -288,14 +312,8 @@ async function start() {
       (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)
-    // Use a slow feedback loop to avoid reallocating buffers every frame.
-    if (frame<.25) {elapsed+=frame; frames++}
-    if (elapsed>3) {
-      const fps=frames/elapsed
-      const next=T.MathUtils.clamp(resolution+(fps<45 ? -.12 : fps>57 ? .04 : 0),.64,1)
-      if (next!==resolution) {resolution=next; resize(resolution)}
-      elapsed=frames=0
-    }
+    const next=quality.sample(frame)
+    if(next!==resolution) {resolution=next; resize(next)}
   })
 }
 
