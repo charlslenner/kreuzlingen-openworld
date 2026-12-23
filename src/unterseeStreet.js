@@ -86,7 +86,7 @@ export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
   for(const tree of trees) if(tree.untersee) {
     const [x,z]=tree,h=tree.height,cell=owner(x,z)
     cell.streetObjects??=[]
-    cell.streetObjects.push({draw(b,lod) {
+    cell.streetObjects.push({draw(b) {
       if(tree.slender) {
         for(let i=0;i<3;i++) {
           const r=h*(.17-.038*i)
@@ -95,7 +95,7 @@ export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
       } else {
         const r=h*.245
         b.plant(x,.628*h,z,r,h*.294,r,0x526c38)
-        if(!lod) for(const k of [-1,1])
+        for(const k of [-1,1])
           b.plant(x+r*k*.44,.61*h,z-r*k*.43,r*.76,r*.89,r*.77,k<0?0x647e3f:0x486637)
       }
     }})

@@ -1,25 +1,87 @@
-﻿import * as T from 'three'
+import { WORLD } from './config.js'
+import * as T from 'three'
 import { leafAtlas } from './plantTextures.js'
 import { randomSequence } from './geometry.js'
 
 const templates=new Map()
 let material,unlit
 
-// Feine Blattmasken erhalten einen einzelnen Tiefenvergleich. Auf Boden
-// und Gebäuden bleibt der gefilterte Schatten der gesamten Krone erhalten.
-export function plantMaterial(options) {
-  const mat=new T.MeshLambertMaterial(options)
+let multisampling=false
+
+export function configureFoliage(renderer) {
+  const gl=renderer.getContext()
+  multisampling=gl.getParameter(gl.SAMPLES)>1
+}
+
+// Vier Tiefenvergleiche mit bilinearer Gewichtung pro Blatt. Hinter dem
+// Übergang sind die Texturzugriffe auch bei vielen Blattlagen überflüssig.
+const leafShadow=`
+  #include <shadowmap_pars_fragment>
+  #ifdef USE_SHADOWMAP
+    float leafShadow(sampler2D depths, vec2 size, float intensity, float bias, float radius, vec4 coord) {
+      float distanceToEye = length(vViewPosition);
+      if (distanceToEye >= ${WORLD.foliageShadowEnd.toFixed(1)}) return 1.0;
+      vec3 uvz = coord.xyz / coord.w;
+      vec2 pixel = uvz.xy * size - 0.5;
+      vec2 base = floor(pixel);
+      if (uvz.z > 1.0 || any(lessThan(base, vec2(0.0))) || any(greaterThanEqual(base, size-1.0))) return 1.0;
+      vec2 uv = (base + 0.5) / size;
+      vec2 stepUV = 1.0 / size;
+      vec2 f = fract(pixel);
+      float depth = uvz.z + bias;
+      float light = mix(
+        mix(texture2DCompare(depths, uv, depth), texture2DCompare(depths, uv + vec2(stepUV.x,0.), depth), f.x),
+        mix(texture2DCompare(depths, uv + vec2(0.,stepUV.y), depth), texture2DCompare(depths, uv + stepUV, depth), f.x),
+        f.y);
+      float fade = smoothstep(${WORLD.foliageShadowStart.toFixed(1)}, ${WORLD.foliageShadowEnd.toFixed(1)}, distanceToEye);
+      return mix(1.0, light, intensity * (1.0-fade));
+    }
+  #endif
+`
+
+// Die Abdeckung wird über die MSAA-Samples verteilt. Eine symmetrische
+// Kante hält auch gemittelte Blätter im Mipmap um den Grenzwert sichtbar.
+// Ohne MSAA bleibt der normale Tiefentest mit harter Maske erhalten.
+export function plantMaterial(options,unlit=false) {
+  const mat=unlit?new T.MeshBasicMaterial(options):new T.MeshLambertMaterial(options)
+  if(mat.alphaTest) {
+    mat.map.minFilter=T.LinearMipmapLinearFilter
+    mat.map.anisotropy=2
+    mat.alphaToCoverage=multisampling
+  }
   mat.onBeforeCompile=shader=>{
-    shader.fragmentShader='#undef SHADOWMAP_TYPE_PCF\n'+shader.fragmentShader
+    if(mat.alphaToCoverage) shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <alphatest_fragment>',`
+        float width = clamp(fwidth(diffuseColor.a), 0.23, min(0.4, alphaTest));
+        diffuseColor.a = smoothstep(alphaTest-width, alphaTest+width, diffuseColor.a);
+        if (diffuseColor.a <= 0.0) discard;
+      `)
+    if(unlit) return
+    // Radialer Dunst auch an den Rändern breiter Displays. Das Licht
+    // bleibt gefiltert und läuft vor dem Rand der Schattenkarte aus.
+    shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>',`
+      #ifdef USE_FOG
+        vFogDepth = length(mvPosition.xyz);
+      #endif
+    `)
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <fog_fragment>',`
+        #include <fog_fragment>
+        #ifdef USE_FOG
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor,
+            smoothstep(${WORLD.treeFogStart.toFixed(1)}, ${WORLD.treeFogEnd.toFixed(1)}, vFogDepth));
+        #endif
+      `)
+      .replace('#include <shadowmap_pars_fragment>',leafShadow)
+      .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace(
+        'getShadow( directionalShadowMap','leafShadow( directionalShadowMap'))
   }
   return mat
 }
 
-// Radial verteilte, geneigte Zweige. Alle Stufen beginnen mit denselben
-// tragenden Zweigen. Die äusseren Spitzen bleiben beim Vereinfachen stehen.
-function template(kind,lod) {
-  const key=kind+lod
-  if(templates.has(key)) return templates.get(key)
+// Die Zweige bleiben auch bei einem Detailwechsel des Gebäudes gleich.
+function template(kind) {
+  if(templates.has(kind)) return templates.get(kind)
   const positions=[],uv=[],colors=[],normals=[],indices=[]
   const rand=randomSequence(739)
   function card(tile,x,y,z,a,tilt,w,h,shade) {
@@ -38,7 +100,7 @@ function template(kind,lod) {
   if(kind==='cover') {
     // Niedrige Beete haben bereits eine dichte Blattdecke am Boden.
     // Drei gefächerte Triebe reichen hier auch aus flachem Blickwinkel.
-    const n=lod===2?2:3
+    const n=3
     for(let i=0;i<n;i++) card(0,0,-1,0,i*2*Math.PI/n,.48,.78,2.08,.83+i*.16)
   } else if(kind==='grass') {
     for(let i=0;i<2;i++) card(1,0,-1,0,i*Math.PI/2,.13,1,2,1.25)
@@ -74,12 +136,12 @@ function template(kind,lod) {
     }
   } else {
     const crown=kind==='crown'||kind==='pine'
-    const count=(crown?[26,18,11]:[6,4,2])[lod]
+    const count=crown?26:6
     for(let i=0;i<count;i++) {
       const a=i*2.39996,angle=a+rand()*.46
       const dy=[.86,.28,-.51,.59,-.12][i%5]+(rand()-.5)*.23
       const r=Math.sqrt(1-dy*dy)
-      const size=(crown?.37:.62)*(1+lod*.13)*(.9+rand()*.2)
+      const size=(crown?.37:.62)*(.9+rand()*.2)
       const y=dy*(1-size*.84),radius=r*(1-size*.77)
       const tilt=rand()*1.32-.39+dy*.15
       const baseY=y-size*Math.cos(tilt)
@@ -96,7 +158,7 @@ function template(kind,lod) {
     g.setAttribute(name,new T.Float32BufferAttribute(array,size))
   g.setIndex(indices)
   g.computeBoundingSphere()
-  templates.set(key,g)
+  templates.set(kind,g)
   return g
 }
 
@@ -105,11 +167,11 @@ export function plantInstances(parent,name,kind,lod,count,place) {
     map:leafAtlas(),vertexColors:true,side:T.DoubleSide,alphaTest:.35
   })
   // Gras und Blüten erhalten ihren Helligkeitsverlauf direkt von der Geometrie.
-  unlit??=new T.MeshBasicMaterial({
+  unlit??=plantMaterial({
     map:material.map,vertexColors:true,side:T.DoubleSide,alphaTest:.35,color:0xe9e8db
-  })
-  const lit=lod<2 && (kind==='crown'||kind==='pine'||kind==='shrub')
-  const mesh=new T.InstancedMesh(template(kind,lod),lit?material:unlit,count)
+  },true)
+  const lit=(kind==='crown'||kind==='pine'||kind==='shrub')
+  const mesh=new T.InstancedMesh(template(kind),lit?material:unlit,count)
   mesh.renderOrder=3
   const pose=new T.Object3D(),tint=new T.Color()
   for(let i=0;i<count;i++) {
@@ -121,7 +183,7 @@ export function plantInstances(parent,name,kind,lod,count,place) {
   mesh.userData.sharedPlant=true
   mesh.name=name
   mesh.receiveShadow=lit
-  mesh.castShadow=!lod&&lit
+  mesh.castShadow=lit
   mesh.computeBoundingSphere()
   parent.add(mesh)
   return mesh

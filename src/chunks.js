@@ -42,12 +42,13 @@ export class ChunkManager {
   lastX=Infinity
   lastZ=Infinity
 
-  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels}={}) {
+  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels,prepareInstances}={}) {
     this.scene=scene
     this.world=world
     this.index=index
     this.makeGround=makeGround
     this.makeLabels=makeLabels
+    this.prepareInstances=prepareInstances
     this.overhang=0
     for(const cell of index.cells.values()) {
       const {bounds:[l,t,r,b],left,top}=cell
@@ -120,6 +121,9 @@ export class ChunkManager {
       entry.target=next
       entry.siteTarget=siteNext
       entry.useModels=useModels
+      // Die Karte ist lokal. Kronen unabhängig von der Warteschlange
+      // für Gebäude und Boden bereitstellen, auch bei schneller Fahrt.
+      if(useModels && !entry.trees && level===undefined) entry.trees=treeRecords(cell)
       if(next===level && entry.siteLevel===siteNext && useModels===Boolean(entry.trees)) continue
       const ahead=distance(cell.bounds,x+velocity.x*3,z+velocity.z*3)
       entry.priority=Math.min(d,ahead)+(level===undefined ? 0 : 12)
@@ -182,6 +186,9 @@ export class ChunkManager {
     }
     placeDetails(next)
     plantBatches(next,value.plants,entry.target)
+    if(next && this.prepareInstances) {
+      for(const child of next.children) if(child.isInstancedMesh) this.prepareInstances(child)
+    }
     if(next) next.visible=entry.visible
     releaseMesh(entry.mesh)
     if(entry.useModels && !entry.trees) {

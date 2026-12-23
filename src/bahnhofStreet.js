@@ -216,9 +216,9 @@ export function bahnhofStreet(owner,emit,plot) {
   // Kronen der Pappeln ergänzen die schlanken Bauminstanzen.
   for(const point of roadsideTrees) if(point.slender) {
     const [x,z]=point,h=point.height
-    add(point,(b,lod)=>{
+    add(point,b=>{
       b.plant(x,h*.61,z,1.39,h*.37,1.37,0x557341,0,'crown')
-      if(!lod) b.plant(x+.27,h*.63,z,1.36,h*.29,1.21,0x6a8248,0,'crown')
+      b.plant(x+.27,h*.63,z,1.36,h*.29,1.21,0x6a8248,0,'crown')
     })
   }
   for(let s=199;s<270;s+=3.3) {

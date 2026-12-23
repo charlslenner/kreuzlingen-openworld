@@ -6,6 +6,7 @@ import { setupViewport } from './viewport.js'
 import { FollowCamera } from './camera.js'
 import { characterModel } from './characterModel.js'
 import { loadModelAssets } from './modelAssets.js'
+import { configureFoliage } from './foliage.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { country, centre, rotation, shop, kreisel } from './area.js'
@@ -68,22 +69,33 @@ function lightScene(scene,renderer) {
   // Reuse shadow depth between steps of the moving light volume.
   renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.needsUpdate=true
-  return (position,camera)=>{
+  // Verschiebungen nur um ganze Texel in den beiden Achsen der
+  // Schattenkarte. Dadurch behalten die Zweige ihre Abtastpunkte.
+  const right=new T.Vector3().crossVectors(sun.up,sunDirection).normalize()
+  const up=new T.Vector3().crossVectors(sunDirection,right).normalize()
+  const texel=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x
+  function updateLight(position,camera) {
     sky.position.copy(camera.position)
     const {x,z}=position
     if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>WORLD.shadowStep) {
       sun.target.position.set(x,worldY(position),z)
+      for(const axis of [right,up]) {
+        const offset=sun.target.position.dot(axis)
+        sun.target.position.addScaledVector(axis,Math.round(offset/texel)*texel-offset)
+      }
       sun.position.copy(sun.target.position).add(sunDirection)
       renderer.shadowMap.needsUpdate=true
     }
   }
+  return {updateLight,sun}
 }
 
-function start() {
+async function start() {
   const canvas=document.getElementById('game')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+  configureFoliage(renderer)
   const scene=new T.Scene()
-  const updateLight=lightScene(scene,renderer)
+  const {updateLight,sun}=lightScene(scene,renderer)
   const world=new CollisionWorld()
   const landmark=new T.Group()
   scene.add(landmark)
@@ -97,9 +109,20 @@ function start() {
   let busVisible=false
   const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
   const npcScreen=new T.Vector3()
-  const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor})
-  scene.onBeforeRender=(renderer,_,camera)=>chunks.treeLayer?.prepare(camera,renderer.shadowMap.needsUpdate)
   const camera=new T.PerspectiveCamera(58,1,.05,WORLD.view+30)
+  // Neue Instanzmaterialien schon beim Vorladen kompilieren. Sonst kann
+  // der erste Blick auf einen Abschnitt ein ganzes Fahrbild anhalten.
+  let prepared=new WeakSet()
+  const chunks=new ChunkManager(scene,world,{makeLabels:labelsFor,prepareInstances(mesh) {
+    if(prepared.has(mesh.material)) return
+    renderer.compile(mesh,camera,scene)
+    prepared.add(mesh.material)
+  }})
+  scene.onBeforeRender=(renderer,_,camera)=>{
+    const shadows=renderer.shadowMap.needsUpdate
+    if(shadows) sun.shadow.updateMatrices(sun)
+    chunks.treeLayer?.prepare(camera,shadows?sun.shadow.getFrustum():null)
+  }
   const carModel=sportsCar(scene)
   const avatar=characterModel(scene)
   const shadowMap=canvasTexture(64,64,ctx=>{
@@ -120,7 +143,7 @@ function start() {
     npcScreen.set(x,terrain(x,z)+.9,z).project(camera)
     return Math.abs(npcScreen.x)<1.23 && Math.abs(npcScreen.y)<1.35 && Math.abs(npcScreen.z)<1
   }
-  let idleSeconds=0,idleAnimation=0,closeView=false,treeShadowPending=false
+  let idleSeconds=0,idleAnimation=0,closeView=false
   const input=setupInput(canvas,follow,()=>{
     session.reset()
     combat.reset()
@@ -160,22 +183,21 @@ function start() {
     return false
   }
   const {car,player}=session
-  chunks.warmStart(player.position)
-  loadModelAssets({
+  // Schon das erste Bild verwendet die endgültigen Kronen. Die übrigen
+  // Modelle können parallel und unabhängig fertig laden.
+  await loadModelAssets({
     car:asset=>{ carModel.install(asset); idleSeconds=0 },
     player:asset=>{ avatar.install(asset); idleSeconds=0 },
-    trees:asset=>{
-      chunks.useTreeModels(treeModels(asset.scene),session.subject)
-      treeShadowPending=true
-      idleSeconds=0
-    }
+    trees:asset=>chunks.useTreeModels(treeModels(asset.scene),session.subject)
   })
+  chunks.warmStart(player.position)
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
   const radialLabel='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
   let resolution=1, elapsed=0, frames=0, redraw=false
   const resize=setupViewport(canvas,renderer,camera,()=>{ idleSeconds=0; redraw=true })
   canvas.addEventListener('webglcontextrestored',()=>{
+    prepared=new WeakSet()
     chunks.dispose()
     chunks.warmStart(session.subject.position)
     renderer.shadowMap.needsUpdate=true
@@ -229,10 +251,6 @@ function start() {
     idleAnimation=0
     chunks.plan(subject.position,subject.velocity)
     chunks.pump()
-    if(treeShadowPending && !chunks.pending) {
-      renderer.shadowMap.needsUpdate=true
-      treeShadowPending=false
-    }
     session.update(dt,chunks)
     driving=session.driving
     subject=session.subject
@@ -281,8 +299,7 @@ function start() {
   })
 }
 
-try { start() }
-catch (error) {
+start().catch(error=>{
   document.getElementById('error').hidden=false
   console.error(error)
-}
+})

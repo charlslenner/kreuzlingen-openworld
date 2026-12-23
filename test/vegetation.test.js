@@ -1,13 +1,12 @@
 ﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Matrix4 } from 'three'
+import { Group, LinearMipmapLinearFilter, Matrix4, Texture } from 'three'
 import { country, kreisel, bruecken } from '../src/area.js'
-import { WORLD } from '../src/config.js'
 import { terrain } from '../src/terrain.js'
 import { siteOffset } from '../src/siteGround.js'
 import { NeighbourhoodBatch } from '../src/buildingSurfaces.js'
-import { plantInstances } from '../src/foliage.js'
-import { plantBatches, treeLevel, treeRecords } from '../src/vegetation.js'
+import { configureFoliage, plantInstances, plantMaterial } from '../src/foliage.js'
+import { plantBatches, treeRecords } from '../src/vegetation.js'
 import { flowerRing } from '../src/kreiselDetails.js'
 import { placeDetails } from '../src/conform.js'
 import { createIndex } from '../src/spatial.js'
@@ -27,14 +26,24 @@ test('Alle Kartenbäume stehen über alle Stufen am gleichen Geländepunkt',()=>
     }
   }
   assert.ok(count>8000)
-  for(const [lod,d] of [WORLD.treeNear,WORLD.treeMedium].entries()) {
-    assert.equal(treeLevel((d-1)**2,lod+1),lod)
-    assert.equal(treeLevel((d+1)**2,lod),lod)
-    assert.equal(treeLevel((d+WORLD.hysteresis+1)**2,lod),lod+1)
+})
+
+test('Blattmasken nutzen die verfügbare Mehrfachabtastung und schreiben immer Tiefe',()=>{
+  for(const samples of [4,1,0]) {
+    configureFoliage({getContext:()=>({getParameter:()=>samples})})
+    const map=new Texture()
+    const leaf=plantMaterial({map,alphaTest:.43})
+    assert.equal(leaf.alphaToCoverage,samples>1)
+    assert.equal(leaf.alphaTest,.43)
+    assert.ok(leaf.depthTest&&leaf.depthWrite&&!leaf.transparent)
+    assert.ok(map.generateMipmaps&&map.anisotropy>=2)
+    assert.equal(map.minFilter,LinearMipmapLinearFilter)
+    leaf.dispose()
+    map.dispose()
   }
 })
 
-test('Laub und Nadeln teilen den Atlas und vereinfachen die Geometrie',()=>{
+test('Laub und Nadeln behalten an Abschnittsgrenzen Geometrie, Licht und Blattmaske',()=>{
   const parent=new Group()
   const make=(kind,lod)=>plantInstances(parent,kind,kind,lod,1,()=>0x678044)
   for(const kind of ['shrub','crown','pine','cover','flower','perennial','grass']) {
@@ -46,10 +55,11 @@ test('Laub und Nadeln teilen den Atlas und vereinfachen die Geometrie',()=>{
       for(const attr of Object.values(batch.geometry.attributes)) assert.ok(attr.array.every(Number.isFinite))
       assert.equal(batch.material.map,parent.children[0].material.map)
     }
-    if(a.castShadow) {
-      assert.ok(a.geometry.index.count>b.geometry.index.count)
-      assert.ok(b.geometry.index.count>c.geometry.index.count)
-      assert.ok(!b.castShadow)
+    for(const batch of [b,c]) {
+      assert.equal(batch.geometry,a.geometry)
+      assert.equal(batch.material,a.material)
+      assert.equal(batch.castShadow,a.castShadow)
+      assert.equal(batch.receiveShadow,a.receiveShadow)
     }
   }
   for(const mesh of parent.children) mesh.dispose()

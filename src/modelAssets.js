@@ -6,11 +6,13 @@ import treesUrl from './models/baeume.glb?url'
 
 export function loadModelAssets({car,player,trees}) {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  for(const [url,install,name] of [
-    [carUrl,car,'Sportwagen'],[playerUrl,player,'Spielfigur'],[treesUrl,trees,'Bäume']
-  ]) {
-    loader.loadAsync(url).then(install).catch(error=>{
+  function load(url,install,name) {
+    return loader.loadAsync(url).then(install).catch(error=>{
       console.warn(name+' konnte nicht geladen werden. Das Ersatzmodell bleibt aktiv.',error)
     })
   }
+  const ready=load(treesUrl,trees,'Bäume')
+  load(carUrl,car,'Sportwagen')
+  load(playerUrl,player,'Spielfigur')
+  return ready
 }

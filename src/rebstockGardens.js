@@ -42,7 +42,7 @@ export function canopyCores(trees,add) {
     const pine=tree.species==='Pine1'
     const alley=x>92 && x<145
     const r=h*(alley?.325:.233)
-    add(tree,(b,lod)=>{
+    add(tree,b=>{
       if(pine) {
         for(let i=0;i<4;i++) {
           const width=h*(.155-i*.026)
@@ -51,7 +51,6 @@ export function canopyCores(trees,add) {
         return
       }
       b.plant(x,.647*h,z,r*.87,h*.277,r,0x496436)
-      if(lod===2) return
       const n=alley?6:4
       for(let j=0;j<n;j++) {
         const a=x+j*Math.PI*2/n

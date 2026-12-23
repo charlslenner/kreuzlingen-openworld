@@ -247,14 +247,14 @@ function furnishings(at,frame,add,post) {
   for(const s of avenues) {
     const e=elevation(at(s-1,6.65),at(s+1,6.65))
     add(at(s,6.65),(b,lod)=>{
-      if(lod===2) return
       const f=e.draw(b)
       // Kleine, versetzte Blattgruppen im Inneren der instanzierten Krone.
-      for(let i=0;i<(lod?2:6);i++) {
+      for(let i=0;i<6;i++) {
         const a=s+2.4*i
         f.foliage(1+.62*Math.sin(a),.58*Math.cos(a),3.71+.26*i+.3*Math.sin(s),
           .76,.92,.79,[0x586f37,0x68893f,0x435d32][i%3])
       }
+      if(lod===2) return
       f.box(1,0,.04,2.64,1.65,.12,concrete)
       f.box(1,0,.112,2.44,1.48,.044,0x616139)
       for(const side of [-1,1]) {

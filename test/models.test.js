@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Matrix4, PerspectiveCamera, Mesh, MeshLambertMaterial, PlaneGeometry, Scene, Texture } from 'three'
+import { Box3, Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Mesh, MeshLambertMaterial, PlaneGeometry, Scene, Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { CAR } from '../src/config.js'
+import { CAR, WORLD } from '../src/config.js'
 import { spawn, country, trees as positions } from '../src/area.js'
 import { ChunkManager } from '../src/chunks.js'
 import { CollisionWorld, contains } from '../src/collision.js'
@@ -41,14 +41,48 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     assert.ok(skinned>0 && clothingMaps>0)
 
     const models=treeModels(trees.scene)
-    const points=[[10,24],[22,-14],[-4,3]]
-    const [near,medium,far]=[0,60,140].map(x=>{
-      const group=new TreeLayer(models)
-      group.update([{visible:true,trees:treeRecords({trees:points})}],x,0)
-      return group
-    })
-    const triangles=group=>group.children.reduce((n,mesh)=>n+mesh.count*mesh.geometry.index.count/3,0)
-    assert.ok(triangles(near)>triangles(medium) && triangles(medium)>triangles(far))
+    // Auf beiden Seiten der bisherigen Wechsel samt Hysterese muss
+    // derselbe Baum ohne erneuten Upload gezeichnet werden.
+    const road=new TreeLayer(models)
+    const points=['Maple1','Maple3','Pine1'].map((species,i)=>Object.assign([(i-1)*3,0],{species,height:7}))
+    const entries=[{visible:true,trees:treeRecords({trees:points})}]
+    const view=new PerspectiveCamera(58,2,.05,230)
+    function drive(distance) {
+      view.position.set(0,3,distance)
+      view.updateMatrixWorld()
+      road.update(entries,0,distance)
+      road.prepare(view)
+    }
+    drive(10)
+    assert.equal(road.children.length,6)
+    const batches=[...road.children]
+    const versions=batches.map(m=>[m.instanceMatrix.version,m.instanceColor.version])
+    for(const distance of [23,24,25,36,37,93,94,95,106,107,156,110,94,33,24,12]) {
+      drive(distance)
+      assert.equal(road.children.length,batches.length)
+      for(const [i,m] of road.children.entries()) {
+        assert.equal(m,batches[i])
+        assert.equal(m.count,1)
+        assert.deepEqual([m.instanceMatrix.version,m.instanceColor.version],versions[i])
+        assert.ok(m.geometry.index.count/3>500)
+        assert.ok(m.castShadow&&m.receiveShadow)
+        if(m.material.alphaTest) assert.ok(m.material.depthWrite&&!m.material.transparent)
+      }
+    }
+    drive(WORLD.treeFogEnd+10)
+    assert.ok(batches.every(m=>!m.visible&&m.count===0))
+    drive(12)
+    assert.ok(batches.every(m=>m.visible&&m.count===1))
+    drive(WORLD.view+10)
+    assert.ok(road.pools.every(pool=>pool.members.length===0))
+    road.dispose()
+    const light=new OrthographicCamera(-62,62,62,-62,1,175)
+    light.position.set(0,60,0)
+    light.up.set(0,0,-1)
+    light.lookAt(0,0,0)
+    light.updateMatrixWorld()
+    const shadows=new Frustum().setFromProjectionMatrix(
+      new Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse))
     const layer=new TreeLayer(models)
     const pair=treeRecords({trees:[[0,-12],[0,12]].map(p=>Object.assign(p,{species:'Maple1',height:6}))})
     layer.update([{visible:true,trees:pair}],0,0)
@@ -57,8 +91,10 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     camera.updateMatrixWorld()
     layer.prepare(camera)
     assert.ok(layer.children.every(batch=>batch.count===1))
-    layer.prepare(camera,true)
+    layer.prepare(camera,shadows)
     assert.ok(layer.children.every(batch=>batch.count===2))
+    layer.prepare(camera)
+    assert.ok(layer.children.every(batch=>batch.count===1))
     layer.dispose()
 
     const border=new TreeLayer(models)
@@ -77,6 +113,11 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
         assert.ok(country.inside(x,z)||country.nearest(x,z).d<.001)
       }
     }
+    for(const delta of [30,112,198,94,0]) {
+      border.update([{visible:true,trees:records}],pt[0]+delta,pt[1])
+      assert.equal(border.children[0].children[0].geometry,clipped)
+      assert.ok(!released)
+    }
     border.update([],0,0)
     assert.ok(released)
     border.dispose()
@@ -93,6 +134,10 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     chunks.useTreeModels(models,{position:spawn})
     chunks.pump(Infinity)
     assert.ok(world.nearby({x,z}).includes(trunk))
+    const startView=new PerspectiveCamera(120,2,.05,230)
+    startView.position.set(spawn.x,3,spawn.z)
+    startView.updateMatrixWorld()
+    chunks.treeLayer.prepare(startView,shadows)
     const batch=chunks.treeLayer.getObjectByName('Baum_Maple3_near')
     const geom=batch.geometry
     let instanceDisposed=0, geometryDisposed=0
@@ -103,6 +148,7 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     assert.equal(geometryDisposed,0)
     assert.equal(scene.children.length,0)
     chunks.warmStart(spawn)
+    chunks.treeLayer.prepare(startView,shadows)
     const reloaded=chunks.treeLayer.getObjectByName(batch.name)
     assert.equal(reloaded.geometry,geom)
     const oldMatrix=new Matrix4(), newMatrix=new Matrix4()

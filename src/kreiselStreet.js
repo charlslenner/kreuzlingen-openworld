@@ -319,12 +319,11 @@ function gardens(k,object,add,detail,owner) {
     if(!groups.has(cell)) groups.set(cell,[])
     groups.get(cell).push(pt)
     const [x,z]=pt,h=pt.height?pt.height*.54:3.95
-    add(pt,(b,lod)=>{
+    add(pt,b=>{
       const base=pt.height?0:.57,wood=pt.height?0x76573d:0x88745e
       const fork=h-.74
       const start=b.positions.length
       b.limb([x,base,z],[x,h,z],.325,wood)
-      if(lod===2) return b.barkFrom(start)
       for(let j=0;j<5;j++) {
         const a=j*1.257+x,c=Math.cos(a),s=Math.sin(a)
         const run=.86+.22*Math.sin(2*a)
@@ -333,7 +332,7 @@ function gardens(k,object,add,detail,owner) {
         for(const side of [-1,1]) {
           const end=[joint[0]+c*.88-s*side*.42,h+.64+.21*side,joint[2]+s*.88+c*side*.42]
           b.limb(joint,end,.088,0x756049)
-          if(!lod) b.limb(end,[end[0]+c*.69,end[1]+.66,end[2]+s*.69],.042,0x604f3b)
+          b.limb(end,[end[0]+c*.69,end[1]+.66,end[2]+s*.69],.042,0x604f3b)
         }
       }
       b.barkFrom(start)

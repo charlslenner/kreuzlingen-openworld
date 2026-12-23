@@ -9,14 +9,34 @@ import { seedAt } from './spatial.js'
 import { treeHeight } from './neighbourhood.js'
 
 const species=['Maple1','Maple3','Pine1']
-const levels=['near','medium','far']
+
+// Die GLB enthält auch deckungsgleiche Flächen mit getrennten UVs und
+// Normalen. Bei doppelseitigem Material nur das erste Dreieck zeichnen.
+function uniqueFaces(geometry) {
+  const {position}=geometry.attributes
+  const vertices=new Map(),faces=new Set(),indices=[]
+  const ids=Array.from({length:position.count},(_,i)=>{
+    const key=[position.getX(i),position.getY(i),position.getZ(i)].join()
+    if(!vertices.has(key)) vertices.set(key,vertices.size)
+    return vertices.get(key)
+  })
+  const a=geometry.index.array
+  for(let i=0;i<a.length;i+=3) {
+    const key=[ids[a[i]],ids[a[i+1]],ids[a[i+2]]].sort().join()
+    if(faces.has(key)) continue
+    faces.add(key)
+    indices.push(a[i],a[i+1],a[i+2])
+  }
+  if(indices.length!==a.length) geometry.setIndex(indices)
+  return geometry
+}
 
 export function treeModels(scene) {
   scene.updateMatrixWorld(true)
   const materials=new Map()
-  return levels.map(level=>species.map(name=>{
-    const tree=scene.getObjectByName(name+'_'+level)
-    if(!tree) throw new Error('Baummodell fehlt: '+name+' '+level)
+  return species.map(name=>{
+    const tree=scene.getObjectByName(name+'_near')
+    if(!tree) throw new Error('Baummodell fehlt: '+name)
     const meshes=[]
     tree.traverse(mesh=>{
       if(!mesh.isMesh) return
@@ -24,24 +44,15 @@ export function treeModels(scene) {
       if(!materials.has(m)) materials.set(m,plantMaterial({
         map:m.map,side:m.side,alphaTest:m.alphaTest,color:m.color
       }))
-      meshes.push({geometry:mesh.geometry,material:materials.get(m),matrixWorld:mesh.matrixWorld})
+      meshes.push({geometry:uniqueFaces(mesh.geometry),material:materials.get(m),matrixWorld:mesh.matrixWorld})
     })
     if(!meshes.length) throw new Error('Leeres Baummodell: '+tree.name)
     return meshes
-  }))
+  })
 }
 
-// Der Abstand gilt pro Stamm. Beim Entfernen die bisherige Stufe beibehalten,
-// bis auch die Toleranz von WORLD.hysteresis durchlaufen ist.
-export function treeLevel(distanceSquared,previous) {
-  if(distanceSquared<(WORLD.treeNear+(previous===0?WORLD.hysteresis:0))**2) return 0
-  if(distanceSquared<(WORLD.treeMedium+(previous<=1?WORLD.hysteresis:0))**2) return 1
-  return 2
-}
-
-// Nur tatsächlich grenznahe Exemplare ausschneiden. Die GLB-Attribute
-// vor der Interpolation aus den quantisierten Puffern dekodieren.
-function clippedTree(group,mesh,matrix,tint,edges,lod) {
+// Vor dem Schnitt die quantisierten GLB-Attribute dekodieren.
+function clippedTree(group,mesh,matrix,tint,edges) {
   const source=mesh.geometry,index=source.index
   const g=new T.BufferGeometry()
   for(const name of ['position','normal','uv']) {
@@ -55,8 +66,8 @@ function clippedTree(group,mesh,matrix,tint,edges,lod) {
   clipGeometry(g,edges)
   const batch=new T.InstancedMesh(g,mesh.material,1)
   batch.setColorAt(0,tint)
-  batch.receiveShadow=lod<2
-  batch.castShadow=lod<2
+  batch.receiveShadow=batch.castShadow=true
+  batch.renderOrder=mesh.material.alphaTest?2:0
   group.add(batch)
 }
 
@@ -75,60 +86,60 @@ function treeRecord(point,border) {
   return {x,z,variant,matrix,tint,edges,bounds}
 }
 
-// Pro Art und Stufe dieselben Instanzpuffer über Abschnittsgrenzen hinweg
-// verwenden. Nur geänderte Gruppen hochladen, ohne die Häuser neu zu bauen.
+// Eine gemeinsame Geometrie je Art bis zum Horizont. Die Einträge und
+// Grenzschnitte leben so lange wie ihr Abschnitt, unabhängig vom Blick.
 export class TreeLayer extends T.Group {
   constructor(models) {
     super()
     this.projection=new T.Matrix4()
     this.frustum=new T.Frustum()
-    this.pools=models.map((row,lod)=>row.map((meshes,variant)=>({
-      meshes,lod,variant,members:[],items:[],batches:[]
-    })))
+    this.pools=models.map((meshes,variant)=>({meshes,variant,members:[],items:[],batches:[]}))
     this.cuts=new Map()
   }
 
   update(entries,x,z) {
-    for(const row of this.pools) for(const pool of row) pool.members.length=0
-    for(const cut of this.cuts.values()) cut.visible=false
+    for(const pool of this.pools) pool.members.length=0
+    for(const cut of this.cuts.values()) cut.userData.loaded=false
     for(const entry of entries) {
-      if(!entry.visible||!entry.trees) continue
+      if(!entry.trees) continue
       for(const tree of entry.trees) {
-        const d=(tree.x-x)**2+(tree.z-z)**2
-        if(d>WORLD.view**2) continue
-        const lod=treeLevel(d,tree.lod)
-        tree.lod=lod
-        const pool=this.pools[lod][tree.variant]
-        if(tree.edges) {
-          let cut=this.cuts.get(tree)
-          if(cut?.userData.lod!==lod) {
-            if(cut) this.releaseCut(tree,cut)
-            cut=new T.Group()
-            cut.userData.lod=lod
-            for(const mesh of pool.meshes)
-              clippedTree(cut,mesh,new T.Matrix4().multiplyMatrices(tree.matrix,mesh.matrixWorld),tree.tint,tree.edges,lod)
-            this.cuts.set(tree,cut)
-            this.add(cut)
-          }
-          cut.visible=true
-        } else pool.members.push(tree)
+        const pool=this.pools[tree.variant]
+        const distanceSq=(tree.x-x)**2+(tree.z-z)**2
+        if(!tree.edges) {
+          if(distanceSq<=WORLD.view**2) pool.members.push(tree)
+          continue
+        }
+        let cut=this.cuts.get(tree)
+        if(!cut) {
+          if(distanceSq>(WORLD.view+WORLD.hysteresis)**2) continue
+          cut=new T.Group()
+          for(const mesh of pool.meshes)
+            clippedTree(cut,mesh,new T.Matrix4().multiplyMatrices(tree.matrix,mesh.matrixWorld),tree.tint,tree.edges)
+          this.cuts.set(tree,cut)
+          this.add(cut)
+        }
+        cut.userData.loaded=true
       }
     }
-    for(const [tree,cut] of this.cuts) if(!cut.visible) this.releaseCut(tree,cut)
-    this.prepare(this.camera)
+    for(const [tree,cut] of this.cuts) if(!cut.userData.loaded) this.releaseCut(tree,cut)
   }
 
-  // Beim Erneuern der Schattenkarte auch die Schattenspender hinter der
-  // Kamera zeichnen. Ansonsten nur die im Blickfeld liegenden Instanzen.
-  prepare(camera,shadows=false) {
-    this.camera=camera
-    if(camera) this.frustum.setFromProjectionMatrix(
+  inView({bounds},camera,shadowFrustum) {
+    return (bounds.center.distanceToSquared(camera.position)<(WORLD.treeFogEnd+bounds.radius)**2 &&
+      this.frustum.intersectsSphere(bounds)) || shadowFrustum?.intersectsSphere(bounds)===true
+  }
+
+  // Nur einmal, mit der aktuellen Kameramatrix vor dem Zeichnen. Beim
+  // Schattenupdate zusätzlich die Bäume im Sichtfeld der Sonne einbeziehen.
+  prepare(camera,shadowFrustum) {
+    this.frustum.setFromProjectionMatrix(
       this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    for(const row of this.pools) for(const pool of row) {
-      const {items,members,lod}=pool
+    for(const [tree,cut] of this.cuts) cut.visible=this.inView(tree,camera,shadowFrustum)
+    for(const pool of this.pools) {
+      const {items,members}=pool
       let count=0,dirty=false
       for(const tree of members) {
-        if(camera && !(shadows&&lod<2) && !this.frustum.intersectsSphere(tree.bounds)) continue
+        if(!this.inView(tree,camera,shadowFrustum)) continue
         if(items[count]!==tree) dirty=true
         items[count++]=tree
       }
@@ -138,7 +149,7 @@ export class TreeLayer extends T.Group {
     }
   }
 
-  upload({items,meshes,batches,lod,variant}) {
+  upload({items,meshes,batches,variant}) {
     const count=items.length
     const matrix=new T.Matrix4()
     for(const [i,mesh] of meshes.entries()) {
@@ -148,10 +159,12 @@ export class TreeLayer extends T.Group {
         batch?.dispose()
         const capacity=2**Math.ceil(Math.log2(Math.max(count,16)))
         batch=batches[i]=new T.InstancedMesh(mesh.geometry,mesh.material,capacity)
-        batch.name='Baum_'+species[variant]+'_'+levels[lod]
-        batch.castShadow=lod<2
-        batch.receiveShadow=lod===0
+        batch.name='Baum_'+species[variant]+'_near'
+        batch.castShadow=batch.receiveShadow=true
         batch.renderOrder=mesh.material.alphaTest?2:0
+        batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        // Sichtbarkeit wird je Stamm mit der aktuellen Kamera geprüft.
+        batch.frustumCulled=false
         this.add(batch)
       }
       batch.visible=count>0
@@ -161,8 +174,8 @@ export class TreeLayer extends T.Group {
         batch.setMatrixAt(j,matrix.multiplyMatrices(items[j].matrix,mesh.matrixWorld))
         batch.setColorAt(j,items[j].tint)
       }
+      batch.instanceColor.setUsage(T.DynamicDrawUsage)
       batch.instanceMatrix.needsUpdate=batch.instanceColor.needsUpdate=true
-      batch.computeBoundingSphere()
     }
   }
 

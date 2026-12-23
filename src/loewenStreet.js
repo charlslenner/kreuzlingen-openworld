@@ -274,11 +274,11 @@ function gardens({along,object,add,at,plot}) {
     [338,-12,15,2],[342,-16,13,2]]) {
     const e=along(s,d)
     plot({p:e.rect(0,0,1.78,1.78),color:'#695744',roadway:false})
-    object(e,.47,.47,h*.61,(f,lod)=>{
+    object(e,.47,.47,h*.61,f=>{
       f.pole(0,0,h*.31,.216,h*.63,0x695342)
       if(type===1) {
         f.foliage(0,0,.68*h,2.27,2.32,2.25,0x663d47)
-        if(!lod) for(const k of [-1,1]) f.foliage(k*1.3,k,.64*h,1.56,1.65,1.58,0x512f41)
+        for(const k of [-1,1]) f.foliage(k*1.3,k,.64*h,1.56,1.65,1.58,0x512f41)
       } else for(let i=0;i<4;i++) {
         const r=type===2?5.4-i*1.17:1.46-i*.14
         f.foliage(.17*(i%2),0,h*(.37+i*.16),r,h*.19,r,

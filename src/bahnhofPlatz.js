@@ -232,7 +232,7 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
         if(!lod) for(let i=0;i<6;i++) f.box(s+x+(i*.55-1.5)*x*.34,v,1+i*.55,.16,.16,.077,iron,x*.34)
       }
       f.pole(s,v,5.71,.105,3.21,0x86755a)
-      for(let j=0;j<9;j+=lod?2:1)
+      for(let j=0;j<9;j++)
         f.foliage(s+Math.cos(j*2)*.83,v+Math.sin(j*2)*.66,8.24-j*.33,1.18,1.68,1.17,
           [0x7e9b47,0x557339,0x749348][j%3],'crown')
     },[{p:frame.rect(s,v,.63,.26),top:4.6}])
@@ -296,13 +296,13 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
   // Niedrige Sträucher und lockere Baumgruppen hinter dem Gleisfeld.
   for(let s=180;s<315;s+=5.9) {
     const d=54.5+Math.sin(s)*1.34
-    add(point(s,d),(b,lod)=>{
+    add(point(s,d),b=>{
       const f=frame.draw(b)
       f.foliage(s,d,1.19,3.72,1.56,2.18,0x698442)
       if(Math.cos(s*.86)<-.24) return
       f.pole(s,d,1.96,.18,3.92,0x755c46)
       f.foliage(s,d,5.18,3.11,3.54,2.71,0x58733d,'crown')
-      if(!lod) f.foliage(s+1.83,d-.74,5.56,2.08,2.78,2.18,0x73964a)
+      f.foliage(s+1.83,d-.74,5.56,2.08,2.78,2.18,0x73964a)
     },[{p:frame.rect(s,d,3.9,2.5),top:2.51}])
   }
   solid(point(243,27.25),point(307,30),.31,1.04,(f,w)=>{
