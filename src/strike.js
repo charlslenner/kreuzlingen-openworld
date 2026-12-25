@@ -18,6 +18,22 @@ export const punches=[
 export const opens=id=>punches[id].peak-.019
 export const closes=id=>punches[id].peak+.045
 
+export function punchReach(id,distance) {
+  const move=punches[id]
+  if(distance===Infinity) return move.reach
+  const extra=move.hook?.04:id===4?.06:.105
+  return MathUtils.clamp(distance-.16,.45,move.reach+extra)
+}
+
+// Nur beim Ausholen eindrehen. Während des ganzen Kontaktfensters
+// gilt der einmal gewählte Winkel, auch bei übersprungenen Bildern.
+export function punchAlignment(punch) {
+  if(!punch) return 0
+  const {id,age}=punch
+  const {peak,settle}=punches[id]
+  return smoothstep(age,0,opens(id))*(1-smoothstep(age,closes(id),peak+settle))
+}
+
 export function punchWeight(age,id=0) {
   const {peak,settle,hook}=punches[id]
   return smoothstep(age,peak*(hook?.32:.41),peak)*(1-smoothstep(age,closes(id),peak+settle))
@@ -38,8 +54,8 @@ export function fist(out,age,id,hit=false,reach=punches[id].reach) {
 export function choosePunch(side,last,distance,across,forward,low,turn) {
   const hand=side>0?1:0
   let type=distance<.78 || low && distance<.97 ? (hand?1:2)
-    : forward>1.1 || distance>1.07 && distance<Infinity ? (hand?2:0)
+    : forward>1.1 ? (hand?2:0)
     : Math.abs(across)>.18 || Math.abs(turn)>.23 ? 1 : 0
-  if(last===type && distance<1.07) type=(type+(across*side<0 || forward<-.5 ? 2:1))%3
+  if(last===type) type=(type+(across*side<0 || forward<-.5 ? 2:1))%3
   return 2*type+hand
 }

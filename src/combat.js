@@ -4,7 +4,7 @@ import { COMBAT } from './config.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
 import { animateReaction, beginReaction, stopReaction } from './bodyReaction.js'
-import { choosePunch, closes, fist, opens, punches } from './strike.js'
+import { choosePunch, closes, fist, opens, punches, punchReach } from './strike.js'
 export { punchWeight } from './strike.js'
 
 export const NPC_STATE=Object.freeze({
@@ -314,49 +314,98 @@ export class Combat {
     this.recent=[-1,-1]
     this.used=[0,0]
     this.cycle=[0,0]
-    this.strike={age:0,side:1,id:0,hit:false}
+    this.strike={age:0,side:1,id:0,hit:false,aim:0}
+  }
+
+  // Eine Bahn für Vorschau und Kontakt. Nach der Spitze bleibt die Faust
+  // bis zum Fensterschluss am selben Punkt.
+  segment(id,reach,from,to) {
+    fist(this.start,from,id,false,reach)
+    fist(this.end,to,id,false,reach)
+    this.line.subVectors(this.end,this.start)
+  }
+
+  clearLine(x,y,z) {
+    const d=this.direction.set(x,y,z),length=d.length()
+    return this.world.sight(this.origin,d.normalize(),length)>=length-1e-5
+  }
+
+  // Versatz des Knöchels an der senkrechten Brust-/Gesichtskapsel.
+  // Die Sichtlinie zur Hand muss auch neben einer schmalen Kante frei sein.
+  contact(across,forward,y,s,c) {
+    const height=MathUtils.clamp(this.end.y,y-.17,y+.19)
+    const delta=this.local.set(across,height,-forward).sub(this.start)
+    const t=MathUtils.clamp(delta.dot(this.line)/(this.line.lengthSq()||1),0,1)
+    if(delta.addScaledVector(this.line,-t).lengthSq()>.294**2) return null
+    const x=this.start.x+t*this.line.x,z=this.start.z+t*this.line.z
+    if(!this.clearLine(c*x+s*z,this.start.y+t*this.line.y-1.32,c*z-s*x)) return null
+    return x-across
+  }
+
+  reachable(hand,distance,dx,dz,y,yaw) {
+    const s=Math.sin(yaw),c=Math.cos(yaw)
+    const across=c*dx-s*dz,forward=-s*dx-c*dz
+    let mask=0
+    for(let id=hand;id<punches.length;id+=2) {
+      this.segment(id,punchReach(id,distance),opens(id),punches[id].peak)
+      if(this.contact(across,forward,y,s,c)!==null) mask|=1<<(id>>1)
+    }
+    return mask
   }
 
   select(player) {
     const p=player.position,s=Math.sin(player.yaw),c=Math.cos(player.yaw)
-    let distance=Infinity,across=0,low=false
-    for(const get of this.targets) {
-      const target=get()
-      if(!target?.hp || target.impulse) continue
-      const dx=target.pose.x-p.x,dz=target.pose.z-p.z
-      const d=Math.hypot(dx,dz)
-      if(d>1.55 || d>=distance || -s*dx-c*dz<d*.72) continue
-      this.origin.set(p.x,worldY(p)+1.32,p.z)
-      this.direction.set(dx,worldY(target.pose)+target.targetHeight-this.origin.y,dz)
-      const length=this.direction.length()
-      if(this.world.sight(this.origin,this.direction.normalize(),length)<length-1e-5) continue
-      distance=d
-      across=c*dx-s*dz
-      low=target.targetHeight<1.26
-    }
-    player.focus=distance<Infinity ? Math.atan2(-across,distance) : 0
-    const forward=player.velocity? -s*player.velocity.x-c*player.velocity.z : 0
+    const {range,assist,assistFade}=COMBAT
     const hand=this.side>0?1:0
-    let id=choosePunch(this.side,this.recent[hand],distance,across,forward,low,player.turnLean)
-    // Ohne besondere Distanzvorgabe alle Varianten einer Hand ausspielen.
-    if(!low && distance>=.78 && !(distance>1.07 && distance<Infinity) &&
-       Math.abs(across)<.18 && Math.abs(forward)<.5) {
-      if(this.used[hand]===7) {
-        this.used[hand]=0
-        this.cycle[hand]=(this.cycle[hand]+1+hand)%3
+    const floor=worldY(p)
+    this.origin.set(p.x,floor+1.32,p.z)
+    let best=Infinity,distance=Infinity,across=0,low=false,aim=0,options=7
+    for(const get of this.targets) {
+      const npc=get()
+      if(!npc?.hp || npc.impulse) continue
+      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z
+      if(dx*dx+dz*dz>=range*range) continue
+      const front=-s*dx-c*dz,side=c*dx-s*dz
+      if(front<=0 || Math.abs(side)>front*.87) continue
+      const d=Math.hypot(dx,dz),angle=Math.atan2(-side,front)
+      // Zehn Grad seitlicher Versatz wiegen etwa so viel wie zehn cm.
+      const score=d+.55*Math.abs(angle)
+      if(score>=best) continue
+      const y=worldY(npc.pose)+npc.targetHeight-floor,dy=y-1.32
+      if(Math.abs(dy)>.53 || Math.hypot(dx,dy,dz)>=range || !this.clearLine(dx,dy,dz)) continue
+      let turn=MathUtils.clamp(angle,-assist,assist)*
+        (1-MathUtils.smoothstep(Math.abs(angle),assist,assistFade))
+      let mask=this.reachable(hand,d,dx,dz,y,player.yaw+turn)
+      // Am Rand oder neben einem Pfosten kann die Faust ohne Korrektur
+      // besser liegen. Die Hilfe soll keine freie Bahn wegdrehen.
+      if(!mask && turn) {
+        turn=0
+        mask=this.reachable(hand,d,dx,dz,y,player.yaw)
       }
-      const mask=this.used[hand]
-      if(!mask) id=(id+2*this.cycle[hand])%6
-      while(mask & 1<<(id>>1)) id=(id+2)%6
-      this.used[hand]=mask | 1<<(id>>1)
+      if(!mask) continue
+      best=score
+      distance=d
+      across=side
+      low=npc.targetHeight<1.26
+      aim=turn
+      options=mask
     }
-    // Ellenbogen bei engem Abstand beugen, in der langen Geraden
-    // etwas weiter vorlehnen. Die Füsse bleiben am selben Ort.
-    const move=punches[id]
-    const extension=move.hook ? .04 : id===4 ? .06 : .105
-    this.strike.reach=distance===Infinity ? move.reach :
-      MathUtils.clamp(distance-.16,.45,move.reach+extension)
+    // Nur erreichbare Varianten der aktuellen Hand abwechseln. Ohne
+    // passendes Gegenüber bleiben alle drei für einen freien Schlag offen.
+    const forward=player.velocity? -s*player.velocity.x-c*player.velocity.z : 0
+    let id=choosePunch(this.side,this.recent[hand],distance,across,forward,low,player.turnLean)
+    let available=options & ~this.used[hand]
+    if(!available) {
+      available=options
+      this.used[hand]=0
+      this.cycle[hand]=(this.cycle[hand]+1+hand)%3
+    }
+    if(!this.used[hand]) id=(id+2*this.cycle[hand])%6
+    while(!(available & 1<<(id>>1))) id=(id+2)%6
+    this.used[hand]|=1<<(id>>1)
     this.recent[hand]=id>>1
+    this.strike.reach=punchReach(id,distance)
+    this.strike.aim=aim
     return id
   }
 
@@ -368,7 +417,7 @@ export class Combat {
       this.buffer=0
       this.spent=true
       player.punch=null
-      player.guard=player.focus=0
+      player.guard=0
       this.guardTime=Infinity
       return
     }
@@ -403,9 +452,7 @@ export class Combat {
     const right=Math.min(this.age,close)
     while(left<right && !this.spent) {
       const end=Math.min(right,left<peak?peak:close)
-      fist(this.start,left,id,false,this.strike.reach)
-      fist(this.end,end,id,false,this.strike.reach)
-      this.line.subVectors(this.end,this.start)
+      this.segment(id,this.strike.reach,left,end)
       this.testHand(player,range)
       left=end
     }
@@ -413,8 +460,8 @@ export class Combat {
   }
 
   testHand(player,range) {
-    const p=player.position
-    const s=Math.sin(player.yaw),c=Math.cos(player.yaw),floor=worldY(p)
+    const p=player.position,yaw=player.yaw+this.strike.aim
+    const s=Math.sin(yaw),c=Math.cos(yaw),floor=worldY(p)
     this.origin.set(p.x,floor+1.32,p.z)
     let best=null, distance=range,offset=0
     for(const target of this.targets) {
@@ -426,20 +473,11 @@ export class Combat {
       const y=worldY(npc.pose)+npc.targetHeight-floor,dy=y-1.32
       const length=Math.hypot(dx,dy,dz)
       if(length>=distance || Math.abs(dy)>.53) continue
-      // Senkrechte Kapsel von Brust bis Gesicht, mit Schulterbreite.
-      const height=MathUtils.clamp(this.end.y,y-.17,y+.19)
-      const delta=this.local.set(across,height,-forward).sub(this.start)
-      const t=MathUtils.clamp(delta.dot(this.line)/(this.line.lengthSq()||1),0,1)
-      if(delta.addScaledVector(this.line,-t).lengthSq()>.294**2) continue
-      this.direction.set(dx,dy,dz).multiplyScalar(1/(length||1))
-      if(this.world.sight(this.origin,this.direction,length)<length-1e-5) continue
-      const handX=this.start.x+t*this.line.x,handZ=this.start.z+t*this.line.z
-      this.direction.set(c*handX+s*handZ,height-1.32,c*handZ-s*handX)
-      const reach=Math.min(this.direction.length(),length)
-      if(this.world.sight(this.origin,this.direction.normalize(),reach)<reach-1e-5) continue
+      const hit=this.contact(across,forward,y,s,c)
+      if(hit===null || !this.clearLine(dx,dy,dz)) continue
       best=npc
       distance=length
-      offset=handX-across
+      offset=hit
     }
     this.struck=best?.hit(p,this.variant,offset)??false
     if(this.struck) this.strike.hit=this.spent=true

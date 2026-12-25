@@ -1,5 +1,6 @@
 import { elevation, stairway } from './landmarks.js'
 import { pane, sheet, roof, historic, modern, sign } from './hauptFacades.js'
+import { metroMarkt, nationalErker } from './mammaFacades.js'
 
 const white=0xf5f3e9,cream=0xe5d9bd,plaster=0xd8cdbb,grey=0xb1aca2,slate=0x514945
 const brick=0xa55341,red=0x8f3832,blue=0x4d6886,iron=0x34383c,metal=0x868c89
@@ -77,6 +78,8 @@ export function loewenFacades(buildings,project) {
       if(id==='galerie'||id==='glasbogen') business(ctx)
       else if(id==='plaza'||id==='rosaEcke'||id==='mansardhaus'||id==='doppelgiebel') landmark(ctx)
       else neighbours(ctx)
+      if(id==='national') metroMarkt(ctx)
+      if(id==='doppelgiebel') nationalErker(ctx)
     }
     site.extent=p.concat(...site.solids.map(s=>s.p))
     site.draw=function* (b,house,lod) {
@@ -368,6 +371,22 @@ function landmark({id,wall,faces,eave:h,top,color,solid,label,steps}) {
     for(const [name,y] of [['HOTEL PLAZA',12.32],['RESTAURANT',11.65]])
       label(0,4.37,.108,y,4.58,.66,name,'transparent')
     label(6,10.51,1.62,2.55,3.47,.84,'HOTEL PLAZA','#f6f2db','#285649')
+    // Zuvor leere Südseite aus Richtung Mamma Mia (Aufnahme 163106).
+    wall(3,(f,w,lod)=>{
+      f.box(w/2,.027,.29,w,.15,.62,grey)
+      f.box(w/2,.115,1.73,1.86,.24,3.49,0x8e5545)
+      f.face(w/2,.25,1.53,1.5,3.07,0x512f2d)
+      f.face(w/2,.26,1.89,1.26,2.09,glass,true)
+      for(const y of [2.11,5.61,9.11,12.61]) {
+        for(const x of [w*.19,w*.5,w*.81]) {
+          if(y<3&&x===w*.5) continue
+          pane(f,x,0,y,1.42,2.29,!lod,grey)
+          if(lod<2) f.face(x,.105,y+.31,1.41,1.72,0x9e9c94)
+        }
+      }
+      f.box(w/2,.095,h-.09,w+.41,.53,.18,iron)
+    })
+    label(3,1.37,.155,10.69,2.52,.61,'PLAZA','transparent')
     for(const i of [4,5,6]) {
       const w=faces[i].length
       wall(i,(f,w,lod,b)=>{
@@ -430,7 +449,7 @@ function landmark({id,wall,faces,eave:h,top,color,solid,label,steps}) {
     })
     for(const i of [0,3]) wall(i,(f,w,lod)=>{
       f.box(w/2,.02,.47,w,.19,1,grey)
-      if(lod===2) return
+      if(lod===2||i===3) return // Westfront mit Rundbogen und Erker
       for(let j=1;j<5;j++) for(const y of [2.61,6.12]) pane(f,j*w/5,0,y,1.31,1.88,!lod,brick)
     })
     return

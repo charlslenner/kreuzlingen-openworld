@@ -2,7 +2,7 @@ import { MOVEMENT } from './config.js'
 import { worldY } from './terrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { punchWeight,punches } from './strike.js'
+import { punchAlignment,punchWeight,punches } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
 
 // Each joint has one vertex-coloured mesh, including its clothing.
@@ -103,7 +103,8 @@ export function createAvatar(scene) {
   return (player, dt, close) => {
     root.position.copy(player.position)
     root.position.y=worldY(player.position)
-    root.rotation.set(player.incline??0,player.yaw,0,'YXZ')
+    const align=punchAlignment(player.punch)
+    root.rotation.set((player.incline??0)*(1-align),player.yaw+(player.punch?.aim??0)*align,0,'YXZ')
     root.visible = !close
     clock+=dt
     const t = player.phase-Math.PI/2, air = !player.grounded
@@ -124,7 +125,7 @@ export function createAvatar(scene) {
       arm.rotation.x = air ? -.34-side*.92 : -.14 - swing*gait*(.44+.5*run)-.21*run
       wrist.rotation.x = air ? .83 : .29 + gait*(.21+.83*run)
     }
-    head.rotation.y=(player.glance||0)*(1-(player.guard||0))+(player.focus||0)*(player.guard||0)
+    head.rotation.y=(player.glance||0)*(1-(player.guard||0))
     hips.position.y-=.09*(player.takeoff||0)+.045*(player.pivot||0)
     root.rotation.z=.16*player.turnLean+.1*(player.shoulder||0)
     drawRide(player.ride)

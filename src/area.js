@@ -36,6 +36,10 @@ import { bahnhofFacades } from './bahnhofFacades.js'
 import { loewenAxis } from './loewenAxis.js'
 import { loewenFacades } from './loewenFacades.js'
 import { loewenTrees } from './loewenStreet.js'
+import { mammaFacades } from './mammaFacades.js'
+import { mammaAxis, mammaTrees } from './mammaStreet.js'
+import { nationalFacades } from './nationalFacades.js'
+import { nationalAxis, nationalTrees } from './nationalAxis.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -126,6 +130,12 @@ customsRoofs(buildings,project)
 export const loewen=loewenAxis(roads,project,kreisel)
 loewenFacades(buildings,project)
 loewenTrees(loewen,trees)
+mammaFacades(buildings,project)
+export const mamma=mammaAxis(roads,project,loewen)
+mammaTrees(mamma,trees)
+nationalFacades(buildings,project)
+export const national=nationalAxis(roads,project)
+nationalTrees(national,trees)
 // Die dokumentierten Achsen behalten ihre Kartenanker. Als bisherige
 // Schweizer Daten dienen nur die physischen Teile am Landespolygon.
 const outsideCustoms=[]

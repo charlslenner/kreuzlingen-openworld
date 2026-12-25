@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildings, centre, country, haupt, kreisel, project, roads } from '../src/area.js'
+import arcades from '../src/arcades.json' with {type:'json'}
 import { widths } from '../src/markings.js'
 import { CAR, WORLD } from '../src/config.js'
 import { terrain, foundation, worldY } from '../src/terrain.js'
@@ -100,8 +101,36 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   const villa=buildings.filter(b=>b.frontage?.street==='Dreispitz'&&b.frontage.id==='villa')
   assert.equal(villa.length,1)
   assert.deepEqual(villa[0].p[6],project([954.92,330.25]))
-  assert.equal(count+shell.length,3903)
-  assert.equal(open,31)
+  // Turm und Loggien am Fust sowie Rampendach und Dachaufbauten an
+  // der Nationalstrasse haben keine eigenen Wände bis zum Terrain.
+  const raised=[
+    ['bandhochhaus',414.73,588.6,13,32],['westloggien',375.02,543.26,4,18],
+    ['ostloggien',394.47,547.25,4,18],['laderampe',265.04,272.76,4,5],
+    ['mansardeAufbau',301.51,116.81,4,16],['obstgartenAufbau',287.21,35.14,4,13]
+  ]
+  for(const [id,x,z,n,h] of raised) {
+    const matches=buildings.filter(b=>b.frontage?.id===id)
+    assert.equal(matches.length,1,id)
+    const [b]=matches
+    assert.deepEqual(b.p[0],project([x,z]),id)
+    assert.equal(b.p.length,n,id)
+    assert.equal(b.h,h,id)
+    assert.ok(b.frontage.base>0&&b.frontage.base<b.frontage.top,id)
+  }
+  // Der siebte Grundriss bewahrt den schrägen Durchlass als individuelles
+  // Modell mit derselben Durchfahrtshöhe und dem bisherigen Tragkörper.
+  const passage=buildings.filter(b=>b.frontage?.id==='aussentreppe')
+  assert.equal(passage.length,1)
+  const [house]=passage
+  assert.deepEqual(house.p[0],project([353.4,568.25]))
+  const key=house.p.flat().map(v=>Math.round(v*100)).join()
+  const {parts}=arcades.find(a=>a.key===key)
+  assert.equal(parts.length,1)
+  const [x,z]=house.p[0],near=world.nearby({x,z})
+  assert.equal(near.find(o=>o.p===house.p)?.base,3.1)
+  assert.equal(near.find(o=>o.p===parts[0])?.top,3.1)
+  assert.equal(count+shell.length+raised.length+passage.length,3903)
+  assert.equal(open+passage.length,31)
 })
 
 test('Brückenachsen, Stösse, Lichtraum und beide Fahrspuren am Autobahnzoll',()=>{

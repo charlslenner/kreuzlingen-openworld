@@ -262,6 +262,27 @@ function hotel(site,edges,frame) {
     edges[0].draw(b).box(8.3,-6,14.82,16.6,12,1.52,0xe5e4dc)
     const side=elevation(frame.point(117,-14),frame.point(124,-30))
     roof(side.draw(b),16,12,14.1,18.4,0xffe38b,3)
+    // 16:36:07, bisher fensterlose Rückseite zur Nationalstrasse.
+    const rear=edges[8].draw(b),w=edges[8].length
+    const clay=0xa45942
+    for(const i of [8,9]) {
+      const wall=edges[i].draw(b)
+      for(const x of [2.14,6.41]) for(const y of [2.44,5.98,9.12,12.29])
+        pane(wall,x,y,1.23,1.83,lod,0xa29d90)
+    }
+    const wing=edges[6].draw(b)
+    arch(wing,2.73,2.66,1.88,wood)
+    for(const h of [5.98,9.12,12.29]) pane(wing,2.4,h,1.31,1.83,lod,0xa29d90)
+    rear.surface([[0,0,14.1],[w/2,0,18.5],[w,0,14.1]],[0,1,2],0xffe38b)
+    for(const x of [-.47,w+.47]) {
+      const vertices=[[x,.55,14.1],[x,-7.65,14.1],[w/2,-7.65,18.5],[w/2,.55,18.5]]
+      for(const reverse of [false,true]) rear.surface(vertices,[0,1,2,0,2,3],clay,reverse)
+    }
+    pane(rear,w/2,15.42,1.41,1.69,lod,0xaba498)
+    const dormer=edges[7].draw(b)
+    dormer.box(.47,-1.12,15.14,1.96,2.62,2.17,clay)
+    dormer.box(.47,-1.06,16.21,2.18,2.78,.18,clay)
+    pane(dormer,.47,15.13,1.29,1.43,lod,0,.22)
     for(const a of [e,edges[3],edges[5]]) {
       const g=a.draw(b)
       g.box(a.length/2,.005,.94,a.length,.13,1.89,grey)
@@ -364,6 +385,9 @@ function porthole(f,x,d,y,r) {
 
 function rows(site,edges,y) {
   const {id}=site,e=edges[0],w=e.length
+  const stair=id==='treppenhaus'?stairway(site.solids,edges[3],4,
+    j=>[5.24,.31+j*.37,3.68+.81*j,j?.38:.63,.16*(4-j)]):null
+  if(stair) site.solids.push({p:edges[3].rect(5.24,.81,4.92,1.71),base:4,top:4.19})
   if(id==='laeden') for(const h of [4.19,7.38])
     site.solids.push({p:e.rect(w/2,.66,9.5,1.42),base:h-.17,top:h+1})
   if(id==='park31') {
@@ -372,6 +396,31 @@ function rows(site,edges,y) {
     site.solids.push({p:e.rect(23,2.96,33,.27),top:.6625,local:true},{p:e.rect(27,2.63,1.89,.29),top:3,local:true})
   }
   return function* (b,house,lod) {
+    // Portal gegenüber dem kleinen Hotelsaal. Breite und Höhe jeder
+    // Stufe stammen aus demselben Profil wie die begehbare Fläche.
+    if(stair) {
+      const f=edges[3].draw(b),x=5.24
+      stair(f,0x898784)
+      for(const h of [2.51,6.04,9.17]) pane(edges[2].draw(b),.83,h,1.02,1.84,lod)
+      f.box(x,.12,2.34,2.71,.33,3.55,stone)
+      f.face(x,.31,2.27,2.22,3.12,iron,true)
+      f.box(x,.81,4.05,4.92,1.71,.14,trim)
+      f.box(x,.81,4.16,4.97,1.74,.074,iron)
+      for(const a of [-1,1]) {
+        f.box(x+a*1.69,.23,2.94,.24,.39,.43,trim)
+        f.box(x+a*.81,.34,2.29,.073,.1,2.89,trim)
+        f.face(x+a*1.82,.16,1.94,.63,.16,grey)
+        if(!lod) f.box(x+a*1.66,.167,1.34,1.08,.081,.069,iron,a*.47)
+      }
+      for(const h of [1.36,2.34,3.19]) f.face(x,.39,h,2.19,.071,trim)
+      for(const u of [x-1.14,x,x+1.14]) pane(f,u,6.23,.92,2.69,lod)
+    }
+    if(id==='saal') for(const i of [1,2]) {
+      const f=edges[i].draw(b),w=edges[i].length,n=Math.round(w/2.26)
+      f.box(w/2,.041,2.38,w,.19,2.87,iron)
+      for(let j=0;j<n;j++) pane(f,(j+.5)*w/n,2.34,w/n-.16,2.57,lod,0,.135)
+      f.box(w/2,.13,3.89,w,.46,.19,stone)
+    }
     if(id==='park31') {
       const f=e.draw(b)
       roof(f,w,10.8,y,17,0xd4ab94,3.9)
@@ -426,6 +475,8 @@ function rows(site,edges,y) {
         if(id==='altbau') g.box(length/2,.05,h-1.28,length,.23,.24,0xe4cfa8)
         for(let i=0;i<n;i++) {
           const x=length*(i+.5)/n
+          if(stair&&edge===edges[3]&&h<8&&Math.abs(x-5.24)<2.77) continue
+          if(id==='saal'&&(edge===edges[1]||edge===edges[2])&&h<4) continue
           if(hall) {
             pane(g,x,h,2.14,2.53,lod)
             if(!lod) for(let j=-4;j<=4;j++) {

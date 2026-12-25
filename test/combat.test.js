@@ -2,9 +2,86 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { Combat, NpcHealth, NPC_STATE } from '../src/combat.js'
-import { CollisionWorld } from '../src/collision.js'
+import { CollisionWorld,rectangle } from '../src/collision.js'
 import { createNPC, seat } from '../src/npc.js'
 import { Player } from '../src/player.js'
+import { punchAlignment } from '../src/strike.js'
+
+function setup(...points) {
+  const world=new CollisionWorld(),player=new Player()
+  player.reset({x:0,z:0,yaw:0})
+  const targets=points.map(([x,z,y=0])=>{
+    const pose={x,y,z,yaw:0,phase:0,gait:0}
+    return new NpcHealth(pose,{...pose})
+  })
+  const combat=new Combat(world,targets.map(n=>()=>n))
+  return {world,player,combat,targets}
+}
+
+test('Die Ausrichtung gehört zum Schlag, folgt keinem Ziel und lässt Spieler und Blickrichtung frei',()=>{
+  for(const steps of [[1/30],[1/60],[1/120],[.013,.029,.041],[.04,.23]]) {
+    for(const change of ['zurück','quer','Drehung','Wand','leicht','Fahrzeug']) {
+      const {world,player:p,combat,targets:[n]}=setup([.26,-.9])
+      combat.update(.04,p,true,false)
+      const a=p.punch.aim
+      assert.ok(a<-.25 && a>=-25*Math.PI/180)
+      assert.ok(punchAlignment(p.punch)>0 && punchAlignment(p.punch)<1)
+      if(change==='Drehung') p.yaw=Math.PI/2
+      if(change==='Wand') world.box(0,-.5,2,.02,2)
+      let hits=0
+      for(let t=.04,i=0;t<.7;i++) {
+        const dt=steps[i%steps.length]
+        if(change==='zurück') n.pose.z-=4*dt
+        if(change==='quer') n.pose.x-=4*dt
+        if(change==='leicht') n.pose.x+=.3*dt
+        combat.update(dt,p,false,change==='Fahrzeug')
+        if(combat.struck) hits++
+        if(p.punch) assert.equal(p.punch.aim,a)
+        t+=dt
+      }
+      assert.equal(hits,Number(change==='leicht'),change)
+      assert.equal(n.hp,100-20*hits)
+      assert.equal(p.punch,null)
+      assert.equal(p.yaw,change==='Drehung'?Math.PI/2:0)
+      assert.equal(p.position.length(),0)
+    }
+  }
+})
+
+test('Wand, Scheibe, Fahrzeug und geschützte Personen geben keine Ausrichtung oder Treffer',()=>{
+  for(const obstacle of ['Wand','Glas','Auto','bewusstlos','Sturz','hinten','weit','Höhe']) {
+    const {world,player:p,combat,targets:[n]}=setup([.22,-.9])
+    if(obstacle==='Wand') world.box(0,-.52,2,.1,3)
+    if(obstacle==='Glas') world.box(0,-.48,2,.012,2.25,.94)
+    if(obstacle==='Auto') world.add(rectangle(0,-.47,2,.45),1.44,0,{spec:{}})
+    if(obstacle==='bewusstlos') n.hp=0
+    if(obstacle==='Sturz') n.impulse={}
+    if(obstacle==='hinten') n.pose.z=.9
+    if(obstacle==='weit') n.pose.z=-1.3
+    if(obstacle==='Höhe') n.pose.y=.62
+    const hp=n.hp
+    combat.update(.24,p,true,false)
+    assert.ok(combat.swung && !combat.struck,obstacle)
+    assert.equal(p.punch.aim,0,obstacle)
+    assert.equal(n.hp,hp,obstacle)
+  }
+})
+
+test('Freie Faustbahn hat Vorrang vor der Variantenfolge und die Zielwahl gewichtet den Winkel',()=>{
+  const {world,player,combat,targets:[n]}=setup([0,-.93])
+  // Eine schmale Kante verdeckt nur die gestreckte linke Gerade.
+  world.box(-.059,-.46,.018,.012,1.8)
+  combat.update(.24,player,true,false)
+  assert.equal(n.hp,80)
+  assert.equal(combat.variant,2)
+  for(const reverse of [false,true]) {
+    const group=setup([.36,-.77],[-.065,-.91])
+    if(reverse) group.combat.targets.reverse()
+    group.combat.update(.24,group.player,true,false)
+    assert.ok(group.player.punch.aim>0)
+    assert.deepEqual(group.targets.map(t=>t.hp),[100,80])
+  }
+})
 
 test('A punch connects once, alternates sides, and requires facing and a clear line',()=>{
   const world=new CollisionWorld(), player=new Player()

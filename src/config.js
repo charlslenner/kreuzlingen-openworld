@@ -185,6 +185,8 @@ export const COMBAT = Object.freeze({
   cooldown: .6,
   impact: .18,
   range: 1.25,
+  assist: 20*Math.PI/180,
+  assistFade: 35*Math.PI/180,
   respawn: 180,
   guardHold: .92,
   guardFade: .42,

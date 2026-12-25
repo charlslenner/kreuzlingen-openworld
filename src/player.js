@@ -24,7 +24,7 @@ export class Player {
     this.phase = this.incline = 0
     this.landing=this.airTime=this.turnLean=this.brace=0
     this.steps=0
-    this.guard=this.focus=this.stopStep=this.pivot=this.takeoff=this.landForce=0
+    this.guard=this.stopStep=this.pivot=this.takeoff=this.landForce=0
     this.glance=this.glanceGoal=this.observeIn=this.shoulder=this.contact=0
     this.stopSide=1
     this.jumped=false

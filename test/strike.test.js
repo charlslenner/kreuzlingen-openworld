@@ -10,7 +10,8 @@ import {Player} from '../src/player.js'
 import {Car} from '../src/car.js'
 import {characterModel} from '../src/characterModel.js'
 import {carPose} from '../src/boarding.js'
-import {punches,fist} from '../src/strike.js'
+import {punches,fist,opens,closes} from '../src/strike.js'
+import {worldY} from '../src/terrain.js'
 import {FLEET_SPECS} from '../src/config.js'
 
 function npc(x,z) {
@@ -103,6 +104,37 @@ test('Knöchel der Schlaghand folgen dem Trefferpunkt und alle Sitz- und Sturzpo
       const error=point('Middle2'+(id%2?'R':'L')).distanceTo(fist(new Vector3(),age,id))
       assert.ok(error<.092,punches[id].name+' '+error)
     }
+    // Die Referenz ist die Weltposition des Knöchels, unabhängig davon,
+    // wie die Pose den Winkel zwischen Becken, Schulter und Hand aufteilt.
+    const up=new Vector3(0,1,0)
+    for(const [id,move] of punches.entries()) {
+      const suffix=id%2?'R':'L'
+      for(const reach of [.45,move.reach,move.reach+(move.hook?.04:id===4?.06:.105)]) {
+        for(const yaw of [-2.84,.73,1.52]) {
+          p.reset({x:3.1,z:23,yaw})
+          p.guard=1
+          if(yaw===1.52) p.incline=.045
+          const aim=yaw<0?.34:-.28
+          const origin=new Vector3(p.position.x,worldY(p.position),p.position.z)
+          let shoulder,foot
+          for(const age of [opens(id),move.peak-.01,move.peak,move.peak+.022,closes(id)]) {
+            p.punch={id,age,reach,aim,side:id%2?1:-1,hit:age>move.peak}
+            check()
+            const target=fist(new Vector3(),age,id,p.punch.hit,reach).applyAxisAngle(up,yaw+aim).add(origin)
+            const error=point('Middle2'+suffix).distanceTo(target)
+            assert.ok(error<.005,`${move.name} bei ${age} s, ${reach} m, Abweichung ${error} m`)
+            const arm=point('UpperArm'+suffix),elbow=point('LowerArm'+suffix)
+            assert.ok(Math.abs(arm.distanceTo(elbow)-.182)<.001)
+            assert.ok(Math.abs(elbow.distanceTo(point('Wrist'+suffix))-.235)<.001)
+            if(shoulder) assert.ok(shoulder.distanceTo(arm)<.035)
+            shoulder=arm
+            foot??=point('FootL')
+            assert.ok(foot.distanceTo(point('FootL'))<.012)
+          }
+        }
+      }
+    }
+    p.reset({x:0,z:0,yaw:0})
     p.punch=null
     for(const spec of [undefined,...FLEET_SPECS]) {
       const car=new Car(spec)

@@ -9,7 +9,9 @@ export function playerPose(root,model) {
   const chest=bone('Chest'),body=bone('Body'),neck=bone('Neck'),hips=bone('Hips')
   const limbs=[-1,1].map(side=>{
     const suffix=side<0?'L':'R'
-    return {side, arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix), hand:bone('Wrist'+suffix),
+    const hand=bone('Wrist'+suffix)
+    const knuckle=hand.worldToLocal(bone('Middle2'+suffix).getWorldPosition(new Vector3()))
+    return {side, arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix), hand, knuckle,
       foot:bone('Foot'+suffix), footHome:new Vector3(),
       thigh:bone('UpperLeg'+suffix), knee:bone('LowerLeg'+suffix),
       digits:['Index','Middle','Ring','Pinky'].flatMap(f=>[2,3,4].map(i=>bone(f+i+suffix))),
@@ -157,7 +159,7 @@ export function playerPose(root,model) {
       changed.forEach((joint,i)=>joint.quaternion.copy(saved[i]))
       posed=false
     },
-    draw(punch,ride,player,clock,gait,sprint,flight=0) {
+    draw(punch,ride,player,clock,gait,sprint,flight=0,align=0) {
       bodyHome.copy(body.position)
       for(const limb of limbs) limb.footHome.copy(limb.foot.position)
       changed.forEach((joint,i)=>saved[i].copy(joint.quaternion))
@@ -221,21 +223,25 @@ export function playerPose(root,model) {
       const follow=smoothstep(age,move.peak+.01,move.peak+.095)*(1-smoothstep(age,move.peak+.095,.48))
       const kick=punch?.hit?follow:0,miss=punch?.hit?0:follow
       const turn=side*(move.turn*strike-(move.hook?.37:.23)*wind+.25*miss-.18*kick)
-      const extension=Math.max(0,(punch?.reach??move.reach)-move.reach)
-      const shift=move.step*drive*(1-.31*gait)
+      const aim=(punch?.aim??0)*align
+      const length=punch?.reach??move.reach
+      const extension=Math.max(0,length-move.reach)
+      // Bei kurzer Distanz Platz zum Anwinkeln des Ellbogens lassen.
+      const shift=drive*lerp(-.10*sprint*gait,move.step*(1-.31*sprint*gait),smoothstep(length,.45,.65))
       // Nur das Becken verlagern. Die beiden Fussknochen sind am Root
       // befestigt und bleiben vom Vorschub des Oberkörpers unabhängig.
       body.position.z+=shift+.025*guard+.024*miss-.038*kick
       body.position.x+=guard*(.019*sway+.031*side*wind)-.024*twist
       body.position.y-=.115*load+.046*player.pivot+.042*stop+.088*player.takeoff
         +.036*wind+(.056+.008*sway)*guard+.026*drive
-      tilt(body,0,.065*twist,-lean)
+      if(aim) body.position.applyAxisAngle(up,aim)
+      tilt(body,0,.065*twist+aim,-lean)
       tilt(hips,pitch+.018*breath+(.024+1.74*extension)*drive,turn*.43+.1*player.turnLean,.035*sway+.038*side*wind)
-      tilt(chest,.012*breath-.168*strike+.12*kick,-.124*twist+turn*.74+.23*player.shoulder,
+      tilt(chest,.012*breath-.168*strike+.12*kick,-.124*twist+turn*.74+.23*player.shoulder*(1-drive),
         .024*sway-side*.083*strike+.44*player.contact)
       const glance=(1-guard)*(player.glance+.155*Math.sin(clock*.87)*smoothstep(Math.sin(clock*.64),.49,.93)*(1-gait))
       tilt(neck,-.7*pitch-.018*breath+.23*strike,
-        .049*twist+.31*player.turnLean-turn*.72+glance+(player.focus||0)*guard,.45*lean+side*.04*strike)
+        .049*twist+.31*player.turnLean-turn*.72+glance,.45*lean+side*.04*strike)
       for(const limb of limbs) {
         const {side:s,thigh,knee,foot,arm,elbow,hand}=limb
         const active=s===side
@@ -287,14 +293,20 @@ export function playerPose(root,model) {
         limb.thumb.rotateX(-.59*guard)
         if(active && punch) {
           fist(target,age,id,punch.hit,punch.reach)
-          target.z+=.139+.074*wind
-          if(move.hook) target.x+=side*.069*strike
+          // fist() liefert den Knöchel. Die Arm-IK braucht das Handgelenk
+          // hinter diesem Punkt in der jeweiligen Drehung der Faust.
+          const pitch=-.59-.98*strike,yaw=move.hook?side*.54*strike:0
+          direction.copy(limb.knuckle).applyEuler(euler.set(pitch,yaw,0,'YXZ'))
+          end.set(0,0,-.139-.074*wind)
+          target.sub(end.lerp(direction,smoothstep(strike,.35,.82)))
+          if(aim) target.applyAxisAngle(up,aim)
           reach(arm,elbow,.182,.235,side,move.hook?-.18:-.73,.17,guard)
-          orient(hand,-.59-.98*strike,move.hook?side*.54*strike:0,guard)
+          orient(hand,pitch,yaw+aim,guard)
         } else {
           target.set(s*.196,1.335+.074*strike+.018*sway,-.243)
+          if(aim) target.applyAxisAngle(up,aim)
           reach(arm,elbow,.182,.235,s*.47,-1,.05,guard)
-          orient(hand,-.59,0,guard)
+          orient(hand,-.59,aim,guard)
         }
       }
     }

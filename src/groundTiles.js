@@ -12,7 +12,7 @@ import { centre,rotation,shop,surface,emmishofen,bruecken,haupt,kreisel,loewen }
 import { surfacePixels } from './surfaces.js'
 
 import { widths } from './markings.js'
-import { bahnhof } from './area.js'
+import { bahnhof, mamma, national } from './area.js'
 import { paintKonstanzer } from './konstanzerStreet.js'
 import { paintFinkern } from './finkernStreet.js'
 export { groundGeometry }
@@ -167,6 +167,7 @@ export function paint(ctx,cell,scale,size) {
   ctx.fill()
   for(const [extra,color] of [[3.1,concrete],[.5,'#c4c1b7'],[0,asphalt]]) {
     for(const road of roads) {
+      if(mamma.segments.has(road)||national.segments.has(road)) continue
       if(approachRoads.has(road)||replacedRoads.has(road)||emmishofen.segments.has(road)||bruecken.segments.has(road)||haupt.segments.has(road)||kreisel.segments.has(road)||kreisel.dreispitz.segments.has(road)||bahnhof.segments.has(road)||loewen.segments.has(road)) continue
       const {kind,p}=road
       if(bridgeRoads.has(road)) {

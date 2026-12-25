@@ -103,7 +103,8 @@ export function loewenStreet(axis,owner,emit,plot,legend) {
     }
     plot({p:e.rect(n/2,0,n,12),color:'#b5b0a7',roadway:false})
     plot({p:[e.point(8,-6),e.point(n,-4.3),e.point(n,4.3),e.point(8,6)],color:asphalt,roadway:true})
-    for(let s=16;s<n-2;s+=6) line(e.point(s,0),e.point(s+2.35,0))
+    // Die südliche Ausfahrt erhält beim Plaza eine geteilte Schutzinsel.
+    if(e===exits[0]) for(let s=16;s<n-2;s+=6) line(e.point(s,0),e.point(s+2.35,0))
   }
   const core=disc(ring,6.68,'#92928a',true)
   add(ring,(b,lod)=>{
@@ -233,23 +234,28 @@ export function loewenStreet(axis,owner,emit,plot,legend) {
   gardens({along,object,add,at,plot})
 }
 
-function trafficSign(f,lod,kind) {
-  f.pole(0,0,1.52,.058,3.04,zinc)
+export function trafficSign(f,lod,kind,back=false) {
+  const h=kind==='bollard'?1.17:3.04
+  f.pole(0,0,h/2,.058,h,zinc)
   if(lod===2) return
   const ring=kind==='ring',y=ring?1.96:1.05
   if(!ring) for(let i=0;i<5;i++) f.pole(0,0,.21+i*.141,.139,.14,i%2?yellow:iron)
   const pt=(i,r,d)=>[r*Math.cos(i*tau/24),d,y+r*Math.sin(i*tau/24)]
   for(let i=0;i<24;i++) {
     sheet(f,[pt(i,.395,.07),pt(i+1,.395,.07),[0,.07,y]],0x17588f)
+    if(back) f.surface([pt(i,.396,.047),pt(i+1,.396,.047),[0,.047,y]],[0,1,2],zinc)
     if(ring&&i%8<6) sheet(f,[pt(i,.213,.085),pt(i+1,.213,.085),pt(i+1,.278,.085),pt(i,.278,.085)],white)
     if(ring&&i%8===6) sheet(f,[pt(i,.14,.09),pt(i,.35,.09),pt(i+1,.23,.09)],white)
   }
-  if(ring) for(const [r,v,c] of [[.54,.075,0xc63124],[.396,.09,white]])
-    sheet(f,[[-r,v,2.92+r*.55],[r,v,2.92+r*.55],[0,v,2.92-r*1.13]],c)
-  else {
+  if(ring) {
+    for(const [r,v,c] of [[.54,.075,0xc63124],[.396,.09,white]])
+      sheet(f,[[-r,v,2.92+r*.55],[r,v,2.92+r*.55],[0,v,2.92-r*1.13]],c)
+    if(back) f.surface([[-.55,.05,3.22],[.55,.05,3.22],[0,.05,2.3]],[0,2,1],zinc)
+  } else {
     f.box(0,.098,y,.53,.027,.083,white,-.79)
     f.face(-.16,.119,y-.16,.21,.054,white)
     f.face(-.24,.121,y-.09,.054,.21,white)
+    if(kind==='bollard') return
     if(kind==='direction') for(let j=0;j<3;j++) {
       const x=j%2?-.7:.7,y=2.34+j*.33
       f.box(x,0,y,1.64,.11,.29,j===0?white:0x245189)
@@ -258,12 +264,14 @@ function trafficSign(f,lod,kind) {
     }
     else {
       f.box(0,0,2.66,.69,.14,.69,0x205494)
-      sheet(f,[[0,.08,2.95],[-.29,.08,2.4],[.29,.08,2.4]],white)
-      f.pole(0,.105,2.78,.041,.084,iron)
-      f.box(0,.099,2.67,.063,.038,.16,iron,.21)
-      for(const k of [-1,1]) {
-        f.box(k*.053,.098,2.52,.043,.044,.17,iron,k*.58)
-        f.box(k*.07,.098,2.67,.034,.04,.152,iron,k*.91)
+      for(const side of back?[1,-1]:[1]) {
+        sheet(f,[[0,side*.08,2.95],[-.29,side*.08,2.4],[.29,side*.08,2.4]],white)
+        f.pole(0,side*.105,2.78,.041,.084,iron)
+        f.box(0,side*.099,2.67,.063,.038,.16,iron,.21)
+        for(const k of [-1,1]) {
+          f.box(k*.053,side*.098,2.52,.043,.044,.17,iron,k*.58)
+          f.box(k*.07,side*.098,2.67,.034,.04,.152,iron,k*.91)
+        }
       }
     }
   }

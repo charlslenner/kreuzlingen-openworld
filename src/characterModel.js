@@ -3,6 +3,7 @@ import { worldY } from './terrain.js'
 import { MOVEMENT } from './config.js'
 import { createAvatar } from './avatar.js'
 import { playerPose } from './playerPose.js'
+import { punchAlignment } from './strike.js'
 
 export function characterModel(scene) {
   const fallback=new T.Group()
@@ -39,7 +40,10 @@ export function characterModel(scene) {
       if(ride) root.position.set(ride.x,ride.y,ride.z)
       else root.position.copy(player.position)
       root.position.y=worldY(ride??player.position)
-      root.rotation.set(ride?.pitch??player.incline??0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
+      // Die Trefferbahn ist auch am Hang auf die Weltvertikale bezogen.
+      const align=punchAlignment(player.punch)
+      const incline=(player.incline??0)*(1-align)
+      root.rotation.set(ride?.pitch??incline,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
       if(player.crash) {
         const {side,fall,lift}=player.crash
         const angle=fall*1.46
@@ -68,7 +72,7 @@ export function characterModel(scene) {
       run.setEffectiveWeight(gait*sprint*(1-flight))
       jump.setEffectiveWeight(flight)
       mixer.update(0)
-      pose.draw(player.punch,ride,player,clock,gait,sprint,flight)
+      pose.draw(player.punch,ride,player,clock,gait,sprint,flight,align)
     }
   }
 }

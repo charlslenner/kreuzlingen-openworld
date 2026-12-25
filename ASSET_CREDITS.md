@@ -1,5 +1,11 @@
 # Herkunft der Spielressourcen
 
+## Strecke von der Pizzeria Mamma Mia bis zum Bahnhof
+
+Die 81 Strassenaufnahmen vom 25. Dezember 2026 und die eingezeichnete Routenkarte in `mamamia-bhf_references/` dienten ausschliesslich als lokale Ansichtsvorlagen. Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Das Spiel verwendet keine Bildausschnitte oder Texturen daraus.
+
+Die eigenen Modelle in [mammaFacades.js](src/mammaFacades.js) und [nationalFacades.js](src/nationalFacades.js) sowie die Ergänzungen in [loewenFacades.js](src/loewenFacades.js) und [bahnhofFacades.js](src/bahnhofFacades.js) folgen den vorhandenen Grundrissen. Dachhöhen, Fassaden und Grundstücksdetails sind aus den Ansichten geschätzt. [mammaStreet.js](src/mammaStreet.js), [nationalAxis.js](src/nationalAxis.js), [nationalStreet.js](src/nationalStreet.js) und [nationalGardens.js](src/nationalGardens.js) verwenden die vorhandenen swisstopo-Daten, das Geländemodell und die bereits lizenzierten Baumarten. Es kamen keine externen Modelle hinzu.
+
 ## Eigene Arbeiten in Version 0.9.0
 
 Die elf Autos, das Motorrad und die Figuren verwenden die bestehenden Modelle. Die neuen Fahr- und Einstiegshaltungen entstehen in [cabin.js](src/cabin.js), [boarding.js](src/boarding.js), [motorcyclePose.js](src/motorcyclePose.js) und [citizenRig.js](src/citizenRig.js). Das Projekt ergänzt eigene Schritt-, Schlag- und Reaktionsbewegungen sowie lokal synthetisierte Geräusche. Die Zollschranken in [customs.js](src/customs.js) bestehen aus selbst modellierten Bauteilen. Es wurden keine fremden Spielinhalte übernommen.

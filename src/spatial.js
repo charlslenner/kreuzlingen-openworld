@@ -15,7 +15,9 @@ import { hauptStreet } from './hauptStreet.js'
 import { kreiselStreet } from './kreiselStreet.js'
 import { loewenStreet } from './loewenStreet.js'
 import { bahnhofPlatz } from './bahnhofPlatz.js'
-import { bahnhof, loewen } from './area.js'
+import { bahnhof, loewen, mamma, national } from './area.js'
+import { mammaStreet } from './mammaStreet.js'
+import { nationalStreet } from './nationalStreet.js'
 import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
@@ -113,6 +115,10 @@ export function createIndex(size=WORLD.chunk) {
   kreiselStreet(kreisel,owner,addStrip,plot,legend)
   for(const segment of loewen.segments) local.add(segment)
   loewenStreet(loewen,owner,addStrip,plot,legend)
+  for(const segment of mamma.segments) local.add(segment)
+  for(const segment of national.segments) local.add(segment)
+  mammaStreet(mamma,owner,addStrip,plot)
+  nationalStreet(national,owner,addStrip,plot,legend)
   for(const segment of bahnhof.segments) local.add(segment)
   bahnhofPlatz(bahnhof,owner,addStrip,plot)
   unterseeStreet(untersee,owner,addStrip,trees,size,legend)
