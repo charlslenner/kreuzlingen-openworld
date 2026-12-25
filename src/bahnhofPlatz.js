@@ -1,4 +1,5 @@
-﻿import { elevation } from './landmarks.js'
+import { tyreEdge } from './kerbProfile.js'
+import { elevation } from './landmarks.js'
 import { board } from './bahnhofFacades.js'
 import { sculpture, fittings } from './bahnhofDetails.js'
 
@@ -105,7 +106,8 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
       if(side>0&&[73,147,225].some(x=>Math.abs(t+1-x)<4.4)) continue
       const a=lane(t,side*4.32),b=lane(t+2,side*4.32)
       const low=crossings.some(x=>Math.abs(t+1-x)<3)
-      add(a,(batch,lod)=>{if(lod<2) batch.wall(a,b,low?-.01:.019,low?.038:.082,.18,stone)})
+      const kerb=tyreEdge(owner,a,b,low?-.01:.019,low?.038:.082,.18)
+      add(a,(batch,lod)=>{if(lod<2) batch.wall(...kerb,stone)})
     }
     for(const s of [78,140]) {
       const p=lane(s+side*2.58,side*4.78)

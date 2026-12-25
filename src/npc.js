@@ -150,14 +150,16 @@ function lady(root) {
     for(const {s,thigh,shin} of legs) {
       const stride=s*Math.sin(phaseWalk)*gait
       thigh.position.y=.636+rise
-      thigh.rotation.x=1.42*stand+.43*stride
-      shin.rotation.x=-1.42*stand+.53*Math.max(0,-stride)
+      thigh.rotation.x=1.42*stand+.43*stride-.32*(health?.flail??0)
+      shin.rotation.x=-1.42*stand+.53*Math.max(0,-stride)+.61*(health?.flail??0)
     }
     torso.scale.y=1+.009*Math.sin(time*2.05)
     head.rotation.y=(1-lift)*(.27*Math.sin(time*.7)+.1*Math.sin(time*1.2))
     head.rotation.x=.035*Math.sin(time*1.5)-lift*.03
     const swing=Math.sin(phaseWalk)*gait
     hand.position.set(.209-.195*lift,.182+.397*lift-.20*stand,.386-.123*lift-.16*stand+.18*swing)
+    hand.position.x+=.25*(health?.flail??0)
+    hand.position.y+=.49*(health?.flail??0)
     elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift-.1*stand+.10*swing)
     upper(shoulder,elbow)
     lower(elbow,hand.position)
@@ -198,8 +200,9 @@ export function createNPC(scene,world) {
       const distance=Math.hypot(position.x-pose.x,position.z-pose.z)
       root.visible=distance<WORLD.medium
       rollator.visible=Math.hypot(position.x-seat.x,position.z-seat.z)<WORLD.medium
-      root.position.set(pose.x,terrain(pose.x,pose.z)+.30*health.fall,pose.z)
-      root.rotation.set(0,pose.yaw,1.55*health.fall,'YXZ')
+      root.position.set(pose.x,terrain(pose.x,pose.z)+.30*health.fall+health.lift,pose.z)
+      root.rotation.set(0,health.impactYaw===null?pose.yaw:health.impactYaw+Math.PI/2,
+        1.55*health.fall+health.tumble,'YXZ')
       if(inRange(position,pose)) {
         if(!health.active) time+=dt
         animate(time,true,health)

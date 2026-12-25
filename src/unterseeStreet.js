@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 import { widths } from './markings.js'
 
@@ -134,10 +135,13 @@ export function unterseeStreet({at,surface},owner,emit,trees,size,legend) {
     }
     for(let a=3;a<490;) {
       const c=Math.min(a+5,490)
-      if(!gaps.some(([l,r])=>a<r&&c>l) && !stops.some(([l,r,k])=>s===k&&a<r&&c>l))
-        span(a,c,s*(edge+.095),(f,lod,w)=>{
-          if(lod<2) f.box(w/2,0,.022,w,.19,.083,concrete)
+      if(!gaps.some(([l,r])=>a<r&&c>l) && !stops.some(([l,r,k])=>s===k&&a<r&&c>l)) {
+        const d=s*(edge+.095)
+        const [,,y,h,width]=tyreEdge(owner,at(a,d),at(c,d),.022,.083,.19)
+        span(a,c,d,(f,lod,w)=>{
+          if(lod<2) f.box(w/2,0,y,w,width,h,concrete)
         })
+      }
       a=c
     }
     for(let t=17;t<487;t+=5) {

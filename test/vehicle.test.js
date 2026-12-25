@@ -33,6 +33,14 @@ function enter(game) {
   game.player.position.set(x,0,z)
   assert.ok(game.interact())
   assert.ok(game.driving)
+  finishDoor(game)
+}
+
+function finishDoor(game) {
+  assert.ok(game.transition)
+  assert.equal(game.interact(),false)
+  for(let n=0;n<150 && game.transition;n++) game.update(1/60)
+  assert.equal(game.transition,null)
 }
 
 test('Rückwärtsblick folgt dem Rollen, wartet nach manuellem Schwenken und bleibt im Stand',()=>{
@@ -99,11 +107,13 @@ test('Re-entry, mode changes, safe stops and reset restore the right state',()=>
   for(let i=0;i<12;i++) {
     input.controls=gas
     assert.ok(game.interact())
+    finishDoor(game)
     assert.equal(input.driving,false)
     assert.equal(input.controls,coast)
     assert.equal(game.subject,player)
     assert.ok(car.position.equals(parked))
     assert.ok(game.interact())
+    finishDoor(game)
     assert.equal(world.cells.size,0)
   }
   game.reset()
@@ -128,6 +138,7 @@ test('Exit chooses passenger side if driver side is blocked, or stays in the car
   assert.ok(game.driving)
   wall()
   assert.ok(game.interact())
+  finishDoor(game)
   assert.ok(game.player.position.x>x+CAR.halfWidth)
   assert.ok(game.canEnter())
 })

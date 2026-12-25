@@ -1,3 +1,4 @@
+import { registerKerbs } from './kerbProfile.js'
 import { siteOffset } from './siteGround.js'
 import { contains } from './collision.js'
 import arcades from './arcades.json' with {type:'json'}
@@ -136,6 +137,7 @@ function stairDatum(ground,tread) {
 // Collision is synchronous and independent of the visual LOD queue.
 export function registerObstacles(cell,world) {
   const release=[]
+  if(cell.kerbs) release.push(registerKerbs(world,cell.kerbs))
   for(const building of cell.buildings) {
     const {p,h,site,frontage}=building
     const supports=opening(building)

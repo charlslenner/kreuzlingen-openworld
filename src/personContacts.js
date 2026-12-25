@@ -1,0 +1,130 @@
+import { MathUtils } from 'three'
+import { angle } from './scooterRoute.js'
+import { worldY } from './terrain.js'
+
+const {clamp}=MathUtils
+const key=(i,j)=>i*1024+j
+
+// Positionen von Personen und Fahrzeugen vor und nach dem Physikschritt.
+// Nur Rasterzellen im überstrichenen Rechteck werden abgefragt.
+export class PersonContacts {
+  cars=new Map()
+  previous=new Map()
+  cells=new Map()
+  free=[]
+  frame=0
+
+  reset() {
+    this.cars.clear()
+    this.previous.clear()
+  }
+
+  index(targets) {
+    this.frame++
+    for(const cell of this.cells.values()) {
+      cell.length=0
+      this.free.push(cell)
+    }
+    this.cells.clear()
+    for(const health of targets) {
+      const {x,z}=health.pose
+      let state=this.previous.get(health)
+      if(!state) {
+        state={health}
+        this.previous.set(health,state)
+      }
+      const near=state.frame===this.frame-1 && (x-state.x)**2+(z-state.z)**2<1
+      state.dx=near?x-state.x:0
+      state.dz=near?z-state.z:0
+      state.x=x
+      state.z=z
+      state.frame=this.frame
+      const id=key(Math.floor(x/8),Math.floor(z/8))
+      let cell=this.cells.get(id)
+      if(!cell) this.cells.set(id,cell=this.free.pop()??[])
+      cell.push(state)
+    }
+  }
+
+  trace(vehicle,spec,dt,world,onSound) {
+    if(!vehicle || !dt) return
+    const {position:p,yaw}=vehicle
+    let old=this.cars.get(vehicle)
+    if(!old) {
+      this.cars.set(vehicle,{x:p.x,z:p.z,yaw,contacts:new Map()})
+      return
+    }
+    const dx=p.x-old.x,dz=p.z-old.z,turn=angle(yaw-old.yaw)
+    const travel=Math.hypot(dx,dz)
+    const range=Math.hypot(spec.halfLength,spec.halfWidth)+1.35
+    if(travel<1+Math.max(.25,dt)*35) {
+      const x0=Math.floor((Math.min(p.x,old.x)-range)/8),x1=Math.floor((Math.max(p.x,old.x)+range)/8)
+      const z0=Math.floor((Math.min(p.z,old.z)-range)/8),z1=Math.floor((Math.max(p.z,old.z)+range)/8)
+      for(let i=x0;i<=x1;i++) for(let j=z0;j<=z1;j++) {
+        const list=this.cells.get(key(i,j))
+        if(!list) continue
+        for(const state of list) {
+          if(Math.abs(state.x-p.x)>range+travel || Math.abs(state.z-p.z)>range+travel) continue
+          this.contact(state,old,vehicle,spec,dx,dz,turn,dt,world,onSound)
+        }
+      }
+    }
+    for(const [health,frame] of old.contacts) if(frame!==this.frame) old.contacts.delete(health)
+    old.x=p.x
+    old.z=p.z
+    old.yaw=yaw
+  }
+
+  contact(state,old,vehicle,spec,dx,dz,turn,dt,world,onSound) {
+    const {health,x,z}=state,p=health.pose
+    if(Math.abs(worldY(vehicle.position)-worldY(p))>1.25) return
+    const w=spec.halfWidth,l=spec.halfLength
+    const rx=dx-state.dx,rz=dz-state.dz
+    const steps=Math.max(1,Math.ceil((Math.hypot(rx,rz)+Math.abs(turn)*(w+l))/.18))
+    const held=old.contacts.has(health)
+    for(let i=0;i<=steps;i++) {
+      const t=i/steps,a=old.yaw+turn*t,c=Math.cos(a),s=Math.sin(a)
+      const px=x-state.dx-old.x-rx*t,pz=z-state.dz-old.z-rz*t
+      const u=px*c-pz*s,v=px*s+pz*c
+      const edgeU=Math.abs(u)-w,edgeV=Math.abs(v)-l
+      const lateral=edgeU>edgeV
+      const nx=lateral?(u<0?-c:c):(v<0?-s:s)
+      const nz=lateral?(u<0?s:-s):(v<0?-c:c)
+      let margin=held?.38:.255
+      if(health.seated && !health.stand) {
+        // Der Rollator ist ein separates, solides Hindernis. Wenn seine
+        // Räder zuerst getroffen werden, erreicht der Stoss auch den Sitz.
+        const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw)
+        const depth=nx*sn+nz*cs
+        margin=.41*Math.abs(nx*cs-nz*sn)+Math.max(-.71*depth,.32*depth)+.068
+      }
+      if(Math.max(edgeU,0)**2+Math.max(edgeV,0)**2>margin**2) continue
+      old.contacts.set(health,this.frame)
+      if(held || !health.hp || health.impulse) {
+        // Aus einem zum Stillstand gekommenen Wagen herausgleiten. Keine
+        // zweite Schadensberechnung, auch nicht beim Überfahren im Liegen.
+        if(i<steps) continue
+        if(Math.max(edgeU,edgeV)<.26 && !health.impulse) {
+          const move=Math.min(.28-Math.max(edgeU,edgeV),dt*2.4)
+          const tx=x+nx*move,tz=z+nz*move
+          if(world.clearBox(tx,tz,0,.22,.22,1.7,vehicle.owner??vehicle,p.y??0)) {
+            p.x=tx
+            p.z=tz
+          }
+        }
+        return
+      }
+      const vx=(rx+turn*pz)/dt,vz=(rz-turn*px)/dt
+      const towards=nx*vx+nz*vz
+      if(towards<.12 || Math.hypot(dx,dz)/dt<.12) return
+      const peak=health.seated&&!health.stand?vehicle.impact||0:0
+      const speed=Math.min(31,Math.max(peak,towards+.13*Math.abs(nx*vz-nz*vx)))
+      const kx=nx*towards*.65+vx,kz=nz*towards*.65+vz
+      const length=Math.hypot(kx,kz)
+      const spin=clamp((lateral?v/l:u/w)+(nx*vz-nz*vx)*.12,-1,1)
+      if(health.vehicleHit(speed,kx/length,kz/length,spin,vehicle.owner??vehicle,vehicle.position))
+        onSound?.('impact',p,speed)
+      return
+    }
+  }
+}

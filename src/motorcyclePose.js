@@ -17,7 +17,13 @@ export function gripPoint(out,side,steer) {
   return out.set(x*c+z*s,scooterGrip.y,column+z*c-x*s-riderSeatZ)
 }
 
-export function footPoint(out,side,speed=0,step=0) {
+export function footPoint(out,side,speed=0,step=0,phase=0) {
+  if(speed<0) {
+    const weight=smoothstep(-speed,0,.55), wave=side*Math.sin(phase)
+    return out.set(side*(.324+.025*weight),
+      lerp(side===-1?.098:peg.y+.085,.096+.084*Math.max(0,wave),weight),
+      .052+side*Math.cos(phase)*weight*.19)
+  }
   const support=side===-1?1-smoothstep(Math.abs(speed),.08,1.28):0
   return out.set(side*(lerp(peg.x,.324,support)+.14*step),
     lerp(peg.y+.085,.098,support)+(.65+.31*support)*step,
@@ -82,14 +88,14 @@ export function motorcyclePose(root,model,target,reach) {
       helmet.visible=false
       applied=false
     },
-    draw({blend,lift,side:mountSide,steer,speed}) {
+    draw({blend,lift,side:mountSide,steer,speed,pushPhase}) {
       changed.forEach((joint,i)=>{
         saved[i].q.copy(joint.quaternion)
         saved[i].p.copy(joint.position)
       })
       applied=true
       helmet.visible=blend>.74
-      const pitch=(.68+.12*Math.abs(steer))*blend
+      const pitch=(.68+.12*Math.abs(steer)-.14*smoothstep(-speed,0,1))*blend
       body.position.lerp(local.set(0,seatY+.021,-.094),blend)
       body.position.y+=.055*lift
       hips.quaternion.premultiply(turn.setFromEuler(euler.set(pitch,.29*steer*blend,0,'YXZ')))
@@ -99,13 +105,13 @@ export function motorcyclePose(root,model,target,reach) {
         // liegt vor dem Gelenk und dreht sich mit dem Lenker um die Hochachse.
         gripPoint(local,-side,steer)
         target.set(-local.x+.126*Math.sin(steer),local.y+.051,-local.z+.126*Math.cos(steer))
-        reach(arm,elbow,.182,.235,side*.68,-1,.59,blend)
+        reach(arm,elbow,.182,.235,side*.68,-1,.59,smoothstep(blend,0,.53))
         orient(hand,-1.73,steer,0,blend)
         for(const finger of fingers) finger.rotateX(-1.08*blend)
 
         const swing=side===mountSide?lift**2:0
         const weight=Math.max(blend,swing)
-        footPoint(local,-side,speed,swing)
+        footPoint(local,-side,speed,swing,pushPhase)
         target.set(-local.x,local.y,-local.z)
         reach(thigh,knee,.433,.41,side*(.26+1.8*swing),-.12,-1,weight)
         // Die Füsse dieses GLB hängen separat am Root-Knochen. Erst nach
@@ -127,7 +133,7 @@ export function fallbackRide(root,head,hips,torso,limbs) {
   helmet.rotation.y=Math.PI
   helmet.scale.setScalar(1.15)
   return ride=>{
-    helmet.visible=!!ride && ride.blend>.74
+    helmet.visible=!!ride && !ride.car && ride.blend>.74
     if(!ride) {
       for(const {thigh,shin} of limbs) thigh.rotation.z=shin.rotation.z=0
       return
@@ -135,14 +141,30 @@ export function fallbackRide(root,head,hips,torso,limbs) {
     const {x,z,yaw,blend,lift,lean,side:mountSide,steer,speed}=ride
     root.position.set(x,worldY(ride)+.06*lift,z)
     root.rotation.set(ride.pitch,yaw,-lean,'YXZ')
+    if(ride.car) {
+      hips.position.y=lerp(hips.position.y,ride.seatY,blend)
+      torso.rotation.x=-.4*Math.sin(blend*Math.PI)-.14*blend
+      for(const {thigh,shin,arm,wrist,side} of limbs) {
+        const step=smoothstep(blend,side===mountSide?.36:0,side===mountSide?1:.66)
+        thigh.rotation.set(1.7*step,0,0)
+        shin.rotation.set(-1.19*step,0,0)
+        arm.rotation.x=.83*blend+.91*ride.handle
+        wrist.rotation.x=1.17*blend
+      }
+      return
+    }
     hips.position.y=lerp(hips.position.y,seatY+.105,blend)
     torso.rotation.set(-.63*blend,.21*steer*blend,0)
     head.rotation.x=.51*blend
     for(const {thigh,shin,arm,wrist,side} of limbs) {
-      const support=side===1?1-smoothstep(Math.abs(speed??0),.08,1.28):0
+      const support=speed<0?1:side===1?1-smoothstep(Math.abs(speed??0),.08,1.28):0
       const swing=side===mountSide?lift:0
       thigh.rotation.x=lerp(1.08,.31,support)*blend+1.22*swing
       shin.rotation.x=-lerp(1.82,.51,support)*blend-1.56*swing
+      if(speed<0) {
+        thigh.rotation.x+=.29*side*Math.cos(ride.pushPhase)
+        shin.rotation.x-=.36*Math.max(0,side*Math.sin(ride.pushPhase))
+      }
       thigh.rotation.z=side*(.38*blend+.82*swing)
       shin.rotation.z=-side*(.43*blend+.23*swing)
       arm.rotation.x=(.94+side*steer)*blend

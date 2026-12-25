@@ -49,9 +49,15 @@ export function setupInput(canvas, camera, reset, sound) {
       interact.hidden=!value
       interact.disabled=false
       label.textContent=scooter ? 'Absteigen' : value ? 'Aussteigen' : 'Einsteigen'
-      brake.setAttribute?.('aria-label',scooter?'Bremsen':'Bremsen und rückwärtsfahren')
+      brake.setAttribute?.('aria-label',scooter?'Bremsen und zurückschieben':'Bremsen und rückwärtsfahren')
     },
     display(session) {
+      if(session.transition) {
+        interact.disabled=true
+        const action=session.transition.exiting?'Aussteigen …':session.subject.driver?'Übernehmen …':'Einsteigen …'
+        if(label.textContent!==action) label.textContent=action
+        return
+      }
       if(session.passenger) {
         const bus=session.bus, open=bus.accessible
         if(destination.textContent!==bus.destination) {
@@ -71,11 +77,13 @@ export function setupInput(canvas, camera, reset, sound) {
         const vehicle=session.entry()
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
-          vehicle && vehicle===session.bike ? 'Motorrad fahren' : 'Einsteigen'
+          vehicle && vehicle===session.bike ? 'Motorrad fahren' : vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
         return
       }
       const speed=session.subject.speed
+      const action=session.scootering?'Absteigen':'Aussteigen'
+      if(label.textContent!==action) label.textContent=action
       const value=String(Math.round(Math.abs(speed)*3.6))
       if(kmh.textContent!==value) kmh.textContent=value
       const direction=speed<-.01 ? 'R' : 'D'

@@ -63,7 +63,7 @@ const belt=z=>.468+.046*z
 const flankWidth=(w,y,z)=>w-.122*Math.abs(y-belt(z))
 const hoodFold=z=>.014*T.MathUtils.smoothstep(-z,.94,1.29)
 
-function shell(paint,trim) {
+function shell(paint,trim,doors) {
   const half=CAR.wheelbase/2,r=CAR.tyreRadius+.047
   const stops=new Set(sections.map(row=>row[0]))
   for(const side of sides) {
@@ -95,7 +95,8 @@ function shell(paint,trim) {
         // Die offene Fahrgastzelle lässt die beiden Sitze und das Cockpit sehen.
         const cavity=last.z>=-.94 && z<=.83
         const edge=cavity?9:11
-        ribbon(paint,last.row.slice(0,edge),row.slice(0,edge),colors,s<0)
+        const panel=last.z>=-.78 && z<=.53?doors[s].panel:paint
+        ribbon(panel,last.row.slice(0,edge),row.slice(0,edge),colors,s<0)
         face(trim,joint,[s*.49,.148,last.z],last.row[0],row[0],[s*.49,.148,z],s<0)
       }
       if(z===sections[0][0] || z===sections.at(-1)[0]) {
@@ -109,7 +110,7 @@ function shell(paint,trim) {
   trim.box(0,.152,-.19,.986,.02,3.96,joint)
 }
 
-function glazing(paint,glass,trim) {
+function glazing(paint,glass,trim,doors) {
   // Leicht gewölbte Front, schmale A-Säulen und ein nach hinten
   // auslaufendes Dach mit zwei seitlichen Finnen über dem Motorraum.
   const pane=0x264257
@@ -135,7 +136,11 @@ function glazing(paint,glass,trim) {
     side(paint,black,b1,d,e,d1)
     side(paint,black,d1,e,f,e1)
     side(paint,black,h1,d1,e1,h)
-    side(glass,pane,a1,b1,d1,h1)
+    const door=doors[s]
+    side(door.pane,pane,a1,b1,d1,h1)
+    door.panel.limb(a1,b1,.012,joint)
+    door.panel.limb(b1,d1,.012,joint)
+    door.panel.limb(d1,h1,.012,joint)
     side(glass,pane,h,e1,f,j)
     side(paint,black,j,f,p(.73,.988,1.023),k)
     side(paint,graphite,k,p(.73,.988,1.023),p(.802,.832,1.56),p(.803,.815,1.56))
@@ -144,10 +149,10 @@ function glazing(paint,glass,trim) {
     trim.limb(a,b,.023,graphite)
     for(let i=0;i<3;i++) trim.limb(line[1][i],line[1][i+1],.012,black)
     trim.limb(f,g,.012,graphite)
-    trim.limb(a,h,.014,joint)
-    trim.limb(p(.784,.77,-.53),p(.973,.84,-.56),.033,graphite)
-    paint.oval(s*.964,.86,-.548,.109,.057,.082,black,s*.15)
-    trim.oval(s*.968,.861,-.492,.086,.039,.026,rim,s*.15)
+    door.panel.limb(a1,h,.014,joint)
+    door.panel.limb(p(.784,.77,-.53),p(.973,.84,-.56),.033,graphite)
+    door.panel.oval(s*.964,.86,-.548,.109,.057,.082,black,s*.15)
+    door.panel.oval(s*.968,.861,-.492,.086,.039,.026,rim,s*.15)
     trim.limb(p(.065,.753,-.9),p(.639,.751,-.892),.007,joint)
   }
   trim.box(0,1.071,-.14,.183,.064,.042,graphite)
@@ -282,7 +287,7 @@ function fascias(paint,trim,brakes,reverse) {
   pipe.dispose()
 }
 
-function cockpit(trim,driver) {
+function cockpit(trim,driver,doors) {
   const tobacco=0x985431, tan=0xc28252
   const blue=0x195cd6, skin=0xcf895d, hair=0x472719
   const z=CAR.seatZ,x=-.373
@@ -294,7 +299,8 @@ function cockpit(trim,driver) {
   trim.pole(0,.673,-.026,.014,.138,rim)
   trim.oval(0,.712,-.026,.032,.044,.032,black)
   for(const s of sides){
-    trim.box(s*.82,.55,-.021,.081,.372,1.57,black)
+    doors[s].panel.box(s*.82,.55,-.12,.081,.372,1.31,black)
+    doors[s].panel.box(s*.765,.568,.022,.068,.05,.32,graphite)
     trim.oval(s*.373,.429,z-.093,.242,.077,.283,tobacco)
     trim.oval(s*.373,.648,z+.173,.249,.316,.112,tobacco)
     trim.oval(s*.373,.668,z+.115,.184,.263,.058,tan)
@@ -309,7 +315,7 @@ function cockpit(trim,driver) {
   trim.box(x,.705,-.136,.084,.067,.056,black)
   trim.oval(x,.708,-.293,.21,.082,.095,black)
 
-  // Beim Einsteigen wird nur diese Sitzpose der Spielfigur eingeblendet.
+  // Vereinfachte Sitzpose für die separate Modellansicht.
   driver.oval(x,.682,z-.029,.212,.249,.134,blue)
   driver.oval(x,.895,z-.045,.071,.094,.067,skin)
   const sphere=new T.SphereGeometry(1,12,9).toNonIndexed()
@@ -411,6 +417,16 @@ function makeWheels(root,material) {
   return wheels
 }
 
+export function attachDoor(parent,side,panel,pane,x,z,paint,glass) {
+  const hinge=new T.Group()
+  hinge.name=side===-1?'Fahrertür':'Beifahrertür'
+  hinge.position.set(side*x,0,z)
+  parent.add(hinge)
+  for(const part of [panel.flush(hinge,true,paint),pane.flush(hinge,false,glass)])
+    part.position.copy(hinge.position).negate()
+  return hinge
+}
+
 export function createCarModel(scene) {
   const root=new T.Group(),body=new T.Group()
   root.name='Sportwagen'
@@ -418,14 +434,15 @@ export function createCarModel(scene) {
   root.add(body)
   scene.add(root)
   const paint=new Batch(),glass=new Batch(),trim=new Batch(),brakes=new Batch(),reverse=new Batch(),driver=new Batch()
-  shell(paint,trim)
-  glazing(paint,glass,trim)
+  const doors=Object.fromEntries(sides.map(s=>[s,{panel:new Batch(),pane:new Batch()}]))
+  shell(paint,trim,doors)
+  glazing(paint,glass,trim,doors)
   for(const s of sides) {
-    flank(paint,trim,s)
+    flank(doors[s].panel,doors[s].panel,s)
     bonnet(trim,s)
   }
   fascias(paint,trim,brakes,reverse)
-  cockpit(trim,driver)
+  cockpit(trim,driver,doors)
   const matte=new T.MeshLambertMaterial({vertexColors:true})
   const wheels=makeWheels(root,matte)
   // Weiche Übergänge an den Längsschnitten. Kanten am Fensterrahmen,
@@ -434,7 +451,12 @@ export function createCarModel(scene) {
   shellMesh.name='Lack'
   toCreasedNormals(shellMesh.geometry,.19)
   trim.flush(body,true,matte).name='Ausstattung'
-  glass.flush(body,false,finish(true)).name='Scheiben'
+  const windowMaterial=finish(true)
+  glass.flush(body,false,windowMaterial).name='Scheiben'
+  for(const s of sides) {
+    const parts=doors[s]
+    parts.hinge=attachDoor(body,s,parts.panel,parts.pane,.91,-.78,shellMesh.material,windowMaterial)
+  }
   const person=driver.flush(body,true,matte)
   person.name='Spielfigur am Lenkrad'
   const red=brakes.flush(body,false,new T.MeshBasicMaterial())
@@ -449,6 +471,7 @@ export function createCarModel(scene) {
     root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
     body.rotation.set(car.bodyPitch??0,0,car.bodyRoll??0)
     person.visible=occupied
+    for(const s of sides) doors[s].hinge.rotation.y=car.doorSide===s?s*car.doorAngle:0
     red.material.color.setHex(car.braking?0xff412f:0xa80b1c)
     white.material.color.setHex(car.speed<-.01?0xffffff:0x605e61)
     for(const {pivot,hub,front} of wheels) {

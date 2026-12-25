@@ -7,11 +7,11 @@ export function playerPose(root,model) {
   const chest=bone('Chest'),body=bone('Body'),neck=bone('Neck'),hips=bone('Hips')
   const limbs=[-1,1].map(side=>{
     const suffix=side<0?'L':'R'
-    return {side, arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix),
+    return {side, arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix), hand:bone('Wrist'+suffix),
       foot:bone('Foot'+suffix), footHome:new Vector3(),
       thigh:bone('UpperLeg'+suffix), knee:bone('LowerLeg'+suffix)}
   })
-  const changed=[chest,body,neck,hips,...limbs.flatMap(({arm,elbow,thigh,knee})=>[arm,elbow,thigh,knee])]
+  const changed=[chest,body,neck,hips,...limbs.flatMap(({arm,elbow,thigh,knee,foot,hand})=>[arm,elbow,thigh,knee,foot,hand])]
   const saved=changed.map(()=>new Quaternion())
   let posed=false,bodyY=0
   const start=new Vector3(),axis=new Vector3(),pole=new Vector3(),end=new Vector3(),
@@ -48,6 +48,49 @@ export function playerPose(root,model) {
   function tilt(joint,x,y,z) {
     joint.quaternion.premultiply(rotation.setFromEuler(euler.set(x,y,z,'YXZ')))
   }
+  function orient(joint,x,y,weight) {
+    joint.parent.getWorldQuaternion(parent).invert()
+    rotation.setFromEuler(euler.set(x,y,0,'YXZ')).premultiply(root.quaternion).premultiply(parent)
+    joint.quaternion.slerp(rotation,weight)
+  }
+
+  // Der innere Fuss geht vor der Hüfte in den Fussraum. Der äussere
+  // bleibt bis zum Absetzen des Gewichts neben dem Schweller am Boden.
+  function drivingPose({blend:b,side:door,seatY,handle,handleY,steer},clock) {
+    const {smoothstep,lerp}=MathUtils
+    const duck=Math.sin(b*Math.PI)
+    body.position.y=lerp(body.position.y,seatY,smoothstep(b,0,.72))-.125*duck-.044*handle
+    const low=seatY<.46
+    tilt(hips,.64*duck+.34*handle+(low?.31:.12)*b,-.45*door*duck,.04*steer)
+    tilt(chest,.18*duck,-.21*door*handle,0)
+    tilt(neck,-.28*duck-.15*b,steer*.61*b+.025*Math.sin(clock*1.7),0)
+    for(const {side,arm,elbow,hand,thigh,knee,foot} of limbs) {
+      const inner=side!==door,step=inner?smoothstep(b,0,.61):smoothstep(b,.39,1)
+      const lift=Math.sin(Math.PI*step),weight=Math.max(step,duck)
+      target.set(side*.132+door*(inner?.12:.42)*lift,
+        lerp(.094,Math.max(.295,seatY-.314),step)+.19*lift,
+        -.047-.546*step-.12*lift)
+      reach(thigh,knee,.433,.41,side*.24,1,-1,weight)
+      knee.localToWorld(current.set(0,.41,0))
+      foot.parent.worldToLocal(current)
+      current.y-=.066
+      foot.position.lerp(current,smoothstep(weight,0,.18))
+      orient(foot,Math.PI/2+.25*step,Math.PI-side*.08,weight)
+
+      const grip=inner?0:handle
+      const wheel=smoothstep(b,inner?.18:.46,1)
+      if(grip) {
+        target.set(side*.174,handleY+.058,-.447)
+        reach(arm,elbow,.182,.235,side,-1,.24,grip)
+        orient(hand,-2.17,0,grip)
+      } else {
+        const a=steer*.83
+        target.set(side*.147*Math.cos(a),seatY+.36+side*.147*Math.sin(a),low?-.236:-.297)
+        reach(arm,elbow,.182,.235,side*.56,-1,.29,wheel)
+        orient(hand,-1.68,0,wheel)
+      }
+    }
+  }
   return {
     restore() {
       rider.restore()
@@ -63,7 +106,8 @@ export function playerPose(root,model) {
       changed.forEach((joint,i)=>saved[i].copy(joint.quaternion))
       posed=true
       if(ride) {
-        rider.draw(ride)
+        if(ride.car) drivingPose(ride,clock)
+        else rider.draw(ride)
         return
       }
       const breath=Math.sin(clock*2.25)*(1-gait)

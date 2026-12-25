@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { widths } from './markings.js'
 import { elevation } from './landmarks.js'
 
@@ -51,6 +52,9 @@ export function konstanzerStreet(axis,owner,emit) {
       [[9,40],[49,60],[66,104],[112,138],[152,170],[177,234]]
     for(const [a,b] of breaks) for(let x=a;x<b;x+=7) {
       const stop=Math.min(x+7,b)
+      // Das Trottoir selbst liegt im Höhenraster. Die Kante an den
+      // dokumentierten Abschnitten erhält ein lokales Reifenprofil.
+      tyreEdge(owner,[-x,zAt(-x)+sign*kerb],[-stop,zAt(-stop)+sign*kerb],.032,.064,.22)
       line(-x,-stop,sign*kerb,.22,0xccc8b9,.002)
       line(-x,-stop,sign*(kerb-.15),.065,0x5a5955,.002)
       for(let u=x+1;u<stop;u++) line(-u,-u-.027,sign*kerb,.224,0x928e84,.006)

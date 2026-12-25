@@ -13,7 +13,12 @@ import { country, centre, rotation, shop, kreisel } from './area.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { WORLD, SCOOTER } from './config.js'
+import { WORLD } from './config.js'
+import { createFleet } from './fleet.js'
+import { trafficModels } from './trafficModels.js'
+import { Traffic } from './traffic.js'
+import { Pedestrians } from './pedestrians.js'
+import { stepTraffic } from './city.js'
 import { shadowPoint,sunDirection } from './shadowFade.js'
 import { setupSunShadows } from './sunShadows.js'
 import { ChunkManager } from './chunks.js'
@@ -91,7 +96,12 @@ async function start() {
   const drawBus=postBusModel(actors)
   let localBuses
   let busVisible=false
-  const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
+  const targets=[()=>lady.health,()=>scooterNPC.target,()=>employee.health]
+  const fleet=createFleet()
+  const traffic=new Traffic(fleet,world)
+  const people=new Pedestrians(actors,world,fleet,targets)
+  const drawFleet=trafficModels(actors,fleet)
+  const combat=new Combat(world,[...targets,...people.targets])
   const npcScreen=new T.Vector3()
   const camera=new T.PerspectiveCamera(58,1,.1,WORLD.buildingView)
   // Nur langlebige Materialien vorab kompilieren. Ein kurzlebiges
@@ -141,11 +151,24 @@ async function start() {
     idleSeconds=0
   },sound)
   const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
+  const vehicles=[session.car,session.bike,...fleet,bus]
+  Object.assign(session,{fleet,traffic,people,vehicles})
+  world.dynamicVehicles=true
+  for(const car of fleet) car.syncFootprint(world)
+  people.onSound=session.onSound=(kind,pose,strength)=>
+    sound.event(kind,pose,strength,session.subject.position,follow.yaw)
+  let cityTime=0,trafficVisible=false
+  function drawCity(position) {
+    trafficVisible=drawFleet(position,cityTime)
+    people.draw(position)
+    carModel.draw(session.car,session.car.position.distanceToSquared(position)<WORLD.view**2,false)
+  }
   const blocksPedestrian=(x,z)=>session.blocksPedestrian(x,z)
   const blocksRider=(x,z)=>blocksPedestrian(x,z) || employee.occupies(x,z,.29)
   const blocksEmployee=(x,z)=>blocksPedestrian(x,z) || scooterNPC.pedestrianAt(x,z) ||
     Math.hypot(x-lady.health.pose.x,z-lady.health.pose.z)<.6
   function updateNPCs(dt,subject,driving) {
+    cityTime+=dt
     scooterNPC.update(dt,session,visible,blocksRider,chunks)
     busVisible=drawBus(bus,bus.update(dt,session),subject.position)
     const {x,z}=subject.position
@@ -153,23 +176,16 @@ async function start() {
     if(nearSquare && !localBuses) {
       localBuses=baerenBuses(world,kreisel).map((vehicle,i)=>{
         session.buses.push(vehicle)
+        vehicles.push(vehicle)
         return {vehicle,draw:postBusModel(actors,i?'rot':'blau')}
       })
     }
-    if(nearSquare) for(const {vehicle,draw} of localBuses)
+    if(localBuses) for(const {vehicle,draw} of localBuses)
       busVisible=draw(vehicle,vehicle.update(dt,session),subject.position)||busVisible
     if(session.passenger) player.position.copy(session.bus.position)
     lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
     employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
-  }
-  session.scooterBlocked=(x,z,yaw)=>{
-    const c=Math.cos(yaw),s=Math.sin(yaw)
-    for(const npc of [lady.health,scooterNPC.target,employee.health]) {
-      if(!npc?.hp) continue
-      const dx=npc.pose.x-x,dz=npc.pose.z-z
-      if(Math.abs(dx*c-dz*s)<SCOOTER.halfWidth+.26 && Math.abs(dx*s+dz*c)<SCOOTER.halfLength+.26) return true
-    }
-    return false
+    stepTraffic(dt,session,chunks,visible)
   }
   const {car,player}=session
   // Schon das erste Bild verwendet die endgültigen Kronen. Die übrigen
@@ -221,7 +237,9 @@ async function start() {
     }
     let {driving,subject}=session
     const axes=input.axes(), drive=input.drive()
-    const moving=session.passenger || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || subject.speed!==0 || session.transition :
+    const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
+      subject.settling || subject.collisionTime || session.transition)
+    const moving=session.passenger || rolling || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
@@ -236,10 +254,13 @@ async function start() {
       input.display(session)
       const spray=kreisel.fountain
       const waterVisible=Math.hypot(subject.position.x-spray.x,subject.position.z-spray.z)<WORLD.near && visible(spray)
-      if(driving && !busVisible && !riderVisible && !ladyVisible && !employeeVisible && !waterVisible) return
+      const streetVisible=trafficVisible || people.needsRender(subject.position,visible) ||
+        fleet.some(v=>v.position.distanceToSquared(subject.position)<WORLD.view**2 && visible(v.position))
+      if(driving && !streetVisible && !busVisible && !riderVisible && !ladyVisible && !employeeVisible && !waterVisible) return
       idleAnimation+=dt
-      if(idleAnimation<(busVisible || riderVisible || employeeVisible ? 1/30 : 1/15)) return
-      avatar.draw(player,idleAnimation,(driving && !session.scootering) || closeView)
+      if(idleAnimation<(streetVisible || busVisible || riderVisible || employeeVisible ? 1/30 : 1/15)) return
+      drawCity(subject.position)
+      avatar.draw(player,idleAnimation,session.passenger || closeView)
       lady.draw(idleAnimation,subject.position)
       scooterNPC.draw(subject.position)
       employee.draw(subject.position)
@@ -260,10 +281,10 @@ async function start() {
     employee.draw(subject.position)
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
-    closeView=follow.update(dt,subject,inside,driving)
+    closeView=follow.update(dt,subject,inside,driving,session.transition)
     sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
     sightDistance.value=Math.min(follow.distance,8)
-    avatar.draw(player,dt,(driving && !session.scootering) || closeView)
+    avatar.draw(player,dt,session.passenger || closeView)
     lady.draw(dt,subject.position)
     shadow.visible=!driving
     const floor=floorHeight(x,z,y)
@@ -274,7 +295,7 @@ async function start() {
         Math.atan(height(x-.5,z)-height(x+.5,z)),0)
     }
     shadow.material.opacity=1-Math.min(.76,(y-floor)*.53)
-    carModel.draw(car,car.position.distanceToSquared(subject.position)<WORLD.view**2,subject===car)
+    drawCity(subject.position)
     input.display(session)
     updateLight(subject.position,camera)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'

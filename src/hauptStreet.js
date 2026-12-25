@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 
 const iron=0x42484b,zinc=0x939e9f,cream=0xf7f4e9,stone=0xc6c1b6
@@ -159,9 +160,10 @@ export function hauptStreet({at,length},owner,emit,plot,legend) {
       if(gaps.some(([a,b])=>s>=a&&s<=b)) continue
       const edge=t=>at(t,k*(t<55?radius(t)+2.27:t<341?5.84:t<389?4.7:radius(t)+.02))
       const a=edge(s),b=edge(s+2),city=s>=zoneStart
+      const kerb=tyreEdge(owner,a,b,city?-.011:.012,city?.036:.074,city?.124:.172)
       add(a,(batch,lod)=>{
         if(lod===2) return
-        batch.wall(a,b,city?-.011:.012,city?.036:.074,city?.124:.172,city?0x787773:stone)
+        batch.wall(...kerb,city?0x787773:stone)
         if(!lod&&s%24===1) {
           const f=elevation(a,b).draw(batch)
           f.box(1,.23*k,.002,.53,.31,.024,iron)

@@ -50,6 +50,9 @@ const doorNear=p=>p && Math.abs(p.x)<1.35 && Math.abs(p.z)<1.72
 
 export class GameAudio {
   engines=new Map()
+  nearest=[]
+  shots=0
+  events=new WeakMap()
   wave={}
   nextBird=6
   lastStep=0
@@ -135,7 +138,8 @@ export class GameAudio {
   // Kurze Hüllkurven laufen auf der Audio-Uhr weiter, auch zwischen Frames.
   shot(output,duration,volume,from,to,attack=.003,delay=0,tone=false,pan=0) {
     const {ctx}=this
-    if(volume<.0001 || this.paused) return
+    if(volume<.0001 || this.paused || this.shots>=26) return
+    this.shots++
     const start=ctx.currentTime+delay,end=start+duration
     const source=tone?ctx.createOscillator():ctx.createBufferSource()
     const gain=ctx.createGain()
@@ -160,6 +164,7 @@ export class GameAudio {
       gain.connect(stereo).connect(output)
     } else gain.connect(output)
     source.onended=()=>{
+      this.shots--
       source.disconnect()
       node.disconnect()
       gain.disconnect()
@@ -197,20 +202,97 @@ export class GameAudio {
     }
   }
 
-  vehicle(body,kind,active,listener,yaw,dt,inside) {
+  event(kind,pose,strength,listener,yaw) {
+    if(this.paused || this.ctx?.state!=='running' || this.controls.muted.checked) return
+    const x=pose.x-listener.x,z=pose.z-listener.z,d=Math.hypot(x,z)
+    const pan=(x*Math.cos(yaw)-z*Math.sin(yaw))/(d+1)
+    const weight=attenuation(d,kind==='step'?15:52)
+    if(!weight) return
+    const shot=(length,gain,from,to,tone=false,delay=0)=>
+      this.shot(kind==='step'||kind==='impact'?this.effects:this.vehicles,length,
+        gain*weight,from,to,.005,delay,tone,pan)
+    if(kind==='step') {
+      shot(.087,.072*strength,1740+Math.random()*420,498)
+      shot(.097,.038*strength,114,56,true)
+    } else if(kind==='impact') {
+      const f=clamp(strength/13,.05,1)
+      shot(.156,.21*f,148,52,true)
+      shot(.137,.27*f,638,214)
+    } else if(kind==='open') {
+      shot(.102,.32,1850,500)
+      shot(.194,.18,380,141,false,.064)
+    } else if(kind==='close') {
+      shot(.214,.28,109,41,true)
+      shot(.146,.39,731,147)
+      shot(.091,.16,1530,847,false,.043)
+    } else if(kind==='horn') {
+      shot(.21,.155,396,393,true)
+      shot(.19,.102,502,501,true,.005)
+    } else if(kind==='bump') {
+      shot(.19,.23*strength,126,48,true)
+      shot(.11,.21*strength,730,124)
+    } else if(kind==='scrape') {
+      shot(.214,.22*strength,1867,910)
+      shot(.177,.17*strength,566,373)
+    } else if(kind==='crash') {
+      shot(.23,.42*strength,230,60)
+      shot(.16,.28*strength,122,36,true)
+      shot(.085,.21*strength,2100,500,false,.025)
+    }
+  }
+
+  // Motoren nach Distanz auswählen. Ein kleiner Bonus für laufende
+  // Quellen vermeidet ständiges Umschalten bei dichtem Verkehr.
+  motors(session,p,yaw,dt,inside) {
+    const {nearest,engines}=this,t=this.ctx.currentTime
+    nearest.length=0
+    for(const body of session.vehicles) {
+      const distance=body.position.distanceToSquared(p)
+      if(distance>=72**2) continue
+      let entry=this.events.get(body)
+      if(!entry) {
+        entry={body,nextImpact:0,nextScrape:0,nextBump:0,nextHorn:0}
+        this.events.set(body,entry)
+      }
+      if(body.impact>1.7 && t>=entry.nextImpact) {
+        entry.nextImpact=t+.32
+        this.event('crash',body.position,Math.min(1,body.impact/14),p,yaw)
+      }
+      if(body.scrape>.8 && t>=entry.nextScrape) {
+        entry.nextScrape=t+.145
+        this.event('scrape',body.position,Math.min(1,body.scrape/10),p,yaw)
+      }
+      if(body.bump>.06 && t>=entry.nextBump) {
+        entry.nextBump=t+.126
+        this.event('bump',body.position,Math.min(1,body.bump),p,yaw)
+      }
+      if(body.horn>0 && t>=entry.nextHorn) {
+        entry.nextHorn=t+6
+        this.event('horn',body.position,1,p,yaw)
+      }
+      const bus=session.buses.includes(body),bike=body===session.bike
+      if(bike ? body.state==='PARKED' || body.riderBlend<.75 :
+         !bus && !body.ai && (session.vehicle!==body || session.transition && !session.transition.exiting)) continue
+      entry.kind=bus?'bus':bike?'bike':body.spec.kind??'car'
+      entry.priority=body===session.vehicle?-1:distance*(engines.has(body)?.8:1)
+      nearest.push(entry)
+    }
+    nearest.sort((a,b)=>a.priority-b.priority)
+    nearest.length=Math.min(5,nearest.length)
+    for(const [body,sound] of engines) if(!nearest.some(entry=>entry.body===body)) {
+      sound.stop()
+      engines.delete(body)
+    }
+    for(const {body,kind} of nearest) this.vehicle(body,kind,p,yaw,dt,inside)
+  }
+
+  vehicle(body,kind,listener,yaw,dt,inside) {
     const dx=body.position.x-listener.x,dz=body.position.z-listener.z
     const distance=Math.hypot(dx,dz)
     let sound=this.engines.get(body)
-    if(!active || distance>=72) {
-      if(sound) {
-        sound.stop()
-        this.engines.delete(body)
-      }
-      return
-    }
     const pan=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(distance+1)
     if(!sound) {
-      sound=new EngineSound(this,kind,pan,kind!=='bus' && body.speed<.5)
+      sound=new EngineSound(this,kind,pan,kind!=='bus' && !body.ai && Math.abs(body.speed)<.5)
       this.engines.set(body,sound)
     }
     sound.update(body,attenuation(distance,72)*(inside?.45:1),pan,distance,dt)
@@ -218,19 +300,11 @@ export class GameAudio {
 
   update(dt,session,yaw,index,combat,employee,rider) {
     if(!this.ctx || this.paused || this.disabled || this.ctx.state!=='running') return
-    const {car,player,bike,vehicle,subject,driving}=session
+    const {player,subject,driving}=session
     const p=subject.position,t=this.ctx.currentTime
     const inside=!driving && contains(shop.p,p.x,p.z)
     if(!driving && combat) this.actorSounds(player,combat,index)
-    if(this.inCar!==undefined && this.inCar!==(vehicle===car)) {
-      this.shot(this.vehicles,.109,.39,1700,300)
-      this.shot(this.vehicles,.24,.27,109,42,.003,.14,true)
-      this.shot(this.vehicles,.24,.45,420,104,.008,.14)
-    }
-    this.inCar=vehicle===car
-    this.vehicle(car,'car',this.inCar,p,yaw,dt,inside)
-    this.vehicle(bike,'bike',bike.state!=='PARKED' && bike.riderBlend>.75,p,yaw,dt,inside)
-    for(const bus of session.buses) this.vehicle(bus,'bus',true,p,yaw,dt,inside)
+    this.motors(session,p,yaw,dt,inside)
 
     const distance=Math.hypot(p.x,p.z),station=attenuation(distance,34)
     const door=!!((!driving && doorNear(p)) || doorNear(employee) || doorNear(rider))

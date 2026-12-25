@@ -1,0 +1,224 @@
+import * as T from 'three'
+import { worldY } from './terrain.js'
+import { angle } from './scooterRoute.js'
+import { TRAFFIC_DETAIL, WORLD } from './config.js'
+
+const {lerp,smoothstep}=T.MathUtils
+const tops=[0x9d4336,0x32546b,0xe5b350,0x737682,0x52877d,0x961f42,0x333c46,0xe4e1cc,0x546647,0x8b7099,0xd27950]
+const trousers=[0x344767,0x232a36,0x435869,0x756553,0x52414b,0x4e6894,0x312f2d]
+const tones=[0xb97755,0xe4ac8a,0x734328,0xc1926b,0xf0bf99,0x8d5942,0xd19573]
+const hair=[0xa86b40,0x262020,0xd8b37b,0x734735,0x382b24,0x473732,0x242122,0xa9a5a2]
+const shoes=[0xede8e0,0x634638,0x262b32,0x822d34,0x27292b]
+const black=0x211e21, white=0xf6f0e5
+const sides=[-1,1]
+
+// Drei gemeinsame Instanzpuffer, auch für die Lenker. Der Sitzwechsel
+// verändert nur die Gelenkpositionen derselben Person.
+export function citizenModel(actors,count) {
+  const material=new T.MeshLambertMaterial({flatShading:true})
+  function instances(name,geometry,capacity) {
+    const mesh=new T.InstancedMesh(geometry,material,count*capacity)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.setColorAt(0,new T.Color())
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    mesh.name='Passanten · '+name
+    mesh.frustumCulled=false
+    mesh.visible=false
+    actors.add(mesh)
+    return mesh
+  }
+  const round=instances('Kopf und Gelenke',new T.SphereGeometry(1,8,6),26)
+  const cloth=instances('Kleidung',new T.CylinderGeometry(.82,1,1,8),12)
+  const block=instances('Schuhe und Zubehör',new T.BoxGeometry(),12)
+  const meshes=[round,cloth,block]
+  const matrix=()=>new T.Matrix4()
+  const root=matrix(),body=matrix(),face=matrix(),part=matrix(),seat=matrix()
+  const euler=new T.Euler(0,0,0,'YXZ'),colour=new T.Color(),scale=new T.Vector3()
+  const up=new T.Vector3(0,1,0),delta=new T.Vector3(),spin=new T.Quaternion()
+  const hip=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3()
+  const shoulder=new T.Vector3(),hand=new T.Vector3(),elbow=new T.Vector3()
+  const pivot=new T.Vector3(),bounds=new T.Sphere()
+
+  function put(mesh,parent,tint) {
+    part.premultiply(parent)
+    mesh.setMatrixAt(mesh.count,part)
+    mesh.setColorAt(mesh.count++,colour.setHex(tint))
+  }
+  function shape(mesh,parent,tint,x,y,z,w,h,d,roll=0) {
+    part.makeRotationZ(roll).scale(scale.set(w,h,d)).setPosition(x,y,z)
+    put(mesh,parent,tint)
+  }
+  // Die schmalere Öffnung zeigt zum Endgelenk. Eine kleine Überlappung
+  // hält Ellbogen und Knie auch beim Drehen geschlossen.
+  function segment(a,b,r,tint,shorten=0) {
+    delta.subVectors(b,a)
+    const len=delta.length()
+    spin.setFromUnitVectors(up,delta.normalize())
+    const pad=shorten/2
+    part.makeRotationFromQuaternion(spin).scale(scale.set(r,len+.055-shorten,r))
+      .setPosition((a.x+b.x)*.5-delta.x*pad,(a.y+b.y)*.5-delta.y*pad,(a.z+b.z)*.5-delta.z*pad)
+    put(cloth,root,tint)
+  }
+
+  function drawPerson(person,distance,time) {
+    const {id,pose:p,health,car,exit}=person
+    const near=distance<WORLD.npcRange
+    const tint=tops[id%tops.length],denim=trousers[(id*5)%trousers.length]
+    const skin=tones[(id*3)%tones.length],locks=hair[id%hair.length]
+    const height=.925+((id*7)%13)*.012
+    const broad=id%2===0, width=(broad?1.03:.87)+(id%5)*.04
+    const long=id%4!==1,jacket=id%4===0, blouse=id%4===2
+    const {fall,recoil,lift}=health
+    const t=exit?.progress??0, leaving=smoothstep(t,.08,.91)
+    const seated=car?1-leaving:0
+    const gait=p.gait,phase=p.phase,breath=Math.sin(id*7.2+time*(1.52+id%4*.19))
+    const weightShift=Math.cos(phase)*gait
+    const stance=.913-.018*gait+.025*gait*Math.abs(Math.sin(phase))+.004*breath
+    let yaw=p.yaw, bank=0,pitch=0,ground=0
+    if(car) {
+      const {seatX,seatY,seatZ}=car.spec
+      bank=-(car.bank+(car.bodyRoll||0))*seated
+      pitch=-(car.pitch+(car.bodyPitch||0))*seated
+      seat.makeRotationFromEuler(euler.set(-pitch,car.yaw,-bank))
+      pivot.set(seatX,seatY,seatZ).applyMatrix4(seat)
+      pivot.x+=car.position.x
+      pivot.z+=car.position.z
+      pivot.y+=car.contact
+      yaw=car.yaw+Math.PI
+      if(exit) {
+        const q=exit.point,turn=-q.side*Math.PI/2
+        yaw+=turn*smoothstep(t,0,.63)
+        // Erst durch die Öffnung, dann einen Schritt hinter die Tür. Auf
+        // der direkten Diagonale würde der Oberkörper die B-Säule streifen.
+        const s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+        const back=((q.x-car.position.x)*s+(q.z-car.position.z)*c-seatZ)*(smoothstep(t,.42,.97)-leaving)
+        pivot.x=lerp(pivot.x,q.x,leaving)+s*back
+        pivot.z=lerp(pivot.z,q.z,leaving)+c*back
+        ground=worldY(q)
+        pivot.y=lerp(pivot.y,ground+stance*height,smoothstep(t,.32,.97))
+      }
+    } else {
+      const away=health.impactYaw
+      const offset=.022*weightShift
+      pivot.set(p.x+Math.cos(yaw)*offset,worldY(p)+lerp(stance*height,.192,fall)+lift,p.z-Math.sin(yaw)*offset)
+      if(away!==null) yaw+=angle(away-yaw)*fall
+      pitch=-1.525*fall
+      bank=health.tumble
+    }
+    bounds.expandByPoint(pivot)
+    const stature=lerp(height,1,seated)
+    root.makeRotationFromEuler(euler.set(pitch,yaw,bank))
+      .scale(scale.set(width,stature,1)).setPosition(pivot)
+    const rise=health.impulse?.elapsed>1.1 && health.hp ? Math.sin(Math.PI*fall) : 0
+    const bend=.085*gait-.27*recoil+.43*Math.sin(t*Math.PI)-.11*seated+.58*rise
+    const twist=.11*gait*Math.sin(phase),sway=.1*recoil+.038*weightShift+.16*rise
+    euler.set(bend,twist,sway)
+    body.makeRotationFromEuler(euler).premultiply(root)
+    shape(cloth,body,tint,0,.257,0,.198,.44,.128,Math.PI)
+    shape(round,body,tint,0,.432,0,.213,.09,.128)
+    shape(round,body,denim,0,-.017,0,.174,.107,.119)
+    shape(cloth,body,jacket?tint:denim,0,.036,0,.184,.112,.128)
+    if(near&&!jacket&&broad) shape(cloth,body,0x393138,0,.074,0,.174,.035,.125)
+    shape(cloth,body,skin,0,.535,0,.064,.116,.063)
+    const look=car?.steer??p.look
+    face.makeRotationFromEuler(euler.set(-.04*gait+.08*recoil,
+      (car?1.1:1)*look+.055*breath,.04*breath)).setPosition(0,.652,.014).premultiply(body)
+    shape(round,face,skin,0,0,0,.099,.14,.114)
+    shape(round,face,locks,0,.065,-.026,.109,.099,.114)
+    if(!broad) {
+      shape(round,face,locks,0,-.021,-.091,.118,.148,.082)
+      if(id%3===1) shape(round,face,locks,0,.114,-.112,.071,.074,.073)
+      else shape(round,face,locks,-.061,-.147,-.13,.064,.132,.08)
+    } else if(id%3===0) shape(round,face,locks,.028,.126,.006,.092,.042,.102,-.2)
+    if(near) {
+      for(const s of sides) {
+        shape(round,face,skin,s*.097,-.008,-.006,.018,.03,.02)
+        shape(round,face,black,s*.039,.01,.106,.011,.01,.006)
+        shape(block,face,locks,s*.04,.037,.104,.038,.007,.006,-s*.11)
+        if(blouse) shape(block,body,white,s*.046,.465,.119,.087,.048,.018,s*.53)
+      }
+      shape(round,face,skin,0,-.017,.111,.018,.03,.023)
+      shape(round,face,0x834737,0,-.066,.099,.029,.006,.007)
+      if(jacket||blouse) shape(block,body,jacket?0x252933:white,0,.245,.125,.018,.41,.011)
+      if(id%5===2&&!car) {
+        shape(round,body,0x633932,0,.29,-.159,.175,.23,.09)
+        shape(block,body,0x86513b,0,.205,-.233,.231,.13,.059)
+        for(const s of sides) shape(block,body,0x633932,s*.132,.407,.088,.026,.162,.034,-s*.23)
+      } else if(id%5===0&&!car) {
+        shape(block,body,0x312e35,-.195,.084,.034,.102,.218,.237)
+        shape(block,body,0x443543,0,.296,.13,.028,.56,.018,-.576)
+      }
+    }
+    const shake=health.flail
+    for(const s of sides) {
+      const swing=s*Math.sin(phase)*gait,step=Math.max(0,s*Math.cos(phase))*gait
+      const first=s===exit?.point.side
+      const leg=car ? 1-(first?smoothstep(t,.04,.5):smoothstep(t,.39,.9)) : 0
+      hip.set(s*.088,0,0)
+      const sole=exit?(ground-pivot.y)/stature+.075:-stance+.075
+      ankle.set(s*(.109+.104*fall+.17*Math.sin(leg*Math.PI)),
+        lerp(sole+.12*step+(.16+.082*s)*fall+.13*shake+.18*rise,-.286,leg),
+        lerp(.267*swing-.15*fall+.19*rise,.64,leg))
+      if(exit) {
+        ankle.y=Math.max(ankle.y,sole)
+        ankle.z+=.24*Math.sin(leg*Math.PI)
+      }
+      knee.lerpVectors(hip,ankle,.5)
+      const flex=Math.sqrt(Math.max(.001,.424**2-hip.distanceToSquared(ankle)/4))
+      delta.subVectors(ankle,hip).normalize()
+      knee.y+=flex*delta.z
+      knee.z-=flex*delta.y
+      knee.x+=s*(.04*leg+.078*fall+.105*shake)
+      segment(hip,knee,.088,denim)
+      segment(knee,ankle,.071,denim)
+      shape(round,root,shoes[id%5],ankle.x,ankle.y-.02,ankle.z+.046,.066,.054,.13)
+      if(near) shape(block,root,id%2?white:black,ankle.x,ankle.y-.06,ankle.z+.046,.115,.025,.218)
+      shoulder.set(s*.197,.4,0).applyEuler(euler.set(bend,twist,sway))
+      hand.set(s*lerp(.243+.26*fall+.23*shake+.115*recoil,.154/width,seated),
+        lerp(-.148+.095*step+.23*recoil+.47*fall+.28*shake-.14*rise,.33+s*look*.092,seated),
+        lerp(.041-.231*swing+.158*shake-.12*fall+.28*rise,.419,seated))
+      elbow.lerpVectors(shoulder,hand,.5)
+      elbow.x+=s*(.018+.085*seated+.044*recoil)
+      elbow.y-=.207*seated
+      elbow.z-=.087+.018*step
+      segment(shoulder,elbow,.071,tint)
+      segment(elbow,hand,long?.055:.045,long?tint:skin,.056)
+      shape(round,root,skin,hand.x,hand.y,hand.z,.043,.062,.049)
+    }
+  }
+
+  return {
+    draw(people,position,time) {
+      for(const mesh of meshes) mesh.count=0
+      bounds.makeEmpty()
+      for(const person of people) {
+        const p=person.car?.position??person.pose
+        const distance=Math.hypot(p.x-position.x,p.z-position.z)
+        if(distance>WORLD.medium || person.car && distance>TRAFFIC_DETAIL.near+6) continue
+        const clock=distance<WORLD.npcRange?time:Math.floor(time*10+person.id*.17)/10
+        drawPerson(person,distance,clock)
+      }
+      bounds.radius+=1.5
+      for(const mesh of meshes) {
+        mesh.visible=mesh.count>0
+        if(!mesh.visible) continue
+        // Auch die beiden bewegten Sonnenkarten verwenden diese Hülle.
+        mesh.geometry.boundingSphere=bounds
+        mesh.boundingSphere=bounds
+        for(const attr of [mesh.instanceMatrix,mesh.instanceColor]) {
+          attr.clearUpdateRanges()
+          attr.addUpdateRange(0,mesh.count*attr.itemSize)
+          attr.needsUpdate=true
+        }
+      }
+    },
+    dispose() {
+      for(const mesh of meshes) {
+        mesh.removeFromParent()
+        mesh.dispose()
+        mesh.geometry.dispose()
+      }
+      material.dispose()
+    }
+  }
+}

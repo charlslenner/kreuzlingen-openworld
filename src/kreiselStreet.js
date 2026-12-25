@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { dreispitz, parkTrees } from './dreispitz.js'
 import { parkStreet, avenueTrees } from './dreispitzStreet.js'
 import { baerenplatz } from './baerenplatz.js'
@@ -76,8 +77,9 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
     for(let s=a;s<b;s++) {
       const p=arm.at(s,d),q=arm.at(Math.min(s+1,b),d)
       const low=gaps.some(t=>Math.abs(s+.5-t)<2.6)
+      const edge=tyreEdge(owner,p,q,low?-.01:.018,low?.034:.086,.19)
       add(p,(batch,lod)=>{
-        if(lod<2) batch.wall(p,q,low?-.01:.018,low?.034:.086,.19,s%3?stone:0xaca99f)
+        if(lod<2) batch.wall(...edge,s%3?stone:0xaca99f)
       })
     }
   }
@@ -116,7 +118,12 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
     const arms=water?[north,park,west,main]:[bear,south,school,main]
     const entries=arms.map(arm=>arm.at(!water&&arm===main?end-12:12))
     entries.push(main.at(water?11:end-11,8.2))
-    const rim=circle(ring,radius+3.15,96)
+    const rim=circle(ring,radius+3.15,96),edges=[]
+    for(const [j,a] of rim.entries()) {
+      const bpt=rim[(j+1)%rim.length]
+      if(entries.every(([u,v])=>Math.hypot(a[0]-u,a[1]-v)>6.6&&Math.hypot(bpt[0]-u,bpt[1]-v)>6.6))
+        edges.push(tyreEdge(owner,a,bpt,.026,.092,.18))
+    }
     add([x,z],(b,lod)=>{
       b.prism(circle(ring,r+.57),-.02,.005,stone,water?white:stone)
       b.prism(circle(ring,r+.41),.005,.012,iron,0x9b9991)
@@ -137,11 +144,7 @@ export function kreiselStreet(k,owner,emit,plot,legend) {
         }
       }
       if(lod===2) return
-      for(const [j,a] of rim.entries()) {
-        const bpt=rim[(j+1)%rim.length]
-        if(entries.every(([u,v])=>Math.hypot(a[0]-u,a[1]-v)>6.6&&Math.hypot(bpt[0]-u,bpt[1]-v)>6.6))
-          b.wall(a,bpt,.026,.092,.18,stone)
-      }
+      for(const edge of edges) b.wall(...edge,stone)
       const pt=(i,r,y)=>[x+r*Math.cos(i*tau/96),y,z+r*Math.sin(i*tau/96)]
       for(let i=0;i<96;i++) {
         for(const d of [0,.2]) {

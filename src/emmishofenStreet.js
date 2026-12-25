@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 
 const iron=0x394046, silver=0xa4aaab, concrete=0xc6c3b8, blue=0x195495
@@ -93,8 +94,9 @@ export function emmishofenStreet({at,frame,length},owner,emit,project,plot) {
     for(let s=6;s<612;s+=2) {
       if(breaks[side===1?1:0].some(([a,b])=>s>=a&&s<b)) continue
       const a=at(s,side*(edge(s)+.09)),b=at(s+2,side*(edge(s+2)+.09))
+      const kerb=tyreEdge(owner,a,b,.013,.064,.18)
       add(a,(batch,lod)=>{
-        if(lod<2) batch.wall(a,b,.013,.064,.18,s<285?0xa19f96:concrete)
+        if(lod<2) batch.wall(...kerb,s<285?0xa19f96:concrete)
         if(!lod&&s%22===0) batch.wall(a,at(s+.52,side*(edge(s+.52)+.09)),.049,.009,.18,iron)
       })
     }

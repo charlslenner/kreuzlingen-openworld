@@ -71,7 +71,7 @@ function man(root,b,oval,cylinder) {
   })
   const mix=T.MathUtils.lerp
 
-  return ({phase,gait,blend,swing,steer=0,idle,side:mountSide=-1,surprised=0},speed)=>{
+  return ({phase,gait,blend,swing,steer=0,idle,side:mountSide=-1,surprised=0},speed,flail=0)=>{
     torso.position.set(0,mix(.95+.026*gait*Math.cos(phase*2),seatY+.101,blend),0)
     torso.rotation.x=mix(.02*gait,.622+.1*Math.abs(steer),blend)
     head.rotation.x=-torso.rotation.x*.81
@@ -85,6 +85,8 @@ function man(root,b,oval,cylinder) {
       footPoint(local,side,speed,step)
       const reach=Math.max(blend,step)
       ankle.set(mix(side*.113,local.x,reach),mix(.069+.105*lift,local.y,reach),mix(stride*.295,local.z,reach))
+      ankle.x+=side*.15*flail
+      ankle.y+=.23*flail
       knee.lerpVectors(hip,ankle,.5)
       // Das Knie zeigt seitlich am Tank vorbei. Beim Aufsteigen öffnet es
       // sich nach aussen, während der gegenüberliegende Fuss den Boden hält.
@@ -105,8 +107,8 @@ function man(root,b,oval,cylinder) {
       local.addScaledVector(axis,-local.dot(axis)).normalize()
       elbow.addScaledVector(local,flex)
       elbow.x+=side*.13*surprised
-      hand.x+=side*.18*surprised
-      hand.y+=.37*surprised
+      hand.x+=side*(.18*surprised+.33*flail)
+      hand.y+=.37*surprised+.42*flail
       hand.z+=.16*surprised
       thigh(hip,knee)
       shin(knee,ankle)
@@ -190,11 +192,13 @@ export function createScooterModels(scene) {
       }
       if(!rider.visible) return
       const fall=health?.fall ?? 0,recoil=health?.recoil ?? 0
-      rider.position.set(riderPose.x,riderPose.y+.35*fall+T.MathUtils.lerp(terrain(riderPose.x,riderPose.z),
+      rider.position.set(riderPose.x,riderPose.y+.35*fall+(health?.lift??0)+T.MathUtils.lerp(terrain(riderPose.x,riderPose.z),
         bikePose.contact-riderSeatZ*Math.sin(bikePose.pitch),riderPose.blend),riderPose.z)
-      rider.rotation.set(bikePose.pitch*riderPose.blend-.18*recoil,riderPose.yaw,(bikePose.lean+bikePose.bank)*riderPose.blend+1.55*fall+.16*recoil,'YXZ')
+      const yaw=health?.impactYaw!=null?health.impactYaw+Math.PI/2:riderPose.yaw
+      rider.rotation.set(bikePose.pitch*riderPose.blend-.18*recoil,yaw,
+        (bikePose.lean+bikePose.bank)*riderPose.blend+1.55*fall+.16*recoil+(health?.tumble??0),'YXZ')
       feetShadow.visible=riderPose.blend<.2 && !fall
-      drawMan(riderPose,bikePose.speed)
+      drawMan(riderPose,bikePose.speed,health?.flail)
     }
   }
 }

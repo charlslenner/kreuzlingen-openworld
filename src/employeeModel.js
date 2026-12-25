@@ -73,10 +73,10 @@ export function createEmployeeModel(root) {
   rounded.dispose()
   scalp.dispose()
 
-  return ({pose,fall,recoil},time)=>{
+  return ({pose,fall,recoil,impactYaw,lift:rise,tumble,flail},time)=>{
     const {x,z,yaw,gait,phase}=pose
-    root.position.set(x,terrain(x,z)+.17*fall,z)
-    root.rotation.set(-1.56*fall,yaw,0,'YXZ')
+    root.position.set(x,terrain(x,z)+.17*fall+rise,z)
+    root.rotation.set(-1.56*fall,impactYaw??yaw,tumble,'YXZ')
     body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
     body.rotation.set(.07*gait+.12*fall-.22*recoil,.055*gait*Math.sin(phase),.17*recoil)
     body.scale.y=1+.004*Math.sin(time*2)
@@ -86,9 +86,10 @@ export function createEmployeeModel(root) {
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
       thigh.rotation.x=-.38*swing-.15*lift-.13*fall
-      shin.rotation.x=.42*lift+.17*fall
-      arm.rotation.x=.28*swing+.21*recoil
-      forearm.rotation.x=-.12-.23*lift-.42*recoil
+      shin.rotation.x=.42*lift+.17*fall+.59*flail
+      arm.rotation.x=.28*swing+.21*recoil-.46*flail
+      arm.rotation.z=side*(.1+.28*fall+.78*flail)
+      forearm.rotation.x=-.12-.23*lift-.42*recoil-.51*flail
     }
   }
 }

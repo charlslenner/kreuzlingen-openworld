@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 
 const iron=0x424a50,silver=0x9ba2a3,concrete=0xc6c4ba,white=0xf8f6ea,yellow=0xffcf33
@@ -132,8 +133,9 @@ export function brueckenStreet({at},owner,emit,plot,trees) {
     }
     const p=[at(s,0),at(s+k*5.05,0),...corner,at(s,sign*(r+2.8))]
     plot({p,color:'#79766e',roadway:true})
+    const kerbs=corner.slice(1).map((p,i)=>tyreEdge(owner,corner[i],p,.019,.078,.18))
     add(corner[0],(b,lod)=>{
-      if(lod<2) for(let i=1;i<corner.length;i++) b.wall(corner[i-1],corner[i],.019,.078,.18,concrete)
+      if(lod<2) for(const kerb of kerbs) b.wall(...kerb,concrete)
     })
   }
   for(const side of [-1,1]) {
@@ -144,9 +146,10 @@ export function brueckenStreet({at},owner,emit,plot,trees) {
     for(const [a,b] of [[5,399],[415,563]]) for(let s=a;s<b;s++) {
       if(gaps.some(([l,r])=>s>=l&&s<r)) continue
       const edge=t=>at(t,side*(radius(t)+.08)),p=edge(s),q=edge(s+1)
+      const kerb=tyreEdge(owner,p,q,.014,.068,.17)
       add(p,(batch,lod)=>{
         if(lod===2) return
-        batch.wall(p,q,.014,.068,.17,concrete)
+        batch.wall(...kerb,concrete)
         if(!lod&&s%17===0) {
           const e=elevation(p,q).draw(batch)
           e.box(.5,.17*side,.004,.51,.28,.04,iron)

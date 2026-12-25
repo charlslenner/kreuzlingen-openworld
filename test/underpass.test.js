@@ -114,7 +114,8 @@ for(const mode of ['Auto','Motorrad']) test(mode+' parkiert auf der Rampe und un
     vehicle.yaw=Math.atan2(f.dx,f.dz)
     session.vehicle=vehicle
     assert.ok(session.interact())
-    if(session.transition) session.updateScooter(1,chunks)
+    for(let i=0;i<70 && session.transition;i++) session.update(.05,chunks)
+    assert.ok(!session.transition)
     assert.ok(Math.abs(session.player.position.y-f.y)<.02)
     assert.ok(!world.clearBox(f.x,f.z,0,.3,.3,1,null,f.y))
     if(s===140) {
@@ -124,7 +125,8 @@ for(const mode of ['Auto','Motorrad']) test(mode+' parkiert auf der Rampe und un
     }
     assert.equal(session.entry(),vehicle)
     assert.ok(session.interact())
-    if(session.transition) session.updateScooter(1,chunks)
+    for(let i=0;i<70 && session.transition;i++) session.update(.05,chunks)
+    assert.ok(!session.transition)
     session.reset()
   }
   chunks.dispose()

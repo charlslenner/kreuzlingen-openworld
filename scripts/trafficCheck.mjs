@@ -1,0 +1,120 @@
+// Langer Integrationstest mit Karte und deterministischen Startwerten.
+// node --expose-gc scripts/trafficCheck.mjs [Sekunden] [Startwerte ...]
+import assert from 'node:assert/strict'
+import { Scene } from 'three'
+import { country,kreisel } from '../src/area.js'
+import { baerenBuses } from '../src/baerenBus.js'
+import { createEmployeeNPC } from '../src/employeeNpc.js'
+import { createNPC } from '../src/npc.js'
+import { createScooterNPC } from '../src/scooterNpc.js'
+import { createIndex } from '../src/spatial.js'
+import { registerObstacles } from '../src/neighbourhood.js'
+import { station } from '../src/station.js'
+import { PostBus } from '../src/postBus.js'
+import { CollisionWorld } from '../src/collision.js'
+import { Session } from '../src/session.js'
+import { createFleet } from '../src/fleet.js'
+import { Traffic } from '../src/traffic.js'
+import { Pedestrians } from '../src/pedestrians.js'
+import { stepTraffic } from '../src/city.js'
+import { randomSequence } from '../src/geometry.js'
+
+const seconds=Number(process.argv[2]||600)
+const seeds=process.argv.length>3?process.argv.slice(3).map(Number):[7,923,2006]
+const dt=1/30
+const realRandom=Math.random
+const hidden=()=>false
+const canvas=new Proxy({},{get:()=>()=>canvas})
+for(const seed of seeds) {
+  Math.random=randomSequence(seed)
+  const scene=new Scene(),world=new CollisionWorld()
+  world.dynamicVehicles=true
+  globalThis.document={createElement:()=>({getContext:()=>canvas})}
+  station(scene,world)
+  const lady=createNPC(scene,world)
+  delete globalThis.document
+  const staff=createEmployeeNPC(scene,world)
+  const npc=createScooterNPC(scene,world,staff.occupies)
+  const index=createIndex()
+  for(const cell of index.cells.values()) registerObstacles(cell,world)
+  const buses=[new PostBus(world),...baerenBuses(world,kreisel)]
+  const s=new Session(world,{reset(){}},{setMode(){}},npc.bike,buses,staff)
+  const fleet=createFleet(),traffic=new Traffic(fleet,world,seed)
+  const people=new Pedestrians(null,world,fleet,[()=>lady.health,()=>npc.target,()=>staff.health],seed)
+  const vehicles=[s.car,npc.bike,...fleet,...buses]
+  Object.assign(s,{fleet,traffic,people,vehicles})
+  const start=performance.now(),initial=[...fleet]
+  const drivers=new Set(fleet.map(v=>v.driver)),actors=new Set(people.people)
+  assert.equal(drivers.size,10)
+  assert.equal(actors.size,30)
+  assert.equal(new Set(vehicles).size,15)
+  for(const v of fleet) v.syncFootprint(world)
+  let instant=0
+  people.onSound=(event,p,speed)=>{
+    if(event!=='impact') return
+    contacts++
+    console.log('Personenkontakt',{seed,instant,speed,x:p.x,z:p.z,id:people.people.find(a=>a.pose===p)?.id,
+      nearby:vehicles.flatMap((v,i)=>Math.hypot(v.position.x-p.x,v.position.z-p.z)<8?[[i,v.position.x,v.position.z,v.speed]]:[])})
+  }
+  const busMetres=buses.map(()=>0),memory=[],worst=vehicles.map(()=>0),still=worst.slice()
+  const p=s.player.position
+  let impacts=0,contacts=0,shop=false,visits=0
+  for(let frame=0;frame<seconds/dt;frame++) {
+    instant=frame*dt
+    npc.update(dt,s,hidden)
+    for(const [i,bus] of buses.entries()) busMetres[i]+=bus.update(dt,s)||0
+    lady.update(dt,p,hidden)
+    staff.update(dt,p,p,hidden,(x,z)=>npc.pedestrianAt(x,z))
+    stepTraffic(dt,s,null,hidden)
+    if(npc.bike.z<10 && !shop) visits++
+    shop=npc.bike.z<10
+    for(let i=0;i<vehicles.length;i++) {
+      const v=vehicles[i],q=v.position
+      assert.ok(Number.isFinite(q.x+q.z+q.y+v.yaw+v.speed+v.velocity.length()) && Math.abs(v.speed)<31)
+      still[i]=Math.abs(v.speed)<.08?still[i]+dt:0
+      worst[i]=Math.max(worst[i],still[i])
+      if(v.impact>0) impacts++
+    }
+    if(frame%6===0) {
+      for(const [i,v] of fleet.entries()) {
+        const {x,y,z}=v.position,{halfWidth:w,halfLength:l,height:h}=v.spec
+        assert.equal(v,initial[i])
+        const person=v.driver??v.returningDriver
+        assert.ok(drivers.has(person))
+        if(v.ai) assert.equal(person.car,v)
+        else assert.ok(!person.car && v.state==='PARKED' && person.walkBack?.car===v)
+        assert.ok(country.fits(x,z,v.yaw,w,l))
+        assert.ok(world.clearBox(x,z,v.yaw,w,l,h,v,y,true),'Hindernis '+[i,x,y,z,frame])
+        assert.equal(world.nearby(v.position).filter(o=>o.owner===v).length,1)
+      }
+      assert.equal(new Set(fleet.map(v=>v.driver??v.returningDriver)).size,10)
+      assert.equal(new Set(people.people).size,30)
+      for(const a of people.people) {
+        assert.ok(actors.has(a))
+        const {x,y,z,yaw}=a.pose
+        assert.ok(Number.isFinite(x+y+z+yaw))
+      }
+    }
+    if((frame+1)%1800===0 && globalThis.gc) {
+      globalThis.gc()
+      memory.push(Number((process.memoryUsage().heapUsed/1048576).toFixed(2)))
+    }
+  }
+  const result={seed,seconds,steps:seconds/dt,impacts,contacts,visits,
+    carMetres:traffic.drivers.map(d=>Math.round(d.travelled)),
+    relocations:traffic.drivers.map(d=>d.relocations),
+    busMetres:busMetres.map(Math.round),longestStop:worst.slice(2).map(Math.round),heapMiB:memory,
+    ms:Math.round(performance.now()-start)}
+  console.log(JSON.stringify(result))
+  for(let i=0;i<fleet.length;i++) if(worst[i+2]>30) console.log('Langer Halt',i,fleet[i].state,traffic.drivers[i].road.id,fleet[i].position.toArray())
+  assert.equal(people.people.length,30)
+  assert.equal(fleet.length,10)
+  if(seconds>=300) {
+    assert.ok(visits>0)
+    assert.ok(worst.slice(2,12).every(t=>t<120))
+    assert.ok(result.carMetres.every(d=>d>seconds))
+    assert.ok(busMetres.every(d=>d>seconds))
+  }
+  people.dispose()
+}
+Math.random=realRandom

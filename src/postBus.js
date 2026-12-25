@@ -59,6 +59,22 @@ function overlaps({x,z,yaw},other,w,d) {
     lateral(angle)<w+1.32*c+6.1*s && along(angle)<d+1.32*s+6.1*c
 }
 
+// Bis das Heck den Fussgängerstreifen verlassen hat, können von der
+// Gegenfahrbahn bereits weitere Personen an die Busflanke herantreten.
+// Sie zuerst passieren lassen, solange die Front noch vor dem Streifen ist.
+function crossing(p,q,seconds) {
+  const dx=q.x-p.x,dz=q.z-p.z
+  if((q.y??0)<=-1.75 || (q.y??0)>=3.24 || Math.abs(dx)>12 || Math.abs(dz)>12) return false
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  const along=dx*s+dz*c,side=dx*c-dz*s
+  if(Math.abs(along)>6.46) return false
+  // Neben dem Aufbau dieselbe Breite wie bei der Gehbewegung verwenden.
+  // Sonst sperrt ein korrekt wartender Fussgänger den stehenden Bus.
+  if(along<5.9) return Math.abs(side)<1.26+.245
+  const approach=-Math.sign(side)*((q.vx??0)*c-(q.vz??0)*s)
+  return Math.abs(side)<1.66+Math.max(0,approach)*seconds
+}
+
 export class PostBus {
   speed=10
   wait=0
@@ -101,21 +117,23 @@ export class PostBus {
     this.remove=this.world.add(ring,3.24,0,this)
   }
 
-  update(dt,{player,driving,car,bike,buses}) {
+  update(dt,{player,driving,car,bike,buses,fleet,people}) {
     if(this.wait>0) {
       this.wait=Math.max(0,this.wait-dt)
       return
     }
-    const blocked=p=>!country.fits(p.x,p.z,p.yaw,BUS.halfWidth,BUS.halfLength) || (!driving && overlaps(p,player,.33,.33)) ||
+    const blocked=(p,d=0)=>!country.fits(p.x,p.z,p.yaw,BUS.halfWidth,BUS.halfLength) || (!driving && overlaps(p,player,.33,.33)) ||
       overlaps(p,car,CAR.halfWidth,CAR.halfLength) ||
-      overlaps(p,bike,SCOOTER.halfWidth,SCOOTER.halfLength)
+      overlaps(p,bike,SCOOTER.halfWidth,SCOOTER.halfLength) ||
+      fleet?.some(v=>Math.abs(v.position.y)<2 && overlaps(p,v,v.spec.halfWidth,v.spec.halfLength)) ||
+      people?.obstacles.some(person=>crossing(p,person.pose??person,Math.min(3.1,1.1+d/Math.max(2.4,this.speed))))
     const remaining=this.next-this.distance
     const turn=this.pose.x< -207 || this.pose.x>323
-    const clear=this.route.clearance?.(this,buses) ?? Infinity
+    const clear=Math.min(this.route.clearance?.(this,buses)??Infinity,this.trafficClearance??Infinity)
     let target=Math.min(this.route.speed ?? (turn?5:11),Math.sqrt(2*brake*Math.min(remaining,clear)))
     const horizon=Math.min(remaining,2+this.speed**2/(2*brake))
     for(let d=1;d<=horizon;d++) {
-      if(blocked(this.route.pose(this.distance+d))) {
+      if(blocked(this.route.pose(this.distance+d),d)) {
         target=Math.min(target,Math.sqrt(2*brake*(d-1)))
         break
       }

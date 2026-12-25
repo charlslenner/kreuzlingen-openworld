@@ -1,13 +1,14 @@
 import { MathUtils, Vector3 } from 'three'
-import { worldY, terrain } from './terrain.js'
+import { worldY } from './terrain.js'
 import { COMBAT } from './config.js'
 import { angle } from './scooterRoute.js'
+import { floorHeight } from './roadSurface.js'
 
 export const NPC_STATE=Object.freeze({
   NORMAL:'NORMAL', HIT_REACTION:'HIT_REACTION', FLEEING:'FLEEING',
-  UNCONSCIOUS:'UNCONSCIOUS', RESPAWNING:'RESPAWNING'
+  UNCONSCIOUS:'UNCONSCIOUS', RESPAWNING:'RESPAWNING', STUMBLING:'STUMBLING'
 })
-const {NORMAL,HIT_REACTION,FLEEING,UNCONSCIOUS,RESPAWNING}=NPC_STATE
+const {NORMAL,HIT_REACTION,FLEEING,UNCONSCIOUS,RESPAWNING,STUMBLING}=NPC_STATE
 const escapeAngles=[0,.52,-.52,1.05,-1.05,1.57,-1.57,2.2,-2.2]
 
 export class NpcHealth {
@@ -24,27 +25,102 @@ export class NpcHealth {
     this.trail=[]
     this.returning=false
     this.escapeYaw=null
+    this.impactYaw=this.impulse=this.threat=null
+    this.tumble=this.lift=this.flail=0
   }
 
   get targetHeight() { return this.seated ? 1.19+.16*this.stand : 1.34 }
   get active() { return this.state!==NORMAL }
 
   hit(player) {
-    if(this.hp===0) return false
+    if(this.hp===0 || this.impulse) return false
     if(!this.active) this.trail=[[this.pose.x,this.pose.z,this.pose.yaw]]
     this.hp=Math.max(0,this.hp-COMBAT.damage)
     this.state=this.hp ? HIT_REACTION : UNCONSCIOUS
     this.time=0
     this.returning=false
     this.escapeYaw=null
+    this.threat=null
     this.away=Math.atan2(this.pose.x-player.x,this.pose.z-player.z)
     return true
+  }
+
+  flee(from) {
+    const p=this.pose
+    if(!this.active) this.trail=[[p.x,p.z,p.yaw]]
+    this.state=FLEEING
+    this.time=0
+    this.returning=false
+    this.escapeYaw=null
+    this.threat={x:from.x,z:from.z}
+  }
+
+  // Ein Kontakt wird bis zur räumlichen Trennung am Fahrzeug verriegelt.
+  // Die Zeit bis zum Respawn läuft ab dem Aufprall einschliesslich Flug.
+  vehicleHit(speed,dx,dz,spin,owner,source) {
+    if(!this.hp || this.impulse || speed<.14) return false
+    this.flee(source)
+    const down=speed>=2.6
+    const damage=speed>=10?COMBAT.health:down?COMBAT.damage*(1+Math.floor(speed/4)):0
+    this.hp=Math.max(0,this.hp-damage)
+    this.state=this.hp?STUMBLING:UNCONSCIOUS
+    this.stand=1
+    this.impactYaw=Math.atan2(-dx,-dz)
+    this.impulse={
+      dx,dz,spin,owner,down,elapsed:0,
+      speed:Math.min(6.2,.94+speed*.46),
+      vertical:MathUtils.clamp((speed-4)*.255,0,3.7)
+    }
+    return true
+  }
+
+  updateImpulse(dt,world) {
+    const p=this.pose,impact=this.impulse
+    const {dx,dz,down,owner,spin}=impact
+    // Kleine Teilschritte halten die Flugbahn auch an dünnen Zäunen frei.
+    // Das treffende Fahrzeug darf das Wegbewegen nicht selbst verhindern.
+    const remaining=Math.min(dt,Math.max(0,1.6-impact.elapsed))
+    const steps=Math.ceil(remaining*60),h=remaining/(steps||1)
+    for(let i=0;i<steps;i++) {
+      const step=h*impact.speed
+      impact.vertical-=h*12.8
+      this.lift=Math.max(0,this.lift+impact.vertical*h)
+      if(!step) continue
+      const x=p.x+dx*step,z=p.z+dz*step
+      const y=floorHeight(x,z,p.y)
+      const atSeat=this.seated && Math.hypot(x-this.home.x,z-this.home.z)<1.15
+      if(Math.abs(y-(p.y??0))<.35 &&
+         world.clearBox(x,z,0,.24,.24,1.75,atSeat?this.ignore:owner,y)) {
+        p.x=x
+        p.z=z
+        if('y' in p) p.y=y
+        p.phase+=step*5
+        impact.speed=Math.max(0,impact.speed-h*(this.lift>0?1.75:down?8:5))
+      } else impact.speed=0
+    }
+    const t=impact.elapsed+=dt
+    const recover=down?1.1:0
+    const finish=down?1.89:.46
+    const standing=this.hp?MathUtils.smoothstep(t,recover,finish):0
+    this.fall=down?MathUtils.smoothstep(t,0,.39)*(1-standing):0
+    this.recoil=Math.sin(Math.PI*Math.min(1,t/(down?.48:.46)))*.87
+    this.tumble=spin*Math.sin(Math.PI*Math.min(1,t/.73))*.62
+    this.flail=(.6+.4*Math.sin(14*t))*this.recoil
+    p.gait=down?0:1-standing
+    if(t<(this.hp?finish:1.1)) return
+    this.impulse=null
+    this.tumble=this.lift=this.flail=this.recoil=0
+    if(!this.hp) return
+    this.impactYaw=null
+    this.state=FLEEING
+    this.time=down?1:6
+    this.returning=!down
   }
 
   clear(world,x,z,blocked) {
     // The seated model starts inside its own rollator footprint.
     const atSeat=this.seated && Math.hypot(x-this.home.x,z-this.home.z)<.85
-    return !blocked?.(x,z) && world.clearBox(x,z,0,.25,.25,1.74,atSeat?this.ignore:null)
+    return !blocked?.(x,z) && world.clearBox(x,z,0,.25,.25,1.74,atSeat?this.ignore:null,this.pose.y??0)
   }
 
   move(dt,yaw,speed,world,blocked) {
@@ -64,6 +140,10 @@ export class NpcHealth {
     const p=this.pose
     this.time+=dt
     p.gait=Math.max(0,p.gait-dt*5)
+    if(this.impulse) {
+      this.updateImpulse(dt,world)
+      if(this.impulse || this.hp) return
+    }
     if(this.state===UNCONSCIOUS) {
       this.fall=MathUtils.smoothstep(this.time,0,.62)
       this.recoil=0
@@ -128,7 +208,8 @@ export class NpcHealth {
       this.returning=true
       return
     }
-    const away=Math.atan2(p.x-player.x,p.z-player.z)
+    const threat=this.threat??player
+    const away=Math.atan2(p.x-threat.x,p.z-threat.z)
     if(this.escapeYaw!==null && Math.abs(angle(this.escapeYaw-away))<1.65 &&
        this.move(dt,this.escapeYaw,2.8,world,blocked)) return
     this.escapeYaw=null
@@ -178,8 +259,8 @@ export class Combat {
     let best=null, distance=range
     for(const target of this.targets) {
       const npc=target()
-      if(!npc?.hp) continue
-      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z,dy=terrain(npc.pose.x,npc.pose.z)+npc.targetHeight-this.origin.y
+      if(!npc?.hp || npc.impulse) continue
+      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z,dy=worldY(npc.pose)+npc.targetHeight-this.origin.y
       const horizontal=Math.hypot(dx,dz), length=Math.hypot(dx,dy,dz)
       if(length>=distance || fx*dx+fz*dz<horizontal*.68 || Math.abs(dy)>.53) continue
       this.direction.set(dx,dy,dz).multiplyScalar(1/(length||1))

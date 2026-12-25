@@ -36,6 +36,8 @@ export function characterModel(scene) {
       root.visible=!hidden
       if(hidden) return
       const ride=player.ride
+      // Der niedrige Dachbogen des Coupés erfordert eine tiefere Sitzhaltung.
+      root.scale.y=ride?.car?1-(ride.seatY<.46?.16:.046)*ride.blend:1
       if(ride) root.position.set(ride.x,ride.y,ride.z)
       else root.position.copy(player.position)
       root.position.y=worldY(ride??player.position)

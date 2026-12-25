@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 import { sheet } from './hauptFacades.js'
 
@@ -122,7 +123,8 @@ export function loewenStreet(axis,owner,emit,plot,legend) {
     if(gaps[side<0?1:0].some(([a,b])=>s<b&&s+2>a)) continue
     const d=t=>side<0&&parking.some(([a,b])=>t>=a&&t<=b)?-7:side*(width(t)+.07)
     const a=at(s,d(s+1)),b=at(s+2,d(s+1))
-    add(a,(batch,lod)=>{if(lod<2) batch.wall(a,b,.016,.065,.17,s%6?stone:0xaaa59e)})
+    const kerb=tyreEdge(owner,a,b,.016,.065,.17)
+    add(a,(batch,lod)=>{if(lod<2) batch.wall(...kerb,s%6?stone:0xaaa59e)})
   }
   for(const [a,b] of parking) {
     const edge=s=>-width(s)-.08

@@ -52,6 +52,7 @@ export class ScooterTrip {
   // Both live actors are checked explicitly, including the car while it is
   // being driven and therefore absent from the parked-car collision index.
   occupied(x,z,radius,player,car) {
+    if(this.traffic?.(x,z,radius)) return true
     if(this.pedestrianBlocked?.(x,z,radius)) return true
     if(player && player.y<1.65 &&
        (x-player.x)**2+(z-player.z)**2<(radius+BODY)**2) return true
@@ -135,9 +136,21 @@ export class ScooterTrip {
     const remaining=route.length-distance
     route.sample(distance+Math.min(.09,remaining/2),pose)
     let target=pose.limit
+    // Vor dem Abbiegen die ganze Querung freihalten. Auf der Gegenfahrbahn
+    // wäre es zum Warten zu spät, etwa vor dem ausschwenkenden Postauto.
+    this.yielding=false
+    let clearance=Infinity
+    if(this.waitForGap) {
+      const gate=route===this.trip.outbound?2:distance<40?28:route.length-30
+      if(distance<=gate && gate-distance<22 && this.waitForGap(gate)) {
+        this.yielding=true
+        clearance=gate-distance
+        target=Math.min(target,Math.sqrt(2*SCOOTER.braking*clearance))
+      }
+    }
     const playerClose=player && near(bike,player,27) ? player : null
     const carClose=car && near(bike,car.position,27) ? car : null
-    if(playerClose || carClose) {
+    if(playerClose || carClose || this.traffic) {
       const horizon=1+this.speed**2/(2*SCOOTER.braking)
       for(let d=.35;d<horizon+.35 && distance+d<=route.length;d+=.35) {
         route.sample(distance+d,pose)
@@ -150,7 +163,7 @@ export class ScooterTrip {
     this.speed=approach(this.speed,target,(target<this.speed?SCOOTER.braking:SCOOTER.acceleration)*dt)
     // When the braking profile reaches zero at the route end, creep the last
     // few centimetres. An occupied endpoint still blocks the swept step.
-    const step=Math.min(remaining,Math.max(remaining<=.12 && target>0 ? .14 : 0,this.speed)*dt)
+    const step=Math.min(clearance,remaining,Math.max(remaining<=.12 && target>0 ? .14 : 0,this.speed)*dt)
     route.sample(distance+step,pose)
     if(!step || !this.clearRide(pose,playerClose,carClose) ||
        !this.world.clearBox(pose.x,pose.z,pose.yaw,halfWidth,halfLength,riderHeight,this)) {
@@ -378,8 +391,35 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
     get target() { return trip.target },
     update(dt,session,visible,blocked,chunks) {
       const {subject,driving,player,car}=session
+      trip.waitForGap??=gate=>{
+        const approaching=v=>{
+          const {x,y,z}=v.position
+          if(Math.abs(y)>2 || v.route?.stops) return false
+          const dx=v.spec?-Math.sin(v.yaw):Math.sin(v.yaw)
+          if(gate===28) return z>28 && z<42 &&
+            (dx<0?x>-2 && x<36:x>-26 && x<14)
+          if(gate===2) return x>325 && x<359 && z>46 && z<73 && dx<0
+          return x>336 && x<375 && z>53 && z<73 && dx<0
+        }
+        return session.buses?.some(approaching) || session.fleet?.some(approaching)
+      }
+      trip.traffic??=(x,z,r)=>{
+        // Auch die äusseren Ecken des Motorrads müssen am Gehweg
+        // ausserhalb des Körperradius bleiben.
+        for(const person of session.people?.walkers??[]) if(near(person,{x,z},r+(r>.5 ? .43 : .25))) return true
+        for(const other of session.fleet??[]) {
+          const dx=x-other.position.x,dz=z-other.position.z
+          if(Math.abs(dx)>4 || Math.abs(dz)>4 || Math.abs(other.position.y)>2) continue
+          const c=Math.cos(other.yaw),s=Math.sin(other.yaw)
+          if(Math.abs(dx*c-dz*s)<other.spec.halfWidth+r &&
+            Math.abs(dx*s+dz*c)<other.spec.halfLength+r) return true
+        }
+        return false
+      }
       const close=near(trip.bike,subject.position,SCOOTER.view+10) ||
-        near(trip.rider,subject.position,SCOOTER.view+10)
+        near(trip.rider,subject.position,SCOOTER.view+10) ||
+        session.people?.walkers?.some(p=>near(trip.bike,p,16)) ||
+        session.vehicles?.some(v=>v!==trip.bike && near(trip.bike,v.position,24))
       // Keep the timetable running offscreen without touching model matrices.
       // Substeps bound travel through thin colliders even on the distant tick.
       pending+=dt

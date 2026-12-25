@@ -1,10 +1,39 @@
-# Kreuzlingen Open World 0.6.0
+# Kreuzlingen Open World 0.7.0
 
 Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Die Spielwelt reicht bis zu 1’000 Meter weit und endet an der Schweizer Landesgrenze. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
-## Neu in Version 0.6.0
+## Neu in Version 0.7.0
+
+**Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Ein bisheriger Lenker steigt aus, weicht zurück und flieht zu Fuss. Erst danach setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
+
+**Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Das Motorrad erreicht weiterhin 90 km/h, das schwarze Coupé 100 km/h. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
+
+### Fahrzeugbestand
+
+Die zehn Verkehrsautos ergänzen Sportwagen, Motorrad und Postauto. Diese 13 Fahrzeuge sind dauerhaft vorhanden. Bei der ersten Annäherung an den Bärenplatz kommen die beiden bisherigen lokalen Busse hinzu. Dann verwaltet die Simulation insgesamt 15 Fahrzeuge. Die folgenden Werte beschreiben die Spielerfahrt. Im Stadtverkehr fahren die Lenker langsamer.
+
+| Modell | Anzahl | Länge | Masse in kg | Antrieb in m/s² | Spitze in km/h |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Kleinwagen | 2 | 3,58 m | 1’020 / 970 | 5,4 / 5,9 | 81 / 84 |
+| Schrägheck | 2 | 4,08 m | 1’210 / 1’280 | 6,8 / 6,3 | 91 / 89 |
+| Limousine | 2 | 4,67 m | 1’540 / 1’480 | 7,4 / 7,7 | 97 / 98 |
+| Kombi | 2 | 4,76 m | 1’620 / 1’570 | 6,1 / 6,4 | 93 / 95 |
+| Kompakt-SUV | 1 | 4,37 m | 1’710 | 5,8 | 90 |
+| Lieferwagen | 1 | 4,84 m | 2’130 | 4,1 | 78 |
+
+Die [Fahrwerte](src/config.js) sind Spielparameter. Die sechs [Karosserien](src/trafficModels.js) haben bewegliche Türen, rotierende Räder, lenkende Vorderräder, Innenräume, Lichtsignale und fiktive TG-Kontrollschilder. Gemeinsame Geometrien und vereinfachte Fernmodelle begrenzen den Aufwand. Die [Motoren](src/engineSound.js) unterscheiden sich je Klasse. Bis zu fünf laufen gleichzeitig in Hörweite. Kurze Geräusche begleiten Schritte, Türen, Bremsen, Federung, Streifen, Stösse und echte Blockierungen.
+
+### Verkehr, Personen und Kontakte
+
+- Die [18 gerichteten Strecken](src/trafficRoutes.js) folgen den örtlichen Strassenachsen. Über sieben Kreisel und zwei weitere Anschlüsse führen sie unter anderem an der Tamoil und beim Thai Express vorbei, durch die Unterführung, zum Bahnhof, zur Unterseestrasse und über Löwenstrasse und Hauptstrasse zum Bärenplatz. Auf diesem Teilnetz wählen die Lenker verschiedene Ausfahrten. Zwei bevorzugen die Konstanzerstrasse. Fahrspuren und Vortrittsentscheidungen sind für das Spiel angenähert.
+- Ein räumliches Raster liefert die nächsten Verkehrsteilnehmer. Die [Lenker](src/traffic.js) prüfen den Weg entlang der Kurve, berücksichtigen querende Personen und lassen Busse und den Motorradfahrer passieren. Nach einem Stoss prüfen sie [Rangierwege](src/trafficRecovery.js) und fädeln nacheinander ein. Nur nach mehreren Fehlversuchen darf ein autonomes Auto ausser Sicht an einen freien Punkt seiner Route wechseln.
+- Insgesamt gibt es 33 NPCs. Zu den drei individuellen Figuren kommen 20 [Passanten](src/pedestrians.js) und zehn Lenker. Auf zwölf Wegen gehen Personen einzeln und paarweise, warten, weichen aus und prüfen den Verkehr vor dem Queren. An zwei [Parkfeldern der Löwenstrasse](src/park.js) können Lenker aussteigen und nach einem kurzen Fussweg zurückkehren. Nur ein unveränderter, freier Wagen erlaubt den Wiedereinstieg. Dieselbe Person behält dabei ihre Identität und Lebenspunkte.
+- Ein [Wandkontakt](src/driving.js) bremst vor allem die Bewegung in die Wand. Streifen kostet wenig Tempo. [Fahrzeugkontakte](src/vehicleContacts.js) übertragen Impulse und Drehung nach Masse, Relativgeschwindigkeit und Kontaktpunkt. Die Busse bleiben auf der Route. Die [Federung](src/roadSurface.js) tastet die Räder einzeln ab. Wo Strassenprofile vorliegen, ergänzen Randsteine, Inseln und abgesenkte Einfahrten das Gelände. Höhere Stufen können je nach Reifen, Winkel und Tempo blockieren.
+- [Kontakte mit Personen](src/personContacts.js) berücksichtigen auch den Weg zwischen zwei Bildern. Je nach Aufprall weicht eine Person zurück, stolpert oder stürzt. Ein begrenzter Körperimpuls, Bodenreibung und animierte Gelenke bilden den Sturz nach. Die [bestehende Logik](src/combat.js) regelt Flucht, Bewusstlosigkeit und Rückkehr. Sitzende Lenker sind während der Fahrt geschützt.
+
+## Steuerung und Kamera
 
 Klicke einmal ins Spiel, um die Maus einzufangen. Bewege sie zum Umschauen. Mit **WASD** läufst du in Blickrichtung, seitwärts oder zurück, mit **Shift** sprintest du. **E** wechselt zwischen Figur und Fahrzeug. **Escape** pausiert das Spiel und gibt die Maus frei. Auf dem Touchscreen bleiben der linke Joystick, die freie Wischfläche und die kontextabhängigen Tasten aktiv.
 
@@ -14,7 +43,7 @@ Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Mo
 
 | Modell | Quelle und Lizenz | Aufbereitung |
 | --- | --- | --- |
-| Schwarzes Sportcoupé | Eigenes [Karosseriemodell](src/carModel.js) ohne Markenlogo | 18’936 Dreiecke mit vereinfachtem Fahrer. Keilform, 4,50 m Länge, 2,58 m Radstand, ausgeschnittene Radläufe, lenkbare Vorderachse, Felgen und Bremsen, getönte Scheiben, Innenraum, Brems- und Rückfahrlichter sowie fiktives TG-Kontrollschild. Die Lackreflexion bildet Himmel und Strasse vereinfacht ab. |
+| Schwarzes Sportcoupé | Eigenes [Karosseriemodell](src/carModel.js) ohne Markenlogo | Bewegliche Türen, animierte Spielfigur, Keilform, 4,50 m Länge, 2,58 m Radstand, ausgeschnittene Radläufe, lenkbare Vorderachse, Felgen und Bremsen, getönte Scheiben, Innenraum, Brems- und Rückfahrlichter sowie fiktives TG-Kontrollschild. Die Lackreflexion bildet Himmel und Strasse vereinfacht ab. |
 | Rotes Sportmotorrad | Eigene [Verkleidung und Mechanik](src/motorcycle.js) und [Fahrerpose](src/motorcyclePose.js) | 1,42 m Radstand, breites Hinterrad, bewegliche Gabel, Tank, Kette, Auspuff, Seitenständer und Bremslicht. Beide Fahrer lehnen sich mit dem Motorrad in die Kurve, halten den Lenker und tragen während der Fahrt einen Integralhelm. |
 | Spielfigur | [Ultimate Modular Men Pack von Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), bezogen als [GLB aus Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator) | 6’270 Dreiecke. Oberteil und Kopf von Casual, lange Hose von Worker, Texturen für den blauen Trainingsanzug mit weissen Streifen. Stillstehen, Gehen und Rennen stammen aus dem Paket, der Sprung wurde auf demselben Skelett ergänzt. |
 | Zwei Ahorne und eine Kiefer | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) und [Pine Trees Pack](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) von LOLIPOP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) | Geometrie und Texturen reduziert. Nach Entfernen deckungsgleicher Dreiecke werden pro Baum 1’455–4’788 Dreiecke instanziert. |
@@ -183,7 +212,7 @@ Am Bärenplatz trennen zwei Inseln den Verkehr. Der bepflanzte Mittelstreifen ge
 | West, zur Hauptstrasse (`baeren-west`) | Löwenkreisel | Rechte Bustüren am westlichen Perronrand |
 | Ost, zum Park (`baeren-ost`) | Bärenkreisel | Rechte Bustüren am östlichen Perronrand |
 
-**Spielsimulation.** Zwei Busse fahren auf einem geschlossenen Kurs um beide Kreisel. Sie halten acht Sekunden und können einander am Perron gleichzeitig gegenüberstehen. Die Zielanzeige wechselt im Kreisel. Es gibt keinen belegten Linienfahrplan für diese Spielrunde. Das Postauto 923 Altnau bleibt auf seiner bisherigen Strecke an der Weiherstrasse. Die lokalen Busse werden bei der ersten Annäherung erzeugt und ausserhalb der Umgebung angehalten.
+**Spielsimulation.** Zwei Busse fahren auf einem geschlossenen Kurs um beide Kreisel. Sie halten acht Sekunden und können einander am Perron gleichzeitig gegenüberstehen. Die Zielanzeige wechselt im Kreisel. Es gibt keinen belegten Linienfahrplan für diese Spielrunde. Das Postauto 923 Altnau bleibt auf seiner bisherigen Strecke an der Weiherstrasse. Die lokalen Busse werden bei der ersten Annäherung erzeugt und fahren danach auch ausser Sicht weiter, damit ihre Spuren frei bleiben.
 
 Geh auf der gewünschten Perronseite zur offenen Vorder- oder Mitteltür. Drücke E oder tippe auf die Taste mit dem Ziel. Die Drohnenkamera folgt dem gewählten Bus. Nach der Fahrt um den Kreisel hält er am gegenüberliegenden Perronrand. Mit E oder der Taste kannst du den Ausstieg vormerken oder bei offenen Türen direkt aussteigen.
 
@@ -293,7 +322,7 @@ Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Der automatische Schwenk 
 
 ### Nahkampf
 
-Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Alle drei NPCs starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
+Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Die drei individuellen NPCs, die Passanten und die Lenker starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
 
 Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort des Motorrads. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
@@ -319,7 +348,7 @@ Zum Aussteigen anhalten oder bis auf etwa 1,6 km/h abbremsen. Zuerst wird die Fa
 
 ## Steuerung auf dem Motorrad
 
-Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du bis 90 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Mit **A/D** oder den Pfeilen lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
+Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du bis 90 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Halte die Bremse weiter gedrückt, um das Motorrad zurückzuschieben. Mit **A/D** oder den Pfeilen lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
 
 Zum Absteigen anhalten und **Absteigen** oder **E** drücken. Auf mindestens einer Seite muss Platz vorhanden sein. Das Motorrad bleibt beim Wechsel der Kartenabschnitte und beim Zurücksetzen der Spielfigur dort stehen, wo du es parkiert hast. Der Fahrer kann es bei freiem Zugang wieder übernehmen.
 
@@ -331,7 +360,7 @@ Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sic
 - [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
 - Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
 
-Alle Geräusche entstehen lokal aus Oszillatoren, einem Rauschpuffer und Filtern. Es gibt keine Musik, Audiodownloads oder zusätzlichen Verkehr.
+Alle Geräusche entstehen lokal aus Oszillatoren, einem Rauschpuffer und Filtern. Es gibt keine Musik und keine Audiodownloads.
 
 ## iPhone und Homescreen
 
@@ -455,7 +484,26 @@ Die Pflasterrinne, Schachtdeckel und Markierungen liegen auf der vorhandenen Gel
 - [car.js](src/car.js) und [scooter.js](src/scooter.js) verwenden die gemeinsame [Fahrphysik](src/driving.js). Drehbare Fahrzeugflächen, kurze Teilschritte, vorab geladene Kollisionen und seitliches Gleiten an Kanten begrenzen die Bewegung. Geschwindigkeiten, Radstand, Ausmasse und Parkposition stehen in [config.js](src/config.js).
 - Das lokale Umgebungspaket bleibt für die eigenständige HTML-Datei eingebettet. Vite weist deshalb auf die Grösse der JavaScript-Datei hin. Grafikressourcen werden weiterhin abschnittsweise aufgebaut und freigegeben.
 
-## Prüfstand für Version 0.6.0
+## Prüfstand für Version 0.7.0
+
+Alle 240 automatisierten Tests bestanden. Der Webbuild lief lokal unter `/kreuzlingen-openworld/`. Die Einzeldatei `dist/Kreuzlingen.html` umfasst 5’601’862 Bytes und startete bei abgeschaltetem Netzwerk über eine lokale Datei-URL. Vite meldet die Grösse des gemeinsamen Hauptskripts. Für GitHub Pages den Webbuild mit `npm run build` verwenden. Für die anklickbare Einzeldatei anschliessend `npm run standalone` ausführen. Beide Befehle schreiben nach `dist/`.
+
+**Langzeittest.** `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006` simuliert drei halbe Stunden mit 30 Schritten pro Sekunde. Der Test lädt die lokalen Kollisionsdaten, alle drei Busse und alle Personen. Die Spielfigur bleibt bei der Station. Er prüft Identitäten, Sitzplätze, Fahrzeugumrisse, Weltgrenze, Bewegung und endliche Zahlenwerte. In 162’000 Schritten gab es keine registrierten Fahrzeug- oder Personenkollisionen und keine Umplatzierungen. Die zehn Verkehrsautos legten je Lauf 11,1 bis 15,0 km pro Auto zurück. Der längste Halt eines Verkehrsautos dauerte 29 Sekunden. Der von Node nach erzwungener Speicherbereinigung gemeldete Heap schwankte innerhalb jedes Laufs um weniger als 0,4 MiB. Beim Wechsel der Testwelten stieg der Speicherstand von rund 52 auf rund 70 MiB. Die Messung umfasst weder WebGL noch die Speicherverwaltung eines iPhones.
+
+**Bildzeiten.** In Edge unter Windows mit Intel Arc und Direct3D 11 wurde bei geladener Startumgebung die Kamera zur Konstanzerstrasse geschwenkt. Je Version und Ansicht folgten auf 24 Aufwärmbilder 180 Messbilder mit 1/30 s Spielzeit pro Schritt. Die Zeiten für Simulation und Zeichnen enthalten eine synchronisierende WebGL-Pixelabfrage. Der Ton war aus. Die Wartezeit bis zum nächsten Bildschirmbild ist ausgeklammert.
+
+| CSS-Pixel | Version | Median | 95. Perzentil | Zeichenaufrufe im Median | Dreiecke im Median |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1280 × 720 | 0.6.0 | 8,85 ms | 10,2 ms | 105 | 289’679 |
+| 1280 × 720 | 0.7.0 | 9,60 ms | 11,7 ms | 141 | 342’387 |
+| 852 × 393, DPR 2 | 0.6.0 | 9,30 ms | 11,1 ms | 118 | 317’488 |
+| 852 × 393, DPR 2 | 0.7.0 | 11,00 ms | 12,5 ms | 155 | 368’242 |
+
+Zusätzlich wurden 1920 × 1080 und 393 × 852 visuell geprüft. Die Touch-Prüfung umfasste gleichzeitiges Gasgeben, Lenken und Umschauen, Abbruch aller Berührungen und Rückwärtsrangieren mit eingeschlagenem Motorradlenker. Die mobilen Formate wurden in Edge emuliert. Bildrate, thermische Belastung und Speicher auf einem echten iPhone sowie Safari und der Homescreen-Modus bleiben offen. Kurze Spitzen beim Nachladen an anderen Orten sind möglich.
+
+**Grenzen der Simulation.** Das Fahrnetz deckt die geprüften Strassenzüge ab. Parkhalte gibt es in zwei ausgewählten Feldern. Kontaktflächen vereinfachen Karosserie und Körper. Gelenkbewegungen beim Einsteigen und Stürzen sind prozedural und können an Türen und Sitzen kurz überlappen. Bei Fahrzeugpaaren ist die Drehung innerhalb eines Bildes angenähert. Rückprall und Reibung an festen Objekten beruhen auf deren Form und Höhe.
+
+## Historischer Prüfstand für Version 0.6.0
 
 Die lokalen Vergleichsfahrten in Edge unter Windows verwendeten dieselbe Kamerabahn auf der Konstanzerstrasse, Intel Arc mit Direct3D 11 und je 100 gemessene Bilder nach 18 Aufwärmbildern. Die Zeitmessung enthält Abschnittsaufbau und Rendering mit synchroner GPU-Rücklese. Die Bildfolge wurde mit `requestAnimationFrame` gemessen. Die Messung isoliert die Darstellung ohne laufende Fahrzeugphysik und Audio. Kleine Unterschiede zwischen Läufen können Messrauschen sein.
 
@@ -488,7 +536,7 @@ In Chrome wurden Desktop und mobile Ansichten einschliesslich 852 × 393, 393 ×
 
 **Offen auf echter Hardware**
 
-Die Darstellung in Safari und der Homescreen-Web-App auf einem iPhone 14 Pro sowie Bildrate und Speicher über längere Fahrten müssen dort noch geprüft werden. 60 FPS bleiben das Ziel. Die Fahrphysik ist vereinfacht. Das Auto stoppt bei Kontakt. In engen Situationen hilft oft Rückwärtsfahren. Über das Pausenmenü lassen sich Auto und Figur zur Station zurücksetzen. In engen Winkeln kann die Kamera nah an die Figur rücken und sie vorübergehend ausblenden.
+Die Darstellung in Safari und der Homescreen-Web-App auf einem iPhone 14 Pro sowie Bildrate und Speicher über längere Fahrten müssen dort noch geprüft werden. 60 FPS bleiben das Ziel. Die Fahrphysik ist vereinfacht. Seit Version 0.7.0 gleitet das Auto bei schrägem Kontakt an einer Wand entlang. In engen Situationen hilft oft Rückwärtsfahren. Über das Pausenmenü lassen sich Auto und Figur zur Station zurücksetzen. In engen Winkeln kann die Kamera nah an die Figur rücken und sie vorübergehend ausblenden.
 
 ## Löwenstrasse vom Bärenplatz zur Nationalstrasse
 

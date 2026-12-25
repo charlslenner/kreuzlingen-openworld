@@ -1,3 +1,4 @@
+import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 import { widths } from './markings.js'
 import { canopyCores,rebstockGardens } from './rebstockGardens.js'
@@ -67,6 +68,7 @@ export function rebstockStreet(axis,owner,emit,trees,legend) {
         [209,214],[218,252],[260,315],[329,357]]
     for(const [a,c] of ranges) for(let x=a;x<c;x+=5) {
       const end=Math.min(x+5,c)
+      tyreEdge(owner,at(x,s*kerb),at(end,s*kerb),.032,.064,.22)
       line(x,end,s*kerb,.22,0xd6d1c4,.002)
       line(x,end,s*(kerb-.147),.065,0x514e4a,.003)
       for(let j=x+1;j<=end;j++) line(j-.029,j,s*kerb,.222,0x898780,.006)

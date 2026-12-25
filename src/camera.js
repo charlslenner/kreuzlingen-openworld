@@ -19,6 +19,7 @@ export class FollowCamera {
 
   reset(player) {
     this.reversing=false
+    this.kick=0
     this.passenger=false
     this.yaw=this.targetYaw=player.yaw
     this.pitch=this.targetPitch=CAMERA.pitch
@@ -106,13 +107,13 @@ export class FollowCamera {
     return false
   }
 
-  update(dt,subject,inside=false,driving=false) {
+  update(dt,subject,inside=false,driving=false,transition=null) {
     const damp=(from,to)=>MathUtils.damp(from,to,22,dt)
     this.delay=Math.max(0,this.delay-dt)
     const speed=Math.abs(subject.speed)
     const moving=speed>.1
     const scooter=subject.cameraYaw!==undefined
-    const pace=driving ? speed/(scooter ? SCOOTER.playerTopSpeed : CAR.topSpeed) :
+    const pace=driving ? speed/(scooter ? SCOOTER.playerTopSpeed : subject.spec?.topSpeed??CAR.topSpeed) :
       MathUtils.smoothstep(speed,MOVEMENT.walk,MOVEMENT.run)
     const boost=this.passenger ? 0 : Math.min(1,pace)*(driving ? CAMERA.driveFov : CAMERA.sprintFov)
     this.fovBoost=MathUtils.damp(this.fovBoost,boost,5,dt)
@@ -122,7 +123,7 @@ export class FollowCamera {
       this.camera.updateProjectionMatrix()
     }
     if(this.passenger) return this.followBus(dt,subject)
-    if(!this.looking && !this.delay && (moving || this.alignCar)) {
+    if(!this.looking && !this.delay && (moving || this.alignCar || transition)) {
       // Erst beim Rollen umschwenken. Beim Bremsen und im Stand bleibt
       // der zuletzt gewählte Blick erhalten, auch an einem Hindernis.
       if(driving && !scooter && moving && this.reversing!==(subject.speed<0)) {
@@ -131,12 +132,13 @@ export class FollowCamera {
         this.targetPitch=this.reversing ? .46 : this.forwardPitch
       }
       const lead=driving ? MathUtils.clamp((subject.yawRate||0)*.095,-.14,.14) : 0
-      const heading=(subject.cameraYaw ?? subject.yaw)+(this.reversing?Math.PI:0)+lead
+      const door=transition ? transition.point.side*(scooter?-1:1)*1.28 : 0
+      const heading=(subject.cameraYaw ?? subject.yaw)+(this.reversing && !transition?Math.PI:0)+lead+door
       const delta=angle(heading-this.yaw)
       const rate=driving?CAMERA.followVehicle:CAMERA.follow
       const step=MathUtils.clamp(delta*(1-Math.exp(-rate*dt)),-CAMERA.maxTurn*dt,CAMERA.maxTurn*dt)
       this.targetYaw=this.yaw+=step
-      if(Math.abs(delta)<.002) this.alignCar=false
+      if(Math.abs(delta)<.002 && !transition) this.alignCar=false
     } else {
       this.yaw=damp(this.yaw,this.targetYaw)
     }
@@ -144,12 +146,17 @@ export class FollowCamera {
     const p=subject.position
     // Begrenzter Vorhalt gleicht den Dämpfungsweg bei schneller Fahrt aus.
     const lead=driving ? .046 : .014
-    this.focus.x=damp(this.focus.x,p.x+(subject.velocity?.x||0)*lead)
-    this.focus.z=damp(this.focus.z,p.z+(subject.velocity?.z||0)*lead)
-    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+(scooter ? 1.4 : driving ? 1.12 : inside ? 1.28 : 1.62),14,dt)
+    const x=transition?MathUtils.lerp(p.x,transition.point.x,.52):p.x
+    const z=transition?MathUtils.lerp(p.z,transition.point.z,.52):p.z
+    this.focus.x=damp(this.focus.x,x+(subject.velocity?.x||0)*lead)
+    this.focus.z=damp(this.focus.z,z+(subject.velocity?.z||0)*lead)
+    this.kick=Math.max(this.kick*Math.exp(-14*dt),driving?Math.min(.12,(subject.impact||0)*.006):0)
+    const roof=Math.max(0,(subject.spec?.height??0)-1.35)
+    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+(scooter ? 1.4 : driving ? 1.12+roof*.68 : inside ? 1.28 : 1.62)+this.kick,14,dt)
     const horizontal=Math.cos(this.pitch)
     this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
-    let desired=scooter ? CAMERA.bike : driving ? CAMERA.car : inside ? CAMERA.shop : CAMERA.walk
+    let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-this.kick
+    if(transition) desired=CAMERA.walk+.54
     // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
     // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.
     if(p.y< -3 && this.direction.y>0) {

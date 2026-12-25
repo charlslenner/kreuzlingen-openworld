@@ -1,3 +1,4 @@
+import { DYNAMICS } from './config.js'
 import { BODY, HEIGHT, RADIUS } from './player.js'
 import { deckOffset } from './bridges.js'
 import { terrain } from './terrain.js'
@@ -19,9 +20,9 @@ export function rectangle(x,z,w,d) {
 
 export class CollisionWorld {
   cells = new Map()
-  add(p,top,base=0,owner=null,step=false,anchor,absolute=false) {
+  add(p,top,base=0,owner=null,step=false,anchor,absolute=false,mobile=dynamic(owner)) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
-    const object = {p,top,base,owner,step,anchor,absolute}
+    const object = {p,top,base,owner,step,anchor,absolute,mobile}
     const keys=[]
     // Index every cell within reach of either body or camera.
     for (let i=Math.floor((Math.min(...xs)-9)/10);i<=Math.floor((Math.max(...xs)+9)/10);i++)
@@ -50,62 +51,66 @@ export class CollisionWorld {
   // Oriented box against arbitrary, including concave, footprint rings.
   // Test the corners against the playable circle and intersect each edge
   // with both slabs in box-local coordinates. A containing ring has no crossing.
-  clearBox(x,z,yaw,w,d,height,ignore=null,y=0) {
+  clearBox(x,z,yaw,w,d,height,ignore=null,y=0,staticOnly=false,motion=null) {
     const c=Math.cos(yaw), s=Math.sin(yaw)
     if(!country.fits(x,z,yaw,w,d)) return false
     const deck=deckOffset(x,z)
     if(deck>0 && deck>y+.38 && deck-.32<y+height) return false
+    let hit=false
     for(const obj of this.nearby({x,z})) {
+      if(staticOnly && obj.mobile) continue
       const {p,owner}=obj
       const delta=obj.anchor===undefined?0:obj.anchor-terrain(x,z)
       const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(base>=y+height || top<=y || (ignore && owner===ignore)) continue
+      const low=motion && !owner && base-y<=.04 && top-y<=DYNAMICS.maxStep
+      if(low && top-y<=DYNAMICS.easyStep) continue
       const last=p[p.length-1]
       let a=(last[0]-x)*c-(last[1]-z)*s, b=(last[0]-x)*s+(last[1]-z)*c
       for(const pt of p) {
         const u=(pt[0]-x)*c-(pt[1]-z)*s, v=(pt[0]-x)*s+(pt[1]-z)*c
         if(Math.min(a,u)<=w && Math.max(a,u)>=-w && Math.min(b,v)<=d && Math.max(b,v)>=-d) {
           const dx=u-a, dz=v-b
-          if(!dx || !dz) return false
-          const t1=(-w-a)/dx, t2=(w-a)/dx, t3=(-d-b)/dz, t4=(d-b)/dz
-          if(Math.max(0,Math.min(t1,t2),Math.min(t3,t4))<=
-            Math.min(1,Math.max(t1,t2),Math.max(t3,t4))) return false
+          if(Math.abs(a*dz-b*dx)<=w*Math.abs(dz)+d*Math.abs(dx)) {
+            if(!motion) return false
+            const info=motion.contactInfo
+            if(contactEdge(info,a,b,u,v,w,d,c,s,x,z,motion,low,top-y)) hit=true
+          }
         }
         a=u
         b=v
       }
-      if(contains(p,x,z)) return false
+      if(!low && contains(p,x,z)) return false
     }
-    return true
+    return !hit
   }
 
-  // Nächste streifende Fläche des orientierten Fahrzeugs. Das Ergebnis
-  // ist nur ein Vorschlag und wird mit der gesamten Fahrzeugfläche geprüft.
-  slideVector(pos,yaw,w,d,dx,dz,height,ignore,out) {
-    const c=Math.cos(yaw),s=Math.sin(yaw),step=Math.hypot(dx,dz)
-    let best=step+.001
-    for(const obj of this.nearby(pos)) {
-      if(ignore && obj.owner===ignore) continue
-      const delta=obj.anchor===undefined?0:obj.anchor-terrain(pos.x,pos.z)
-      if(obj.base+delta>=pos.y+height || obj.top+delta<=pos.y) continue
+  // Kontakt eines runden Reifens mit der erhöhten Fläche oder deren
+  // Rand. Das Rad beginnt bereits vor der senkrechten Kante zu steigen.
+  wheelRise(x,z,y,radius) {
+    let height=0
+    const ground=terrain(x,z)
+    for(const obj of this.nearby({x,z})) {
+      if(obj.owner) continue
+      const delta=obj.anchor===undefined?0:obj.anchor-ground
+      const rise=obj.top+delta-y
+      if(rise<=height || rise>DYNAMICS.maxStep ||
+         (obj.absolute || obj.base>0?obj.base+delta:obj.base)>y+.04) continue
       const ring=obj.p
-      for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
-        const [x,z]=ring[j],u=ring[i][0]-x,v=ring[i][1]-z,length=Math.hypot(u,v)
-        if(length<.001) continue
-        const a=u/length,b=v/length
-        const along=(pos.x-x)*a+(pos.z-z)*b
-        const ab=Math.abs(a*c-b*s),ac=Math.abs(a*s+b*c)
-        if(along< -w*ab-d*ac || along>length+w*ab+d*ac) continue
-        const distance=(pos.x-x)*b-(pos.z-z)*a
-        const gap=Math.abs(distance)-w*ac-d*ab
-        const normal=dx*b-dz*a
-        if(gap<-.001 || gap>=best || normal*distance>=0 || Math.abs(normal)>step*.6) continue
-        const forward=dx*a+dz*b
-        out.set(a*forward,0,b*forward)
-        best=gap
+      if(contains(ring,x,z)) {
+        height=rise
+        continue
       }
+      let distance=radius**2
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+        const a=ring[j],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1]
+        const u=x-a[0],v=z-a[1]
+        const t=Math.max(0,Math.min(1,(u*dx+v*dz)/(dx*dx+dz*dz||1)))
+        distance=Math.min(distance,(u-t*dx)**2+(v-t*dz)**2)
+      }
+      if(distance<radius**2) height=Math.max(height,rise+Math.sqrt(radius**2-distance)-radius)
     }
-    return best<step+.001
+    return height
   }
 
   resolve(pos, oldY, v, grounded=false) {
@@ -214,4 +219,52 @@ export class CollisionWorld {
     }
     return limit
   }
+}
+
+// Dynamische Körper bleiben für Fusswege, Kamera und Türraum im Raster.
+// Der Fahrschritt behandelt sie separat über den beidseitigen Impuls.
+function dynamic(owner) {
+  return !!(owner?.spec || owner?.pose && owner.route)
+}
+
+// Endliche Kante gegen orientiertes Rechteck. Neben der Kantennormalen
+// werden beide Fahrzeugachsen benötigt, etwa an einer schmalen Stütze.
+// Massgebend ist die Trennachse vor dem Eindringen, nicht die Richtung
+// zur nächsten Ecke nach der Bewegung.
+function contactEdge(hit,a,b,u,v,w,d,c,s,x,z,motion,low,rise) {
+  const du=u-a,dv=v-b,len=Math.hypot(du,dv)
+  if(!len) return false
+  const offsetX=x-motion.position.x,offsetZ=z-motion.position.z
+  const dx=c*offsetX-s*offsetZ,dz=s*offsetX+c*offsetZ
+  const side=a*dv-b*du>0?-1:1
+  let nx=side*dv/len,nz=-side*du/len
+  let depth=w*Math.abs(nx)+d*Math.abs(nz)+a*nx+b*nz
+  const sx=a+u>0?-1:1,sz=b+v>0?-1:1
+  const px=w+Math.max(a*sx,u*sx),pz=d+Math.max(b*sz,v*sz)
+  if(px<depth || px+sx*dx<0 && depth+nx*dx+nz*dz>=0) { depth=px;nx=sx;nz=0 }
+  if(pz<depth || pz+sz*dz<0 && depth+nx*dx+nz*dz>=0) { depth=pz;nx=0;nz=sz }
+  if(low) {
+    // Streift nur die Reifenflanke eine hohe Kante, führt diese den
+    // Wagen. Beim Überqueren zählt das Tempo quer zur Kante.
+    const across=Math.abs((nx*c+nz*s)*hit.vx+(nz*c-nx*s)*hit.vz)
+    const speed=Math.hypot(hit.vx,hit.vz)
+    const tyre=motion.spec.tyreRadius
+    const strength=Math.min(1,across/(motion.spec.riderHeight?16:12))
+    const limit=DYNAMICS.mediumStep+strength*Math.max(0,tyre-.21)
+    if(depth>.11 || rise<=limit && (speed<.5 || across>.17*speed || across>.8)) return false
+  }
+  if(!hit.depth || depth<hit.depth) {
+    // Nächster Punkt auf der endlichen Kante zum Stützpunkt der Karosserie.
+    const cx=Math.abs(nx)>.001?-Math.sign(nx)*w:0
+    const cz=Math.abs(nz)>.001?-Math.sign(nz)*d:0
+    const fraction=Math.max(0,Math.min(1,((cx-a)*du+(cz-b)*dv)/(len*len)))
+    const q=a+fraction*du,r=b+fraction*dv
+    hit.depth=Math.max(1e-7,depth)
+    hit.nx=nx*c+nz*s
+    hit.nz=nz*c-nx*s
+    hit.x=x+q*c+r*s
+    hit.z=z+r*c-q*s
+    hit.restitution=rise<.5?.03:len<.7?.048:DYNAMICS.wallBounce
+  }
+  return true
 }

@@ -288,6 +288,8 @@ export function motorcycle(root) {
   b.box(-.332,.044,-.282,.048,.012,.071,graphite,0,-.12)
   const stand=b.flush(root,false)
   stand.name='Seitenständer'
+  stand.position.set(-.177,.362,-.168)
+  stand.geometry.translate(.177,-.362,.168)
   const fork=new T.Group()
   fork.name='Lenkkopf'
   fork.position.z=column
@@ -312,10 +314,14 @@ export function motorcycle(root) {
 
   return pose=>{
     const blend=pose.state==='PARKED'?0:(pose.riderBlend??1)
-    stand.visible=blend<.36
+    stand.rotation.x=1.22*T.MathUtils.smoothstep(blend,.04,.46)
+    stand.visible=blend<.47
     root.rotation.z=pose.lean+.12*(1-T.MathUtils.smoothstep(blend,.04,.48))
     fork.rotation.y=pose.steer
-    for(const wheel of wheels) wheel.rotation.x=pose.roll
+    for(const [i,wheel] of wheels.entries()) {
+      wheel.rotation.x=pose.roll
+      wheel.position.y=radius+(pose.travel?.[i*2]??0)
+    }
     light.color.setHex(pose.braking?0xff5942:0xb10e16)
   }
 }
