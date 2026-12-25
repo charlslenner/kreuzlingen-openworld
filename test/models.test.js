@@ -147,28 +147,28 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
 
     const border=new TreeLayer(models)
     const pt=positions.find(p=>!country.containsDisc(...p,1))
-    const records=treeRecords({trees:[pt],borderTrees:true})
-    border.update([{visible:true,trees:records}],...pt)
-    assert.equal(border.cuts.size,1)
-    const clipped=border.children[0].children[0].geometry
-    let released=false
-    clipped.addEventListener('dispose',()=>{released=true})
-    for(const mesh of border.children[0].children) {
-      const pos=mesh.geometry.attributes.position
-      assert.ok(pos.count>0)
-      for(let i=0;i<pos.count;i++){
-        const x=pos.getX(i),z=pos.getZ(i)
-        assert.ok(country.inside(x,z)||country.nearest(x,z).d<.001)
-      }
-    }
-    for(const delta of [30,112,198,94,0]) {
+    // Auch eine Krone über der Landesgrenze behält ihr ganzes gemeinsames
+    // GLB-Netz. Entladen gibt den Instanzpuffer frei, nie das Vorlagenmesh.
+    const records=treeRecords({trees:[pt]})
+    const model=models[records[0].variant].near[0].geometry
+    let released=false,bufferReleased=false
+    model.addEventListener('dispose',()=>{released=true})
+    const look=new PerspectiveCamera(68,1,.05,300)
+    look.position.set(pt[0],4,pt[1]+9)
+    look.lookAt(...records[0].bounds.center.toArray())
+    look.updateMatrixWorld()
+    for(const delta of [0,30,112,198,94,0]) {
       border.update([{visible:true,trees:records}],pt[0]+delta,pt[1])
-      assert.equal(border.children[0].children[0].geometry,clipped)
+      border.prepare(look)
+      if(delta<45) assert.ok(border.children.some(b=>b.count===1 && b.geometry===model))
       assert.ok(!released)
     }
+    border.children.find(b=>b.geometry===model).addEventListener('dispose',()=>{bufferReleased=true})
     border.update([],0,0)
-    assert.ok(released)
+    border.prepare(look)
+    assert.ok(border.children.every(m=>m.count===0))
     border.dispose()
+    assert.ok(bufferReleased&&!released)
 
     const scene=new Scene(), world=new CollisionWorld()
     const chunks=new ChunkManager(scene,world,{makeGround:()=>new Mesh(

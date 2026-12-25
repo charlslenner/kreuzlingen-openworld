@@ -1,3 +1,4 @@
+import { attend } from './attention.js'
 import { terrain } from './terrain.js'
 import * as T from 'three'
 import { Batch,canvasTexture,panel } from './geometry.js'
@@ -141,10 +142,14 @@ function lady(root) {
     const phase=time%11
     const lift=(health?.active?0:1)*T.MathUtils.smoothstep(phase,3.2,4.35)*
       (1-T.MathUtils.smoothstep(phase,5.85,7))
+    const r=health?.reaction,n=health?.notice,w=r?.weight??0
+    const guard=Math.max(r?.guard??0,n?.alarm??0)
+    const brace=Math.sin(stand*Math.PI)
     const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait
     torso.position.y=.6+rise
-    torso.rotation.x=.13*gait-.23*recoil
-    torso.rotation.z=-.14*recoil
+    torso.rotation.x=.13*gait-.23*recoil+w*(r?.lean??0)*.72+.24*brace
+    torso.rotation.y=w*(r?.twist??0)*.69
+    torso.rotation.z=-.14*recoil+w*(r?.tilt??0)
     skirtFront.position.y=rise-.17*stand
     skirtFront.position.z=-.242*stand
     for(const {s,thigh,shin} of legs) {
@@ -155,11 +160,13 @@ function lady(root) {
     }
     torso.scale.y=1+.009*Math.sin(time*2.05)
     head.rotation.y=(1-lift)*(.27*Math.sin(time*.7)+.1*Math.sin(time*1.2))
+    head.rotation.y+=(n?.look??0)+w*(r?.head??0)
     head.rotation.x=.035*Math.sin(time*1.5)-lift*.03
     const swing=Math.sin(phaseWalk)*gait
     hand.position.set(.209-.195*lift,.182+.397*lift-.20*stand,.386-.123*lift-.16*stand+.18*swing)
     hand.position.x+=.25*(health?.flail??0)
-    hand.position.y+=.49*(health?.flail??0)
+    hand.position.y+=.49*(health?.flail??0)+.25*guard
+    hand.position.z+=.093*guard
     elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift-.1*stand+.10*swing)
     upper(shoulder,elbow)
     lower(elbow,hand.position)
@@ -193,6 +200,7 @@ export function createNPC(scene,world) {
   return {
     health,
     update(dt,position,visible,blocked,chunks) {
+      attend(health,dt)
       health.update(dt,position,world,visible,blocked,
         !health.active || !chunks || chunks.ready(pose.x,pose.z,1))
     },

@@ -6,6 +6,7 @@ import { worldY, terrain } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { angle } from './scooterRoute.js'
 import { PEOPLE_DETAIL } from './config.js'
+import { occupantMotion,wheelPoint } from './cabin.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
 const tau=Math.PI*2
@@ -70,7 +71,7 @@ function createRig(id,styles,material) {
       calf:joints['Calf'+suffix],foot:joints['Foot'+suffix]}
   })
   const back=[.14,.14,.293,.178,.14,.194,.14,.293,.14,.216,.14,.183][style]
-  return {mesh,limbs,head:joints.Head,chest:joints.Chest,style,near,middle,palette,back,
+  return {mesh,limbs,head:joints.Head,chest:joints.Chest,style,near,middle,palette,back,motion:{},
     height:.918+(id*7%15)*.011,width:.94+(id*11%9)*.016,next:0}
 }
 
@@ -98,10 +99,13 @@ function place(rig,person,stance,shift) {
   const pos=mesh.position
   if(car) {
     const {seatX,seatY,seatZ}=car.spec
-    const t=exit?.progress??0,leaving=smoothstep(t,.08,.91)
+    const t=exit?.progress??0,leaving=smoothstep(t,.085,.925)
     const bank=(car.bank+(car.bodyRoll||0))*(1-leaving)
     const pitch=(car.pitch+(car.bodyPitch||0))*(1-leaving)
-    pos.set(seatX,seatY,seatZ).applyEuler(rotation.set(pitch,car.yaw,bank,'YXZ'))
+    // Auch im Sitz bleibt die Körpergrösse gleich. Grosse Lenker sitzen
+    // tiefer im Polster und lehnen sich leicht nach vorne.
+    const sink=Math.max(0,height-.96)*.66
+    pos.set(seatX,seatY-sink,seatZ).applyEuler(rotation.set(pitch,car.yaw,bank,'YXZ'))
     pos.x+=car.position.x
     pos.z+=car.position.z
     pos.y+=car.contact
@@ -113,10 +117,10 @@ function place(rig,person,stance,shift) {
       const back=((q.x-car.position.x)*s+(q.z-car.position.z)*c-seatZ)*(smoothstep(t,.42,.97)-leaving)
       pos.x=lerp(pos.x,q.x,leaving)+s*back
       pos.z=lerp(pos.z,q.z,leaving)+c*back
-      pos.y=lerp(pos.y,worldY(q)+stance*height,smoothstep(t,.38,.97))
+      pos.y=lerp(pos.y,worldY(q)+stance*height,smoothstep(t,.407,.95))
     }
     mesh.rotation.set(-pitch,yaw,-bank)
-    mesh.scale.set(width,lerp(.965,height,leaving),1)
+    mesh.scale.set(width,height,1)
     return 1-leaving
   }
   let yaw=p.yaw
@@ -174,14 +178,16 @@ function animate(rig,person,time,close) {
   const seated=place(rig,person,stance,shift)
   if(!close && time<rig.next && !exit && !health.active) return
   rig.next=time+1/PEOPLE_DETAIL.mediumHz
-  const steer=car?.steer??0
-  const lean=.073*gait+.145*run+.009*breath-.16*recoil+.53*duck-.128*seated+.94*rising
-  const guardTurn=exit?exit.point.side*duck*.28:0
+  const motion=car?occupantMotion(rig.motion,car,time+id):null
+  const glance=(person.notice??0)*(1-smoothstep(t,.1,.59))
+  const lean=.073*gait+.145*run+.009*breath-.16*recoil+.523*duck+.94*rising+
+    (car?(-.068-motion.pitchBody+.03*motion.brace-.048*glance)*seated:0)
+  const guardTurn=car ? (exit?.point.side??0)*duck*.28+.17*glance+.16*motion.look*seated : 0
   const upperTurn=.112*swing+guardTurn+(reaction?.twist??0)*reactionWeight
-  const bank=.064*recoil+.037*roll+.15*rising+(p.turn??0)*.09
+  const bank=.064*recoil+.037*roll+.15*rising+(p.turn??0)*.09+(car?-motion.rollBody*seated:0)
   chest.rotation.set(clamp(lean+(reaction?.lean??0)*reactionWeight,-.48,1),
     clamp(upperTurn,-.63,.63),clamp(bank+(reaction?.tilt??0)*reactionWeight,-.48,.48),'YXZ')
-  const look=car?steer*1.06:p.look
+  const look=car?(motion.look-.13*motion.pitchBody)*seated+.94*glance:p.look
   head.rotation.set(-lean*.62+.06*recoil+.06*fall,clamp(look+.045*breath-.5*upperTurn+
     (reaction?.head??0)*reactionWeight,-1.15,1.15),.025*breath-bank*.48,'YXZ')
   for(const {side:s,suffix,arm,elbow,hand,thigh,calf,foot} of limbs) {
@@ -207,7 +213,21 @@ function animate(rig,person,time,close) {
       floor+=clamp((support-worldY(p))/height,-.05,.13)
     }
     const sole=floor+(.128+.135*run)*lift*gait
-    target.set(x,lerp(sole+.129*flail,-.29,leg)+.185*step,lerp(z,.601,leg)+.049*step)
+    const footY=car?((car.spec.seatY>.63?.383:.298)-car.spec.seatY+
+      Math.max(0,height-.96)*.66)/height:0
+    target.set(x,lerp(sole+.129*flail,footY,leg)+.185*step,lerp(z,.647,leg)+.049*step)
+    if(exit) {
+      // Der erste Fuss stützt am Schweller. Beim Fahrerwechsel folgt
+      // ein eigener Schritt nach aussen, damit der Sitzweg frei wird.
+      const q=exit.point
+      const advance=exit.takeover && first?smoothstep(t,.606,.904):1
+      const dx=q.x-mesh.position.x-q.side*(1-advance)*.774*Math.cos(car.yaw)
+      const dz=q.z-mesh.position.z+q.side*(1-advance)*.774*Math.sin(car.yaw)
+      const c=Math.cos(mesh.rotation.y),sn=Math.sin(mesh.rotation.y)
+      target.x+=(1-leg)*(dx*c-dz*sn)/width
+      target.z+=(1-leg)*(dx*sn+dz*c)
+      target.y+=.11*Math.sin(Math.PI*advance)
+    }
     if(fall) {
       // Beim Aufrichten zuerst die Fersen anziehen. Die Gegenbewegung
       // entlang der Körperachse hält die hintere Sohlenkante am Boden.
@@ -225,7 +245,8 @@ function animate(rig,person,time,close) {
       thigh.rotation.x-=clamp((reaction['hip'+suffix]??0)*reactionWeight,-.52,.61)
       calf.rotation.x+=clamp((reaction['knee'+suffix]??0)*reactionWeight,0,.83)
     }
-    const armSwing=s*swing*(.38+.032*(style%4)+.24*run)
+    const gesture=s>0?(health.notice?.wave??0):0
+    const armSwing=s*swing*(.38+.032*(style%4)+.24*run)-gesture*1.01
     const elbowBend=.25+1.03*run+.099*Math.max(0,-armSwing)+.08*gait
     arm.rotation.set(.113+armSwing+.21*run-.41*guard-(.69+.47*s)*rising-.15*fall-
       (reaction?.['shoulder'+suffix]??0)*reactionWeight,0,s*(.113+.034*roll+.59*fall+.41*flail+.15*recoil))
@@ -234,13 +255,13 @@ function animate(rig,person,time,close) {
     hand.rotation.set(-.07,.13*s,0)
     if(car) {
       const grip=1-smoothstep(t,first?.015:.125,first?.34:.52)
-      const wheel=steer*.83
-      target.set(lerp(s*.255,s*.15*Math.cos(wheel)/width,grip)+s*.082*duck,
-        lerp(-.112,(.356+s*.15*Math.sin(wheel))/mesh.scale.y,grip),
-        lerp(.02,.367,grip)+.095*duck)
+      wheelPoint(target,car,-s)
+      target.set(lerp(s*.255,-target.x/width,grip)+s*.082*duck,
+        lerp(-.112,(target.y+Math.max(0,height-.96)*.66)/height+.004,grip),
+        lerp(.02,-target.z-.06,grip)+.095*duck)
       inverse.copy(chest.quaternion).invert()
       target.sub(chest.position).applyQuaternion(inverse)
-      reach(arm,elbow,target,s*.5,-1,-.23)
+      reach(arm,elbow,target,s*(.5+.34*motion.brace),-1,-.23)
       turn.copy(chest.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
       hand.quaternion.setFromEuler(rotation.set(-1.5*grip,s*.11,0)).premultiply(turn)
     }

@@ -29,6 +29,18 @@ function riding(speed=21,hz=60) {
   return {session,world,bike,tick,player:session.player}
 }
 
+test('Beim seitlichen Rutschen, Drehen und Zurückprallen erst im Stillstand absteigen',()=>{
+  for(const property of ['lateral','spin','rebound']) {
+    const {session,bike,tick}=riding(0)
+    bike[property]=property==='lateral'?3:.6
+    assert.equal(session.exitPoint(),null)
+    assert.equal(session.interact(),false)
+    assert.ok(bike[property]>.5)
+    for(let i=0;i<120;i++) tick()
+    assert.ok(session.interact())
+  }
+})
+
 test('Schwerer Motorradaufprall, Sturz, Rutschen, Aufrichten und Weiterfahren mit derselben Maschine',()=>{
   for(const hz of [30,60,120]) {
     const {world,bike,session,tick,player}=riding(21,hz)

@@ -2,9 +2,9 @@ import { fadeSunShadows } from './shadowFade.js'
 import * as T from 'three'
 import { WORLD } from './config.js'
 import { Batch } from './geometry.js'
-import { drawBuildings } from './neighbourhood.js'
+import { drawBuildings, treeHeight } from './neighbourhood.js'
 import { conform } from './conform.js'
-import { canopy, shop, centre, dataCoverage } from './area.js'
+import { canopy, shop } from './area.js'
 import { terrain } from './terrain.js'
 
 // Generische Fenster direkt auf der Wand. Eine Fensterperiode entspricht
@@ -69,7 +69,7 @@ class SkylineBatch extends Batch {
     const mesh=super.flush(scene,true,material)
     mesh.geometry.setAttribute('grid',new T.BufferAttribute(grid,2))
     conform(mesh,this.anchors)
-    // Erst nach dem Grenzschnitt quantisieren. Die Position bleibt exakt.
+    // Erst nach der Geländeanpassung quantisieren. Die Position bleibt exakt.
     const g=mesh.geometry
     for(const [name,Type,range] of [['normal',Int8Array,127],['color',Uint8Array,255]]) {
       const values=g.attributes[name].array
@@ -83,8 +83,7 @@ class SkylineBatch extends Batch {
 
 // Geschlossenes Geländeraster ohne Leinwand, Schilder oder Strassenmobiliar.
 // Die 2-m-Randpunkte treffen auch die feinste benachbarte Bodenkachel.
-// conform schneidet Boden und Häuser gemeinsam an der Landesgrenze.
-function backdrop(batch,{left,top,roads}) {
+function backdrop(batch,{left,top,roads,visibleRoads=roads}) {
   const {chunk,skylineStep:step}=WORLD
   const points=[],indices=[],start=batch.positions.length
   function vertex(x,z) {
@@ -92,8 +91,6 @@ function backdrop(batch,{left,top,roads}) {
   }
   for(let z=top;z<top+chunk;z+=step) for(let x=left;x<left+chunk;x+=step) {
     const r=x+step,b=z+step
-    if(Math.hypot(Math.max(Math.abs(x-centre[0]),Math.abs(r-centre[0])),
-      Math.max(Math.abs(z-centre[1]),Math.abs(b-centre[1])))>dataCoverage) continue
     const a=vertex(x,z),c=vertex(x,b),d=vertex(r,b),e=vertex(r,z)
     if(x>left && z>top && r<left+chunk && b<top+chunk) {
       indices.push(a,c,e,c,d,e)
@@ -117,14 +114,15 @@ function backdrop(batch,{left,top,roads}) {
   batch.triangles(points,indices,0x758651)
   // Strassen über die Kachelgrenze weiterführen, ohne zweite Bodenfläche.
   const asphalt=new T.Color(0x626262)
-  for(const {kind,p:[[x,z],[u,v]]} of roads) {
-    if(!['primary','secondary','motorway'].includes(kind)) continue
+  for(const {kind,p:[[x,z],[u,v]]} of visibleRoads) {
+    const minor=kind==='minor' && roads!==visibleRoads
+    if(!minor && !['primary','secondary','motorway'].includes(kind)) continue
     const dx=u-x,dz=v-z,length=dx*dx+dz*dz
     if(!length) continue
     for(let i=start;i<batch.positions.length;i+=3) {
       const a=batch.positions[i]-x,b=batch.positions[i+2]-z
       const t=Math.max(0,Math.min(1,(a*dx+b*dz)/length))
-      if((a-t*dx)**2+(b-t*dz)**2<36) asphalt.toArray(batch.colors,i)
+      if((a-t*dx)**2+(b-t*dz)**2<(minor?18:36)) asphalt.toArray(batch.colors,i)
     }
   }
   batch.anchors.push({start,end:batch.positions.length,y:0})
@@ -134,6 +132,17 @@ export function* skyline(cell) {
   const batch=new SkylineBatch()
   backdrop(batch,cell)
   yield
+  // Auf der deutschen Seite bleiben vereinfachte Kronen im selben
+  // statischen Fernpuffer. Keine zusätzlichen Instanz- oder Schattenlisten.
+  for(const point of cell.trees) if(point.scenery) {
+    const [x,z]=point,h=treeHeight(point),w=h*.31,y=terrain(x,z)
+    const start=batch.positions.length
+    const crown=[[x,y+h,z],[x+w,y+.57*h,z],[x,y+.57*h,z+w],
+      [x-w,y+.57*h,z],[x,y+.57*h,z-w],[x,y+.24*h,z]]
+    batch.triangles(crown,[0,2,1,0,3,2,0,4,3,0,1,4,5,1,2,5,2,3,5,3,4,5,4,1],0x597345)
+    batch.prism([[x-.13,z-.1],[x+.13,z-.1],[x,z+.13]],y-.12,y+.45*h,0x654c34,0x654c34)
+    batch.anchors.push({start,end:batch.positions.length,y:0})
+  }
   yield* drawBuildings(batch,cell,1)
   return batch
 }

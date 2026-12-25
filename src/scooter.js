@@ -27,6 +27,7 @@ export class Scooter {
   riderBlend=0
   braking=false
   roll=0
+  frontOffset=0
   pitch=0
   bank=0
   lean=0
@@ -124,20 +125,26 @@ export class Scooter {
       // Hindernis, kann der Fahrer sofort mit beiden Füssen schieben.
       const road=roadGrip(this,chunks)
       driveSpeed(this,h,road,gas,brake)
-      this.steer=steerWheel(this.steer,steer,this.speed,SCOOTER,1,h)
+      this.steer=steerWheel(this,steer,h)
       if(!this.speed && !this.lateral && !this.spin && !this.rebound) continue
       const travel=this.speed*h,request=this.speed*Math.tan(this.steer)/wheelbase
-      const cap=12.4*road.grip/Math.max(1,Math.abs(this.speed))
+      const cap=SCOOTER.lateralGrip*road.grip/Math.max(1,Math.abs(this.speed))
       const turn=this.airborne?0:MathUtils.clamp(request,-cap,cap)*h
       this.tyreSlip=MathUtils.smoothstep(Math.abs(request)/cap,.91,1.55)
       if(!advance(this,this.world,chunks,SCOOTER,travel,turn,blocked,h)) break
+      // Das Vorderrad legt in engen Kurven einen längeren Weg zurück.
+      if(travel) {
+        const ratio=Math.sqrt(1+(turn*wheelbase/travel)**2)
+        this.frontOffset=(this.frontOffset+travel*(ratio-1)/tyreRadius)%(2*Math.PI)
+      }
       this.roll=(this.roll+travel/tyreRadius)%(2*Math.PI)
       if(travel<0) this.pushPhase=(this.pushPhase-travel*2*Math.PI/SCOOTER.pushStride)%(2*Math.PI)
     }
     this.braking=!!(brake && this.speed>=0 || gas && this.speed<0)
     finishMotion(this,dt,oldYaw,this.world)
-    const lean=-SCOOTER.maxLean*Math.tanh(this.speed*this.yawRate/11)*MathUtils.smoothstep(this.speed,.3,2)
-    this.lean=MathUtils.damp(this.lean,lean,Math.abs(lean)<Math.abs(this.lean)?11:8,dt)
+    const lean=-SCOOTER.maxLean*Math.tanh(this.speed*this.yawRate/10.5)*MathUtils.smoothstep(this.speed,.5,3)
+    const rising=Math.abs(lean)<Math.abs(this.lean) || lean*this.lean<0
+    this.lean=MathUtils.damp(this.lean,lean,rising?SCOOTER.uprightRate:SCOOTER.leanRate,dt)
     this.settling ||= Math.abs(this.lean)>.0002
   }
 }
@@ -165,7 +172,8 @@ export function scooterPose(bike,point,blend,lift,seatZ) {
   const yaw=bike.cameraYaw
   const x=MathUtils.lerp(point.x,seat.x,blend),z=MathUtils.lerp(point.z,seat.z,blend)
   return {
-    x,z,speed:bike.speed,pushPhase:bike.pushPhase,
+    x,z,speed:bike.speed,pushPhase:bike.pushPhase,accel:bike.accel,yawRate:bike.yawRate??0,
+    impactForward:bike.impactForward,impactSide:bike.impactSide,
     yaw:point.yaw+angle(yaw-point.yaw)*blend,blend,lift,side:point.side,
     y:MathUtils.lerp(terrain(point.x,point.z)+(point.y??bike.position.y),
       bike.contact-seatZ*Math.sin(bike.pitch),blend)-terrain(x,z),

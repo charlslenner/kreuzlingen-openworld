@@ -1,6 +1,7 @@
 import { MathUtils } from 'three'
 import { NpcHealth, NPC_STATE } from './combat.js'
 import { CAR, SCOOTER, WORLD, PEOPLE_DETAIL } from './config.js'
+import { attend,notice,warnDriver } from './attention.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
 import { widths } from './markings.js'
@@ -34,7 +35,7 @@ function person(id,random,car=null,pool) {
   const citizen={
     id,car,route,pose,direction:dir,node:start,home,
     wait:node.stop?3+random()*8:0,blocked:0,pending:0,stride,looking:0,
-    attention:0,noticeAfter:0,watchX:0,watchZ:0,
+    attention:0,watchX:0,watchZ:0,
     pace:pair?1.32:1.02+random()*.61,friend:pair?9-id:null
   }
   const health=citizen.health=new NpcHealth(pose,home,{onRespawn(){
@@ -50,6 +51,7 @@ function person(id,random,car=null,pool) {
     car.returningDriver=null
     const stepOut=point=>{
       car.driver=citizen.car=citizen.exit=null
+      car.caution=car.look=car.watchAngle=0
       const yaw=car.yaw-(point.side??-1)*Math.PI/2+Math.PI
       Object.assign(home,{x:point.x,y:point.y??0,z:point.z,yaw})
       Object.assign(pose,home,{gait:0,look:0,vx:0,vz:0})
@@ -190,23 +192,38 @@ export class Pedestrians {
   reset() {
     this.contacts.reset()
     for(const person of this.people) {
-      person.attention=person.noticeAfter=person.pose.alarm=0
+      person.attention=person.pose.alarm=0
+      person.health.notice=null
+      if(person.car) person.car.caution=person.car.look=0
     }
     this.refresh()
   }
 
   // Gefahren kurz beachten. Die querende Person behält ihre Richtung
   // und ihren Vortritt. Wiederholte Signale halten niemanden fest.
-  alert(kind,source,strength) {
-    const range=kind==='horn'?12:kind==='impact'?clamp(strength*1.6,5,17):3.3
+  alert(kind,source,strength,owner) {
     for(const citizen of this.people) {
-      const {pose:p}=citizen
-      if(citizen.car || citizen.health.active || this.time<citizen.noticeAfter ||
-        distance2(p,source.x,source.z)>range*range || Math.abs(p.y-(source.y??0))>2) continue
-      citizen.watchX=source.x
-      citizen.watchZ=source.z
-      citizen.attention=.64+(citizen.id*3%7)*.081
-      citizen.noticeAfter=this.time+1.85
+      if(citizen.car) {
+        if(kind==='impact') warnDriver(this.world,citizen.car,source,owner,citizen.id)
+        continue
+      }
+      const n=notice(this.world,citizen.health,citizen.id,kind,source,strength,owner)
+      if(!n) continue
+      citizen.watchX=n.x
+      citizen.watchZ=n.z
+      citizen.attention=n.duration
+    }
+    for(let i=0;i<this.others.length;i++)
+      notice(this.world,this.others[i](),i+31,kind,source,strength,owner)
+  }
+
+  separatePlayer(position) {
+    for(const p of this.walkers) {
+      const x=position.x-p.x,z=position.z-p.z
+      if(x*x+z*z>=.55**2 || Math.abs(p.y-position.y)>1.52) continue
+      const d=Math.hypot(x,z)
+      position.x=p.x+(d?x/d:1)*.55
+      position.z=p.z+(d?z/d:0)*.55
     }
   }
 
@@ -234,7 +251,8 @@ export class Pedestrians {
 
   clear(p,x,z,session) {
     if(!session.driving && distance2(session.player.position,x,z)<.58**2) return false
-    if(session.transition?.point && distance2(session.transition.point,x,z)<.55**2) return false
+    if(session.transition?.point && (session.blocksPedestrian?.(x,z) ||
+      distance2(session.transition.point,x,z)<.55**2)) return false
     for(const q of this.obstacles)
       if(p!==q && distance2(q,x,z)<.5**2 && distance2(q,x,z)<distance2(q,p.x,p.z)) return false
     for(const {car,spec} of this.vehicles)
@@ -283,7 +301,21 @@ export class Pedestrians {
     p.gait=Math.max(0,p.gait-dt*5)
     p.look=damp(p.look,0,4,dt)
     const target=node+dir,q=route[target]
-    const attention=citizen.attention>0
+    const n=citizen.health.notice
+    const attention=n && n.age>=0 && n.age<n.duration
+    if(attention && !citizen.crossing && !citizen.looking && n.age<n.pause) {
+      if(n.back && ready) {
+        const yaw=Math.atan2(p.x-n.x,p.z-n.z)
+        const step=dt*(n.kind==='impact'?1.43:.93)
+        const x=p.x+step*Math.sin(yaw),z=p.z+step*Math.cos(yaw)
+        if(this.clear(p,x,z,session) && this.world.clearBox(x,z,0,radius,radius,1.8,null,p.y)) {
+          p.x=x
+          p.z=z
+          p.gait=Math.min(1,p.gait+dt*10)
+        }
+      }
+      return
+    }
     if(citizen.wait>0) {
       citizen.wait-=dt
       if(!attention) p.look=.62*Math.sin(this.time*1.3+citizen.id)
@@ -390,7 +422,10 @@ export class Pedestrians {
   update(dt,session,visible=()=>false,chunks) {
     if(dt<=0) return
     this.time+=dt
-    if(!session.driving && session.player.punch) this.alert('punch',session.player.position,1)
+    const strike=session.player?.punch
+    if(!session.driving && strike && (!this.punchAge || strike.age<this.punchAge))
+      this.alert('punch',session.player.position,1)
+    this.punchAge=strike?.age??0
     const position=session.subject.position
     let n=0
     const add=(car,spec,dir)=>{
@@ -419,9 +454,9 @@ export class Pedestrians {
          !this.vehicles.some(({car})=>distance2(car.position,p.x,p.z)<14**2)) continue
       const h=citizen.pending,x=p.x,z=p.z,yaw=p.yaw,phase=p.phase
       citizen.pending=0
-      citizen.attention=Math.max(0,citizen.attention-h)
-      const alert=citizen.attention>0&&!health.active
-      p.alarm=damp(p.alarm,alert?1:0,alert?14:6,h)
+      const alert=attend(health,h)
+      citizen.attention=alert?Math.max(0,alert.duration-alert.age):0
+      p.alarm=alert?alert.alarm:damp(p.alarm,0,6,h)
       const ready=!chunks || chunks.ready(x,z,1)
       if(canReturn(citizen)) this.parkingWalk(citizen,h,session)
       else if(health.active) {
@@ -439,8 +474,7 @@ export class Pedestrians {
       p.vz=(p.z-z)/h
       p.turn=damp(p.turn,clamp(angle(p.yaw-yaw)/(3*h),-1,1),9,h)
       if(alert && !citizen.crossing && !citizen.looking) {
-        const glance=angle(Math.atan2(citizen.watchX-p.x,citizen.watchZ-p.z)-p.yaw)
-        p.look=damp(p.look,clamp(glance,-1.06,1.06),12,h)
+        p.look=alert.look
       }
       if(health.active || citizen.id>=starts.length) p.y=floorHeight(p.x,p.z,p.y)
       // Gehen, Parkweg und Flucht teilen eine Wegphase. Die Ferse setzt

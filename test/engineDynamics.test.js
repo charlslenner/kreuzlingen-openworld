@@ -31,7 +31,11 @@ test('Neun eigene Klangfarben mit vier nahtlosen und pegelbegrenzten Drehzahlber
 
 function graph() {
   const sources=[]
-  const param=()=>({setTargetAtTime(value){assert.ok(Number.isFinite(value));this.value=value}})
+  const param=()=>({
+    setTargetAtTime(value){assert.ok(Number.isFinite(value));this.value=value},
+    setValueAtTime(value){this.value=value},
+    linearRampToValueAtTime(value,t){this.value=value;this.end=t}
+  })
   const node=()=>({
     gain:param(),pan:param(),Q:param(),frequency:param(),playbackRate:param(),
     connect(other){return other},
@@ -78,6 +82,40 @@ test('Motoren verwenden die echte Drehzahl, teilen Audiopuffer und geben alle Qu
     motor.exhaust.onended()
     assert.ok(sources.every(s=>s.stopped && s.disconnected))
   }
+})
+
+test('Schnelle Wechsel reservieren auch für ausklingende Motoren einen der fünf Plätze',()=>{
+  const {audio}=graph(),p=new Vector3()
+  const vehicles=Array.from({length:6},(_,i)=>{
+    const car=new Car()
+    car.ai=true
+    car.position.set(3+i,0,0)
+    return car
+  })
+  const s={vehicles,buses:[]}
+  const tick=t=>{
+    audio.ctx.currentTime=t
+    audio.motors(s,p,0,.005,false)
+    assert.ok(audio.engines.size+audio.fading.size<=5)
+    for(const body of audio.engines.keys()) assert.ok(!audio.fading.has(body))
+  }
+  tick(0)
+  const last=audio.engines.get(vehicles[4])
+  s.vehicle=vehicles[5]
+  tick(.01)
+  assert.equal(last.gain.gain.value,0)
+  assert.equal(last.gain.gain.end,audio.fading.get(vehicles[4]))
+  assert.equal(audio.engines.size,4)
+  s.vehicle=vehicles[4]
+  tick(.02)
+  assert.ok(!audio.engines.has(s.vehicle))
+  tick(.036)
+  assert.ok(audio.engines.has(s.vehicle))
+  s.vehicle=vehicles[5]
+  tick(.04)
+  tick(.07)
+  assert.ok(audio.engines.has(s.vehicle))
+  assert.equal(audio.engines.size,5)
 })
 
 test('Glasbruch und abgerissene Teile sind pro Schaden nur einmal hörbar, Reset gibt beides frei',()=>{

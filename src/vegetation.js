@@ -1,7 +1,5 @@
-import { clipGeometry } from './conform.js'
 import { WORLD } from './config.js'
 import { plantInstances, plantMaterial } from './foliage.js'
-import { country } from './area.js'
 import * as T from 'three'
 import { siteOffset } from './siteGround.js'
 import { terrain } from './terrain.js'
@@ -52,27 +50,7 @@ export function treeModels(scene) {
   return species.map(name=>({near:parts(name+'_near'),medium:parts(name+'_medium')}))
 }
 
-// Vor dem Schnitt die quantisierten GLB-Attribute dekodieren.
-function clippedTree(group,mesh,matrix,tint,edges) {
-  const source=mesh.geometry,index=source.index
-  const g=new T.BufferGeometry()
-  for(const name of ['position','normal','uv']) {
-    const a=source.attributes[name],n=a.itemSize
-    const values=new Float32Array(index.count*n)
-    for(let i=0;i<index.count;i++) for(let j=0;j<n;j++)
-      values[i*n+j]=a.getComponent(index.getX(i),j)
-    g.setAttribute(name,new T.BufferAttribute(values,n))
-  }
-  g.applyMatrix4(matrix)
-  clipGeometry(g,edges)
-  const batch=new T.InstancedMesh(g,mesh.material,1)
-  batch.setColorAt(0,tint)
-  batch.receiveShadow=batch.castShadow=true
-  batch.renderOrder=mesh.material.alphaTest?2:0
-  group.add(batch)
-}
-
-function treeRecord(point,border) {
+function treeRecord(point) {
   const seed=seedAt(point)>>>0
   const variant=point.species?species.indexOf(point.species):seed%species.length
   const [x,z]=point,h=treeHeight(point)
@@ -81,10 +59,8 @@ function treeRecord(point,border) {
   matrix.scale(new T.Vector3(width,h,width)).setPosition(x,terrain(x,z)+siteOffset(x,z),z)
   const shade=(point.avenue?1.09:.78)+(seed>>>16)%23/100
   const tint=new T.Color(shade*(.91+(seed>>>5)%19/100),shade*(.97+(seed>>>24)%8/100),shade*(.82+(seed>>>14)%22/100))
-  const r=width*.7
-  const edges=border&&!country.containsDisc(x,z,r)?country.nearby(x-r,z-r,x+r,z+r):null
   const bounds=new T.Sphere(new T.Vector3(x,matrix.elements[13]+h*.52,z),h*.77)
-  return {x,z,variant,matrix,tint,edges,bounds}
+  return {x,z,variant,matrix,tint,bounds,scenery:point.scenery}
 }
 
 // Kamera und Sonne nutzen getrennte Listen. Der Schattenpass verwendet
@@ -98,50 +74,34 @@ export class TreeLayer extends T.Group {
       const pool=(meshes,level)=>({meshes,variant,level,items:[],batches:[]})
       return {members:[],casters:[],near:pool(near,'near'),medium:pool(medium,'medium'),shadow:pool(medium,'shadow')}
     })
-    this.cuts=new Map()
   }
 
   update(entries,x,z) {
     for(const pool of this.pools) pool.members.length=pool.casters.length=0
-    for(const cut of this.cuts.values()) cut.userData.loaded=false
     for(const entry of entries) {
       if(!entry.trees) continue
       for(const tree of entry.trees) {
+        if(tree.scenery && !entry.visible) continue
         const pool=this.pools[tree.variant]
         const distanceSq=(tree.x-x)**2+(tree.z-z)**2
-        if(!tree.edges) {
-          if(distanceSq<WORLD.treeShadow**2) pool.casters.push(tree)
-          if(distanceSq<=WORLD.view**2) {
-            const limit=WORLD.treeDetail+(tree.detailed?WORLD.hysteresis:0)
-            tree.detailed=distanceSq<limit**2
-            pool.members.push(tree)
-          }
-          continue
+        if(distanceSq<WORLD.treeShadow**2) pool.casters.push(tree)
+        if(tree.scenery || distanceSq<=WORLD.view**2) {
+          const limit=WORLD.treeDetail+(tree.detailed?WORLD.hysteresis:0)
+          tree.detailed=distanceSq<limit**2
+          pool.members.push(tree)
         }
-        let cut=this.cuts.get(tree)
-        if(!cut) {
-          if(distanceSq>WORLD.treeShadow**2) continue
-          cut=new T.Group()
-          for(const mesh of pool.near.meshes)
-            clippedTree(cut,mesh,new T.Matrix4().multiplyMatrices(tree.matrix,mesh.matrixWorld),tree.tint,tree.edges)
-          this.cuts.set(tree,cut)
-          this.add(cut)
-        }
-        cut.userData.loaded=true
       }
     }
-    for(const [tree,cut] of this.cuts) if(!cut.userData.loaded) this.releaseCut(tree,cut)
   }
 
-  inView({bounds},camera) {
-    return bounds.center.distanceToSquared(camera.position)<(WORLD.treeView+bounds.radius)**2 &&
+  inView({bounds,scenery},camera) {
+    return (scenery || bounds.center.distanceToSquared(camera.position)<(WORLD.treeView+bounds.radius)**2) &&
       this.frustum.intersectsSphere(bounds)
   }
 
   // Auch hinter der Kamera vorhandene Kronen können die Strasse vor der
   // Figur verschatten. Nur beim Neuaufbau der jeweiligen Lichtstufe laufen.
   prepareShadows(frustum) {
-    for(const [tree,cut] of this.cuts) cut.visible=frustum.intersectsSphere(tree.bounds)
     for(const {casters,shadow} of this.pools) {
       shadow.count=0
       shadow.first=Infinity
@@ -158,7 +118,6 @@ export class TreeLayer extends T.Group {
   prepare(camera) {
     this.frustum.setFromProjectionMatrix(
       this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    for(const [tree,cut] of this.cuts) cut.visible=this.inView(tree,camera)
     for(const {near,medium,shadow,members} of this.pools) {
       for(const mesh of shadow.batches) {
         mesh.visible=false
@@ -219,30 +178,19 @@ export class TreeLayer extends T.Group {
     }
   }
 
-  releaseCut(tree,cut) {
-    for(const batch of cut.children) {
-      batch.geometry.dispose()
-      batch.dispose()
-    }
-    cut.removeFromParent()
-    this.cuts.delete(tree)
-  }
-
   dispose() {
-    for(const [tree,cut] of this.cuts) this.releaseCut(tree,cut)
     for(const batch of this.children) batch.dispose()
     this.removeFromParent()
   }
 }
 
 export function treeRecords(cell) {
-  return cell.trees.map(point=>treeRecord(point,cell.borderTrees))
+  return cell.trees.map(treeRecord)
 }
 
 export function plantBatches(parent,plants,lod) {
   const groups=new Map()
   for(const p of plants) {
-    if(!country.inside(p.x,p.z)) continue
     if(!groups.has(p.kind)) groups.set(p.kind,[])
     groups.get(p.kind).push(p)
   }

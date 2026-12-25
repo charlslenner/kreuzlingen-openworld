@@ -50,7 +50,7 @@ export function boundary(project,origin) {
     return true
   }
 
-  function clipRoad(road) {
+  function roadParts(road,swiss) {
     const [[x,z],[a,b]]=road.p
     const dx=a-x,dz=b-z,ts=[0,1]
     for(const e of edges) {
@@ -60,14 +60,16 @@ export function boundary(project,origin) {
       const u=((e.x-x)*dz-(e.z-z)*dx)/det
       if(t>0&&t<1&&u>=0&&u<=1) ts.push(t)
     }
-    if(ts.length===2) return inside((x+a)/2,(z+b)/2)?[road]:[]
+    if(ts.length===2) return inside((x+a)/2,(z+b)/2)===swiss?[road]:[]
     ts.sort((a,b)=>a-b)
     const point=t=>t===0?road.p[0]:t===1?road.p[1]:[x+t*dx,z+t*dz]
     const parts=[]
-    for(let i=1;i<ts.length;i++) if(ts[i]-ts[i-1]>1e-8 && inside(...point((ts[i]+ts[i-1])/2)))
+    for(let i=1;i<ts.length;i++) if(ts[i]-ts[i-1]>1e-8 && inside(...point((ts[i]+ts[i-1])/2))===swiss)
       parts.push({...road,p:[point(ts[i-1]),point(ts[i])]})
     return parts
   }
+  const clipRoad=road=>roadParts(road,true)
+  const exteriorRoad=road=>roadParts(road,false)
   function clipBuilding(house) {
     const {p}=house
     const [x,z]=p[0]
@@ -83,7 +85,7 @@ export function boundary(project,origin) {
   function containsDisc(x,z,r) {
     return (x-cx)**2+(z-cz)**2<(safeRadius-r)**2 || inside(x,z)&&nearest(x,z).d>=r
   }
-  return {ring,edges,safeRadius,inside,nearby,nearest,fits,containsDisc,clipRoad,clipBuilding}
+  return {ring,edges,safeRadius,inside,nearby,nearest,fits,containsDisc,clipRoad,exteriorRoad,clipBuilding}
 }
 
 // Teile ein konvexes Vieleck an einer Geraden. Weitere Komponenten

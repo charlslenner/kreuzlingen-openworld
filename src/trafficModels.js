@@ -247,7 +247,7 @@ function model(root,spec,near) {
     for(const {pivot,mesh,front} of wheels) {
       pivot.position.y=wheelHeight(car,pivot.position,spec.tyreRadius)
       pivot.rotation.y=front?car.steer:0
-      mesh.rotation.x=car.roll
+      mesh.rotation.x=car.wheelRoll?.[(front?0:2)+(pivot.position.x>0?1:0)]??car.roll
     }
   }}
 }

@@ -8,6 +8,7 @@ import { CollisionWorld } from '../src/collision.js'
 import { Pedestrians } from '../src/pedestrians.js'
 import { Car } from '../src/car.js'
 import { FLEET_SPECS } from '../src/config.js'
+import { steeringAngle } from '../src/driving.js'
 import { worldY } from '../src/terrain.js'
 
 async function setup() {
@@ -95,8 +96,9 @@ test('Lenker bleiben unter der Dachlinie und die Hände am Lenkrad aller zehn Au
       assert.ok(box.min.x>-halfWidth+.09)
       for(const s of [-1,1]) {
         const palm=mesh.skeleton.getBoneByName(s===1?'HandL':'HandR').localToWorld(new Vector3(0,-.06,0))
-        const grip=new Vector3(seatX-s*.15*Math.cos(.83*steer),
-          seatY+.356+s*.15*Math.sin(.83*steer),8+seatZ-.426)
+        const a=steeringAngle(car),dy=-s*.157*Math.sin(a)
+        const grip=new Vector3(seatX-s*.157*Math.cos(a),
+          seatY+.315+dy*Math.cos(.2),8+seatZ-.42-dy*Math.sin(.2))
         assert.ok(palm.distanceTo(grip)<.035,String([plate,s,steer,palm.distanceTo(grip)]))
       }
     }

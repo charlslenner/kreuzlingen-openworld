@@ -489,7 +489,7 @@ export function createCarModel(scene) {
     for(const {pivot,hub,front} of wheels) {
       pivot.position.y=wheelHeight(car,pivot.position,CAR.tyreRadius)
       if(front) pivot.rotation.y=car.steer
-      hub.rotation.x=car.roll
+      hub.rotation.x=car.wheelRoll?.[(front?0:2)+(pivot.position.x>0?1:0)]??car.roll
     }
   }
 }

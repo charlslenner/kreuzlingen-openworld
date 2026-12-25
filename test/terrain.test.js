@@ -67,7 +67,7 @@ test('2-m-Netz und Fahrfläche teilen Diagonalen, Kanten und LOD-Anschlüsse',()
   far.dispose()
 })
 
-test('Schweizer Sichtflächen, Grundrisse, Strassen und Gleise enden am Landespolygon',()=>{
+test('Die physischen Grundrisse und Achsen bleiben schweizerisch, der Boden geht durch',()=>{
   assert.ok(country.safeRadius>568 && country.safeRadius<570)
   for(const q of [[0,-850],[395,-440],[700,-500],[790,-355]]) assert.ok(country.inside(...project(q)),String(q))
   for(const q of [[0,-870],[370,-450],[700,-560],[790,-390]]) assert.ok(!country.inside(...project(q)),String(q))
@@ -76,12 +76,28 @@ test('Schweizer Sichtflächen, Grundrisse, Strassen und Gleise enden am Landespo
     const [x,z]=p[i],[u,v]=p[(i+1)%p.length]
     assert.ok(ch(x,z)&&ch((x+u)/2,(z+v)/2),[x,z].join())
   }
-  let tiles=0
+  let tiles=0,swiss=0,german=0,overhang=0
   for(let i=-17;i<=16;i++) for(let j=-17;j<=16;j++) {
     const c=index.cell(i,j),{left:x,top:z}=c
     if(!country.nearby(x,z,x+64,z+64).length) continue
     const g=groundGeometry(c,2),v=g.attributes.position
-    for(let k=0;k<v.count;k++) assert.ok(ch(x+32+v.getX(k),z+32-v.getY(k)))
+    for(let k=0;k<v.count;k++) {
+      const u=x+32+v.getX(k),w=z+32-v.getY(k)
+      assert.ok(Math.abs(terrain(u,w)-v.getZ(k))<1e-4)
+      if(ch(u,w)) swiss++
+      else german++
+    }
+    // Ohne eine echte Unterführung muss jeder Quadratmeter Boden
+    // einmal vorkommen, auch wenn die Landesgrenze die Kachel teilt.
+    if(!c.trench && !c.cuts.length && !c.sites.length) {
+      let area=0
+      for(let k=0;k<g.index.count;k+=3) {
+        const [a,b,d]=[0,1,2].map(i=>g.index.getX(k+i))
+        area+=((v.getX(b)-v.getX(a))*(v.getY(d)-v.getY(a))-
+          (v.getY(b)-v.getY(a))*(v.getX(d)-v.getX(a)))/2
+      }
+      assert.ok(Math.abs(area-64**2)<.001,c.key)
+    }
     if(v.count) tiles++
     g.dispose()
     const work=neighbourhood(c,1)
@@ -92,10 +108,11 @@ test('Schweizer Sichtflächen, Grundrisse, Strassen und Gleise enden am Landespo
     if(!mesh) continue
     conform(mesh,batch.anchors)
     const pos=mesh.geometry.attributes.position
-    if(mesh.geometry.drawRange.count) for(let k=0;k<pos.count;k++) assert.ok(ch(pos.getX(k),pos.getZ(k)))
+    assert.ok(pos.array.every(Number.isFinite))
+    for(let k=0;k<pos.count;k++) if(!ch(pos.getX(k),pos.getZ(k))) overhang++
     mesh.geometry.dispose()
   }
-  assert.ok(tiles>20)
+  assert.ok(tiles>20 && swiss>1000 && german>1000 && overhang>1000)
 })
 
 test('Zollgrenze stoppt Sprint, Flucht, Auto mit 100 km/h und Motorrad mit 90 km/h',()=>{

@@ -26,6 +26,34 @@ const clearance=3.1
 function house(b,building,lod) {
   const supports=opening(building)
   const {p,h,eave,facades,v:vertices,wall,roof:faces,clay,ground,foot}=building
+  // Die schmalen OSM-Reststücke liegen in den individuellen Zollhäusern.
+  // An der Hauptstrasse nur die bisherigen Pfeiler und die Untersicht
+  // behalten. Der generische Vollkörper würde das Bogendach überdecken.
+  if(building.seam) {
+    if(supports) {
+      for(const part of supports) {
+        b.prism(part,foot-ground,clearance,0xe4dfd2,0xc3c3bc)
+        for(let i=0;i<part.length;i++) {
+          const a=part[i],end=part[(i+1)%part.length]
+          const dx=end[0]-a[0],dz=end[1]-a[1],width=Math.hypot(dx,dz)
+          if(width<2.1) continue
+          // Schalterfenster im bestehenden Kontrollposten, mit der
+          // schmalen grünen Einfassung unter dem gewölbten Schweizer Dach.
+          const at=d=>[a[0]+d*dx/width,a[1]+d*dz/width]
+          b.wall(a,end,2.97,.21,.065,0x55746c)
+          b.wall(at(.21),at(width-.21),1.72,1.42,.063,0x415753)
+          const n=Math.ceil(width/1.8),step=(width-.52)/n
+          for(let j=0;j<n;j++)
+            b.wall(at(.26+j*step),at(.21+(j+1)*step),1.72,1.26,.082,0x61808e)
+          if(lod===0) b.wall(at(.16),at(width-.16),.997,.091,.18,0x8d918c)
+        }
+      }
+      const tris=T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(...q)),[])
+      b.triangles(p.map(([x,z])=>[x,clearance,z]),tris.flat(),0xbcbcb4)
+      b.prism(p,clearance,clearance+.16,0x768e81,0x859588)
+    }
+    return
+  }
   const random=randomSequence(seedAt(p[0]))
   const sample=colors=>colors[Math.floor(random()*colors.length)]
   const nearby=lod===0
@@ -139,6 +167,7 @@ export function registerObstacles(cell,world) {
   const release=[]
   if(cell.kerbs) release.push(registerKerbs(world,cell.kerbs))
   for(const building of cell.buildings) {
+    if(building.scenery) continue
     const {p,h,site,frontage}=building
     const supports=opening(building)
     const base=supports?clearance:frontage?.base??0
@@ -152,7 +181,7 @@ export function registerObstacles(cell,world) {
       release.push(add(p,top,base,local,step,solid))
     }
   }
-  for(const pt of cell.trees) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8+siteOffset(...pt)))
+  for(const pt of cell.trees) if(!pt.scenery) release.push(world.box(...pt,.44,.44,treeHeight(pt)*.8+siteOffset(...pt)))
   for(const pt of cell.lamps) release.push(world.box(...pt,.2,.2,6))
   for(const {boxes,solids} of cell.streetObjects??[]) {
     for(const box of boxes??[]) release.push(world.box(...box))

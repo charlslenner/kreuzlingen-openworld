@@ -1,7 +1,7 @@
 ﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, LinearMipmapLinearFilter, Matrix4, ShaderLib, Texture } from 'three'
-import { country, kreisel, bruecken } from '../src/area.js'
+import { country, kreisel, bruecken, backdrop } from '../src/area.js'
 import { terrain } from '../src/terrain.js'
 import { siteOffset } from '../src/siteGround.js'
 import { NeighbourhoodBatch } from '../src/buildingSurfaces.js'
@@ -13,19 +13,22 @@ import { createIndex } from '../src/spatial.js'
 
 test('Alle Kartenbäume stehen über alle Stufen am gleichen Geländepunkt',()=>{
   const index=createIndex()
-  let count=0
+  let count=0,remote=0
   for(const cell of index.cells.values()) {
     const records=treeRecords(cell)
     for(const [i,{matrix,variant}] of records.entries()) {
       const [x,z]=cell.trees[i]
-      assert.ok(country.inside(x,z))
+      assert.equal(country.inside(x,z),!cell.trees[i].scenery)
+      if(cell.trees[i].scenery) remote++
       assert.ok(variant>=0&&variant<3)
       assert.deepEqual(matrix.elements.slice(12,15),[x,terrain(x,z)+siteOffset(x,z),z])
       assert.ok(matrix.determinant()>0)
       count++
     }
   }
-  assert.ok(count>8000)
+  assert.ok(count-remote>8000)
+  assert.equal(remote,backdrop.trees.length)
+  assert.equal(remote,124)
 })
 
 test('Blattmasken nutzen die verfügbare Mehrfachabtastung und schreiben immer Tiefe',()=>{

@@ -4,7 +4,7 @@ import { COMBAT } from './config.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
 import { animateReaction, beginReaction, stopReaction } from './bodyReaction.js'
-import { fist, punches } from './strike.js'
+import { choosePunch, closes, fist, opens, punches } from './strike.js'
 export { punchWeight } from './strike.js'
 
 export const NPC_STATE=Object.freeze({
@@ -30,6 +30,9 @@ export class NpcHealth {
     this.escapeYaw=null
     this.impactYaw=this.impulse=this.threat=null
     this.tumble=this.lift=this.flail=0
+    this.sinceHit=Infinity
+    this.flinchTime=this.balance=this.escapeIn=0
+    this.notice=null
   }
 
   // Bei einem leichten Stoss kann der Rückweg kürzer dauern als die
@@ -45,6 +48,12 @@ export class NpcHealth {
   hit(player,variant=0,offset=0) {
     if(this.hp===0 || this.impulse) return false
     if(!this.active) this.trail=[[this.pose.x,this.pose.z,this.pose.yaw]]
+    // Ein Nachsetzen darf die erste Schrecksekunde nicht erneut starten.
+    const chain=this.sinceHit<1.38
+    if(!chain) this.escapeIn=COMBAT.breakAway
+    this.sinceHit=0
+    const variety=Math.abs(Math.sin(13.1*this.home.x+7.3*this.home.z))
+    this.flinchTime=Math.min(this.escapeIn,COMBAT.orient+variety*.105)
     this.hp=Math.max(0,this.hp-COMBAT.damage)
     this.state=this.hp ? HIT_REACTION : UNCONSCIOUS
     this.time=0
@@ -53,8 +62,12 @@ export class NpcHealth {
     this.threat=null
     this.away=Math.atan2(this.pose.x-player.x,this.pose.z-player.z)
     const hook=punches[variant].hook
-    const spin=(variant%2?1:-1)*(hook?.72:.37)+offset
-    beginReaction(this,Math.sin(this.away),Math.cos(this.away),spin,hook?1.17:1,variant)
+    const {vx=0,vz=0}=this.pose
+    const side=Math.cos(this.away)*vx-Math.sin(this.away)*vz
+    const spin=(variant%2?1:-1)*(hook?.72:.37)+offset+.085*side
+    const energy=(hook?1.14:variant===4?.88:1)+.18*(1-this.hp/COMBAT.health)
+    this.stumble=chain || this.hp<=40 || hook || Math.abs(side)>.7
+    beginReaction(this,Math.sin(this.away),Math.cos(this.away),spin,energy,variant)
     if(!this.hp) this.impactYaw=this.away+Math.PI
     this.stagger=this.away+spin*(hook?.49:.23)
     return true
@@ -180,6 +193,9 @@ export class NpcHealth {
     animateReaction(this,world,dt,player,visible)
     const p=this.pose
     this.time+=dt
+    this.sinceHit+=dt
+    if(this.escapeIn>0) this.escapeIn=Math.max(0,this.escapeIn-dt)
+    this.balance=Math.max(0,this.balance-dt*3.5)
     p.gait=Math.max(0,p.gait-dt*5)
     if(this.impulse) {
       this.updateImpulse(dt,world,blocked)
@@ -203,14 +219,24 @@ export class NpcHealth {
     }
     if(!canMove) return
     if(this.state===HIT_REACTION) {
-      const t=Math.min(1,this.time/.37)
-      this.recoil=Math.sin(t*Math.PI)
-      if(!this.seated || this.stand>.8) {
+      const t=Math.min(1,this.time/(this.stumble?.42:.32))
+      this.recoil=Math.sin(Math.PI*Math.sqrt(t))
+      const supported=this.seated && this.stand<.8
+      if(!supported && t<1) {
         const yaw=p.yaw
-        this.move(dt,this.stagger,1.04*(1-t),world,blocked)
+        const speed=this.stumble?1.17:.8
+        if(!this.move(dt,this.stagger,speed*(1-t),world,blocked)) {
+          // Bei fehlendem Platz abstützen und das Gewicht seitlich abfangen.
+          this.balance=1
+          if(this.reaction) this.reaction.guard=1
+        }
         p.yaw=yaw
       }
-      if(t===1) {
+      if(this.stumble && this.time-dt<.215 && this.time>=.215)
+        this.onSound?.('stumble',p,.65)
+      if(supported && this.time>.36) this.stand=Math.min(1,this.stand+dt*2.7)
+      if(this.time>=this.flinchTime) {
+        this.recoil=0
         this.time=0
         this.state=FLEEING
       }
@@ -250,15 +276,16 @@ export class NpcHealth {
       this.returning=true
       return
     }
+    const pace=this.threat?2.8:2.8*(.29+.71*MathUtils.smoothstep(this.time,0,.195))
     const threat=this.threat??player
     const away=Math.atan2(p.x-threat.x,p.z-threat.z)
     if(this.escapeYaw!==null && Math.abs(angle(this.escapeYaw-away))<1.65 &&
-       this.move(dt,this.escapeYaw,2.8,world,blocked)) return
+       this.move(dt,this.escapeYaw,pace,world,blocked)) return
     this.escapeYaw=null
     for(const offset of escapeAngles) {
       const yaw=away+offset
       if(!this.clear(world,p.x+.25*Math.sin(yaw),p.z+.25*Math.cos(yaw),blocked)) continue
-      if(this.move(dt,yaw,2.8,world,blocked)) { this.escapeYaw=yaw; break }
+      if(this.move(dt,yaw,pace,world,blocked)) { this.escapeYaw=yaw; break }
     }
   }
 }
@@ -283,6 +310,54 @@ export class Combat {
     this.variant=-1
     this.spent=true
     this.buffer=0
+    this.guardTime=Infinity
+    this.recent=[-1,-1]
+    this.used=[0,0]
+    this.cycle=[0,0]
+    this.strike={age:0,side:1,id:0,hit:false}
+  }
+
+  select(player) {
+    const p=player.position,s=Math.sin(player.yaw),c=Math.cos(player.yaw)
+    let distance=Infinity,across=0,low=false
+    for(const get of this.targets) {
+      const target=get()
+      if(!target?.hp || target.impulse) continue
+      const dx=target.pose.x-p.x,dz=target.pose.z-p.z
+      const d=Math.hypot(dx,dz)
+      if(d>1.55 || d>=distance || -s*dx-c*dz<d*.72) continue
+      this.origin.set(p.x,worldY(p)+1.32,p.z)
+      this.direction.set(dx,worldY(target.pose)+target.targetHeight-this.origin.y,dz)
+      const length=this.direction.length()
+      if(this.world.sight(this.origin,this.direction.normalize(),length)<length-1e-5) continue
+      distance=d
+      across=c*dx-s*dz
+      low=target.targetHeight<1.26
+    }
+    player.focus=distance<Infinity ? Math.atan2(-across,distance) : 0
+    const forward=player.velocity? -s*player.velocity.x-c*player.velocity.z : 0
+    const hand=this.side>0?1:0
+    let id=choosePunch(this.side,this.recent[hand],distance,across,forward,low,player.turnLean)
+    // Ohne besondere Distanzvorgabe alle Varianten einer Hand ausspielen.
+    if(!low && distance>=.78 && !(distance>1.07 && distance<Infinity) &&
+       Math.abs(across)<.18 && Math.abs(forward)<.5) {
+      if(this.used[hand]===7) {
+        this.used[hand]=0
+        this.cycle[hand]=(this.cycle[hand]+1+hand)%3
+      }
+      const mask=this.used[hand]
+      if(!mask) id=(id+2*this.cycle[hand])%6
+      while(mask & 1<<(id>>1)) id=(id+2)%6
+      this.used[hand]=mask | 1<<(id>>1)
+    }
+    // Ellenbogen bei engem Abstand beugen, in der langen Geraden
+    // etwas weiter vorlehnen. Die Füsse bleiben am selben Ort.
+    const move=punches[id]
+    const extension=move.hook ? .04 : id===4 ? .06 : .105
+    this.strike.reach=distance===Infinity ? move.reach :
+      MathUtils.clamp(distance-.16,.45,move.reach+extension)
+    this.recent[hand]=id>>1
+    return id
   }
 
   update(dt,player,requested,driving) {
@@ -293,6 +368,8 @@ export class Combat {
       this.buffer=0
       this.spent=true
       player.punch=null
+      player.guard=player.focus=0
+      this.guardTime=Infinity
       return
     }
     if(requested && this.age>=cooldown-.079) this.buffer=.09
@@ -300,17 +377,25 @@ export class Combat {
       this.swung=true
       this.buffer=0
       this.spent=false
-      this.variant=(this.variant+1)%punches.length
-      this.age=0
       this.side=-this.side
+      this.variant=this.select(player)
+      this.power=punches[this.variant].hook?1.12:this.variant===4?.8:1
+      this.age=this.guardTime=0
+      this.strike.hit=false
     }
     this.buffer=Math.max(0,this.buffer-dt)
     const previous=this.age
     this.age=Math.min(cooldown,this.age+dt)
     const id=this.variant
-    player.punch=this.age<cooldown ? {age:this.age,side:this.side,id} : null
+    this.guardTime+=dt
+    const guard=1-MathUtils.smoothstep(this.guardTime,COMBAT.guardHold,COMBAT.guardHold+COMBAT.guardFade)
+    player.guard=Math.min(guard,(player.guard||0)+dt*10)
+    this.strike.age=this.age
+    this.strike.side=this.side
+    this.strike.id=id
+    player.punch=this.age<cooldown?this.strike:null
     if(this.spent) return
-    const peak=punches[id].peak,open=peak-.019,close=peak+.045
+    const peak=punches[id].peak,open=opens(id),close=closes(id)
     if(previous>close || this.age<open) return
     // An den Phasengrenzen teilen, damit auch ein einzelner 200-ms-Schritt
     // die Spitze des Hakens und den vollständigen Kontakt enthält.
@@ -318,8 +403,8 @@ export class Combat {
     const right=Math.min(this.age,close)
     while(left<right && !this.spent) {
       const end=Math.min(right,left<peak?peak:close)
-      fist(this.start,left,id)
-      fist(this.end,end,id)
+      fist(this.start,left,id,false,this.strike.reach)
+      fist(this.end,end,id,false,this.strike.reach)
       this.line.subVectors(this.end,this.start)
       this.testHand(player,range)
       left=end
@@ -345,7 +430,7 @@ export class Combat {
       const height=MathUtils.clamp(this.end.y,y-.17,y+.19)
       const delta=this.local.set(across,height,-forward).sub(this.start)
       const t=MathUtils.clamp(delta.dot(this.line)/(this.line.lengthSq()||1),0,1)
-      if(delta.addScaledVector(this.line,-t).lengthSq()>.405**2) continue
+      if(delta.addScaledVector(this.line,-t).lengthSq()>.294**2) continue
       this.direction.set(dx,dy,dz).multiplyScalar(1/(length||1))
       if(this.world.sight(this.origin,this.direction,length)<length-1e-5) continue
       const handX=this.start.x+t*this.line.x,handZ=this.start.z+t*this.line.z
@@ -357,6 +442,6 @@ export class Combat {
       offset=handX-across
     }
     this.struck=best?.hit(p,this.variant,offset)??false
-    if(this.struck) this.spent=true
+    if(this.struck) this.strike.hit=this.spent=true
   }
 }

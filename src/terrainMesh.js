@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { country } from './area.js'
 import { split } from './boundary.js'
 import { WORLD } from './config.js'
 import { terrain } from './terrain.js'
@@ -20,9 +19,8 @@ export function groundGeometry(cell,lod=0) {
   const holes=cell.sites.map(site=>site.groundCut).filter(Boolean)
   if(cell.cuts) holes.push(...cell.cuts)
   if(cell.trench) holes.push(cut)
-  const border=country.nearby(left,top,left+n,top+n)
-  const lines=border.concat(holes.flatMap(edges).filter(e=>e.r>=left&&e.l<=left+n&&e.b>=top&&e.t<=top+n))
-  const visible=(x,z)=>country.inside(x,z)&&!holes.some(p=>contains(p,x,z))
+  const lines=holes.flatMap(edges).filter(e=>e.r>=left&&e.l<=left+n&&e.b>=top&&e.t<=top+n)
+  const visible=(x,z)=>!holes.some(p=>contains(p,x,z))
   const vertices=[],uv=[],indices=[],ids=new Map()
   function vertex(x,z) {
     const key=(x-left)+(n+1)*(z-top)

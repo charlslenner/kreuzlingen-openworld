@@ -4,7 +4,7 @@ import { roadHeight } from './underpass.js'
 import { terrain } from './terrain.js'
 import { deckOffset } from './bridges.js'
 import { kerbProfile } from './kerbProfile.js'
-import { DYNAMICS } from './config.js'
+import { DYNAMICS, SURFACES } from './config.js'
 
 export function floorHeight(x,z,y=0) {
   const deck=deckOffset(x,z)
@@ -38,7 +38,13 @@ export function alignVehicle(vehicle,spec,world,dt=0) {
   const {x,y,z}=vehicle.position
   const base=terrain(x,z)+y
   const c=Math.cos(vehicle.yaw),s=Math.sin(vehicle.yaw)
-  const sample=(u,v)=>vehicleGround(x+u*c+v*s,z-u*s+v*c,base,world,tyreRadius)
+  const rough=SURFACES[vehicle.surface]?.unevenness
+  const sample=(u,v)=>{
+    const px=x+u*c+v*s,pz=z-u*s+v*c
+    const ground=vehicleGround(px,pz,base,world,tyreRadius)
+    // Ortsfeste Unebenheiten, damit auch ein ruhendes Rad ruhig bleibt.
+    return rough?ground+rough*(.5+.25*Math.sin(px*5+pz*2)+.25*Math.sin(pz*4-px*1.7)):ground
+  }
   const back=axleCentre-wheelbase/2,front=axleCentre+wheelbase/2
   const bike=!!spec.riderHeight,track=bike?0:w
   const a=sample(-track,back),b=bike?a:sample(track,back)

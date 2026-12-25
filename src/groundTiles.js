@@ -98,7 +98,7 @@ function noise() {
 // Repaint all overlapping strokes in global coordinates. A gutter surrounds
 // each tile so bilinear filtering and mipmaps sample the neighbouring road.
 export function paint(ctx,cell,scale,size) {
-  const {left,top,contacts,roads,shade}=cell
+  const {left,top,contacts,visibleRoads:roads=cell.roads,shade}=cell
   const [grass,asphalt,concrete]=patterns(ctx)
   ctx.save()
   ctx.translate(pad-left*scale,pad-top*scale)

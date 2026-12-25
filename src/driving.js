@@ -5,6 +5,17 @@ import { damageContact } from './vehicleDamage.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 
+export const steeringAngle=car=>car.steer*DYNAMICS.steeringRatio
+
+// Lokaler Geschwindigkeitsstoss für Federung, Insassen und Kamera.
+// Das Motorrad schaut in +Z, die Autos schauen in -Z.
+export function recordImpulse(v,x,z) {
+  const sign=v.spec.riderHeight?1:-1,c=Math.cos(v.yaw),s=Math.sin(v.yaw)
+  const side=-sign*(c*x-s*z),forward=sign*(s*x+c*z)
+  if(Math.abs(side)>Math.abs(v.impactSide)) v.impactSide=side
+  if(Math.abs(forward)>Math.abs(v.impactForward)) v.impactForward=forward
+}
+
 export function transmission(v,dt) {
   const {spec}=v
   const bike=!!spec.riderHeight
@@ -21,13 +32,13 @@ export function transmission(v,dt) {
   if(gear!==last && gear>0 && last>0 && speed>1.5) v.shiftTime=bike?.053:.081
   else v.shiftTime=Math.max(0,v.shiftTime-dt)
   v.gear=gear
-  const load=v.throttle || (!bike && gear<0 && v.reverse)?1:0
-  v.load=damp(v.load,v.shiftTime?.08:load,load?26:13,dt)
+  const load=v.throttle ? (v.ai?1:v.throttlePressure) : !bike && gear<0 && v.reverse ? .58 : 0
+  v.load=damp(v.load,v.shiftTime?.08:load,load?21:12,dt)
   // Kupplungsschlupf am Start, die übrige Drehzahl folgt der Achse.
   const ratio=gear<0 ? bike?0:speed/limits[0]*.67 : speed/limits[gear-1]
   const free=idle+(redline-idle)*v.load*(.24+.12*v.tyreSlip)
   const coupled=ratio*redline*(.956+.053*v.load)+redline*.068*v.tyreSlip*v.load
-  v.rpm=damp(v.rpm,Math.min(redline,Math.max(free,coupled)),v.shiftTime?32:load?17:9,dt)
+  v.rpm=damp(v.rpm,Math.min(redline,Math.max(free,coupled)),v.shiftTime?19:load?16:9,dt)
 }
 
 export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
@@ -36,25 +47,35 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   const brakes=spec.playerBraking??spec.braking
   const rolling=(bike?.66:.82)*road.drag
   const drag=rolling+(bike?.0018:.00146)*speed*speed
-  v.reverse=brake && !gas && speed<=0 && !handbrake
+  const stopping=brake && (speed>0 || gas) || gas && speed<0
+  const reversing=brake && !gas && speed<=0 && !handbrake
+  v.reverse=!!(reversing && v.reverseDelay<=0)
+  v.brakeTime=stopping?Math.min(DYNAMICS.brakeRise,v.brakeTime+dt):0
+  v.reverseTime=v.reverse?Math.min(DYNAMICS.reverseRise,v.reverseTime+dt):0
+  v.throttleTime=gas && !stopping && !handbrake?Math.min(DYNAMICS.throttleRise,v.throttleTime+dt):0
+  const launch=smoothstep(v.throttleTime,0,DYNAMICS.throttleRise)
+  v.throttlePressure=MathUtils.lerp(.27+.73*launch,1,smoothstep(speed,1,7))
   transmission(v,dt)
   let target=0
   let rate=drag+(bike?.58:.66)+.15*v.rpm/6000
-  if(handbrake || brake && (speed>0 || gas) || gas && speed<0) {
-    rate=(handbrake && !brake?spec.handbrake:brakes)*road.grip
-    v.reverseDelay=brake || handbrake?spec.pushDelay??.18:0
+  if(handbrake || stopping) {
+    const pressure=.39+.69*smoothstep(v.brakeTime,0,DYNAMICS.brakeRise)
+    rate=(handbrake?spec.handbrake:brakes*pressure)*road.grip
+    if(handbrake && brake) rate=Math.max(rate,brakes*pressure*road.grip)
+    v.reverseDelay=brake || handbrake?spec.pushDelay??DYNAMICS.reverseDelay:0
   } else if(brake) {
     if(v.reverseDelay>0) v.reverseDelay-=dt
     else {
       target=-spec.reverseSpeed
-      rate=(spec.pushAcceleration??spec.reverseAcceleration)*road.grip
+      const push=bike?1:.33+.56*smoothstep(v.reverseTime,0,DYNAMICS.reverseRise)
+      rate=(spec.pushAcceleration??spec.reverseAcceleration)*road.grip*push
     }
   } else {
     v.reverseDelay=0
     if(gas) {
       target=top
-      const torque=1.135-.162*(speed/top)**2-.017*(v.gear-1)
-      const drive=(spec.playerAcceleration??spec.acceleration)*torque*(v.powerFactor??1)
+      const torque=1.146-.162*(speed/top)**2-.017*(v.gear-1)
+      const drive=(spec.playerAcceleration??spec.acceleration)*torque*(v.powerFactor??1)*v.throttlePressure
       rate=Math.min(drive,(bike?10:11.8)*road.grip)*(v.shiftTime?.1:1)-drag
       // Stark beschädigte Fahrzeuge bleiben auch im Gras rangierbar.
       if(!v.shiftTime) rate=Math.max(rate,.82)
@@ -66,19 +87,32 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   v.accel=damp(v.accel,change/dt,22,dt)
 }
 
-export function steerWheel(current,input,speed,spec,extra,dt) {
+export function steerWheel(v,input,dt) {
+  const {speed,spec,steer:current,lockup}=v
+  const demand=clamp(input,-1,1)
+  const reverse=demand*v.steerDemand<0
+  if(!demand || reverse) v.steerTime=0
+  if(demand) v.steerTime=Math.min(spec.progression,v.steerTime+dt)
+  v.assistTime=demand || lockup>.05 ? DYNAMICS.assistDuration : Math.max(0,v.assistTime-dt)
+  v.steerDemand=demand
+  // Der erste kleine Ausschlag ist schnell. Erst gehaltene Eingaben
+  // gelangen an den Anschlag. Beim Parkieren gilt der volle Lenkwinkel.
+  const pace=smoothstep(Math.abs(speed),DYNAMICS.steeringLow,DYNAMICS.steeringHigh)
+  const ramp=smoothstep(v.steerTime,DYNAMICS.steeringStart,spec.progression)
+  const strength=1-pace*(1-ramp)*(1-spec.initialLock)*(1-.83*lockup)
   const lock=spec.lock/(1+(speed/spec.cornerSpeed)**2)
-  const target=-MathUtils.clamp(input,-1,1)*lock*extra
-  const response=current*target<0 ? spec.returnRate*1.1 :
-    input===0 ? spec.returnRate : spec.steering*(1-.32*smoothstep(Math.abs(speed),6,23))
-  return MathUtils.damp(current,target,response,dt)
+  const target=-demand*lock*strength*(1+.32*lockup)
+  const response=current*target<0 ? spec.returnRate*1.4 :
+    demand===0 ? spec.returnRate : spec.steering
+  return damp(current,target,response,dt)
 }
 
 export function resetMotion(v) {
   v.contactInfo={depth:0}
   v.lastContactX=v.lastContactZ=v.stepX=v.stepZ=undefined
   v.spin=v.lateral=v.rebound=v.collisionTime=0
-  v.scrape=v.bump=v.impact=v.rollKick=0
+  v.steerTime=v.steerDemand=v.assistTime=v.brakeTime=v.reverseTime=v.throttleTime=v.throttlePressure=0
+  v.scrape=v.bump=v.impact=v.rollKick=v.impactSide=v.impactForward=0
   v.load=v.tyreSlip=v.shiftTime=v.accel=v.landing=v.lockup=v.wallTime=0
   v.gear=1
   v.rpm=GEARS[v.spec.riderHeight?'bike':v.spec.kind??'car'].idle
@@ -93,6 +127,9 @@ export function beginMotion(v,dt) {
   v.sampledTime=v.wheelDistance=v.wheelTime=0
   v.collisionTime=Math.max(0,v.collisionTime-dt)
   v.rollKick*=Math.exp(-9*dt)
+  const decay=Math.exp(-12*dt)
+  v.impactSide*=decay
+  v.impactForward*=decay
   v.scrape=v.bump=v.impact=v.landing=0
   // Begrenze sowohl Zeit als auch Weg der schnellsten Ecke.
   const speed=Math.hypot(v.speed,v.lateral)+Math.abs(v.rebound)+3*Math.abs(v.spin)
@@ -135,6 +172,7 @@ function wallImpulse(vehicle,hit) {
   if(closing>.75) {
     vehicle.impact=Math.max(vehicle.impact,closing)
     vehicle.wallTime=.28
+    recordImpulse(vehicle,nx*impulse/mass,nz*impulse/mass)
     vehicle.rollKick=MathUtils.clamp(vehicle.rollKick+kick*.018,-.044,.044)
     damageContact(vehicle,dx,dz,closing,impulse,along,hit.material)
   }

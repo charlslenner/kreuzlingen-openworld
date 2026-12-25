@@ -5,7 +5,7 @@ import { ChunkManager, detailLevel } from '../src/chunks.js'
 import { CollisionWorld, contains } from '../src/collision.js'
 import { createIndex, distance } from '../src/spatial.js'
 import { WORLD, coverage } from '../src/config.js'
-import { country, centre, dataCoverage, buildings, shop, spawn, roads, trees } from '../src/area.js'
+import { country, centre, dataCoverage, backdrop, buildings, shop, spawn, roads, trees } from '../src/area.js'
 import { BODY } from '../src/player.js'
 
 function setup() {
@@ -39,8 +39,9 @@ test('Swiss part of the kilometre radius has background coverage and no repeated
 test('Overlapping footprints have one owner, and both tiles draw the same road across the seam',()=>{
   const {cells,cell}=createIndex()
   const owners=[...cells.values()].flatMap(c=>c.buildings)
-  assert.equal(new Set(owners).size,buildings.length)
-  assert.equal(owners.length,buildings.length)
+  assert.equal(new Set(owners).size,buildings.length+backdrop.buildings.length)
+  assert.equal(owners.length,buildings.length+backdrop.buildings.length)
+  assert.equal(owners.filter(h=>!h.scenery).length,buildings.length)
   let crossings=0
   for(const road of roads) {
     const [[x,z],[u,v]]=road.p

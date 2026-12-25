@@ -11,6 +11,14 @@
 - Tageslicht und einen einfachen Himmel verwenden. Kurze Startzeit und möglichst 60 FPS auf leistungsfähigen Smartphones anstreben. Statische Geometrie zusammenfassen, Schatten und Auflösung begrenzen. Messungen auf echter Hardware von Emulation unterscheiden.
 - Oberfläche und Dokumentation auf Deutsch mit Schweizer Schreibweise halten.
 
+## Spielgefühl und sichtbare Kulisse ab Version 0.9.0
+
+- Nach Änderungen an Fahrsteuerung und Kamera `node scripts/drivingCheck.mjs` ausführen. Die Vergleichswerte stehen in `docs/Fahrphysik.md`. Kurze Korrekturen, Gegenlenken, Rückwärtsfahrt, Drift und den Vorhalt bei 30, 60 und 120 Hz prüfen. Die ganze Fahrzeugfläche und die freie Kamera in engen Kurven erhalten.
+- Eine Lenkfläche und eine Pedalfläche mit getrennten Pointern verwenden. Bei laufender Berührung beide Richtungswechsel, Pedalwechsel, Handbremse und Kamerafinger prüfen. Alte Befehle beim Wechsel der Steuerungsart löschen. Innerhalb derselben Fahrsteuerung bewusst gehaltene Eingaben bis nach dem Schliessen der Tür erhalten.
+- Tür, Sitz und Lenkrad über die Anker in `src/cabin.js` führen. Beim Ein- und Aussteigen den festen Standfuss, den Griffkontakt und die Dachfreiheit aller elf Autos ohne vertikale Skalierung prüfen. Laufende Motoren bei einer Übernahme weiterführen. Auf dem Motorrad keine Handbremse.
+- Die Deckung zwischen Schlägen erhalten. Kontakt, sichtbare Hand und Ton an dieselbe Schlagphase koppeln. Die Orientierungszeit darf durch Serientreffer nicht beliebig verlängert werden. Für Zeugen in `src/attention.js` Blickrichtung, Abstand, Sichtlinie und Erholung beachten. Wartende Personen dürfen Querungen nicht versperren.
+- Der 1’000-m-Kreis und das Schweizer Landespolygon begrenzen weiterhin die Physik. Die sichtbaren Flächen und die Fernansicht an der Grenze durchziehen. Die Konstanzer Kulisse darf keine Kollisionskörper oder Verkehrsteilnehmer registrieren. Nach dem Geländeimport `src/horizon.json` separat mitführen und beide Zollstellen einschliesslich Dachzuordnung, Schranken, Landespolygon und Höhenanschluss mit `test/scenery.test.js` prüfen.
+
 ## Fahrzeuge, Menschen und Ton ab Version 0.8.0
 
 - Die elf unterschiedlichen Autos, das rote Motorrad und die zwölf Grundfiguren für die 30 Passanten und Lenker in Blender über die Python-API bearbeiten. Mit `scripts/vehicles.mjs`, `scripts/vehicles.py` und `scripts/passanten.py` gemäss README im Hintergrund erzeugen, vorn, seitlich und hinten prüfen und die komprimierten GLBs in `src/models/` mitführen. Keine Markenlogos oder übernommenen Spielassets. Neue Quellen, Bearbeitungen, Lizenzen und Pfade in `ASSET_CREDITS.md` dokumentieren. Vorschauen und Rohdaten bleiben lokal in `.tools/`.

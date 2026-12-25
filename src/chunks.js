@@ -7,7 +7,6 @@ import { groundGeometry } from './terrainMesh.js'
 import { conform, placeDetails } from './conform.js'
 import { foundation } from './terrain.js'
 import { skyline, SkylineLayer } from './skyline.js'
-import { country, centre, dataCoverage } from './area.js'
 import { TreeLayer, plantBatches, treeRecords } from './vegetation.js'
 
 export function detailLevel(metres,previous) {
@@ -37,11 +36,6 @@ function releaseMesh(mesh) {
   // Material is shared across all batches and the permanent station.
 }
 
-function outside(cell) {
-  const {left,top}=cell,n=WORLD.chunk
-  return cell.outside??=!country.inside(left+n/2,top+n/2) && !country.nearby(left,top,left+n,top+n).length
-}
-
 export class ChunkManager {
   active=new Map()
   queue=[]
@@ -64,7 +58,6 @@ export class ChunkManager {
     for(const cell of index.cells.values()) {
       const {bounds:[l,t,r,b],left,top}=cell
       diagonal=Math.max(diagonal,Math.hypot(r-l,b-t))
-      cell.borderTrees=cell.trees.length && country.nearby(l-10,t-10,r+10,b+10).length>0
       this.overhang=Math.max(this.overhang,left-l,top-t,r-left-WORLD.chunk,b-top-WORLD.chunk)
     }
     // Nächster Punkt der ausgedehnten Kachel bis zum gegenüberliegenden
@@ -122,14 +115,12 @@ export class ChunkManager {
         const cell=this.index.cell(i,j)
         if(reach(cell)>radius) continue
         const release=registerObstacles(cell,this.world)
-        outside(cell)
         this.active.set(cell.key,{cell,release,ground:null,mesh:null,level:undefined})
       }
 
     this.queue.length=0
     for(const entry of this.active.values()) {
       const {cell,level}=entry
-      if(cell.outside && !cell.buildings.length && !cell.streetObjects && !cell.paint.length) continue
       const d=distance(cell.bounds,x,z)
       const next=detailLevel(d,level)
       const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
@@ -176,9 +167,8 @@ export class ChunkManager {
         let item=this.distant.get(key)
         if(!item) {
           if(this.active.get(key)?.distance<buildingMedium-chunk) continue
-          if(Math.hypot((i+.5)*chunk-centre[0],(j+.5)*chunk-centre[1])>dataCoverage+chunk) continue
           const cell=this.index.cell(i,j)
-          if(reach(cell)>radius || outside(cell) && !cell.buildings.length) continue
+          if(reach(cell)>radius) continue
           item={cell}
           this.distant.set(key,item)
         }
@@ -198,7 +188,9 @@ export class ChunkManager {
     if(entry) {
       const limit=WORLD.buildingMedium+(entry.visible?WORLD.hysteresis:0)
       const keep=!far?.done && (entry.visible || entry.distance<=WORLD.view)
-      entry.visible=entry.level!==undefined && (entry.distance<=limit || keep)
+      const visible=entry.level!==undefined && (entry.distance<=limit || keep)
+      if(visible!==entry.visible && entry.trees?.some(t=>t.scenery)) this.treesChanged=true
+      entry.visible=visible
       if(entry.mesh) entry.mesh.visible=entry.visible
       if(entry.ground) entry.ground.visible=entry.visible
     }

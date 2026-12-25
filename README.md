@@ -1,12 +1,20 @@
-# Kreuzlingen Open World 0.8.0
+# Kreuzlingen Open World 0.9.0
 
-Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Die Spielwelt reicht bis zu 1’000 Meter weit und endet an der Schweizer Landesgrenze. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
+Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Du kannst dich im Schweizer Teil des 1’000-m-Kreises frei bewegen. Hinter den geschlossenen Zollschranken sind Strassen und Häuser von Konstanz sichtbar. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
-## Neu in Version 0.8.0
+## Neu in Version 0.9.0
 
-**Fahren.** Beim Anfahren schaltet das Getriebe unter Last. Mit zunehmendem Tempo nimmt der Lenkeinschlag ab. Nimm vor der Kurve Gas weg und lenke beim Ausbrechen des Hecks kurz gegen. Die Handbremse bremst die Hinterräder. Für kleine Korrekturen kannst du auf dem Touchscreen den Joystick seitlich verschieben. Die Pfeile lenken voll ein. Maus und Wischgesten haben beim Umschauen Vorrang.
+**Fahren.** Für eine kleine Spurkorrektur kurz lenken. Hältst du länger, schlagen die Vorderräder stärker ein. Das Coupé fährt sanfter an, beim Bremsen baut sich der Druck auf. Für einen Drift lenkst du ein und hältst kurz die Handbremse. Beim Loslassen greift die Hinterachse wieder. Die Kamera lässt den Wagen in die Kurve eindrehen und folgt mit etwas Abstand. Der [Fahrbericht](docs/Fahrphysik.md) vergleicht die Fahrten mit 0.8.0.
+
+**Mit dem Daumen lenken.** Links unten zeigt der helle Knopf die Stärke deiner Eingabe an. Die Mitte ist neutral. Du kannst von einem Pfeil zum anderen und vom Gas zur Bremse gleiten, ohne abzusetzen. Mit weiteren Fingern kannst du die Handbremse halten und gleichzeitig die Kamera schwenken.
+
+**Einsteigen.** Hände und Füsse folgen den Kontaktpunkten des jeweiligen Modells. Der [Ausstieg](docs/Einstieg.md) hat eine eigene Bewegung. Beim Übernehmen läuft der Motor weiter. Hältst du während des Einstiegs bereits Gas, fährt der Wagen nach dem Schliessen der Tür an.
+
+**Zu Fuss.** Die Figur fängt Richtungswechsel und Landungen mit dem Körper ab. Bei einer Schlagfolge bleibt sie in Deckung. Die sechs Varianten hängen von Abstand, Bewegung und den letzten Schlägen ab. [Bewegungen und Reaktionen](docs/Animationen.md) erklären die Standfüsse, die Trefferfenster und das Verhalten der Umstehenden.
+
+**Am Zoll.** Von Emmishofen und der Hauptstrasse aus siehst du über die geschlossenen Schranken nach Deutschland. Die [Geländedokumentation](GELAENDE.md) beschreibt die zusätzlichen Höhenpunkte und die Trennung von Kulisse und begehbarer Fläche.
 
 **Unfälle.** Ein Streifkontakt lässt das Fahrzeug an der Wand entlanggleiten. Ein schräger Treffer kann es drehen. Bei einem schweren Motorradunfall mit freiem Platz rutschen Fahrer und Maschine getrennt weiter. Geh nach dem Aufstehen zur Maschine und verwende **E** oder die Fahrzeugtaste, um sie aufzurichten und wieder aufzusteigen. Ist der Platz zum Aufrichten blockiert, bleibt die Aktion gesperrt.
 
@@ -53,7 +61,7 @@ Die [Fahrwerte](src/config.js) sind Spielparameter. Die zehn [Verkehrsautos](src
 
 Klicke einmal ins Spiel, um die Maus einzufangen. Bewege sie zum Umschauen. Mit **WASD** läufst du in Blickrichtung, seitwärts oder zurück, mit **Shift** sprintest du. **E** wechselt zwischen Figur und Fahrzeug. **Escape** pausiert das Spiel und gibt die Maus frei. Auf dem Touchscreen bleiben der linke Joystick, die freie Wischfläche und die kontextabhängigen Tasten aktiv.
 
-Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Motorrad sind es 4,85 m und im Sportwagen 6,35 m. Hindernisse verkürzen den Abstand. Wenn der Weg wieder frei wird, fährt die Kamera sanft zurück. Beim Sprint wächst der vertikale Blickwinkel um bis zu 4°, beim Fahren um bis zu 7°. Die Kamera blickt leicht in die Kurve. Die separate Fahrgastkamera bleibt erhalten.
+Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Motorrad sind es 4,85 m und im Sportwagen 6,35 m. Hindernisse verkürzen den Abstand. Wenn der Weg wieder frei wird, fährt die Kamera sanft zurück. Beim Sprint wächst der vertikale Blickwinkel um bis zu 4°, beim Fahren um bis zu 7°. Mit dem Tempo wächst der Abstand leicht. Bei einem Drift berücksichtigt die Kamera auch die Bewegungsrichtung. Die separate Fahrgastkamera bleibt erhalten.
 
 ## 3D-Modelle und Animationen
 
@@ -84,7 +92,7 @@ Das Fahrzeugsystem liest die Masse, Abmessungen und Achsen aus [config.js](src/c
 
 ## Vegetation
 
-[vegetation.js](src/vegetation.js) verwendet je Baumart zwei dreidimensionale Modelle der lokalen GLB-Datei mit gemeinsamer Blattmaske. Beim Annähern wechselt die Geometrie bei 68 m zum feineren Netz, beim Entfernen erst bei 80 m zurück. Standort, Ausrichtung, Grösse und Farbton bleiben gleich. Das Spiel wartet vor dem ersten Bild auf die Baumdatei. Bei einem Ladefehler übernimmt das Ersatzmodell mit texturierten Zweigen. Grenzbäume behalten ihr zugeschnittenes Netz bis zum Entladen.
+[vegetation.js](src/vegetation.js) verwendet je Baumart zwei dreidimensionale Modelle der lokalen GLB-Datei mit gemeinsamer Blattmaske. Beim Annähern wechselt die Geometrie bei 68 m zum feineren Netz, beim Entfernen erst bei 80 m zurück. Standort, Ausrichtung, Grösse und Farbton bleiben gleich. Das Spiel wartet vor dem ersten Bild auf die Baumdatei. Bei einem Ladefehler übernimmt das Ersatzmodell mit texturierten Zweigen. Auch die Baumkronen an der Landesgrenze bleiben vollständig sichtbar.
 
 Die Kamerasicht der Kartenbäume reicht bis 184 m zuzüglich Kronenradius. Pro Art und Detailstufe teilen sich die Bäume Instanzpuffer. Nur Änderungen der Belegung erfordern neue Matrix- und Farbdaten. Die Sonne berücksichtigt vereinfachte Baumkronen im verfügbaren Datenpuffer bis 234 m, auch hinter der Kamera. Die Abstände stehen in [config.js](src/config.js).
 
@@ -94,7 +102,7 @@ Für neue Kartenbäume genügen die bisherigen Punkte in `cell.trees`. Höhe, Ar
 
 Für Beete und Gärten stehen `Batch.plant` und die lokale Funktion `foliage` zur Verfügung. Die Varianten `shrub`, `crown`, `pine`, `cover`, `flower`, `perennial` und `grass` teilen sich den lokal erzeugten [Texturatlas](src/plantTextures.js). Bei `perennial` bestimmt der Parameter `h` die Länge des Stiels. Geschnittene Hecken verwenden `hedge` oder `hedgeFrom`. Bei Gebäuden bleiben die Pflanzen am jeweiligen Geschoss verankert. Aussenanlagen mit `groundFrom` dem Gelände zuordnen. Für gerundete Gegenstände ohne Bewuchs dient `oval`.
 
-Die [Vegetationstests](test/vegetation.test.js) und [Modelltests](test/models.test.js) prüfen Höhen, Instanzpuffer, Sichtfeld, Grenzschnitt und Detailwechsel. Für Bildvergleiche eignen sich die Hecke am Finkernweg, die Baumreihen am Dreispitz, der Bärenkreisel, der Bahnhof und die Konstanzerstrasse Richtung Rebstockplatz.
+Die [Vegetationstests](test/vegetation.test.js) und [Modelltests](test/models.test.js) prüfen Höhen, Instanzpuffer, Sichtfeld, grenznahe Baumkronen und Detailwechsel. Für Bildvergleiche eignen sich die Hecke am Finkernweg, die Baumreihen am Dreispitz, der Bärenkreisel, der Bahnhof und die Konstanzerstrasse Richtung Rebstockplatz.
 
 ## Rundgang durch das Testgebiet
 
@@ -352,7 +360,7 @@ Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Der automatische Schwenk 
 
 ### Nahkampf
 
-Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Die drei individuellen NPCs, die Passanten und die Lenker starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist. Sechs [Schlagbahnen](src/strike.js) verbinden Geraden, Haken und einen kurzen Vorwärtsschritt. Während der Kontaktphase prüft das Spiel die ganze Strecke der Faust zwischen den Bildern. Pro Schlag ist ein Treffer möglich. Die [Körperreaktion](src/bodyReaction.js) verbindet die Bewegung am Boden mit gedämpften Gelenken. Höchstens vier sichtbare Personen im Umkreis von 24 m verwenden gleichzeitig die detaillierte Reaktion.
+Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Die drei individuellen NPCs, die Passanten und die Lenker starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist. Sechs [Schlagbahnen](src/strike.js) verbinden Geraden, Haken und eine Gewichtsverlagerung zum vorderen Fuss. Während der Kontaktphase prüft das Spiel die ganze Strecke der Faust zwischen den Bildern. Pro Schlag ist ein Treffer möglich. Die [Körperreaktion](src/bodyReaction.js) verbindet die Bewegung am Boden mit gedämpften Gelenken. Höchstens vier sichtbare Personen im Umkreis von 24 m verwenden gleichzeitig die detaillierte Reaktion.
 
 Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort des Motorrads. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
@@ -365,20 +373,20 @@ Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten mö
 | Einsteigen in der Nähe des Autos | Einsteigen | E |
 | Beschleunigen bis 100 km/h | Rechtes, hohes Pedal halten | W |
 | Bremsen, danach rückwärtsfahren | Breites Pedal halten | S |
-| Links und rechts lenken | Joystick oder Pfeile links unten | A und D |
+| Links und rechts lenken | Links unten seitlich ziehen oder tippen | A und D |
 | Handbremse | Taste mit Ausrufezeichen | Leertaste |
 | Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
 | Aussteigen | Aussteigen | E |
 
 Ohne Gas rollt das Auto aus. Bleibst du nach dem Anhalten auf der Bremse, wechselt es nach einer kurzen Pause in den Rückwärtsgang. Die Anzeige unten zeigt km/h und die Fahrtrichtung D oder R. Bei niedriger Geschwindigkeit lenkt der Wagen enger ein. Die Handbremse lässt das Heck in der Kurve leicht ausbrechen. Beim Bremsen taucht die Front ein.
 
-Sobald der Wagen rückwärts rollt, schwenkt die Kamera nach vorne und blickt etwas höher über das Auto nach hinten. Beim Anhalten bleibt der Blick erhalten. Beim Vorwärtsfahren folgt die Kamera wieder von hinten. Mit Wischen oder Mausbewegungen kannst du jederzeit selbst schwenken. Nahe Blätter im Blickfeld werden vorübergehend ausgeblendet. Stämme und Baumschatten bleiben sichtbar.
+Bei anhaltender Rückwärtsfahrt schwenkt die Kamera nach vorne und blickt etwas höher über das Auto nach hinten. Beim Anhalten bleibt der Blick erhalten. Beim Vorwärtsfahren folgt die Kamera wieder von hinten. Mit Wischen oder Mausbewegungen kannst du jederzeit selbst schwenken. Nahe Blätter im Blickfeld werden vorübergehend ausgeblendet. Stämme und Baumschatten bleiben sichtbar.
 
 Zum Aussteigen anhalten oder bis auf etwa 1,6 km/h abbremsen. Zuerst wird die Fahrerseite geprüft, danach die Beifahrerseite. Fehlt auf beiden Seiten Platz, bleibt der Knopf deaktiviert. Dann etwas umparken. Das Auto bleibt am letzten Standort, auch wenn die Umgebung entladen wird. **Pause → Zurück zur Tankstelle** setzt Figur und Auto zurück.
 
 ## Steuerung auf dem Motorrad
 
-Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du bis 90 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Halte die Bremse weiter gedrückt, um das Motorrad zurückzuschieben. Mit **A/D** oder den Pfeilen lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
+Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du bis 90 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Halte die Bremse weiter gedrückt, um das Motorrad zurückzuschieben. Mit **A/D** oder der Lenkfläche lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
 
 Zum Absteigen anhalten und **Absteigen** oder **E** drücken. Auf mindestens einer Seite muss Platz vorhanden sein. Das Motorrad bleibt beim Wechsel der Kartenabschnitte und beim Zurücksetzen der Spielfigur dort stehen, wo du es parkiert hast. Der Fahrer kann es bei freiem Zugang wieder übernehmen.
 
@@ -387,7 +395,7 @@ Zum Absteigen anhalten und **Absteigen** oder **E** drücken. Auf mindestens ein
 Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sich Gesamtlautstärke, Fahrzeuge, Effekte und Umgebung einzeln regeln oder alle Geräusche stummschalten. Der Browser speichert die Einstellungen lokal, soweit der Speicher zugänglich ist. Pause, Tabwechsel und Fokusverlust halten die Audiowiedergabe an.
 
 - Die Schritte folgen den Fusskontakten. Die Bodenmaske, Strassen und Flächen unterscheiden Asphalt, Beton, Gras und Shopboden näherungsweise. Auch Absprung, Landung, Schläge und Treffer haben eigene kurze Geräusche.
-- [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
+- [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Beim Übernehmen behält der laufende Motor seine Audioquelle. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
 - Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
 
 Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Auch die weiteren Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Das Spiel enthält keine Musik und lädt keine Aufnahmen nach.
@@ -412,14 +420,16 @@ Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausfü
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |
 | `npm run geo` | Nur bei Kartenänderungen nötig. Swisstopo-Kacheln automatisch ermitteln und beide Basiskarten neu erzeugen |
-| `npm run terrain` | Nach der Basis- und Detailaufbereitung das Höhenraster, die Landesgrenze, die OSM-Restflächen, Brücken, Tunnel und Durchgänge erzeugen |
+| `npm run terrain` | Nach der Basis- und Detailaufbereitung Geländehöhen einschliesslich Kulisse, Landesgrenze, OSM-Restflächen, Brücken, Tunnel und Durchgänge erzeugen |
+| `node scripts/scenery.mjs` | Nur die zusätzlichen Höhen für die Kulisse aus dem bestehenden Schweizer Raster und den lokalen Höhendaten erzeugen |
+| `node scripts/drivingCheck.mjs` | Lenkung, Lastwechsel, Bremsweg und Kamera bei 30, 60 und 120 Hz vergleichen |
 | `npm run details` | Mit den unten beschriebenen lokalen Rohdaten 3D-Modelle, Bodenmaske und OSM-Orientierungspunkte neu erzeugen |
 
 Vite ersetzt bei jedem Build den Inhalt von `dist/`. Für die Einzeldatei daher zuletzt `npm run standalone` verwenden. Für iOS empfiehlt sich die Website über HTTP oder HTTPS.
 
 ## Auf GitHub Pages veröffentlichen
 
-1. Die Projektdateien einschliesslich `package-lock.json`, der vier JSON-Dateien in `src/` und `.github/workflows/pages.yml` in das GitHub-Repository übernehmen.
+1. Die Projektdateien einschliesslich `package-lock.json`, der Kartendaten und Modelle in `src/` und `.github/workflows/pages.yml` in das GitHub-Repository übernehmen.
 2. Im Repository unter **Settings → Pages → Build and deployment → Source** die Option **GitHub Actions** wählen.
 3. Auf `main` pushen oder unter **Actions → GitHub Pages → Run workflow** den Workflow manuell starten.
 4. Nach erfolgreichem Deployment den Link im Job `deploy` öffnen. Beim konfigurierten Repository ist die Standardadresse `https://charlslenner.github.io/kreuzlingen-openworld/`.
@@ -435,7 +445,7 @@ Der [Pages-Workflow](.github/workflows/pages.yml) installiert die festgehaltenen
 | [Tamoil Kreuzlingen](https://www.tamoil.ch/de/tankstellen/tamoil-kreuzlingen-konstanzerstrasse/) | Adresse und avec-Shop. Der Betreiber setzt den Kartenmarker bei 47.650960° N, 9.165403° E. |
 | [Amtliche Adresssuche des Bundes](https://api3.geo.admin.ch/rest/services/api/SearchServer?searchText=Konstanzerstrasse%2035%208280%20Kreuzlingen&type=locations&origins=address&sr=2056) | Der Eintrag für Nr. 35 mit der Kennung `665395_0` liegt bei 47.650997° N, 9.165529° E. Dieser Adresspunkt ist das Zentrum der Welt. LV95 (EPSG:2056) E 2 729 738.269, N 1 279 243.952. Der nahe Eintrag 35.1 ist separat erfasst. |
 | [Vektorkacheln des Bundes](https://docs.geo.admin.ch/visualize-data/vector-tiles.html) | `ch.swisstopo.base.vt` v1.0.0, Zoom 14. Vier Kacheln in den Spalten 8608 und 8609 und Zeilen 5718 und 5719. Gebäude mit `render_height`, Strassen und Wege sowie Baumstandorte aus `building`, `transportation` und `landcover_pt`. |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Historischer Ergänzungsausschnitt für den Kartenimport. Die vollständige Datei bleibt ausserhalb des Spiels. [src/konstanz.json](src/konstanz.json) aus [Overpass](https://overpass-api.de/), © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Strassen, Gleise, Baumstandorte und Gebäude der sichtbaren Konstanzer Kulisse. [src/konstanz.json](src/konstanz.json) aus [Overpass](https://overpass-api.de/), © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). |
 | [SWISSIMAGE im Bundesgeoportal](https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.swissimage&E=2729738.269&N=1279243.952&zoom=11) | Klassifizierte Bodenflächen, Referenz für Parkfelder, Fussgängerstreifen, Dachfarben, Solardach und Vorplatz. |
 | [swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/de/landschaftmodell-swissbuildings3d-3-0-beta) | CityGML 2.0, LV95, Kachel 1034-34 aus dem Jahr 2019. Separate Wände, Dächer und Grundflächen in [detail.json](src/detail.json). |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Zehn Strassennamen, drei Parkplatzpolygone und zwei Haltestellen. [orientation.json](src/orientation.json) ist ein separater Auszug unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors. |
@@ -459,15 +469,16 @@ Für Entwicklung, Tests und Build genügen die mitgelieferten JSON-Dateien. Zur 
 
 ### Gelände und Landesgrenze
 
-Die Station liegt im Schweizer Teil des bisherigen Kreises. Sein Mittelpunkt bleibt der amtliche Adresspunkt. Der kürzeste Abstand von dort zur Landesgrenze beträgt im importierten Polygon rund 569 m. Die physische Grenze folgt allen Knicken des Landesgebiets. Der kreisförmige Datenpuffer bleibt auf Schweizer Seite für Sichtweite und Vorladen erhalten.
+Die Station liegt im Schweizer Teil des bisherigen Kreises. Sein Mittelpunkt bleibt der amtliche Adresspunkt. Der kürzeste Abstand von dort zur Landesgrenze beträgt im importierten Polygon rund 569 m. Die physische Grenze folgt allen Knicken des Landesgebiets. Der Datenpuffer auf beiden Seiten dient der Sichtweite. Nur die Schweizer Seite liefert Hindernisse. Am Zoll und am Kreisrand müssen der ganze Körperradius bzw. alle Fahrzeugkanten innerhalb des erlaubten Gebiets bleiben.
 
 Nach Änderungen an der Basiskarte zuerst die oben beschriebenen Schritte für `npm run geo` und `npm run details` ausführen. Danach genügt `npm run terrain`. Der [Import](scripts/terrain.mjs) lädt fehlende Archive von data.geo.admin.ch nach `.cache/terrain/` und verwendet die vier swisstopo-Vektorkacheln aus dem Basisimport. Ein normaler Build verwendet die versionierten Ergebnisse und braucht keinen Kartendienst.
 
 - [swissALTI3D](https://www.swisstopo.admin.ch/de/hoehenmodell-swissalti3d/) © swisstopo, Ausgabe 2026. 13 XYZ-Kacheln mit 2 m Maschenweite in LV95/LN02. [terrain.json](src/terrain.json) speichert das auf die Szenenachsen gedrehte Raster in zeilenweisen Zentimeterdifferenzen. Die interpolierte Höhe an der Shopfront von 406,892 m ü. M. ist der lokale Nullpunkt. Die Zentimeterkodierung ist eine Speicherauflösung. Die Messgenauigkeit ist geringer.
 - [swissBOUNDARIES3D](https://www.swisstopo.admin.ch/de/landschaftsmodell-swissboundaries3d) © swisstopo, Ausgabe 2026-01. Der Import wählt aus TLM_LANDESGEBIET das Landespolygon um den Adresspunkt. [border.json](src/border.json) enthält den lokalen Ausschnitt ohne Vereinfachung der Grenzsegmente. [boundary.js](src/boundary.js) schneidet Linien und Grundrisse und prüft auch Fahrzeugkanten. Der Beschriftungs- und Fassadenabgleich erfolgt vor dem Schnitt. Bei beiden Zollstellen bleiben so die Schweizer Gebäudeteile erhalten.
-- [terrainMesh.js](src/terrainMesh.js) baut die 64-m-Abschnitte in der Nähe mit 2 m, in der Ferne mit 4 m Rasterweite auf. Die Ränder bleiben bei 2 m. An der Landesgrenze, der Garageneinfahrt und den Rampen der Unterführungen werden die einzelnen Dreiecke geschnitten. Die [Höhenabfrage](src/terrain.js) nutzt immer die 2-m-Diagonalen. Stufen, Fahrbahnen im Trog und Sprünge haben lokale Höhen relativ zu dieser Fläche. Die Weltposition ergibt sich aus Geländehöhe plus lokalem Versatz.
+- [terrainMesh.js](src/terrainMesh.js) baut die 64-m-Abschnitte in der Nähe mit 2 m, in der Ferne mit 4 m Rasterweite auf. Die Ränder bleiben bei 2 m. An der Garageneinfahrt und den Rampen der Unterführungen werden die einzelnen Dreiecke geschnitten. Die [Höhenabfrage](src/terrain.js) nutzt immer die 2-m-Diagonalen. Stufen, Fahrbahnen im Trog und Sprünge haben lokale Höhen relativ zu dieser Fläche. Die Weltposition ergibt sich aus Geländehöhe plus lokalem Versatz.
+- [scenery.mjs](scripts/scenery.mjs) schliesst das Höhenraster mit weiteren 175’784 geglätteten Punkten in [horizon.json](src/horizon.json). Das bisherige Raster und der 12-m-Saum bleiben erhalten. Der [Grenztest](test/scenery.test.js) prüft beide Übergänge, die Fahrzeugflächen, die Übergänge der Geländeprofile und die Freigabe der Schweizer Seite.
 - Die [Geländeaufbereitung](scripts/grading.mjs) gleicht die Höhen aller Strassen, Trottoirs, Vorplätze und Fundamente vor dem Build gemeinsam aus. [Brücken](src/bridges.js) und [Unterführungen](src/passages.js) haben eigene Längsprofile. [tunnels.json](src/tunnels.json) enthält die Tunnelachsen aus der vorhandenen swisstopo-Verkehrsschicht. Die [Durchgänge](scripts/arcades.mjs) in generischen Gebäuden werden als [lokale Konturen](src/arcades.json) gespeichert. Breiten, Neigungen, Portale, Stützen und Durchfahrten sind Modellannahmen.
-- Der [Prüfbericht vom 20. Dezember 2026](GELAENDE.md) beschreibt das Verfahren, die [Netzprüfung](test/grading.test.js), die [Geländetests](test/terrain.test.js), die Fahrten und die verbleibenden Einschränkungen.
+- Der [Geländebericht](GELAENDE.md) beschreibt das Verfahren, die [Netzprüfung](test/grading.test.js), die [Geländetests](test/terrain.test.js), die Fahrten und die verbleibenden Einschränkungen.
 
 ### Basiskarte vor dem Einsetzen der 3D-Modelle
 
@@ -481,7 +492,7 @@ Nach Änderungen an der Basiskarte zuerst die oben beschriebenen Schritte für `
 
 Die Zahlen beschreiben die Importdateien vor dem Grenzschnitt, einschliesslich Datenpuffer. Shop und Vordach sind separat abgelegt. [seams.mjs](scripts/seams.mjs) verwirft reine Pufferkopien, vereinigt geteilte Grundrisse und schneidet die Strassen an den Kachelgrenzen zu. Benachbarte Endpunkte werden im gemeinsamen Kachelkoordinatensystem zusammengeführt. Die Ausgabe speichert Meter nach Osten und Süden relativ zur Adresse, gerundet auf zwei Nachkommastellen. Die tatsächliche Genauigkeit hängt von den generalisierten Quelldaten ab.
 
-Der verwendete [Swisstopo-Dienst](https://www.swisstopo.admin.ch/de/webkarten-light-base-map) deckt den deutschen Teil des Radius nicht ab. Zur Abgrenzung dient die Landesfläche aus der Schicht `administrative_unit`. Der Import übernimmt nur OSM-Strassenanteile, Baumstandorte und Gebäudemittelpunkte ausserhalb dieser Fläche. Die beiden Quellen können an der Staatsgrenze leicht versetzt sein. Nur fünf Grundrisse und drei Linien des historischen OSM-Ausschnitts überlappen das amtliche Schweizer Gebiet. [borderOsm.json](src/borderOsm.json) enthält diese Vorlagen separat unter ODbL. Im Spiel bleiben nur ihre Schweizer Teilflächen und Teilstrecken. Für OSM-Gebäude ohne Höhenangabe dienen Etagenzahlen oder ausdrücklich geschätzte Ersatzhöhen von 3 m für Nebengebäude und 10 m für andere Gebäude. Komplexe OSM-Relationen und Innenhöfe werden nicht rekonstruiert.
+Der verwendete [Swisstopo-Dienst](https://www.swisstopo.admin.ch/de/webkarten-light-base-map) deckt den deutschen Teil des Radius nicht ab. Zur Abgrenzung dient die Landesfläche aus der Schicht `administrative_unit`. Der Import übernimmt nur OSM-Strassenanteile, Baumstandorte und Gebäudemittelpunkte ausserhalb dieser Fläche. Die beiden Quellen können an der Staatsgrenze leicht versetzt sein. Nur fünf Grundrisse und drei Linien des historischen OSM-Ausschnitts überlappen das amtliche Schweizer Gebiet. [borderOsm.json](src/borderOsm.json) enthält diese Vorlagen separat unter ODbL. Die Schweizer Teilstücke behalten ihre Zuordnung. [area.js](src/area.js) ergänzt im getrennten Bestand `backdrop` die übrigen Gebäude, Wege und Bäume, gleicht passende Strassen- und Gleisenden ab und lässt doppelte Zollgebäude weg. Für OSM-Gebäude ohne Höhenangabe dienen Etagenzahlen oder ausdrücklich geschätzte Ersatzhöhen von 3 m für Nebengebäude und 10 m für andere Gebäude. Komplexe OSM-Relationen und Innenhöfe werden nicht rekonstruiert.
 
 Für einen neuen Datenstand die entsprechenden Dateien `.cache/14-*.pbf` und `.cache/konstanz-*.json` beiseitelegen und `npm run geo` mit Internetzugriff ausführen. Ohne Cache nutzt der Import die öffentlichen Dienste. Beide JSON-Dateien mit dem Quellcode versionieren. Vor der Übernahme die Station und die Anbindung der Strassen am Luftbild prüfen. Der Build läuft unabhängig vom Import.
 
@@ -504,18 +515,24 @@ Die Pflasterrinne, Schachtdeckel und Markierungen liegen auf der vorhandenen Gel
 - [area.js](src/area.js) richtet die Karte an der Shopfassade aus. Die kompakten Vektordaten und der [räumliche Index](src/spatial.js) bleiben lokal im Arbeitsspeicher. Dadurch funktionieren auch die Offline-Datei und Kollisionen ohne Netzverbindung.
 - [chunks.js](src/chunks.js) aktiviert 64 × 64 m grosse Abschnitte. Kollisionen und lokale Grafik nutzen 196 m plus 30 m Vorladung. Der Vorlauf wächst bei schneller Fahrt in Bewegungsrichtung um bis zu 64 m. Auch die Blickrichtung beeinflusst die Reihenfolge. Boden, Gebäude und Schilder entstehen in getrennten Arbeitsschritten. Für die Aufschriften auf den Fahrbahnen wird ein gemeinsamer Shader beim Start vorbereitet. Die vorhandene Darstellung bleibt bis zum vollständigen Ersatz sichtbar.
 - [neighbourhood.js](src/neighbourhood.js) baut Fassaden bis 60 m detailliert und bis 180 m vereinfacht. Strassendetails und Schilder wechseln getrennt bei 110 m. Die Entfernung zählt zum nächsten Punkt des Abschnitts einschliesslich überstehender Dächer. Eine Toleranz von 12 m verhindert wiederholte Wechsel.
-- [skyline.js](src/skyline.js) fasst entfernte Häuser und ein grobes Geländeraster bis 400 m in einem Netz pro Abschnitt zusammen. Die Gebäude nutzen die bestehenden Grundrisse, Farben und Dachformen. Bei generischen Häusern zeichnet der Shader die Fenster direkt auf die Wand. Die Fernansicht nutzt vereinfachte Schatten und benötigt keine eigenen Bildtexturen oder Kollisionen. Mit `WEBGL_multi_draw` teilen sich Kacheln ähnlicher Grösse wiederverwendbare Puffer. Ohne diese Erweiterung zeichnet Three.js die Kacheln einzeln. Die hintere Kameraebene berücksichtigt die grösste Kachelausdehnung. [Tests](test/skyline.test.js) prüfen unter anderem das Hochhaus, die Dachspitzen und den Grenzschnitt.
+- [skyline.js](src/skyline.js) fasst entfernte Häuser und ein grobes Geländeraster bis 400 m in einem Netz pro Abschnitt zusammen. Die Gebäude nutzen die bestehenden Grundrisse, Farben und Dachformen. Bei generischen Häusern zeichnet der Shader die Fenster direkt auf die Wand. Die Fernansicht nutzt vereinfachte Schatten und benötigt keine eigenen Bildtexturen oder Kollisionen. Mit `WEBGL_multi_draw` teilen sich Kacheln ähnlicher Grösse wiederverwendbare Puffer. Ohne diese Erweiterung zeichnet Three.js die Kacheln einzeln. Die hintere Kameraebene berücksichtigt die grösste Kachelausdehnung. [Tests](test/skyline.test.js) prüfen unter anderem das Hochhaus, die Dachspitzen und die Fernansicht über die Grenze. Der atmosphärische Dunst beginnt bei `WORLD.hazeStart` (195 m).
 - [npc.js](src/npc.js) gruppiert Rollator, Körper, Kopf, Arm und Hand. Drei wiederverwendete Rauchpartikel begleiten die Bewegung. Bis 32 m Abstand zur aktiven Figur oder zum Auto laufen die Animationen. Steht die Kamera still, wird bei sichtbarer Dame höchstens 15-mal pro Sekunde neu gezeichnet, sobald alle Grafikaufträge abgeschlossen sind. Während der Pause stoppt die Animation. Ab 110 m wird das ganze Modell ausgeblendet.
 - [groundTiles.js](src/groundTiles.js) zeichnet überlappende Strassen, Gehwege und Grünflächen im selben Koordinatensystem. Der 16-Pixel-Rand verhindert helle Nähte beim Filtern. [markings.js](src/markings.js) führt Fahrbahnlinien als schmale Flächen über Abschnittsgrenzen weiter.
 - [collision.js](src/collision.js) registriert Hindernisse vor dem nächsten Physikschritt. Die Grafik folgt zeitlich gestaffelt mit einem Richtwert von 3 ms pro Bild. Ein einzelner Arbeitsschritt kann länger dauern. Bei Detailwechseln bleibt das vorhandene Modell bis zur Fertigstellung sichtbar. Beim Entladen werden Kollisionsreferenzen, Geometrien, Bodentexturen und individuelle Materialien freigegeben.
 - [sunShadows.js](src/sunShadows.js) speichert die Tiefen aus konstanter Sonnenrichtung in drei Stufen. Ihre Halbausdehnungen betragen 58, 240 und 576 m bei 1536², 2048² und 1280² Pixeln. Nach 16, 29 und 86 m in der Lichtprojektion werden die jeweiligen Karten auf ganze Texel neu ausgerichtet. Neue Abschnittsgeometrie ergänzt bestehende Karten. Die beiden kleineren dynamischen Karten mit 1024² und 768² Pixeln folgen Figuren und Fahrzeugen.
 - [shadowFade.js](src/shadowFade.js) überblendet die Auflösungen. Auch jenseits der früheren 31–42 m fällt Schatten auf das tatsächliche Gelände. Pro Sonnenstrahl gilt die kleinere der beiden Sichtbarkeiten aus Stadt und bewegten Objekten. Die fünf Tiefen- und Farbflächen belegen rechnerisch 28,1 MiB ohne Treiberkosten. Entfernte Schatten, Spiegelungen und Kontakte bleiben Näherungen. Bei Detailwechseln können Konturen noch leicht variieren.
 - Die Renderauflösung ändert sich in Schritten von fünf Prozentpunkten zwischen 85 und 100 % der begrenzten Pixeldichte. Zwei langsame oder vier schnelle Messfenster von je drei Sekunden sind für einen Wechsel nötig. Die Station bleibt als eigene Gruppe verfügbar und wechselt in der Ferne auf ihre Aussenkontur.
-- [session.js](src/session.js) wechselt zwischen Fussweg, Sportwagen, Motorrad und Bus. [input.js](src/input.js) setzt gehaltene Tasten und Pointer beim Wechsel zurück. [camera.js](src/camera.js) folgt dem aktiven Objekt mit weichem Winkelübergang und Wandabstand.
+- [session.js](src/session.js) wechselt zwischen Fussweg, Sportwagen, Motorrad und Bus. [input.js](src/input.js) löscht bei einem Wechsel der Steuerungsart gehaltene Tasten und Pointer. Zwischen Einstieg und Fahrbereitschaft bleiben die bereits aktiven Fahrbefehle erhalten. [camera.js](src/camera.js) folgt dem aktiven Objekt mit weichem Winkelübergang und Wandabstand.
 - [car.js](src/car.js) und [scooter.js](src/scooter.js) verwenden die gemeinsame [Fahrphysik](src/driving.js). Drehbare Fahrzeugflächen, kurze Teilschritte, vorab geladene Kollisionen und seitliches Gleiten an Kanten begrenzen die Bewegung. Geschwindigkeiten, Radstand, Ausmasse und Parkposition stehen in [config.js](src/config.js).
 - Das lokale Umgebungspaket bleibt für die eigenständige HTML-Datei eingebettet. Vite weist deshalb auf die Grösse der JavaScript-Datei hin. Grafikressourcen werden weiterhin abschnittsweise aufgebaut und freigegeben.
 
-## Prüfstand für Version 0.8.0
+## Prüfstand für Version 0.9.0
+
+Die [Messfahrten](docs/Fahrphysik.md) enthalten reproduzierbare Lenk-, Drift- und Kameravergleiche. [Einstieg](docs/Einstieg.md), [Bewegungen](docs/Animationen.md) und [Landesgrenze](GELAENDE.md) dokumentieren die übrigen Kontrollen. Die drei halbstündigen Verkehrsläufe ergaben 162’000 Schritte, 15 Parkbesuche, keine Umplatzierungen und keine registrierten Kontakte. Die längste Standzeit eines Verkehrsautos betrug 28 s. Der Node-Heap schwankte nach Speicherbereinigung innerhalb der einzelnen Läufe um weniger als 0,4 MiB.
+
+Die lokale Browserprüfung erfolgte unter Windows. Mausfang, Laufen, Sprung, Schlag, Fahrzeugwechsel, Pause und Ton wurden am Desktop geprüft. In der Touch-Emulation wurden 852 × 393, 667 × 375, 393 × 852 und 320 × 568 CSS-Pixel sowie vier gleichzeitige Berührungen geprüft. Für das iPhone bleiben Bildrate, längere Fahrten, Safari und Homescreen-Modus offen.
+
+## Historischer Prüfstand für Version 0.8.0
 
 282 Tests bestanden. Drei Verkehrsläufe mit den Startwerten 7, 923 und 2006 deckten je 1’800 simulierte Sekunden ab. Es gab keine Kontakte oder Versetzungen im unbeeinflussten Verkehr. Der längste Halt dauerte 28 Sekunden. Gezielte Unfalltests liefen separat. Das Coupé erreichte in den Fahrtests bei 30, 60 und 120 Hz nach 3,73, 3,72 und 3,71 Sekunden 100 km/h. Der Bremsweg betrug jeweils 26,54 m.
 

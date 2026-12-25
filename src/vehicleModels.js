@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { CAR,FLEET_SPECS,SCOOTER,TRAFFIC_DETAIL } from './config.js'
 import { wheelHeight } from './roadSurface.js'
+import { steeringAngle } from './driving.js'
 import { canvasTexture } from './geometry.js'
 import { updateDamageVisuals } from './vehicleDamage.js'
 
@@ -180,7 +181,7 @@ export function detailedCar(group,spec=CAR) {
     frame.rotation.set(car.bodyPitch??0,0,car.bodyRoll??0)
     tail.color.setScalar(car.braking?2.2:.49)
     reverse.material.color.setScalar(car.speed<-.04?1:.17)
-    parts.steering.rotation.z=.83*car.steer
+    parts.steering.rotation.z=steeringAngle(car)
     updateDamageVisuals(car,parts)
     reverse.visible=parts.tailLeft.visible || parts.tailRight.visible
     for(const {door,signal,side,head,rear} of doors) {
@@ -255,7 +256,8 @@ export function detailedBike(frame) {
     rear.position.y=SCOOTER.tyreRadius+(bike.travel?.[0]??0)
     swing.rotation.x=Math.atan2(rear.position.y-swing.position.y,swing.position.z-rear.position.z)
       -Math.atan2(SCOOTER.tyreRadius-swing.position.y,swing.position.z-rear.position.z)
-    front.rotation.x=rear.rotation.x=bike.roll
+    rear.rotation.x=bike.roll
+    front.rotation.x=bike.roll+(bike.frontOffset??0)
     brake.material.color.setHex(bike.braking?0xff5942:0xb10e16)
     updateDamageVisuals(bike,parts)
   }

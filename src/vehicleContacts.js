@@ -2,6 +2,7 @@ import { MathUtils } from 'three'
 import { DYNAMICS } from './config.js'
 import { alignVehicle, floorHeight } from './roadSurface.js'
 import { damageContact } from './vehicleDamage.js'
+import { recordImpulse } from './driving.js'
 
 // Nachlauf nach einem Stoss nutzt dieselben Teilschritte und dieselben
 // statischen Hindernisse wie die Spielerfahrt.
@@ -123,6 +124,7 @@ function kick(b,x,z,jx,jz,closing) {
   if(!b.massInv) return
   const {vehicle:v,spec}=b
   const spin=(z*jx-x*jz)*b.inertiaInv
+  recordImpulse(v,jx*b.massInv,jz*b.massInv)
   v.spin=clamp(v.spin+spin,spec.riderHeight?.76:1.25)
   v.rollKick=clamp(v.rollKick+spin*.022,.055)
   v.yawRate=v.spin

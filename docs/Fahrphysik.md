@@ -1,0 +1,125 @@
+# Fahrzeugsteuerung und Kamera in Version 0.9.0
+
+Für eine kleine Spurkorrektur kurz antippen oder den Daumen wenig aus der Mitte bewegen. In einer engen Kurve halten, bis die Vorderräder weiter einschlagen. Beim Parkieren steht der volle Lenkwinkel schon bei niedriger Geschwindigkeit zur Verfügung. Kurz bremsen korrigiert das Tempo, länger bremsen bringt das Fahrzeug zum Stillstand. Bleibt die Bremse gedrückt, setzt das Auto nach einer kurzen Pause zurück. Auf dem Motorrad schiebt die Figur mit den Füssen.
+
+Im Auto zum Driften einlenken und die Handbremse kurz halten. Beim Loslassen gewinnen die Hinterräder wieder Haftung. Wer das Heck rascher abfangen will, lenkt kurz gegen. Das Motorrad hat keine Handbremse.
+
+## Vergleich auf freiem Asphalt
+
+[drivingCheck.mjs](../scripts/drivingCheck.mjs) wurde zuerst mit den unveränderten Fahrmodulen aus 0.8.0 und anschliessend mit 0.9.0 ausgeführt. Für einen erneuten Vergleich dasselbe Skript in beiden Arbeitsständen unter `scripts/` ablegen. Der Dateiname für die Ausgabe ist optional. Das Zielverzeichnis muss existieren.
+
+```powershell
+node scripts/drivingCheck.mjs .tools/fahrwerte.json
+node --test test/drivingControl.test.js test/drivingDynamics.test.js test/roadHandling.test.js test/vehiclePhysics.test.js
+```
+
+Jeder Versuch startet mit einem unbeschädigten Fahrzeug bei x = z = 0 in Richtung −Z. Die leere Kollisionswelt verwendet den Reibwert von Asphalt und das lokale Höhenmodell. Die Messung läuft mit festen Zeitschritten ohne Grafik, Verkehr und Audio. Alle elf Autos und das Motorrad werden mit 30, 60 und 120 Schritten pro Sekunde geprüft, jeweils bis zur eigenen Höchstgeschwindigkeit. Die Tabellen zeigen 60 Hz. Positive Drehwinkel bezeichnen Rechtskurven.
+
+### Seitlicher Versatz in Zentimetern nach einer Sekunde
+
+Lenkung voll nach rechts während der angegebenen Zeit, dann loslassen. Während der ganzen Sekunde kein Gas. Links vom Pfeil steht 0.8.0, rechts davon 0.9.0.
+
+| Starttempo | Sportwagen 0,1 s | Sportwagen 0,2 s | Motorrad 0,1 s | Motorrad 0,2 s |
+| ---: | ---: | ---: | ---: | ---: |
+| 12 km/h | 11 → 12 | 22 → 24 | 27 → 27 | 52 → 53 |
+| 30 km/h | 55 → 19 | 111 → 46 | 85 → 23 | 164 → 52 |
+| 50 km/h | 75 → 25 | 152 → 62 | 105 → 30 | 205 → 69 |
+| 60 km/h | 74 → 25 | 153 → 65 | 105 → 32 | 208 → 73 |
+| 90 km/h | 66 → 24 | 140 → 64 | 104 → 34 | 209 → 78 |
+| 100 km/h | 65 → 24 | 136 → 63 | – | – |
+
+Bei 60 km/h und 0,2 s Lenken mit **durchgehendem Gas während der ganzen Sekunde** sank der Versatz von 188 auf 79 cm. Die frühere Schätzung im Auftrag lag bei 181 cm. Beim Rangieren bleiben enge Kurven möglich. Bei 6 km/h ergeben sich im eingeschwungenen Zustand für die Bahn des Fahrzeugmittelpunkts weiterhin 9,07 m Wendekreisdurchmesser beim Sportwagen und 3,80 m beim Motorrad. Die äusseren Fahrzeugecken brauchen mehr Platz.
+
+### Drehung und Lastwechsel
+
+| Versuch bei 60 km/h, soweit nicht anders vermerkt | 0.8.0 | 0.9.0 |
+| --- | ---: | ---: |
+| Sportwagen nach 0,1 s Lenken | 0,56° | 0,52° |
+| Derselbe Lenktipp nach insgesamt 1 s | 3,37° | 0,99° |
+| Anteil der Drehung nach dem Loslassen | 83 % | 48 % |
+| Durchgehend 0,6 s rechts lenken | 19,50° | 17,43° |
+| Weitere Drehung in den ersten 0,2 s Gegenlenken | +1,94° | −0,23° |
+| Restwinkel nach 0,6 s rechts und 0,6 s links | 4,40° | 0,96° |
+| Handbremse und Lenken 0,3 s, Winkel bei Freigabe | 10,55° | 10,76° |
+| Derselbe Drift nach insgesamt 1,6 s | 37,33° | 15,46° |
+| Derselbe Drift mit 0,2 s Gegenlenken nach Freigabe | 19,29° | 10,06° |
+| Drift ab 30 km/h nach 1,6 s | 15,44° | 12,33° |
+| Drift ab 90 km/h bei Freigabe | 6,38° | 7,17° |
+| Drift ab 90 km/h nach 1,6 s | 35,14° | 11,30° |
+| Motorradschräglage nach 0,6 s rechts | 26,15° | 26,40° |
+| Restneigung nach weiteren 0,6 s links und 0,6 s geradeaus | −0,10° | −0,03° |
+
+Ohne Lenkeingabe blieb die seitliche Abweichung in der Geradeausfahrt bei null. Beim Sportwagen und beim Motorrad lagen die Wendekreise und die maximale Geschwindigkeit weiterhin innerhalb der bisherigen Vorgaben.
+
+### Anfahren und Bremsen mit dem Sportwagen
+
+| Messung | 0.8.0 | 0.9.0 |
+| --- | ---: | ---: |
+| Tempo nach 0,5 s Gas | 17,07 km/h | 10,30 km/h |
+| 0 bis 30 km/h | 0,97 s | 1,17 s |
+| 0 bis 50 km/h | 1,68 s | 1,87 s |
+| 0 bis 60 km/h | 2,02 s | 2,20 s |
+| 0 bis 100 km/h | 3,72 s | 3,88 s |
+| Temporeduktion bei 0,1 s Bremse ab 60 km/h | 5,22 km/h | 2,81 km/h |
+| Bremsweg ab 30 km/h | 2,36 m | 2,65 m |
+| Bremsweg ab 50 km/h | 6,60 m | 6,91 m |
+| Bremsweg ab 60 km/h | 9,52 m | 9,78 m |
+| Bremsweg ab 90 km/h | 21,49 m | 21,36 m |
+| Bremsweg ab 100 km/h | 26,54 m | 26,21 m |
+| Standzeit bis zur Rückwärtsbewegung nach Bremsung aus 60 km/h | 0,20 s | 0,35 s |
+| Rückwärtstempo eine Sekunde nach Bewegungsbeginn | 18,30 km/h | 14,36 km/h |
+
+Die Standzeit und das Erreichen der Zielgeschwindigkeit werden am Ende des jeweiligen Simulationsbilds gemessen. Die anfangs geringere Bremskraft verlängert den Bremsweg im Stadtverkehr geringfügig. Bei dauerhaftem Bremsen kompensiert der höhere Enddruck diesen Effekt zunehmend. Die Werte sind Spielparameter ohne Aussage über reale Fahrzeuge.
+
+### Fahrzeugklassen
+
+| Modell in 0.9.0 | 0 bis 50 km/h | Bremsweg ab 60 km/h | Wendekreis bei 6 km/h |
+| --- | ---: | ---: | ---: |
+| Sportwagen | 1,87 s | 9,78 m | 9,07 m |
+| Kleinwagen | 3,13 / 2,85 s | 11,04 m | 6,80 m |
+| Schrägheck | 2,47 / 2,67 s | 10,51 m | 8,00 m |
+| Limousine | 2,27 / 2,18 s | 10,30 m | 9,66 m |
+| Kombi | 2,75 / 2,62 s | 10,66 m | 9,80 m |
+| Kompakt-SUV | 2,90 s | 11,12 m | 8,69 m |
+| Lieferwagen | 4,27 s | 12,10 m | 11,00 m |
+| Motorrad | 1,93 s | 10,96 m | 3,80 m |
+
+### Kamera und Zeitschritte
+
+Beim Anfahren aus dem Stand für 1,25 s Gas geben, danach für 0,65 s ausschliesslich rechts lenken. In 0.8.0 drehten Fahrzeug und Kamera um 28,14° und 29,03°. In 0.9.0 sind es 24,20° und 15,92°. Der Rückstand von 8,28° lässt beim Einlenken einen Teil der Seite sichtbar. Eine Sekunde nach der Kurve beträgt er noch 0,04°.
+
+| Messung in 0.9.0 | 30 Hz | 60 Hz | 120 Hz |
+| --- | ---: | ---: | ---: |
+| Sportwagen, 0,1 s Lenken ab 60 km/h | 25,25 cm | 25,21 cm | 25,14 cm |
+| Motorrad, 0,1 s Lenken ab 60 km/h | 31,52 cm | 31,51 cm | 31,49 cm |
+| Drift ab 90 km/h nach 1,6 s | 11,33° | 11,30° | 11,26° |
+| Bremsweg ab 100 km/h | 26,205 m | 26,207 m | 26,213 m |
+| Kamerarückstand beim Einlenken | 7,90° | 8,28° | 8,45° |
+
+## Fahrten über eine Abschnittsgrenze
+
+Chrome unter Windows mit Intel Arc und Direct3D 11, emuliertes Querformat mit 852 × 393 CSS-Pixeln und DPR 1. Beide Versionen liefen im lokalen Vite-Server. Für jeden Durchgang startete die Figur, das Motorrad oder der Sportwagen auf der Konstanzerstrasse westlich von x = −64 m mit vorgegebenem Tempo. Die weitere Bewegung erfolgte per W bzw. Umschalt + W. Je Fahrt wurden 48 Bilder mit 1/30 s Spielzeit erzeugt. Nach acht Anlaufbildern wurden 40 Bilder gemessen. Die Zeit umfasst den Spielschritt, Zeichnen und eine synchronisierende Pixelabfrage. Die automatische Auflösungsanpassung blieb aktiv.
+
+| Fahrt | Median 0.8.0 | Median 0.9.0 | 95. Perzentil 0.9.0 | Zeichenaufrufe im Median 0.8.0 → 0.9.0 |
+| --- | ---: | ---: | ---: | ---: |
+| Gehen mit 12 km/h | 16,3 ms | 10,4 ms | 12,7 ms | 218 → 218 |
+| Rennen mit 30 km/h | 13,5 ms | 11,0 ms | 12,8 ms | 217 → 217 |
+| Motorrad mit 90 km/h | 13,7 ms | 18,3 ms | 27,2 ms | 244 → 244 |
+| Sportwagen mit 100 km/h | 15,9 ms | 17,8 ms | 30,8 ms | 220 → 221 |
+
+Die kurzen Stichproben schwanken mit der Rechnerauslastung. Der höchste Einzelwert bei 100 km/h lag bei 154,6 ms in 0.8.0 und 209,2 ms in 0.9.0. Die schnelleren Fahrten überschritten teils deutlich die 16,7 ms für 60 Bilder pro Sekunde. Eine konstante Bildrate ist damit nicht belegt. Es gab weder WebGL-Fehler noch Lücken in der Kollisionsabdeckung. Die drei statischen Schattenkarten blieben auf ihrem weltfesten Texelraster. Der Audiokontext lief, gemessen wurden höchstens drei aktive Motoren. Die Bildfolgen zeigten bei hohem Tempo in 0.8.0 ein abgeschnittenes Heck bzw. Hinterrad. Die Nachführung in 0.9.0 berücksichtigt die Zeitverzögerung der Blickpunktdämpfung und lässt in beiden Fällen wieder Abstand zum unteren Bildrand.
+
+Bei einer separaten Speicherprüfung wechselte die Position fünfmal von der Konstanzerstrasse bei x = −210 m über x = −64 m zurück zur Station. Nach vollständigem Kachelaufbau und expliziter Speicherbereinigung meldete Chrome bei der fünften Rückkehr 127,7 MiB JavaScript-Heap in 0.8.0 und 131,6 MiB in 0.9.0. Von der vierten zur fünften Rückkehr wuchs der Heap der neuen Version noch um rund 54 KiB. In beiden Versionen blieben ab der zweiten Rückkehr jeweils 233 WebGL-Geometrien, 112 Texturen, 58 aktive und 158 entfernte Abschnitte sowie zwei hörbare Motorquellen erhalten. Der kurze Versuch erfasst keinen GPU-Speicher und schliesst langsames Speicherwachstum nicht aus.
+
+Die lokalen Prüfprotokolle und Aufnahmen liegen unter `.tools/v090/physik/`. Ein echtes iPhone und Safari wurden hier nicht geprüft.
+
+## Abstimmung im Quellcode
+
+Alle Steuerparameter stehen in [config.js](../src/config.js). Winkel sind intern in Radiant, Zeiten in Sekunden und Geschwindigkeiten in m/s angegeben.
+
+- **Lenkung**. [driving.js](../src/driving.js) begrenzt den Radwinkel mit `lock` und `cornerSpeed`. Die Zeit der aktuellen Lenkrichtung steuert den Übergang von `initialLock` zum vollen Ausschlag zwischen `steeringStart` und `progression`. Die Begrenzung nimmt zwischen `steeringLow` und `steeringHigh` zu. Die beiden Raten `steering` und `returnRate` steuern den zeitlichen Verlauf des Vorderradwinkels. `steeringRatio` gilt für Innenraum und Hände.
+- **Reifen**. [car.js](../src/car.js) berechnet die Seitenkräfte an beiden Achsen, das Drehmoment und den seitlichen Geschwindigkeitsanteil getrennt. `turnAssist`, `centreAssist` und `counterAssist` unterstützen Einlenken, Loslassen und Gegenlenken. `assistDuration` begrenzt die Nachwirkung. Bei Aufprallen haben Kontaktimpulse Vorrang. Die Handbremse lässt hinten je Klasse den Anteil `driftGrip` übrig. `handbrakeRelease` bestimmt den Wiederaufbau der Haftung.
+- **Pedale und Drehzahl**. `throttleRise`, `brakeRise` und `reverseRise` bestimmen, wie rasch die Pedale Kraft aufbauen. `DYNAMICS.reverseDelay` und `SCOOTER.pushDelay` halten nach einer Bremsung den Stillstand. Beim bereits parkierten Fahrzeug beginnt das Rangieren direkt. Das Getriebe verwendet weiter die neun Übersetzungsprofile aus `GEARS`. Die Motorlast folgt dem Gaspedal und fällt beim Schalten kurz ab.
+- **Federung**. `pitchGain` und `rollGain` steuern Nick- und Wankbewegung. `suspensionRate` und `bodyDamping` bestimmen je Modell die Rückkehr zur Ruhelage. Die Federung über den einzelnen Rädern folgt weiterhin [roadSurface.js](../src/roadSurface.js). `SURFACES.unevenness` ergänzt auf Pflaster, Kies und Gras ein ortsfestes Höhenprofil von höchstens 3, 7 und 12 mm. Die Raddrehung berücksichtigt Weg, Kurveninnenseite, Radwinkel und blockierende Hinterräder. Die dynamischen Kräfte verändern keine gemeinsamen Modellgeometrien.
+- **Motorrad**. [scooter.js](../src/scooter.js) begrenzt die Querbeschleunigung über `lateralGrip` und den Reibwert. Die Schräglage folgt Geschwindigkeit und Drehgeschwindigkeit mit getrennten Raten für Einlenken und Aufrichten. `maxLean` begrenzt die Bewegung. Beim Schieben bleibt die Maschine aufrecht.
+- **Kamera**. [camera.js](../src/camera.js) mischt die Nachführraten `followVehicle` und `followStraight` je nach aktueller Kurve. `driftFollow` gewichtet die tatsächliche Bewegungsrichtung. `bikeLean` führt den Blick beim Neigen der Maschine seitlich mit. `speedDistance`, `brakeDistance`, `driveFov` und `driveAhead` begrenzen Abstand, Bremsbewegung, Sichtfeld und Vorhalt. `CAMERA.reverseThreshold` und `CAMERA.reverseDelay` lassen kurze Richtungswechsel beim Parkieren aus. Die Feder mit `impactSpring` klingt nach kurzen Stössen ab. Die Wandprüfung berücksichtigt auch diese Bewegung. Die Fahrgastkamera der Busse bleibt getrennt.

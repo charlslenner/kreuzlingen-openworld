@@ -1,7 +1,7 @@
 ﻿import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
-import { buildings,emmishofen,project,roads,country } from '../src/area.js'
+import { buildings,emmishofen,project,roads,country,backdrop } from '../src/area.js'
 import { createIndex } from '../src/spatial.js'
 import { CollisionWorld } from '../src/collision.js'
 import { ChunkManager } from '../src/chunks.js'
@@ -30,7 +30,10 @@ test('Emmishofen – nur der oberirdische Strassenzug bis zum Zoll',()=>{
 })
 
 test('Emmishofen – eindeutige Zuordnung, Detailstufen und physische Beschriftung',()=>{
-  // Zwei ehemalige Grundrisse liegen vollständig jenseits der Grenze.
+  // Die beiden weiteren individuellen Grundrisse sind reine Kulisse.
+  const visible=backdrop.buildings.filter(h=>h.frontage?.street==='Emmishofen')
+  assert.deepEqual(visible.map(h=>h.frontage.id).sort(),['durchfahrt','zollOst'])
+  assert.ok(visible.every(h=>h.scenery))
   assert.ok(!houses.some(h=>['zollOst','durchfahrt'].includes(h.frontage.id)))
   assert.equal(houses.length,31)
   assert.equal(new Set(houses.map(b=>b.frontage.id)).size,31)

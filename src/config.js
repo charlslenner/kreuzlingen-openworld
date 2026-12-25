@@ -12,6 +12,7 @@ export const WORLD = Object.freeze({
   near: 60,
   medium: 110,
   buildingMedium: 180,
+  hazeStart: 195,
   buildingView: 400,
   skylineStep: 8,
   view: 196,
@@ -52,7 +53,11 @@ export const MOVEMENT = Object.freeze({
   jumpSpeed: 6.25,
   lookDelay: .85,
   walkStride: 1.92,
-  runStride: 3.28
+  runStride: 3.28,
+  plantWalk: .31,
+  plantRun: .185,
+  stopStep: .23,
+  glanceRadius: 9
 })
 
 export const CAMERA = Object.freeze({
@@ -69,12 +74,18 @@ export const CAMERA = Object.freeze({
   portraitFov: 73,
   sprintFov: 4,
   driveFov: 7,
-  driveAhead: .083,
-  driftFollow: .44,
-  speedDistance: .44,
+  driveAhead: .038,
+  focusRate: 22,
+  driftFollow: .78,
+  speedDistance: .79,
+  brakeDistance: .19,
+  reverseDelay: .23,
+  reverseThreshold: .58,
+  bikeLean: .14,
   impactSpring: 20,
   follow: 5.2,
-  followVehicle: 6.4,
+  followVehicle: 3.35,
+  followStraight: 5.6,
   returnRate: 5.8,
   maxTurn: 4.1
 })
@@ -96,8 +107,12 @@ export const CAR = Object.freeze({
   braking: 14.5,
   reverseAcceleration: 5,
   handbrake: 10.7,
-  steering: 13,
-  returnRate: 17,
+  steering: 24,
+  returnRate: 31,
+  initialLock: .35,
+  progression: .37,
+  driftGrip: .095,
+  bodyDamping: .69,
   lock: .531,
   cornerSpeed: 9.5,
   suspension: .09,
@@ -128,8 +143,13 @@ export const SCOOTER = Object.freeze({
   playerTopSpeed: 90/3.6,
   playerAcceleration: 8.4,
   playerBraking: 12.8,
-  steering: 17,
-  returnRate: 19,
+  steering: 25,
+  returnRate: 33,
+  initialLock: .265,
+  progression: .42,
+  lateralGrip: 12.4,
+  leanRate: 9.4,
+  uprightRate: 12.6,
   lock: .69,
   cornerSpeed: 5.9,
   maxLean: .57,
@@ -165,7 +185,11 @@ export const COMBAT = Object.freeze({
   cooldown: .6,
   impact: .18,
   range: 1.25,
-  respawn: 180
+  respawn: 180,
+  guardHold: .92,
+  guardFade: .42,
+  orient: .71,
+  breakAway: 1.08
 })
 
 export const EMPLOYEE = Object.freeze({
@@ -198,11 +222,18 @@ export const FLEET_SPECS=Object.freeze([
     suspensionRate:kind==='van'?15:kind==='suv'?16:kind==='hatch'?20:18,
     centreHeight:height*.365,frontWeight:kind==='van'?.578:kind==='city'?.57:.535,
     lateralGrip:braking+1.18,
-    reverseSpeed:(kind==='van'?14:18)/3.6,steering:kind==='van'?9:12,handbrake:braking*.71})
+    progression:kind==='city'?.32:kind==='hatch'?.36:kind==='van'?.48:.42,
+    driftGrip:kind==='hatch'?.13:kind==='city'?.16:kind==='suv'?.23:kind==='van'?.30:.19,
+    bodyDamping:kind==='suv'?.58:kind==='van'?.63:kind==='saloon'?.74:.66,
+    reverseSpeed:(kind==='van'?14:18)/3.6,steering:kind==='van'?16:kind==='city'?23:20,handbrake:braking*.71})
 }))
 export const TRAFFIC_DETAIL=Object.freeze({
   near:46,medium:105,view:188,takeoverSpeed:1.35,
   carModel:36,fittings:19,margin:6
+})
+// Türbewegungen und Sitzwechsel in Sekunden, kurze Wege in m/s.
+export const BOARDING=Object.freeze({
+  entry:1.54,exit:1.45,release:.86,cross:.38,highSeat:.13,approach:3.25,stepAway:2.17
 })
 export const PEOPLE_DETAIL=Object.freeze({near:15,medium:35,far:70,margin:2,mediumHz:22,farHz:10})
 
@@ -224,7 +255,21 @@ export const DYNAMICS = Object.freeze({
   spinFriction: 4.7,
   recoilDecay: 9,
   tyreStiffness: 204,
-  handbrakeRelease: 6.8,
+  handbrakeRelease: 13,
+  steeringRatio: 1.24,
+  steeringStart: .07,
+  steeringLow: 2.7,
+  steeringHigh: 7.8,
+  assistDuration: .32,
+  turnAssist: 6.3,
+  centreAssist: 20,
+  counterAssist: 32,
+  throttleRise: .52,
+  brakeRise: .19,
+  reverseDelay: .34,
+  reverseRise: .39,
+  pitchGain: .0037,
+  rollGain: .0091,
   steerDeadZone: .085,
   recovery: .35,
   easyStep: .12,
@@ -250,7 +295,7 @@ export const SURFACES=Object.freeze({
   asphalt: {grip:1,drag:1},
   concrete:{grip:.985,drag:1.04},
   pavement:{grip:.925,drag:1.19},
-  paving:  {grip:.87,drag:1.33},
-  gravel:  {grip:.72,drag:2.15},
-  grass:   {grip:.61,drag:3.35}
+  paving:  {grip:.87,drag:1.33,unevenness:.003},
+  gravel:  {grip:.72,drag:2.15,unevenness:.007},
+  grass:   {grip:.61,drag:3.35,unevenness:.012}
 })

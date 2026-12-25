@@ -85,3 +85,49 @@ test('Canvas distinguishes a desktop click from a drag, cancelled pointer or tou
     delete globalThis.document
   }
 })
+
+test('Durchgehende Daumenflächen wechseln Richtungen und Pedale bei vier gleichzeitigen Eingaben',()=>{
+  const els=new Map(),events={}
+  const element=id=>{
+    if(!els.has(id)) els.set(id,{
+      style:{},classList:{add(){},remove(){},toggle(){}},
+      getBoundingClientRect(){
+        const left=id==='stick'?0:id==='gas'?620:540,width=id==='stick'?200:70
+        return {left,width,right:left+width,top:200,bottom:280,height:80}
+      },
+      setPointerCapture(id){this.id=id},hasPointerCapture(id){return id===this.id},
+      releasePointerCapture(){this.id=null}
+    })
+    return els.get(id)
+  }
+  globalThis.document={getElementById:element,addEventListener(){}}
+  globalThis.window={addEventListener:(k,f)=>events[k]=f}
+  try {
+    let looking=false
+    const input=setupInput(element('game'),{beginLook(){looking=true},endLook(){looking=false},drag(){}},()=>{})
+    const touch=(id,type,pointerId,clientX)=>element(id)['onpointer'+type]({
+      pointerType:'touch',pointerId,clientX,clientY:240,button:0,preventDefault(){}})
+    input.setMode(true)
+    touch('left','down',1,32)
+    touch('gas','down',2,655)
+    touch('handbrake','down',3,580)
+    touch('game','down',4,335)
+    assert.deepEqual(input.drive(),{gas:true,brake:false,handbrake:true,steer:-1})
+    touch('left','move',1,99)
+    assert.equal(input.drive().steer,0)
+    touch('left','move',1,114)
+    assert.ok(input.drive().steer>0 && input.drive().steer<.15)
+    touch('gas','move',2,580)
+    touch('left','move',1,175)
+    input.setMode(true)
+    assert.deepEqual(input.drive(),{gas:false,brake:true,handbrake:true,steer:1})
+    assert.ok(looking)
+    touch('gas','move',2,655)
+    touch('left','cancel',1,165)
+    assert.deepEqual(input.drive(),{gas:true,brake:false,handbrake:true,steer:0})
+    touch('gas','cancel',2,655)
+    assert.ok(!input.drive().gas)
+    events.blur()
+    assert.ok(!input.drive().handbrake && !looking)
+  } finally {delete globalThis.window;delete globalThis.document}
+})

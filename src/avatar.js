@@ -2,7 +2,7 @@ import { MOVEMENT } from './config.js'
 import { worldY } from './terrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { punchWeight } from './combat.js'
+import { punchWeight,punches } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
 
 // Each joint has one vertex-coloured mesh, including its clothing.
@@ -124,16 +124,29 @@ export function createAvatar(scene) {
       arm.rotation.x = air ? -.34-side*.92 : -.14 - swing*gait*(.44+.5*run)-.21*run
       wrist.rotation.x = air ? .83 : .29 + gait*(.21+.83*run)
     }
-    root.rotation.z=.16*player.turnLean
+    head.rotation.y=(player.glance||0)*(1-(player.guard||0))+(player.focus||0)*(player.guard||0)
+    hips.position.y-=.09*(player.takeoff||0)+.045*(player.pivot||0)
+    root.rotation.z=.16*player.turnLean+.1*(player.shoulder||0)
     drawRide(player.ride)
-    if(!player.ride && player.punch) {
-      const {age,side}=player.punch,weight=punchWeight(age)
-      torso.rotation.y-=side*.42*weight
-      torso.rotation.x+=.12*weight
-      hips.position.y-=.025*weight
-      const {arm,wrist}=limbs[side<0?0:1]
-      arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-1.48,weight)
-      wrist.rotation.x=T.MathUtils.lerp(wrist.rotation.x,.10,weight)
+    if(!player.ride && (player.guard || player.punch)) {
+      const {age=0,side=-1,id=0,hit=false}=player.punch??{}
+      const weight=punchWeight(age,id),move=punches[id]
+      const guard=Math.max(player.guard||0,T.MathUtils.smoothstep(age,0,.1))
+      const turn=side*move.turn*weight*(hit?.84:1)
+      hips.rotation.y-=turn*.35
+      torso.rotation.y-=turn*.65
+      torso.rotation.x-=.16*weight
+      hips.position.y-=.042*guard
+      for(const limb of limbs) {
+        const active=limb.side===side
+        const {arm,wrist,thigh,shin}=limb
+        const drive=active?weight:0
+        arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,.59+drive*.95,guard)
+        arm.rotation.z=limb.side*(.11+.17*guard+(move.hook?.64:0)*drive)
+        wrist.rotation.x=T.MathUtils.lerp(wrist.rotation.x,1.85-1.76*drive,guard)
+        thigh.rotation.x+=.29*guard*(1-gait)
+        shin.rotation.x-=.58*guard*(1-gait)
+      }
     }
   }
 }

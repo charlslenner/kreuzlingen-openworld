@@ -24,12 +24,47 @@ export class Player {
     this.phase = this.incline = 0
     this.landing=this.airTime=this.turnLean=this.brace=0
     this.steps=0
+    this.guard=this.focus=this.stopStep=this.pivot=this.takeoff=this.landForce=0
+    this.glance=this.glanceGoal=this.observeIn=this.shoulder=this.contact=0
+    this.stopSide=1
     this.jumped=false
     this.speed = 0
     this.punch = this.ride = null
   }
 
-  update(dt, input, yaw, world, pedestrian) {
+  observe(dt,world,vehicles,people) {
+    const p=this.position
+    if((this.observeIn-=dt)<=0) {
+      this.observeIn=.12
+      const s=Math.sin(this.yaw),c=Math.cos(this.yaw)
+      let nearest=MOVEMENT.glanceRadius
+      this.glanceGoal=0
+      for(const vehicle of vehicles) {
+        if(Math.abs(vehicle.speed)<2) continue
+        const q=vehicle.position,x=q.x-p.x,z=q.z-p.z
+        if(x*x+z*z>=nearest*nearest || x*s+z*c>1 || Math.abs(p.y-q.y)>1.8) continue
+        const d=Math.hypot(x,z)
+        if(d<.01) continue
+        const eye={x:p.x,y:worldY(p)+1.57,z:p.z}
+        if(world.sight(eye,{x:x/d,y:(worldY(q)+1.29-eye.y)/d,z:z/d},d,vehicle)<d-.1) continue
+        nearest=d
+        this.glanceGoal=MathUtils.clamp(Math.atan2(z*s-x*c,-x*s-z*c),-.73,.73)
+      }
+    }
+    this.glance=MathUtils.damp(this.glance,this.glanceGoal,5,dt)
+    let lean=0
+    for(const q of people.obstacles) {
+      const x=q.x-p.x,z=q.z-p.z,d=x*x+z*z
+      if(d>1.15 || Math.abs(p.y-(q.y??0))>1.5) continue
+      const side=x*Math.cos(this.yaw)-z*Math.sin(this.yaw)
+      lean=(Math.sign(side)||1)*(1-MathUtils.smoothstep(d,.28,1.15))
+      if(d<.34 && this.speed>1) this.contact=.2
+    }
+    this.contact=Math.max(0,this.contact-dt)
+    this.shoulder=MathUtils.damp(this.shoulder,lean,14,dt)
+  }
+
+  update(dt, input, yaw, world, pedestrian, crowd) {
     const pos = this.position, v = this.velocity
     const { right, forward, running } = input.axes()
     const speed = (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
@@ -42,11 +77,17 @@ export class Player {
       turn=Math.atan2(Math.sin(angle),Math.cos(angle))
       this.yaw+=turn*(1-Math.exp(-MOVEMENT.turn*dt))
     }
-    const previous=this.speed,wasGrounded=this.grounded
+    const previous=this.speed,wasGrounded=this.grounded,fallSpeed=-v.y
+    this.pivot=MathUtils.damp(this.pivot,
+      MathUtils.smoothstep(Math.abs(turn),1.18,2.9)*Math.min(1,previous/3.2),moving?17:9,dt)
     const accel = !wasGrounded ? MOVEMENT.airControl : !moving ? MOVEMENT.braking :
       v.x*dx+v.z*dz<0 ? MOVEMENT.changeDirection : MOVEMENT.acceleration
     this.jumped=!!(input.jump && wasGrounded)
-    if (this.jumped) v.y=MOVEMENT.jumpSpeed
+    if (this.jumped) {
+      this.takeoff=1
+      this.jumpRun=Math.min(1,previous/MOVEMENT.run)
+      v.y=MOVEMENT.jumpSpeed
+    } else this.takeoff=Math.max(0,this.takeoff-dt*8.5)
     input.jump = false
     const prevX = pos.x, prevZ = pos.z
     // Small steps keep the body on the correct side of even thin panes.
@@ -59,6 +100,7 @@ export class Player {
       const {x,z,y:oldY}=pos
       pos.addScaledVector(v, h)
       pedestrian?.separate(pos)
+      crowd?.separatePlayer(pos)
       // Im Flug bleibt die Höhe im Raum unabhängig vom Boden darunter.
       const airborne=!this.grounded || v.y>0
       const deck=deckOffset(pos.x,pos.z)
@@ -81,7 +123,14 @@ export class Player {
     this.speed=dt>0?distance/dt:0
     this.turnLean=MathUtils.damp(this.turnLean,MathUtils.clamp(turn,-1,1)*Math.min(1,this.speed/5),12,dt)
     this.brace=MathUtils.damp(this.brace,MathUtils.clamp((previous-this.speed)/Math.max(.01,dt*50),-1,1),13,dt)
-    this.landing=(!wasGrounded && this.grounded) ? Math.min(1,this.airTime*2.2) : Math.max(0,this.landing-dt*3.8)
+    if(!wasGrounded && this.grounded) {
+      this.landForce=MathUtils.clamp(fallSpeed/7.6,.25,1.22)
+      this.landing=1
+    } else this.landing=Math.max(0,this.landing-dt*3.8)
+    if(this.grounded && previous>1.45 && this.speed<=1.45 && !this.stopStep) {
+      this.stopStep=1
+      this.stopSide=this.phase<Math.PI?1:-1
+    } else this.stopStep=moving && this.speed>1.45?0:Math.max(0,this.stopStep-dt/MOVEMENT.stopStep)
     this.airTime=this.grounded?0:this.airTime+dt
     // Beim Steigen den Oberkörper leicht nach vorne nehmen.
     const sample=d=>{

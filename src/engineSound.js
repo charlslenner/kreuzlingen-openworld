@@ -175,7 +175,8 @@ export class EngineSound {
     const gear=governed?transmission(kind,speed,this.gear):Math.max(0,body.gear-1)
     if(gear!==this.gear && this.speed!==undefined) {
       this.shift=t
-      audio.shot(this.gain,.12,.09,285,105,.018)
+      audio.shot(this.gain,.12,.16,285,105,.018)
+      audio.shot(this.gain,.087,.065,163,87,.007,.055,true)
     }
     this.gear=gear
     const age=t-this.start
@@ -185,7 +186,11 @@ export class EngineSound {
     this.rpm=MathUtils.damp(this.rpm,start*target+jitter,governed?13:32,dt)
     const approach=MathUtils.clamp(((this.distance??distance)-distance)/Math.max(dt,.001),-32,32)
     const pitch=this.rpm*(body.spec?.variant?1.045:1)/(1-approach/343)
-    const load=(governed?gas?1:.16:body.load)*(t-this.shift<.078?.52:1)
+    const demand=governed?gas?1:.16:body.load
+    if(this.demand>.55 && demand<.35 && speed>6 && t-this.shift>.16)
+      audio.shot(this.gain,.19,.15,engines[kind].port*2.9,410,.018)
+    this.demand=demand
+    const load=demand*(.37+.63*MathUtils.smoothstep(t-this.shift,.052,.142))
     const ratio=MathUtils.clamp(this.rpm/spec.redline,0,1)
     const f=MathUtils.clamp(Math.log(this.rpm/spec.idle)/Math.log(spec.redline/spec.idle),0,1)
     const band=(bandCount-1)*f
@@ -198,7 +203,7 @@ export class EngineSound {
     this.exhaust.frequency.setTargetAtTime(pitch/120,t,.018)
     this.overrun.gain.setTargetAtTime(.045+(1-load)*.22*ratio,t,.038)
     this.cutoff.setTargetAtTime(610+engines[kind].port*(1.5+load*4+ratio*2.4),t,.05)
-    this.gain.gain.setTargetAtTime(volume*(.28+.25*load+.15*ratio)*(age<.25?.52:1),t,.035)
+    this.gain.gain.setTargetAtTime(volume*(.25+.32*load+.15*ratio)*(age<.25?.52:1),t,.035)
     this.pan.pan.setTargetAtTime(pan,t,.045)
     this.intake.level.setTargetAtTime((kind==='bike'?.33:.45)*load+.15*ratio,t,.05)
     const rough=body.surface==='grass' || body.surface==='gravel'
@@ -206,8 +211,11 @@ export class EngineSound {
     this.road.filter.frequency.setTargetAtTime(rolling+speed*9,t,.08)
     this.road.level.setTargetAtTime(body.airborne?0:Math.min(.47,speed*(rough?.028:.011)),t,.082)
     const skid=body.airborne?0:(body.tyreSlip??0)*(rough?.16:1)
-    this.brakes.level.setTargetAtTime((braking?Math.min(.24,speed*.013):0)+.31*skid,t,.055)
-    this.squeal.frequency.setTargetAtTime(715+speed*8+Math.sin(t*26)*30,t,.03)
+    const lateral=Math.min(1,Math.abs((body.yawRate??0)*speed)*.074)
+    this.brakes.filter.frequency.setTargetAtTime(2540+speed*19-1210*skid,t,.06)
+    this.brakes.level.setTargetAtTime((braking?Math.min(.27,speed*.016):0)+.37*skid+
+      (rough || body.airborne?0:.097*lateral*lateral),t,.049)
+    this.squeal.frequency.setTargetAtTime(646+engines[kind].body*.78+speed*8+Math.sin(t*26)*30,t,.03)
     this.skid.gain.setTargetAtTime(skid*.145,t,.045)
     if(body.handbrake && !this.handbrake) audio.shot(this.gain,.17,.24,1350,460)
     this.handbrake=body.handbrake
@@ -227,12 +235,15 @@ export class EngineSound {
 
   stop() {
     const t=this.audio.ctx.currentTime
-    this.gain.gain.setTargetAtTime(0,t,.02)
+    const end=t+.025,level=this.gain.gain
+    level.setValueAtTime(level.value,t)
+    level.linearRampToValueAtTime(0,end)
     this.exhaust.onended=()=>{
       for(const node of this.sources) node.disconnect()
       for(const {level} of this.bands) level.disconnect()
       for(const node of [this.gain,this.pan,this.filter,this.skid,this.overrun]) node.disconnect()
     }
-    for(const node of this.sources) node.stop(t+.12)
+    for(const node of this.sources) node.stop(end)
+    return end
   }
 }

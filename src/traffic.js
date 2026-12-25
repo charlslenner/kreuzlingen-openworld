@@ -199,11 +199,10 @@ class Driver {
     car.braking=this.brakeTime>0
     car.throttle=acceleration>.13
     car.yawRate=turn/dt
-    car.bodyRoll=MathUtils.damp(car.bodyRoll,clamp(-car.yawRate*speed*.004,-.043,.043),9,dt)
-    car.bodyPitch=MathUtils.damp(car.bodyPitch,clamp(acceleration*.003,-.045,.029),10,dt)
+    car.suspend(dt,acceleration,speed)
     const steer=moving?Math.atan(spec.wheelbase*turn/(step*(speed<0?-1:1))):0
     car.steer=MathUtils.damp(car.steer,clamp(steer,-spec.lock,spec.lock),12,dt)
-    car.roll=(car.roll-step*Math.sign(speed)/spec.tyreRadius)%(2*Math.PI)
+    car.rollWheels(step*Math.sign(speed),turn)
     car.position.set(p.x,y,p.z)
     car.yaw=p.yaw
     car.speed=speed
@@ -311,6 +310,8 @@ class Driver {
     const d=car.position.distanceToSquared(subject)
     const near=d<TRAFFIC_DETAIL.view**2
     car.horn=Math.max(0,car.horn-dt)
+    car.caution=Math.max(0,(car.caution??0)-dt)
+    car.look=MathUtils.damp(car.look??0,car.caution>0?car.watchAngle:0,7,dt)
     this.hornDelay=Math.max(0,this.hornDelay-dt)
     if(car.collisionTime>0 || this.stabilising) {
       car.state='COLLISION_RECOVERY'
@@ -340,7 +341,10 @@ class Driver {
     }
     const remaining=this.road.length-this.distance
     car.indicator=remaining+(this.link.node.radius?this.link.length:0)<13?this.link.indicator:0
-    const speed=car.speed+clamp(this.limit-car.speed,-5.8*dt,car.spec.acceleration*.42*(car.powerFactor??1)*dt)
+    // Bei einem Unfall in Fahrtrichtung früh vom Gas, die normale
+    // Abstandskontrolle kann jederzeit stärker bis zum Halt bremsen.
+    const target=car.caution?Math.min(this.limit,3.5):this.limit
+    const speed=car.speed+clamp(target-car.speed,-5.8*dt,car.spec.acceleration*.42*(car.powerFactor??1)*dt)
     const step=dt*speed
     if(!this.move(this.at(step,this.sample),speed,step,dt,world,near)) {
       this.halt()

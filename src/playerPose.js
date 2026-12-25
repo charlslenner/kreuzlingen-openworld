@@ -1,6 +1,8 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
 import { fist, punches, punchWeight } from './strike.js'
+import { MOVEMENT } from './config.js'
 import { motorcyclePose } from './motorcyclePose.js'
+import { occupantMotion,wheelPoint } from './cabin.js'
 
 export function playerPose(root,model) {
   const bone=name=>model.getObjectByName(name)
@@ -16,11 +18,11 @@ export function playerPose(root,model) {
   const changed=[chest,body,neck,hips,...limbs.flatMap(({arm,elbow,thigh,knee,foot,hand})=>[arm,elbow,thigh,knee,foot,hand])]
   for(const {digits,thumb} of limbs) changed.push(...digits,thumb)
   const saved=changed.map(()=>new Quaternion())
-  let posed=false,bodyY=0
+  let posed=false
   const start=new Vector3(),axis=new Vector3(),pole=new Vector3(),end=new Vector3(),
     bend=new Vector3(),target=new Vector3(),current=new Vector3(),direction=new Vector3()
   const parent=new Quaternion(), rotation=new Quaternion(), euler=new Euler()
-  const up=new Vector3(0,1,0)
+  const up=new Vector3(0,1,0),bodyHome=new Vector3()
 
   function aim(joint,destination,weight) {
     joint.getWorldPosition(current)
@@ -57,40 +59,92 @@ export function playerPose(root,model) {
     joint.quaternion.slerp(rotation,weight)
   }
 
-  // Der innere Fuss geht vor der Hüfte in den Fussraum. Der äussere
-  // bleibt bis zum Absetzen des Gewichts neben dem Schweller am Boden.
-  function drivingPose({blend:b,side:door,seatY,handle,handleY,steer},clock) {
+  const inertia={},palm=new Vector3(),wrist=new Vector3(),gripAxis=new Vector3()
+  // Die Handfläche sitzt 12,6 cm vor dem Handgelenk. Beim Ziehen zuerst
+  // das Gelenk anvisieren und dann die Finger entlang der Zugrichtung drehen.
+  function hold(limb,weight,brace) {
+    const {arm,elbow,hand,digits,thumb,side}=limb
+    root.localToWorld(palm.copy(target))
+    gripAxis.subVectors(palm,arm.getWorldPosition(wrist)).normalize()
+    wrist.copy(palm).addScaledVector(gripAxis,-.126)
+    root.worldToLocal(target.copy(wrist))
+    reach(arm,elbow,.182,.235,side*(.43+.6*brace),-1,.22,weight)
+    aim(hand,palm,weight)
+    for(const joint of digits) joint.rotateX(-.84*weight)
+    thumb.rotateX(-.4*weight)
+  }
+
+  function drivingPose(ride,clock) {
     const {smoothstep,lerp}=MathUtils
-    const duck=Math.sin(b*Math.PI)
-    body.position.y=lerp(body.position.y,seatY,smoothstep(b,0,.72))-.125*duck-.044*handle
-    const low=seatY<.46
-    tilt(hips,.64*duck+.34*handle+(low?.31:.12)*b,-.45*door*duck,.04*steer)
-    tilt(chest,.18*duck,-.21*door*handle,0)
-    tilt(neck,-.28*duck-.15*b,steer*.61*b+.025*Math.sin(clock*1.7),0)
-    for(const {side,arm,elbow,hand,thigh,knee,foot} of limbs) {
-      const inner=side!==door,step=inner?smoothstep(b,0,.61):smoothstep(b,.39,1)
-      const lift=Math.sin(Math.PI*step),weight=Math.max(step,duck)
-      target.set(side*.132+door*(inner?.12:.42)*lift,
-        lerp(.094,Math.max(.295,seatY-.314),step)+.19*lift,
-        -.047-.546*step-.12*lift)
-      reach(thigh,knee,.433,.41,side*.24,1,-1,weight)
+    const {vehicle:car,side:door,seatY,blend:b,settle,handle,inside,active,duck,weight,cross}=ride
+    const low=!car.spec.kind
+    const seated=active?smoothstep(settle,.67,1):1
+    const reachDoor=inside?handle:0
+    const drive=seated*(1-reachDoor)
+    const transit=Math.sin(cross*Math.PI)
+    const {pitchBody,rollBody,look,brace}=occupantMotion(inertia,car,clock)
+    const high=smoothstep(seatY,.55,.81)
+    const seat=seatY-(low?.137:.077)
+    const crouch=weight*(.163-.088*high)
+    body.position.y=lerp(body.position.y,seat,settle)-crouch-(.143-.09*high)*duck
+    body.position.z+=b*(low?.19:.033)
+    const back=low?-.68:-.17
+    const bend=(.76-.43*high)*weight+.62*duck+(back-pitchBody*(low?.48:1))*drive
+    const sway=rollBody*drive+.48*door*reachDoor-.22*transit
+    tilt(hips,bend,.22*door*duck+.12*look*drive,sway)
+    tilt(chest,.13*duck+.051*brace*drive,-.3*door*reachDoor+.11*look*drive,.14*sway)
+    tilt(neck,-.85*bend-.21*pitchBody*drive,.78*look*drive-.58*door*reachDoor,-.55*sway)
+    if(active) {
+      // Bei der B-Säule zuerst den Kopf einziehen. Die Dachkante ist
+      // schmaler als die Karosserie, der Coupé-Rahmen liegt besonders tief.
+      neck.localToWorld(current.set(0,.341,0))
+      const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
+      const dx=current.x-car.position.x,dz=current.z-car.position.z
+      const across=dx*c-dz*s,along=dx*s+dz*c
+      const roof=car.contact+car.spec.height-.062+across*Math.sin(car.bank)-along*Math.sin(car.pitch)
+      const edge=car.spec.halfWidth-(low?.225:.19)
+      const under=1-smoothstep(Math.abs(across),edge,edge+.31)
+      body.position.y-=Math.max(0,current.y-roof)*under
+    }
+    for(const limb of limbs) {
+      const {side,thigh,knee,foot}=limb
+      const outer=side===door
+      const plant=ride.feet[side<0?0:1]
+      const step=active?plant.step:1
+      const lift=Math.sin(Math.PI*step)
+      const ground=(seatY>.63?.401:low?.292:.318)
+      target.set(side*.124+.085*transit,ground+(.22+side*.09)*transit,low?-.807:-.73+.076*high)
+      if(step<1) {
+        root.worldToLocal(current.copy(plant.anchor))
+        target.lerpVectors(current,target,step)
+        target.y+=.225*lift
+        target.x+=door*.084*lift
+      }
+      reach(thigh,knee,.433,.41,side*(.15+.29*lift),step,-1,1)
       knee.localToWorld(current.set(0,.41,0))
       foot.parent.worldToLocal(current)
-      current.y-=.066
-      foot.position.lerp(current,smoothstep(weight,0,.18))
-      orient(foot,Math.PI/2+.25*step,Math.PI-side*.08,weight)
+      current.y-=.093
+      foot.position.copy(current)
+      orient(foot,Math.PI/2+.15*step,Math.PI-side*.08+
+        (ride.stanceYaw-ride.yaw)*(1-step),1)
 
-      const grip=inner?0:handle
-      const wheel=smoothstep(b,inner?.18:.46,1)
+      const grip=outer?handle:0
+      const wheel=(outer?smoothstep(settle,.864,1):smoothstep(b,.32,.87))*(1-smoothstep(cross,0,.44))
       if(grip) {
-        target.set(side*.174,handleY+.058,-.447)
-        reach(arm,elbow,.182,.235,side,-1,.24,grip)
-        orient(hand,-2.17,0,grip)
-      } else {
-        const a=steer*.83
-        target.set(side*.147*Math.cos(a),seatY+.36+side*.147*Math.sin(a),low?-.236:-.297)
-        reach(arm,elbow,.182,.235,side*.56,-1,.29,wheel)
-        orient(hand,-1.68,0,wheel)
+        root.worldToLocal(target.copy(ride.grip))
+        if(inside && wheel) {
+          wheelPoint(current,car,side)
+          current.y+=seatY
+          target.lerp(current,1-grip)
+        }
+        hold(limb,inside?Math.max(grip,wheel):grip,0)
+      } else if(wheel) {
+        wheelPoint(target,car,side)
+        target.y+=seatY
+        hold(limb,wheel,brace)
+      } else if(duck || cross) {
+        target.set(side*.21,body.position.y+.29,-.33)
+        hold(limb,Math.max(duck*.82,cross),0)
       }
     }
   }
@@ -98,13 +152,13 @@ export function playerPose(root,model) {
     restore() {
       rider.restore()
       if(!posed) return
-      body.position.y=bodyY
+      body.position.copy(bodyHome)
       for(const limb of limbs) limb.foot.position.copy(limb.footHome)
       changed.forEach((joint,i)=>joint.quaternion.copy(saved[i]))
       posed=false
     },
     draw(punch,ride,player,clock,gait,sprint,flight=0) {
-      bodyY=body.position.y
+      bodyHome.copy(body.position)
       for(const limb of limbs) limb.footHome.copy(limb.foot.position)
       changed.forEach((joint,i)=>saved[i].copy(joint.quaternion))
       posed=true
@@ -151,69 +205,96 @@ export function playerPose(root,model) {
         }
         return
       }
+      const {smoothstep,lerp}=MathUtils
       const breath=Math.sin(clock*2.25)*(1-gait)
-      const shift=Math.sin(clock*1.21)*(1-gait)
-      const load=Math.sin(Math.PI*player.landing)*player.landing
+      const sway=Math.sin(clock*1.21)*(1-gait)
+      const load=Math.sin(Math.PI*player.landing)*player.landing*(player.landForce||1)
       const twist=Math.sin(player.phase)*gait
-      const lean=player.turnLean*.15
-      const pitch=.095*sprint*gait-.08*player.brace+.19*load
-      // Die separaten Fussknochen des Sprungclips stehen in der Grundpose.
-      // In der Luft an den Knöchel führen, beim Einfedern am Boden lassen.
-      body.position.y-=.095*load
-      tilt(body,0,.035*twist,-lean)
-      for(const {side,thigh,knee,foot} of limbs) {
+      const stop=Math.sin(Math.PI*player.stopStep)
+      const lean=player.turnLean*.19+.115*player.shoulder
+      const pitch=.13*sprint*gait-.096*player.brace+.225*load+.105*player.pivot
+      const guard=Math.max(player.guard||0,punch?smoothstep(punch.age,0,.105):0)
+      const age=punch?.age??0,side=punch?.side??-1,id=punch?.id??0
+      const move=punches[id],strike=punchWeight(age,id)
+      const wind=smoothstep(age,0,move.peak*.46)*(1-smoothstep(age,move.peak*.46,move.peak))
+      const drive=smoothstep(age,.045,move.peak)*(1-smoothstep(age,move.peak+.06,.51))
+      const follow=smoothstep(age,move.peak+.01,move.peak+.095)*(1-smoothstep(age,move.peak+.095,.48))
+      const kick=punch?.hit?follow:0,miss=punch?.hit?0:follow
+      const turn=side*(move.turn*strike-(move.hook?.37:.23)*wind+.25*miss-.18*kick)
+      const extension=Math.max(0,(punch?.reach??move.reach)-move.reach)
+      const shift=move.step*drive*(1-.31*gait)
+      // Nur das Becken verlagern. Die beiden Fussknochen sind am Root
+      // befestigt und bleiben vom Vorschub des Oberkörpers unabhängig.
+      body.position.z+=shift+.025*guard+.024*miss-.038*kick
+      body.position.x+=guard*(.019*sway+.031*side*wind)-.024*twist
+      body.position.y-=.115*load+.046*player.pivot+.042*stop+.088*player.takeoff
+        +.036*wind+(.056+.008*sway)*guard+.026*drive
+      tilt(body,0,.065*twist,-lean)
+      tilt(hips,pitch+.018*breath+(.024+1.74*extension)*drive,turn*.43+.1*player.turnLean,.035*sway+.038*side*wind)
+      tilt(chest,.012*breath-.168*strike+.12*kick,-.124*twist+turn*.74+.23*player.shoulder,
+        .024*sway-side*.083*strike+.44*player.contact)
+      const glance=(1-guard)*(player.glance+.155*Math.sin(clock*.87)*smoothstep(Math.sin(clock*.64),.49,.93)*(1-gait))
+      tilt(neck,-.7*pitch-.018*breath+.23*strike,
+        .049*twist+.31*player.turnLean-turn*.72+glance+(player.focus||0)*guard,.45*lean+side*.04*strike)
+      for(const limb of limbs) {
+        const {side:s,thigh,knee,foot,arm,elbow,hand}=limb
+        const active=s===side
         if(!player.grounded && flight>.001) {
+          const spring=player.takeoff,run=player.jumpRun||0
+          tilt(thigh,s*(.31*run-.16)*flight-.18*spring,0,0)
+          tilt(knee,.28*spring+.13*(1-run)*flight,0,0)
           knee.localToWorld(target.set(0,.41,0))
           foot.parent.worldToLocal(target)
           target.y-=.09
-          foot.position.lerp(target,MathUtils.smoothstep(flight,0,.77))
-        } else if(load>.001) {
-          root.worldToLocal(foot.getWorldPosition(target))
-          target.y+=.096
-          reach(thigh,knee,.433,.41,side*.16,0,-1,Math.min(1,load*2))
+          foot.position.lerp(target,smoothstep(flight,0,.77))
+          tilt(arm,(-.21+s*run*.42)*flight-.36*spring,0,.16*s*flight)
+        } else if(player.grounded) {
+          // Fersenaufsatz je Halbperiode. Während der Stützphase gleicht
+          // die Sohle den zurückgelegten Weg aus. Beim Abrollen übernimmt
+          // der Originalclip, beim Bremsen setzt der freie Fuss nach.
+          const phase=(player.phase/(2*Math.PI)+(s>0?.5:0))%1
+          const duration=lerp(MOVEMENT.plantWalk,MOVEMENT.plantRun,sprint)
+          const plant=gait*(1-smoothstep(phase,duration-.045,duration+.035))*
+            (1-player.pivot)*(1-player.stopStep)
+          const stance=guard*(1-gait)
+          const step=s>0?stance:0
+          const land=Math.max(stance,plant,stop,load,player.pivot)
+          if(land>.001) {
+            root.worldToLocal(foot.getWorldPosition(target))
+            const stride=lerp(MOVEMENT.walkStride,MOVEMENT.runStride,sprint)
+            target.x=lerp(target.x,.107*s,plant)
+            target.y=lerp(target.y,.023,plant)
+            target.z=lerp(target.z,(phase-duration*.5)*stride-.074,plant)
+            target.x=lerp(target.x,s*(.121+.067*step),stance)
+            target.y=lerp(target.y,.023,stance)+.055*Math.sin(step*Math.PI)
+            target.z=lerp(target.z,-.062+.213*step,stance)
+            if(s===player.stopSide) {
+              target.y+=.075*stop
+              target.z-=.105*stop
+            }
+            root.localToWorld(target)
+            foot.position.copy(foot.parent.worldToLocal(target))
+            root.worldToLocal(foot.getWorldPosition(target))
+            target.y+=.097
+            target.z-=.015
+            reach(thigh,knee,.433,.41,s*.25,0,-1,Math.min(1,land*2))
+            if(step) foot.rotateZ(.28*step+.19*drive)
+          }
+          tilt(arm,.18*player.brace+.14*stop,.14*player.shoulder,s*player.pivot*.22)
         }
-      }
-      tilt(hips,pitch+.018*breath,0,.035*shift)
-      tilt(chest,.012*breath,-.08*twist,.024*shift)
-      tilt(neck,-.7*pitch-.018*breath,.038*twist+.08*player.turnLean,.45*lean)
-      if(punch) {
-        const {age,side,id=0}=punch,move=punches[id]
-        const {smoothstep}=MathUtils
-        const strike=punchWeight(age,id)
-        const wind=smoothstep(age,0,move.peak*.46)*(1-smoothstep(age,move.peak*.46,move.peak))
-        const guard=smoothstep(age,0,.115)*(1-smoothstep(age,.32,.595))
-        const drive=smoothstep(age,.045,move.peak)*(1-smoothstep(age,move.peak+.06,.55))
-        const shift=move.step*drive*(1-.52*gait)
-        const turn=side*(move.turn*strike-.23*wind)
-        body.position.y-=.043*wind+.023*guard
-        tilt(hips,-.17*drive,turn*.43,.038*side*wind)
-        tilt(chest,-.168*strike,turn*.74,-side*.083*strike)
-        tilt(neck,.23*strike,-turn*.72,side*.04*strike)
-        root.position.x-=Math.sin(root.rotation.y)*shift
-        root.position.z-=Math.cos(root.rotation.y)*shift
-        for(const limb of limbs) {
-          const active=limb.side===side
-          const grip=Math.max(guard,wind)
-          for(const digit of limb.digits) digit.rotateX(-1.08*grip)
-          limb.thumb.rotateX(-.59*grip)
-          if(player.grounded && gait<.68) {
-            const footStep=active?drive:smoothstep(age,.09,.26)*(1-smoothstep(age,.36,.56))
-            const flex=.13*guard+.17*wind
-            const lift=.038*Math.sin(footStep*Math.PI)
-            tilt(limb.thigh,-flex+(active?.13:-.07)*footStep,0,0)
-            tilt(limb.knee,flex*1.46,0,0)
-            limb.foot.position.y+=lift
-          }
-          if(active) {
-            fist(target,age,id)
-            target.z+=.139+shift
-            reach(limb.arm,limb.elbow,.182,.235,side,move.hook?-.18:-.73,.17,Math.max(guard,wind))
-            orient(limb.hand,-1.57,move.hook?side*.54:0,guard)
-          } else {
-            target.set(-side*.197,1.336+.093*strike,-.254)
-            reach(limb.arm,limb.elbow,.182,.235,-side*.47,-1,.05,guard)
-            orient(limb.hand,-.59,0,guard)
-          }
+        if(!guard) continue
+        for(const digit of limb.digits) digit.rotateX(-1.08*guard)
+        limb.thumb.rotateX(-.59*guard)
+        if(active && punch) {
+          fist(target,age,id,punch.hit,punch.reach)
+          target.z+=.139+.074*wind
+          if(move.hook) target.x+=side*.069*strike
+          reach(arm,elbow,.182,.235,side,move.hook?-.18:-.73,.17,guard)
+          orient(hand,-.59-.98*strike,move.hook?side*.54*strike:0,guard)
+        } else {
+          target.set(s*.196,1.335+.074*strike+.018*sway,-.243)
+          reach(arm,elbow,.182,.235,s*.47,-1,.05,guard)
+          orient(hand,-.59,0,guard)
         }
       }
     }

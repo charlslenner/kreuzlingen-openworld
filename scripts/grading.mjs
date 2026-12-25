@@ -1,3 +1,4 @@
+import baseMap from '../src/area.json' with {type:'json'}
 import { inside } from './seams.mjs'
 import { widths } from '../src/markings.js'
 import { roads, buildings, parking, bays, haupt, bruecken, bahnhof, emmishofen, kreisel, untersee, project } from '../src/area.js'
@@ -78,7 +79,20 @@ export function grade(grid,size,datum,raw,bridges) {
       strength[k]+=w
     }
   }
-  for(const {p,frontage,site} of buildings) {
+  // Die Fundamentgewichte gehören zum geprüften Geländestand. Beim
+  // späteren Fassadenausbau wurden am Dreispitz zwei Grundrisse verbunden
+  // und an der Löwenstrasse unter anderem das Tankstellendach geöffnet.
+  // Diese Modelländerungen dürfen den umliegenden Hang nicht neu formen.
+  for(const {p,h:height,frontage,site} of buildings) {
+    if(frontage?.street==='Dreispitz' || frontage?.street==='Löwenstrasse') {
+      if(frontage.street==='Dreispitz' && frontage.id==='villa') {
+        const starts=new Set([String(p[0]),String(p.at(-1))])
+        const parts=baseMap.buildings.filter(b=>b.h===height && starts.has(String(project(b.p[0]))))
+        if(parts.length!==2) throw Error('Grundrisse von Erker und Villa an der Schulstrasse prüfen')
+        for(const part of parts) pad(part.p.map(project),1)
+      } else pad(p,1)
+      continue
+    }
     if(frontage?.base>0) continue
     pad(frontage?.footprint??p,site||frontage?.street?1.6:1)
     if(site?.groundCut) {

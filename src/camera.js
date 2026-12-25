@@ -17,9 +17,19 @@ export class FollowCamera {
     this.world=world
   }
 
-  reset(player) {
+  clearInertia() {
     this.reversing=false
-    this.kick=this.kickSpeed=this.lookAhead=0
+    this.kick=this.kickSpeed=this.lookAhead=this.reverseTime=this.brakeDive=0
+    this.side=this.sideSpeed=this.sway=this.impactTime=0
+  }
+
+  punch(side,strength=1) {
+    this.sideSpeed=MathUtils.clamp(this.sideSpeed+side*strength*1.7,-2,2)
+    this.kickSpeed=MathUtils.clamp(this.kickSpeed+strength*1.15,-2,2)
+  }
+
+  reset(player) {
+    this.clearInertia()
     this.passenger=false
     this.yaw=this.targetYaw=player.yaw
     this.pitch=this.targetPitch=CAMERA.pitch
@@ -32,8 +42,7 @@ export class FollowCamera {
   }
 
   switchMode(driving,scooter=false,passenger=false) {
-    this.reversing=false
-    this.kick=this.kickSpeed=this.lookAhead=0
+    this.clearInertia()
     this.passenger=passenger
     this.reference=null
     this.alignCar=driving
@@ -109,7 +118,7 @@ export class FollowCamera {
   }
 
   update(dt,subject,inside=false,driving=false,transition=null) {
-    const damp=(from,to)=>MathUtils.damp(from,to,22,dt)
+    const damp=(from,to)=>MathUtils.damp(from,to,CAMERA.focusRate,dt)
     this.delay=Math.max(0,this.delay-dt)
     const speed=Math.abs(subject.speed)
     const moving=speed>.1
@@ -125,10 +134,13 @@ export class FollowCamera {
     }
     if(this.passenger) return this.followBus(dt,subject)
     if(!this.looking && !this.delay && (moving || this.alignCar || transition)) {
-      // Erst beim Rollen umschwenken. Beim Bremsen und im Stand bleibt
-      // der zuletzt gewählte Blick erhalten, auch an einem Hindernis.
-      if(driving && !scooter && speed>.33 && this.reversing!==(subject.speed<0)) {
+      // Beim kurzen Vor- und Zurücksetzen bleibt die Perspektive ruhig.
+      const change=driving && !scooter && speed>CAMERA.reverseThreshold &&
+        this.reversing!==(subject.speed<0)
+      this.reverseTime=change?this.reverseTime+dt:0
+      if(this.reverseTime>=CAMERA.reverseDelay) {
         this.reversing=subject.speed<0
+        this.reverseTime=0
         if(this.reversing) this.forwardPitch=this.targetPitch
         this.targetPitch=this.reversing ? .46 : this.forwardPitch
       }
@@ -136,40 +148,54 @@ export class FollowCamera {
       // im Blick. Das verhindert, dass die Kamera dem Heck hinterherjagt.
       const drift=driving && !scooter && subject.speed>2 ?
         Math.atan2(-subject.lateral,subject.speed)*CAMERA.driftFollow : 0
-      const lead=driving ? MathUtils.clamp((subject.yawRate||0)*.129+drift,-.23,.23) : 0
+      const lead=MathUtils.clamp(drift,-.31,.31)
       const door=transition ? transition.point.side*(scooter?-1:1)*1.28 : 0
       const heading=(subject.cameraYaw ?? subject.yaw)+(this.reversing && !transition?Math.PI:0)+lead+door
       const delta=angle(heading-this.yaw)
-      const rate=driving?CAMERA.followVehicle:CAMERA.follow
+      const corner=MathUtils.smoothstep(Math.abs(subject.yawRate||0),.12,.62)
+      const rate=driving?MathUtils.lerp(CAMERA.followStraight,CAMERA.followVehicle,corner):CAMERA.follow
       const step=MathUtils.clamp(delta*(1-Math.exp(-rate*dt)),-CAMERA.maxTurn*dt,CAMERA.maxTurn*dt)
       this.targetYaw=this.yaw+=step
       if(Math.abs(delta)<.002 && !transition) this.alignCar=false
     } else {
+      this.reverseTime=0
       this.yaw=damp(this.yaw,this.targetYaw)
     }
     this.pitch=damp(this.pitch,this.targetPitch)
     const p=subject.position
-    // Begrenzter Vorhalt gleicht den Dämpfungsweg bei schneller Fahrt aus.
+    // Bei konstanter Fahrt folgt der Blickpunkt um dt/(exp(k·dt)−1)
+    // Sekunden verzögert. Diese Zeit ausgleichen, damit der sichtbare
+    // Vorhalt das Heck auch bei längeren Bildern nicht abschneidet.
     const auto=driving && !this.looking && !this.delay && !transition
     this.lookAhead=MathUtils.damp(this.lookAhead,auto?Math.min(1,pace):0,5.8,dt)
-    const lead=driving ? .042+this.lookAhead*CAMERA.driveAhead : .014
+    const lag=dt>0?dt/Math.expm1(CAMERA.focusRate*dt):0
+    const lead=driving ? lag+this.lookAhead*CAMERA.driveAhead : .014
     const x=transition?MathUtils.lerp(p.x,transition.point.x,.52):p.x
     const z=transition?MathUtils.lerp(p.z,transition.point.z,.52):p.z
     this.focus.x=damp(this.focus.x,x+(subject.velocity?.x||0)*lead)
     this.focus.z=damp(this.focus.z,z+(subject.velocity?.z||0)*lead)
-    if(driving) {
-      // Gedämpfte Feder. Die Neigung der Karosserie kippt den Horizont nie.
-      this.kickSpeed=MathUtils.clamp(this.kickSpeed+(subject.impact||0)*.16-(subject.landing||0)*.65,-2,3.4)
-      const f=CAMERA.impactSpring
-      this.kickSpeed=(this.kickSpeed-f*f*this.kick*dt)/(1+dt*f*(.89+dt*f))
-      this.kick+=this.kickSpeed*dt
+    this.impactTime=Math.max(0,this.impactTime-dt)
+    if(driving && !this.impactTime && (subject.impact>1 || subject.landing>.7)) {
+      this.impactTime=.12
+      this.sideSpeed=MathUtils.clamp(this.sideSpeed-(subject.impactSide||0)*.31,-4,4)
+      this.kickSpeed=MathUtils.clamp(this.kickSpeed-(subject.impactForward||0)*.24-(subject.landing||0)*.65,-3,3.4)
     }
+    // Kurze Stösse vor der Kollisionsprüfung. Der Horizont bleibt waagrecht.
+    const f=CAMERA.impactSpring,divisor=1+dt*f*(.96+dt*f)
+    this.kickSpeed=(this.kickSpeed-f*f*this.kick*dt)/divisor
+    this.sideSpeed=(this.sideSpeed-f*f*this.side*dt)/divisor
+    this.kick+=this.kickSpeed*dt
+    this.side+=this.sideSpeed*dt
+    this.brakeDive=MathUtils.damp(this.brakeDive,auto && subject.braking?
+      MathUtils.smoothstep(-subject.accel,2,13)*MathUtils.smoothstep(speed,1,8):0,8,dt)
+    this.sway=MathUtils.damp(this.sway,auto && scooter?(subject.lean||0)*CAMERA.bikeLean:0,8,dt)
     const roof=Math.max(0,(subject.spec?.height??0)-1.35)
     this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+(scooter ? 1.4 : driving ? 1.12+roof*.68 : inside ? 1.28 : 1.62)+this.kick,14,dt)
     const horizontal=Math.cos(this.pitch)
-    this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
+    const orbit=this.yaw+this.sway+this.side
+    this.direction.set(Math.sin(orbit)*horizontal,Math.sin(this.pitch),Math.cos(orbit)*horizontal)
     let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-
-      this.kick+this.lookAhead*CAMERA.speedDistance
+      this.kick+this.lookAhead*CAMERA.speedDistance-this.brakeDive*CAMERA.brakeDistance
     if(transition) desired=CAMERA.walk+.54
     // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
     // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.
@@ -182,7 +208,7 @@ export class FollowCamera {
     // Die Ecken der vorderen Kameraebene vor schrägen Wänden und Pfosten schützen.
     const width=this.camera.near*Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect+.025
     for(const sign of [-1,1]) {
-      this.offset.set(Math.cos(this.yaw)*width*sign,0,-Math.sin(this.yaw)*width*sign).add(this.focus)
+      this.offset.set(Math.cos(orbit)*width*sign,0,-Math.sin(orbit)*width*sign).add(this.focus)
       limit=Math.min(limit,this.world.cameraDistance(this.offset,this.direction,limit+.18))
     }
     this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,CAMERA.returnRate,dt))

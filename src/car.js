@@ -21,7 +21,7 @@ function tyreStep(car,grip,h) {
   const transfer=clamp(Math.abs(speed*car.spin)*centreHeight/(halfTrack*36),0,.38)
   const corner=capacity*(1-.33*transfer**2)
   const frontLimit=corner*load
-  const rearLimit=corner*(1-load)*(1-.965*lockup)
+  const rearLimit=corner*(1-load)*(1-(1-spec.driftGrip)*lockup)
   const steering=Math.tan(steer)
   const slipF=front*car.spin-car.lateral-speed*steering
   const slipR=-rear*car.spin-car.lateral
@@ -38,7 +38,20 @@ function tyreStep(car,grip,h) {
   // Nach einem Stoss darf die zusätzliche Drehung langsam auslaufen.
   const kinematic=speed*steering/wheelbase
   const decay=car.collisionTime || car.wallTime ? DYNAMICS.spinFriction : 32
-  const omega=lerp(damp(car.spin,kinematic,decay*assist,h),angular,dynamic)
+  let omega=lerp(damp(car.spin,kinematic,decay*assist,h),angular,dynamic)
+  // Die Gierdämpfung wirkt unabhängig von der Rückstellung der Räder.
+  // Restschlupf wird weiter von den Reifen abgebaut. Bei einem Stoss
+  // bleibt der Drehimpuls am Kontaktpunkt massgebend.
+  if(assist && car.assistTime && !car.collisionTime && !car.wallTime) {
+    const counter=car.steerDemand*car.spin*Math.sign(speed)>0
+    const correcting=!car.steerDemand || counter
+    const goal=clamp(kinematic,-spec.lateralGrip/Math.max(5,u),spec.lateralGrip/Math.max(5,u))
+    const entry=1-smoothstep(car.steerTime,0,DYNAMICS.steeringStart)
+    const response=correcting ? (counter?DYNAMICS.counterAssist:DYNAMICS.centreAssist)*(1-.46*lockup)
+      : DYNAMICS.turnAssist*(1+entry)*(1-lockup)
+    omega=damp(omega,correcting?0:goal,response*grip*dynamic,h)
+    if(!speed && !car.lateral) omega=0
+  }
   const limit=lerp(1.42,1.02,Math.min(1,u/26))+.19*lockup
   car.spin=clamp(omega,-limit,limit)
   const turn=car.spin*h
@@ -53,17 +66,6 @@ function tyreStep(car,grip,h) {
   car.slip=clamp(Math.atan2(slipR,Math.max(3,u)),-.24,.24)
   car.tyreSlip=smoothstep(u,1.5,6)*Math.max(lockup,smoothstep(Math.max(Math.abs(slipR),Math.abs(slipF)),1.6,6))
   return turn
-}
-
-function rollWheels(car,travel,turn) {
-  const {spec}=car
-  const angles=car.wheelRoll??=new Float32Array(4).fill(car.roll)
-  for(let i=0;i<4;i++) {
-    const distance=travel+turn*spec.halfTrack*(i%2?1:-1)
-    const rolling=i<2?1/Math.cos(car.steer):1-car.lockup
-    angles[i]=(angles[i]-distance*rolling/spec.tyreRadius)%(2*Math.PI)
-  }
-  car.roll=(car.roll-travel/spec.tyreRadius)%(2*Math.PI)
 }
 
 export class Car {
@@ -85,13 +87,48 @@ export class Car {
     this.stop()
   }
 
-  stop() {
+  stop(preserve=false) {
+    const {rpm,load,steer}=this
     resetMotion(this)
-    this.wheelRoll=null
+    if(preserve) { this.rpm=rpm; this.load=load }
+    else this.wheelRoll=null
     this.velocity.set(0,0,0)
-    this.speed=this.steer=this.reverseDelay=0
+    this.speed=this.reverseDelay=this.pitchRate=this.rollRate=0
+    this.steer=preserve?steer:0
     this.slip=this.yawRate=this.bodyPitch=this.bodyRoll=this.impact=0
     this.braking=this.throttle=false
+  }
+
+  rollWheels(travel,turn,sideTravel=0) {
+    const {spec,steer}=this
+    const angles=this.wheelRoll??=new Float32Array(4).fill(this.roll)
+    // Weg am Radmittelpunkt auf die Rollrichtung projizieren.
+    const forward=Math.cos(steer),cross=Math.sin(steer)*(turn*spec.wheelbase*.5-sideTravel)
+    for(let i=0;i<4;i++) {
+      const distance=travel+turn*spec.halfTrack*(i%2?1:-1)
+      const rolling=i<2?distance*forward+cross:distance*(1-this.lockup)
+      angles[i]=(angles[i]-rolling/spec.tyreRadius)%(2*Math.PI)
+    }
+    this.roll=(this.roll-travel/spec.tyreRadius)%(2*Math.PI)
+  }
+
+  suspend(dt,acceleration,speed) {
+    const {centreHeight,bodyDamping:drag,suspensionRate:rate}=this.spec
+    const pitch=clamp(acceleration*DYNAMICS.pitchGain+this.impactForward*.007,-.056,.038)
+    const bank=clamp(-this.yawRate*speed*centreHeight*DYNAMICS.rollGain+
+      this.impactSide*.009+this.rollKick,-.082,.082)
+    // Eigene Winkelgeschwindigkeiten lassen die Karosserie nachschwingen.
+    // Räder und Kollisionen bleiben auf der Ebene der Radaufstandspunkte.
+    const n=Math.ceil(dt*DYNAMICS.frequency),h=dt/n
+    const force=h*rate*rate,damping=1/(1+2*rate*drag*h)
+    for(let i=0;i<n;i++) {
+      this.pitchRate=(this.pitchRate+force*(pitch-this.bodyPitch))*damping
+      this.rollRate=(this.rollRate+force*(bank-this.bodyRoll))*damping
+      this.bodyPitch+=h*this.pitchRate
+      this.bodyRoll+=h*this.rollRate
+    }
+    this.settling ||= Math.abs(this.bodyPitch)+Math.abs(this.bodyRoll)>.0002 ||
+      Math.abs(this.pitchRate)+Math.abs(this.rollRate)>.003
   }
 
   point(u,v) {
@@ -142,20 +179,15 @@ export class Car {
       driveSpeed(this,h,road,gas,brake,handbrake)
       const drift=handbrake?smoothstep(this.speed,3,10):0
       this.lockup=damp(this.lockup,drift,handbrake?19:DYNAMICS.handbrakeRelease,h)
-      this.steer=steerWheel(this.steer,steer,this.speed,spec,1+.47*this.lockup,h)
+      this.steer=steerWheel(this,steer,h)
       const turn=tyreStep(this,road.grip,h)
       if(!this.speed && !this.lateral && !this.spin && !this.rebound) continue
       const travel=this.speed*h
       if(!advance(this,world,chunks,spec,-travel,turn,null,h)) break
-      rollWheels(this,travel,turn)
+      this.rollWheels(travel,turn,this.lateral*h)
     }
     this.braking=!!(handbrake || brake && this.speed>=0 || gas && this.speed<0)
     finishMotion(this,dt,oldYaw,world)
-    const pitch=MathUtils.clamp((this.speed-oldSpeed)/dt*.0025,-.045,.029)
-    const rate=spec.suspensionRate*.5
-    this.bodyPitch=damp(this.bodyPitch,pitch,rate,dt)
-    const bank=clamp(-this.yawRate*this.speed*spec.centreHeight*.0067+this.rollKick,-.058,.058)
-    this.bodyRoll=damp(this.bodyRoll,bank,rate*.89,dt)
-    this.settling ||= Math.abs(this.bodyPitch)+Math.abs(this.bodyRoll)>.0002
+    this.suspend(dt,(this.speed-oldSpeed)/dt,this.speed)
   }
 }

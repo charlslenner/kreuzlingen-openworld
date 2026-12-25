@@ -1,13 +1,17 @@
+import horizon from './horizon.json' with {type:'json'}
 import data from './terrain.json' with { type:'json' }
-import { centre,rotation } from './area.js'
+import { centre,rotation,dataCoverage } from './area.js'
 
 const {size,step,rows}=data
 export const datum=data.datum
+if(horizon.size!==size || horizon.datum!==datum || horizon.rotation!==rotation ||
+  String(centre)!==String(horizon.centre) || horizon.step!==step)
+  throw Error('Geländekulisse mit node scripts/scenery.mjs neu aufbereiten')
 if(String(centre)!==String(data.centre)||Math.abs(rotation-data.rotation)>1e-9||step!==2)
   throw Error('Geländeraster mit npm run terrain neu aufbereiten')
 const middle=(size*size-1)/2
 const cm=new Int16Array(size*size)
-for(const [row,start,text] of rows) {
+for(const [row,start,text] of [...rows,...horizon.rows]) {
   const bytes=atob(text)
   let k=row*size+start,h=0
   for(let i=0;i<bytes.length;i++) {
@@ -21,6 +25,14 @@ for(const [row,start,text] of rows) {
 // Gleiche Diagonale wie im 2-m-Netz. Die Höhen von Stufen, Sprüngen,
 // Brücken und Trog sind lokale Versätze relativ zu dieser Oberfläche.
 export function terrain(x,z) {
+  // Der äusserste Fernstreifen gehört bereits zum Horizont. Für sein
+  // unbesiedeltes Gelände die letzte verfügbare Höhe radial fortsetzen.
+  const dx=x-centre[0],dz=z-centre[1],r2=dx*dx+dz*dz
+  if(r2>dataCoverage**2) {
+    const scale=dataCoverage/Math.sqrt(r2)
+    x=centre[0]+dx*scale
+    z=centre[1]+dz*scale
+  }
   const u=x/step,v=z/step,i=Math.floor(u),j=Math.floor(v)
   if(Math.abs(i)>=size/2 || Math.abs(j)>=size/2) return 0
   const a=u-i,b=v-j,k=middle+i+j*size

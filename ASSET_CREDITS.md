@@ -1,5 +1,9 @@
 # Herkunft der Spielressourcen
 
+## Eigene Arbeiten in Version 0.9.0
+
+Die elf Autos, das Motorrad und die Figuren verwenden die bestehenden Modelle. Die neuen Fahr- und Einstiegshaltungen entstehen in [cabin.js](src/cabin.js), [boarding.js](src/boarding.js), [motorcyclePose.js](src/motorcyclePose.js) und [citizenRig.js](src/citizenRig.js). Das Projekt ergänzt eigene Schritt-, Schlag- und Reaktionsbewegungen sowie lokal synthetisierte Geräusche. Die Zollschranken in [customs.js](src/customs.js) bestehen aus selbst modellierten Bauteilen. Es wurden keine fremden Spielinhalte übernommen.
+
 ## Eigene Arbeiten in Version 0.8.0
 
 | Ressource | Urheber und Quelldateien | Verwendung und Bearbeitung |
@@ -22,9 +26,9 @@ Für diese Ergänzungen fallen keine zusätzlichen Quellenangaben Dritter an. Di
 
 ## Ortsdaten
 
-Die [Dokumentation der Kartenaufbereitung](README.md#standort-und-geodaten) nennt Produkte, Kacheln, Bezugszeitpunkte und Modellannahmen im Einzelnen. Version 0.8.0 verwendet den vorhandenen Datenstand.
+Die [Dokumentation der Kartenaufbereitung](README.md#standort-und-geodaten) nennt Produkte, Kacheln, Bezugszeitpunkte und Modellannahmen im Einzelnen. Für Version 0.9.0 ergänzen [alti.mjs](scripts/alti.mjs) und [scenery.mjs](scripts/scenery.mjs) die sichtbaren Höhen ausserhalb des bisherigen Rasters. [GELAENDE.md](GELAENDE.md) beschreibt die Glättung und den Anschluss an das Schweizer Gelände.
 
 | Quelle und Nutzungsbedingungen | Lokaler Ausschnitt und Verarbeitung | Quellenangabe |
 | --- | --- | --- |
-| Bundesamt für Landestopografie, [Vektorkarte](https://docs.geo.admin.ch/visualize-data/vector-tiles.html), SWISSIMAGE, swissBUILDINGS3D, swissALTI3D und swissBOUNDARIES3D, [Nutzungsbedingungen für freie Geodaten](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) | `src/area.json`, `detail.json`, `terrain.json`, `border.json`, `tunnels.json`, `bridges.json` und `arcades.json`. Ausschnitt, Drehung und Aufbereitung als Grundrisse, Höhen, Baukörper, Strassen, Konturen und Bodenmaske. Das Luftbild dient auch als Zeichenreferenz. | Geodaten © swisstopo |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | `src/orientation.json`, `borderOsm.json` und `konstanz.json`. Getrennte Auszüge für Orientierung, Grenzbereich und historischen deutschen Kartenabschnitt. | © OpenStreetMap contributors, ODbL 1.0. Lizenzlink und getrennte Datenbestände beibehalten. |
+| Bundesamt für Landestopografie, [Vektorkarte](https://docs.geo.admin.ch/visualize-data/vector-tiles.html), SWISSIMAGE, swissBUILDINGS3D, swissALTI3D und swissBOUNDARIES3D, [Nutzungsbedingungen für freie Geodaten](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) | `src/area.json`, `detail.json`, `terrain.json`, `horizon.json`, `border.json`, `tunnels.json`, `bridges.json` und `arcades.json`. Ausschnitt, Drehung und Aufbereitung als Grundrisse, Höhen, Baukörper, Strassen, Konturen und Bodenmaske. Das Luftbild dient auch als Zeichenreferenz. Die Kulisse ergänzt das Geländenetz mit separat geglätteten Werten aus denselben lokalen swissALTI3D-Kacheln. | Geodaten © swisstopo |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | `src/orientation.json`, `borderOsm.json` und `konstanz.json`. Getrennte Auszüge für Orientierung, Grenzbereich und Konstanz. Seit 0.9.0 bilden die vorhandenen deutschen Gebäude, Wege, Schienen und Bäume die sichtbare Kulisse. Grenznahe Enden werden bei der Darstellung an den Schweizer Belag angepasst. | © OpenStreetMap contributors, ODbL 1.0. Lizenzlink und getrennte Datenbestände beibehalten. |

@@ -319,7 +319,7 @@ export function motorcycle(root) {
     motorcycleAttitude(root,stand,pose)
     fork.rotation.y=pose.steer
     for(const [i,wheel] of wheels.entries()) {
-      wheel.rotation.x=pose.roll
+      wheel.rotation.x=pose.roll+(i?(pose.frontOffset??0):0)
       wheel.position.y=radius+(pose.travel?.[i*2]??0)
     }
     light.color.setHex(pose.braking?0xff5942:0xb10e16)

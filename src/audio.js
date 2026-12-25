@@ -3,6 +3,7 @@ import { contains } from './collision.js'
 import { shop } from './area.js'
 import { surfaceType } from './surfaceType.js'
 import { MOVEMENT,WORLD } from './config.js'
+import { punches } from './strike.js'
 import { EngineSound } from './engineSound.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -26,6 +27,7 @@ const doorNear=p=>p && Math.abs(p.x)<1.35 && Math.abs(p.z)<1.72
 
 export class GameAudio {
   engines=new Map()
+  fading=new Map()
   nearest=[]
   shots=0
   events=new WeakMap()
@@ -164,18 +166,20 @@ export class GameAudio {
     const cell=index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
     const kind=footSurface(p.position,cell)
     const [bass,high,tail,grain]=steps[kind]
-    const colour=.89+Math.random()*.22
+    const run=smoothstep(p.speed,MOVEMENT.walk,MOVEMENT.run)
+    const colour=(.89+Math.random()*.22)*(1-.135*run)
     const pan=p.steps%2?.08:-.08
     this.shot(this.effects,.128,.15*weight,bass*colour,49,.004,0,true,pan)
     this.shot(this.effects,tail,.33*weight,high*colour,high*.31,.005,0,false,pan)
     this.shot(this.effects,tail*1.21,grain*weight,high*.8,high*.6,.009,landing?.066:.034,false,pan)
+    if(run>.1 && !landing) this.shot(this.effects,.084,.12*run,2850,1080,.012,.021,false,pan)
     if(weight>.72) this.shot(this.effects,.18,.052*weight,3170*colour,1170,.036,.046,false,-pan)
     if(kind==='shop') this.shot(this.effects,.085,.05*weight,433,272,.004,.019,true)
   }
 
   actorSounds(player,combat,index) {
     if(player.jumped) this.footstep(player,index,.55)
-    if(this.airborne && player.grounded) this.footstep(player,index,1.3,true)
+    if(this.airborne && player.grounded) this.footstep(player,index,.69+.72*(player.landForce??1),true)
     else if(player.grounded && player.steps>this.lastStep)
       this.footstep(player,index,.47+.55*clamp(player.speed/MOVEMENT.run,0,1))
     this.airborne=!player.grounded
@@ -188,11 +192,13 @@ export class GameAudio {
     }
     const colour=.87+.26*Math.random()
     if(combat.swung) {
-      this.shot(this.effects,.196,.186,480*colour,1880,.082,.038,false,combat.side*.23)
+      const move=punches[combat.variant]
+      this.shot(this.effects,move.peak+.028,.186*combat.power,480*colour,move.hook?1470:1880,
+        move.peak*.48,.034,false,combat.side*.23)
       this.shot(this.effects,.23,.074,2800*colour,770,.024,0,false,-combat.side*.13)
     }
     if(combat.struck) {
-      this.shot(this.effects,.153,.25,162*colour,45,.006,0,true,combat.side*.14)
+      this.shot(this.effects,.153,.25*combat.power,162*colour/combat.power,45,.006,0,true,combat.side*.14)
       this.shot(this.effects,.107,.48,780*colour,116,.003,0,false,combat.side*.14)
     }
   }
@@ -205,13 +211,16 @@ export class GameAudio {
     if(!weight) return
     const colour=.9+Math.random()*.2
     const shot=(length,gain,from,to,tone=false,delay=0)=>
-      this.shot(kind==='step'||kind==='impact'||kind==='ground'||kind==='rise'?this.effects:this.vehicles,length,
+      this.shot(kind==='step'||kind==='impact'||kind==='ground'||kind==='rise'||kind==='stumble'?this.effects:this.vehicles,length,
         gain*weight,from,to,.005,delay,tone,pan)
     if(kind==='step') {
       const shoe=pose.shoe??0
       shot(.083+shoe*.016,.07*strength,(1920-shoe*290)*colour,498)
       shot(.097,.038*strength,(120-shoe*13)*colour,56,true)
       if(pose.running) shot(.128,.047*strength,3100,1740,false,.043)
+    } else if(kind==='stumble') {
+      shot(.146,.19*strength,1700*colour,540)
+      shot(.123,.08*strength,170,69,true,.064)
     } else if(kind==='ground') {
       shot(.184,.21*strength,128*colour,49,true)
       shot(.26,.29*strength,850*colour,209)
@@ -227,8 +236,10 @@ export class GameAudio {
     } else if(kind==='open') {
       shot(.102,.32,1850*colour,500)
       shot(.194,.18,380,141,false,.064)
+      shot(.255,.057,760*colour,390,true,.079)
     } else if(kind==='close') {
       shot(.214,.28,109*colour,41,true)
+      shot(.091,.16,2430,960,false,.018)
       shot(.146,.39,731,147)
       shot(.091,.16,1530,847,false,.043)
     } else if(kind==='horn') {
@@ -313,10 +324,12 @@ export class GameAudio {
       }
       const bus=session.buses.includes(body),bike=body===session.bike
       const running=bike ? body.state!=='PARKED' && body.riderBlend>=.75 :
-        bus || body.ai || session.vehicle===body && (!session.transition || session.transition.exiting)
+        bus || body.ai || session.vehicle===body && (!session.transition || session.transition.exiting || session.transition.running)
       if(entry.running && !running) this.event('off',body.position,1,p,yaw)
       if(bike && entry.running!==undefined && entry.running!==running)
         this.event('stand',body.position,.85,p,yaw)
+      if(!running) entry.starting=false
+      else if(!entry.running) entry.starting=session.vehicle===body && !session.transition?.running
       entry.running=running
       if(!running) continue
       entry.kind=bus?'bus':bike?'bike':body.spec.kind??'car'
@@ -325,20 +338,29 @@ export class GameAudio {
     }
     nearest.sort((a,b)=>a.priority-b.priority)
     nearest.length=Math.min(5,nearest.length)
+    // Auch ausklingende Motoren belegen bis zum letzten Sample einen Platz.
+    // Die Audio-Uhr steht bei einer Pause zusammen mit den Quellen still.
+    const {fading}=this
+    for(const [body,end] of fading) if(t>=end) fading.delete(body)
     for(const [body,sound] of engines) if(!nearest.some(entry=>entry.body===body)) {
-      sound.stop()
+      fading.set(body,sound.stop())
       engines.delete(body)
     }
-    for(const {body,kind} of nearest) this.vehicle(body,kind,p,yaw,dt,inside)
+    for(const entry of nearest) {
+      const {body,kind,starting}=entry
+      if(fading.has(body) || !engines.has(body) && engines.size+fading.size>=5) continue
+      this.vehicle(body,kind,p,yaw,dt,inside,starting)
+      entry.starting=false
+    }
   }
 
-  vehicle(body,kind,listener,yaw,dt,inside) {
+  vehicle(body,kind,listener,yaw,dt,inside,starting) {
     const dx=body.position.x-listener.x,dz=body.position.z-listener.z
     const distance=Math.hypot(dx,dz)
     let sound=this.engines.get(body)
     const pan=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(distance+1)
     if(!sound) {
-      sound=new EngineSound(this,kind,pan,kind!=='bus' && !body.ai && Math.abs(body.speed)<.5)
+      sound=new EngineSound(this,kind,pan,starting && kind!=='bus' && !body.ai && Math.abs(body.speed)<.5)
       this.engines.set(body,sound)
     }
     sound.update(body,attenuation(distance,72)*(inside?.45:1),pan,distance,dt)

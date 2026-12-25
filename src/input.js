@@ -2,15 +2,18 @@ import { CAMERA,DYNAMICS } from './config.js'
 
 const get = id => document.getElementById(id)
 
-export function drivingAxes(keys,buttons,x=0) {
-  const active=(code,id)=>keys.has(code) || buttons.has(id)
+export function steeringValue(x) {
   const dead=DYNAMICS.steerDeadZone
   const t=Math.min(1,Math.max(0,(Math.abs(x)-dead)/(1-dead)))
-  const analogue=t?Math.sign(x)*t*(.37+.63*t):0
+  return t?Math.sign(x)*t*(.37+.63*t):0
+}
+
+export function drivingAxes(keys,buttons,x=0) {
+  const active=(code,id)=>keys.has(code) || buttons.has(id)
   return {
     gas:active('KeyW','gas'),
     brake:active('KeyS','brake'),
-    steer:Number(active('KeyD','right'))-Number(active('KeyA','left')) || analogue,
+    steer:Number(active('KeyD','right'))-Number(active('KeyA','left')) || steeringValue(x),
     handbrake:active('Space','handbrake')
   }
 }
@@ -21,7 +24,7 @@ export function setupInput(canvas, camera, reset, sound) {
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
   const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
   const line=get('busLine'), destination=get('busDestination')
-  let driving=false
+  let driving=false, mode='foot'
   let locked=false, lockFailed=false, pending=false
   const sensitivity=get('sensitivity'),invert=get('invertY')
   try {
@@ -42,7 +45,12 @@ export function setupInput(canvas, camera, reset, sound) {
     interact:false,
     drive:()=>drivingAxes(keys,buttons,x),
     setMode(value,scooter=false,passenger=false) {
-      clear()
+      const next=passenger?'bus':!value?'foot':scooter?'bike':'car'
+      // Beim Herantreten wird auf Fahrsteuerung gewechselt. Bis die Tür
+      // schliesst, können Gas und Lenkung bereits bewusst gehalten werden.
+      if(next!==mode || next==='foot' || next==='bus') clear()
+      else input.interact=input.jump=input.punch=false
+      mode=next
       driving=value
       stick.setAttribute?.('aria-label',value?'Lenken':'Bewegen')
       get('hud').classList.toggle('driving',value)
@@ -106,19 +114,23 @@ export function setupInput(canvas, camera, reset, sound) {
     }
   }
 
-  // Each surface independently captures one pointer, even if it leaves the button.
+  // Eine Lenkfläche und eine Pedalfläche mit je einem eigenen Finger.
+  // Der ursprüngliche Empfänger behält den Pointer auch beim Hinüberziehen.
   const cancel = []
-  function bind(element, start, move, end, release=noop) {
+  function bind(element, start, move, end, release=noop, group=null) {
     let id = null
     const stop = () => {
-      if(id!==null && element.hasPointerCapture(id)) element.releasePointerCapture(id)
+      if(id===null) return
+      const previous=id
       id = null
+      if(group) group.busy=false
+      if(element.hasPointerCapture(previous)) element.releasePointerCapture(previous)
       element.classList.remove('held')
       end()
     }
     cancel.push(stop)
     element.onpointerdown = e => {
-      if (id !== null || menu.open || e.button !== 0) return
+      if (id !== null || group?.busy || menu.open || e.button !== 0) return
       if(element===canvas && e.pointerType==='mouse' && locked) {
         if(!driving) input.punch=true
         return
@@ -126,6 +138,7 @@ export function setupInput(canvas, camera, reset, sound) {
       e.preventDefault()
       id = e.pointerId
       element.setPointerCapture(id)
+      if(group) group.busy=true
       element.classList.add('held')
       start(e)
     }
@@ -135,22 +148,55 @@ export function setupInput(canvas, camera, reset, sound) {
       e => { if (e.pointerId === id) stop() }
   }
 
-  function steer(e) {
-    const rect = stick.getBoundingClientRect(), radius = rect.width * (driving?.37:.34)
-    const dx = (e.clientX-rect.left-rect.width/2)/radius
-    const dy = driving ? 0 : (e.clientY-rect.top-rect.height/2)/radius
+  const steering={},pedals={},gas=get('gas'),left=get('left'),right=get('right')
+  function steer(e,initial=0) {
+    const rect=steering.rect??=stick.getBoundingClientRect?.()
+    const radius=(rect?.width??0)*(driving?.33:.34)
+    const dx=radius ? (e.clientX-rect.left-rect.width/2)/radius : initial
+    const dy=driving || !radius ? 0 : (e.clientY-rect.top-rect.height/2)/radius
     const scale = Math.max(1, Math.hypot(dx, dy))
     x = dx/scale
     y = -dy/scale
-    knob.style.transform = `translate(${x*radius}px,${-y*radius}px)`
+    const value=driving?steeringValue(x):x
+    knob.style.transform = `translate(${value*radius}px,${-y*radius}px)`
+    if(driving) {
+      left.classList.toggle('held',value<0)
+      right.classList.toggle('held',value>0)
+    }
+  }
+  function centre() {
+    x=y=0
+    steering.rect=null
+    knob.style.transform=''
+    left.classList.remove('held')
+    right.classList.remove('held')
+  }
+  function pedal(id) {
+    for(const name of ['brake','gas']) {
+      if(name===id) buttons.add(name)
+      else buttons.delete(name)
+      get(name).classList.toggle('held',name===id)
+    }
+  }
+  function slide(e) {
+    const {a,b}=pedals
+    if(!a || !b) return
+    if(e.clientX<a.left-22 || e.clientX>b.right+22 ||
+       e.clientY<b.top-22 || e.clientY>b.bottom+22) return pedal(null)
+    pedal(e.clientX<(a.right+b.left)/2?'brake':'gas')
   }
   const noop = () => {}
-  bind(stick, steer, steer, () => { x = y = 0; knob.style.transform = '' })
+  for(const [surface,initial] of [[stick,0],[left,-1],[right,1]])
+    bind(surface,e=>steer(e,initial),steer,centre,noop,steering)
+  for(const id of ['brake','gas']) bind(get(id),()=>{
+    pedals.a=brake.getBoundingClientRect?.()
+    pedals.b=gas.getBoundingClientRect?.()
+    pedal(id)
+  },slide,()=>pedal(null),noop,pedals)
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
   bind(get('punch'), () => { if(!driving) input.punch=true }, noop, noop)
-  for(const id of ['left','right','gas','brake','handbrake'])
-    bind(get(id),()=>buttons.add(id),noop,()=>buttons.delete(id))
+  bind(get('handbrake'),()=>buttons.add('handbrake'),noop,()=>buttons.delete('handbrake'))
   interact.onclick=()=>{ input.interact=true }
   function failed() {
     pending=false

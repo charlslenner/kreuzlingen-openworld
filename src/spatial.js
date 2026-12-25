@@ -1,3 +1,4 @@
+import { addBorder } from './customs.js'
 import { addSiteGround } from './siteGround.js'
 import { approachRoads } from './passages.js'
 import { addPassages } from './passageMesh.js'
@@ -19,7 +20,7 @@ import { cut, replacedRoads } from './underpass.js'
 import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.js'
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
-import { country, centre, buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, kreisel, project } from './area.js'
+import { country, centre, backdrop, buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, kreisel, project } from './area.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -49,14 +50,14 @@ export function createIndex(size=WORLD.chunk) {
   function distribute([l,t,r,b],margin,field,value) {
     for(let i=Math.floor((l-margin)/size);i<=Math.floor((r+margin)/size);i++)
       for(let j=Math.floor((t-margin)/size);j<=Math.floor((b+margin)/size);j++)
-        cell(i,j)[field].push(value)
+        (cell(i,j)[field]??=[]).push(value)
   }
   function bounds(p) {
     const xs=p.map(pt=>pt[0]), zs=p.map(pt=>pt[1])
     return [Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]
   }
 
-  for(const building of buildings) {
+  for(const building of buildings.concat(backdrop.buildings)) {
     const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.frontage?.extent ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
@@ -74,8 +75,8 @@ export function createIndex(size=WORLD.chunk) {
     }
   }
   distribute(bounds(shop.p),6,'contacts',shop)
-  for(const point of trees.concat(roadsideTrees)) {
-    if(!country.inside(...point)) continue
+  for(const point of trees.concat(roadsideTrees,backdrop.trees)) {
+    if(!point.scenery && !country.inside(...point)) continue
     // Auf der Mittelinsel vor SOCAR die Sicht über die niedrigen Steine freihalten.
     if(Math.abs(point[0]-rings[1].x)<rings[1].r &&
       Math.hypot(point[0]-rings[1].x,point[1]-rings[1].z)<rings[1].r) continue
@@ -83,6 +84,10 @@ export function createIndex(size=WORLD.chunk) {
     distribute([...point,...point],8,'shade',point)
   }
   for(const road of roads) distribute(bounds(road.p),11,'roads',road)
+  // Der Belag nutzt die gemeinsame Ansicht. Fusswege, Verkehr und
+  // Reifenkontakte greifen weiterhin ausschliesslich auf cell.roads zu.
+  for(const road of backdrop.roads) distribute(bounds(road.p),11,'visibleRoads',road)
+  for(const c of cells.values()) if(c.visibleRoads) c.visibleRoads.push(...c.roads)
   for(const p of parking) distribute(bounds(p),4,'parking',p)
   for(const row of bays) distribute(bounds(row.p),9,'bays',row)
   orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
@@ -112,27 +117,8 @@ export function createIndex(size=WORLD.chunk) {
   bahnhofPlatz(bahnhof,owner,addStrip,plot)
   unterseeStreet(untersee,owner,addStrip,trees,size,legend)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
-  // Ein schmaler Abschluss macht die sonst unsichtbare Spielgrenze
-  // am Kartenrand erkennbar. Die Kollision folgt weiter dem Landespolygon.
-  for(const {x,z,dx,dz} of country.edges) {
-    const n=Math.hypot(dx,dz),count=Math.ceil(n/2.6)
-    const angle=-Math.atan2(dz,dx)
-    const side=country.inside(x+dx/2-dz/n*.1,z+dz/2+dx/n*.1)?1:-1
-    for(let i=0;i<count;i++) {
-      const a=x+dx*(i+.5)/count-dz/n*.12*side
-      const b=z+dz*(i+.5)/count+dx/n*.12*side
-      if(Math.hypot(a-centre[0],b-centre[1])>WORLD.radius+WORLD.view) continue
-      const cell=owner(a,b)
-      cell.streetObjects??=[]
-      cell.streetObjects.push({draw(batch,lod) {
-        batch.box(a,.24,b,n/count+.006,.61,.21,0xaaa79d,angle)
-        batch.box(a,1.03,b,n/count+.006,.12,.125,0x596268,angle)
-        if(lod===2) return
-        batch.box(a,.77,b,.1,.52,.1,0x596268,angle)
-        batch.box(a,1.03,b,.38,.124,.129,i%2?0xe7e5db:0xcc4337,angle)
-      }})
-    }
-  }
+  addBorder(owner,country,centre,roads,project)
+  markings(backdrop.roads,addStrip)
   addSiteGround(owner)
   addBridges(owner)
   addPassages(owner,p=>distribute(bounds(p),0,'cuts',p))

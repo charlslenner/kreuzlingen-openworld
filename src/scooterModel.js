@@ -71,16 +71,26 @@ function man(root,b,oval,cylinder) {
   })
   const mix=T.MathUtils.lerp
 
-  return ({phase,gait,blend,swing,steer=0,idle,side:mountSide=-1,surprised=0},speed,flail=0)=>{
-    torso.position.set(0,mix(.95+.026*gait*Math.cos(phase*2),seatY+.101,blend),0)
-    torso.rotation.x=mix(.02*gait,.622+.1*Math.abs(steer),blend)
+  return ({phase,gait,blend,swing,steer=0,idle,side:mountSide=-1,surprised=0},speed,health,lean=0)=>{
+    const {flail=0,reaction:r,notice:n}=health??{}
+    const w=(r?.weight??0)*(1-blend)
+    surprised=Math.max(surprised,(1-blend)*Math.max(r?.guard??0,n?.alarm??0))
+    const curve=lean*blend
+    torso.position.set(-curve*.085,mix(.95+.026*gait*Math.cos(phase*2),seatY+.101,blend),0)
+    torso.rotation.set(mix(.02*gait,.622+.1*Math.abs(steer)+.12*Math.abs(curve),blend),
+      .17*steer*blend-.22*curve,.14*curve,'YXZ')
+    torso.rotation.x+=w*(r?.lean??0)
+    torso.rotation.y+=w*(r?.twist??0)
+    torso.rotation.z+=w*(r?.tilt??0)
     head.rotation.x=-torso.rotation.x*.81
-    head.rotation.y=idle*.21*(1-blend)+steer*.65*blend
+    head.rotation.y=idle*.21*(1-blend)+steer*.65*blend-.53*curve
+    head.rotation.y+=w*(r?.head??0)+(1-blend)*(n?.look??0)
+    head.rotation.z=-.52*curve
     helmet.visible=blend>.82
     for(const {side,thigh,shin,upperArm,forearm,shoe,palm} of limbs) {
       const stride=Math.sin(phase)*side*gait
       const lift=Math.max(0,Math.cos(phase)*side)*gait
-      hip.set(side*.106,torso.position.y-.029,0)
+      hip.set(side*.106+torso.position.x,torso.position.y-.029,0)
       const step=side===mountSide?0:swing
       footPoint(local,side,speed,step)
       const reach=Math.max(blend,step)
@@ -201,7 +211,7 @@ export function createScooterModels(scene) {
       rider.rotation.set(bikePose.pitch*riderPose.blend-.18*recoil,yaw,
         (bikePose.lean+bikePose.bank)*riderPose.blend+1.55*fall+.16*recoil+(health?.tumble??0),'YXZ')
       feetShadow.visible=riderPose.blend<.2 && !fall
-      drawMan(riderPose,bikePose.speed,health?.flail)
+      drawMan(riderPose,bikePose.speed,health,bikePose.lean)
     }
   }
 }

@@ -96,9 +96,9 @@ test('Fernstufe hat dieselben generischen Firste und wesentlich weniger Dreiecke
   assert.ok(distant<medium*.55,`${distant} von ${medium}`)
 })
 
-test('Auch die Fernansicht endet an der Schweizer Landesgrenze',()=>{
+test('Die Fernansicht zeigt dieselben Häuser und durchgehenden Boden auf beiden Seiten',()=>{
   const scene=new Scene()
-  let checked=0
+  let checked=0,swiss=0,german=0
   for(const cell of createIndex().cells.values()) {
     const [l,t,r,b]=cell.bounds
     if(!cell.buildings.length || !country.nearby(l,t,r,b).length) continue
@@ -106,12 +106,14 @@ test('Auch die Fernansicht endet an der Schweizer Landesgrenze',()=>{
     const p=mesh.geometry.attributes.position
     for(let i=0;i<p.count;i++) {
       const x=p.getX(i),z=p.getZ(i)
-      assert.ok(country.inside(x,z)||country.nearest(x,z).d<.001)
+      assert.ok(Number.isFinite(p.getY(i)))
+      if(country.inside(x,z)) swiss++
+      else if(country.nearest(x,z).d>10) german++
     }
     mesh.geometry.dispose()
     checked++
   }
-  assert.ok(checked>0)
+  assert.ok(checked>0 && swiss>1000 && german>1000)
 })
 
 test('Auflösung ignoriert kurze Einbrüche und erholt sich erst nach längerer Reserve',()=>{

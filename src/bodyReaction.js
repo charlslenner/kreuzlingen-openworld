@@ -19,8 +19,14 @@ export function beginReaction(npc,dx,dz,spin,power,variant) {
   const back=Math.sin(yaw)*dx+Math.cos(yaw)*dz
   const twist=MathUtils.clamp(side+.7*spin,-1,1)
   const k=variant%3
+  const seated=npc.seated && npc.stand<.6
+  const load=Math.min(.8,Math.abs(npc.pose.gait??0)*.66)
+  const brace=(1-npc.hp/100)*.37+load
   const kick=[back*6-1,twist*8,-side*6-spin*1.3,spin*7+side*4,
     5-4*twist+k,6+4*twist-k,7+k,9-k,1-3*twist,1+3*twist,4-3*twist,4+3*twist]
+  for(let i=8;i<12;i++) kick[i]*=seated?.14:1+brace
+  kick[0]*=seated?.72:1+load*.35
+  kick[3]+=spin*2.3
   const r=npc.reaction={age:0,weight:0,guard:0,velocity:kick.map(v=>v*power),variant}
   for(const [key] of channels) r[key]=0
 }

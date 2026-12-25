@@ -73,23 +73,34 @@ export function createEmployeeModel(root) {
   rounded.dispose()
   scalp.dispose()
 
-  return ({pose,fall,recoil,impactYaw,lift:rise,tumble,flail},time)=>{
+  return ({pose,fall,recoil,impactYaw,lift:rise,tumble,flail,reaction:r,notice:n,balance=0},time)=>{
     const {x,z,yaw,gait,phase}=pose
+    const w=r?.weight??0,guard=Math.max(r?.guard??0,n?.alarm??0,balance)
+    const brace=Math.sin(fall*Math.PI)
     root.position.set(x,terrain(x,z)+.17*fall+rise,z)
     root.rotation.set(-1.56*fall,impactYaw??yaw,tumble,'YXZ')
     body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
     body.rotation.set(.07*gait+.12*fall-.22*recoil,.055*gait*Math.sin(phase),.17*recoil)
+    body.position.y-=.075*brace+.045*guard
+    body.rotation.x+=w*(r?.lean??0)+.32*brace
+    body.rotation.y+=w*(r?.twist??0)
+    body.rotation.z+=w*(r?.tilt??0)
     body.scale.y=1+.004*Math.sin(time*2)
     head.rotation.y=.17*(1-gait)*(1-fall)*Math.sin(time*.75)
-    head.rotation.x=-.05*gait+.12*recoil
+    head.rotation.x=-.05*gait+.12*recoil-.17*brace
+    head.rotation.y+=w*(r?.head??0)+(n?.look??0)
     for(const {side,thigh,shin,arm,forearm} of limbs) {
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
       thigh.rotation.x=-.38*swing-.15*lift-.13*fall
       shin.rotation.x=.42*lift+.17*fall+.59*flail
       arm.rotation.x=.28*swing+.21*recoil-.46*flail
+      const suffix=side<0?'L':'R'
+      thigh.rotation.x-=.24*brace+.17*guard
+      shin.rotation.x+=.5*brace+.32*guard
+      arm.rotation.x-=w*(r?.['shoulder'+suffix]??0)+.58*guard
       arm.rotation.z=side*(.1+.28*fall+.78*flail)
-      forearm.rotation.x=-.12-.23*lift-.42*recoil-.51*flail
+      forearm.rotation.x=-.12-.23*lift-.42*recoil-.51*flail-1.13*guard-.61*brace
     }
   }
 }

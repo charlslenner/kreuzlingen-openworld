@@ -41,6 +41,7 @@ import { VehicleEffects } from './vehicleEffects.js'
 function lightScene(scene) {
   const horizon=new T.Color(0xced7dc)
   scene.background=horizon
+  scene.fog=new T.Fog(horizon,WORLD.hazeStart,WORLD.buildingView)
   const sky=new T.Mesh(new T.SphereGeometry(WORLD.buildingView+8,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{
@@ -195,9 +196,12 @@ async function start() {
     employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
     stepTraffic(dt,session,chunks,visible)
     effects.update(dt,vehicles,subject.position,visible)
+    if(!driving && !player.crash) player.observe(dt,world,vehicles,people)
     for(const v of vehicles) {
-      if(v.horn>0) people.alert?.('horn',v.position,1)
-      if(v.impact>3) people.alert?.('impact',v.position,v.impact)
+      if(v.horn>0 && !v.hornActive) people.alert('horn',v.position,1,v.owner??v)
+      if(v.impact>3 && !v.impactActive) people.alert('impact',v.position,v.impact,v.owner??v)
+      v.hornActive=v.horn>0
+      v.impactActive=v.impact>3
     }
   }
   const {car,player}=session
@@ -288,6 +292,7 @@ async function start() {
     driving=session.driving
     subject=session.subject
     combat.update(dt,player,input.punch,driving || !!player.crash)
+    if(combat.struck) follow.punch(combat.side,combat.power)
     input.punch=false
     updateNPCs(dt,subject,driving)
     scooterNPC.draw(subject.position)

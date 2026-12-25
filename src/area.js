@@ -1,4 +1,5 @@
 import { customsRoofs } from './customs.js'
+import konstanz from './konstanz.json' with {type:'json'}
 import seam from './borderOsm.json' with {type:'json'}
 import { boundary } from './boundary.js'
 import data from './area.json' with { type: 'json' }
@@ -62,7 +63,7 @@ const surveyed=detail.models.concat(landmarkSurvey.models,residentialSurvey.mode
     return [u,y,w]
   })
 }))
-export const buildings = base.concat(seam.buildings,residentialSurvey.retained).map(projectObject).concat(surveyed)
+export const buildings = base.concat(seam.buildings.map(b=>({...b,seam:true})),residentialSurvey.retained).map(projectObject).concat(surveyed)
 export const schuetzen34=surveyed.find(b=>b.egid==='191660695')
 if(schuetzen34) schuetzen34.site=createSchuetzen34(schuetzen34)
 export const streets=orientation.streets.map(projectObject)
@@ -125,10 +126,12 @@ customsRoofs(buildings,project)
 export const loewen=loewenAxis(roads,project,kreisel)
 loewenFacades(buildings,project)
 loewenTrees(loewen,trees)
-// Die dokumentierten Achsen behalten ihre Kartenanker. Sichtbare Striche
-// und Kollisionsflächen enden am amtlichen Polygon.
+// Die dokumentierten Achsen behalten ihre Kartenanker. Als bisherige
+// Schweizer Daten dienen nur die physischen Teile am Landespolygon.
+const outsideCustoms=[]
 const retained=buildings.flatMap(house=>{
   const parts=country.clipBuilding(house)
+  if(!parts.length && house.frontage) outsideCustoms.push(house)
   // Eine einzelne Überdachung kann nach dem Schnitt zwei Teilflächen
   // haben. Das individuelle Modell einmal zeichnen, beide Teile kollidieren.
   if(parts.length>1 && house.frontage) {
@@ -141,6 +144,44 @@ const retained=buildings.flatMap(house=>{
 buildings.splice(0,buildings.length,...retained)
 const clipped=roads.flatMap(country.clipRoad)
 roads.splice(0,roads.length,...clipped)
+// Eigener sichtbarer Bestand. Der Schweizer Import enthält bereits die
+// grenzüberschreitenden Zollbauten mit vollständigen Fassaden und Dächern.
+// Ihre fünf OSM-Vorlagen sowie das Osthaus in Emmishofen nie verdoppeln.
+function scenery() {
+  const matches=new Map(seam.buildings.map(b=>[String(b.p[0]),String(b.p)]))
+  const east=konstanz.buildings.find(b=>String(b.p[0])==='302.84,-584.65')
+  if(!east || !outsideCustoms.some(h=>h.frontage.id==='zollOst'))
+    throw Error('Zuordnung am Emmishofer Zoll prüfen')
+  matches.set(String(east.p[0]),String(east.p))
+  const houses=konstanz.buildings.filter(b=>matches.get(String(b.p[0]))!==String(b.p)).map(projectObject)
+  houses.push(...outsideCustoms)
+  for(const b of houses) b.scenery=true
+
+  // Die Quellen enden auf leicht versetzten Linien. Nur die Enden der
+  // deutschen Achsen am Grenzsaum auf die Schweizer Schnittpunkte ziehen.
+  const joins=[]
+  for(const {kind,p} of roads) for(const point of p)
+    if(country.nearest(...point).d<.001) joins.push({kind,point})
+  const lines=[]
+  for(const line of konstanz.roads) for(const road of country.exteriorRoad(projectObject(line))) {
+    const {kind}=road
+    const p=road.p.map(point=>{
+      if(country.nearest(...point).d>.16) return point
+      let dest=point,limit=kind==='rail'?.5:kind==='primary'?3.5:1.9
+      for(const join of joins) {
+        if((join.kind==='rail')!==(kind==='rail')) continue
+        const d=Math.hypot(point[0]-join.point[0],point[1]-join.point[1])
+        if(d<limit) {limit=d;dest=join.point}
+      }
+      return dest
+    })
+    if(String(p[0])!==String(p[1])) lines.push({kind,p})
+  }
+  const plants=konstanz.trees.map(project).filter(p=>!country.inside(...p))
+  for(const pt of plants) pt.scenery=true
+  return {buildings:houses,roads:lines,trees:plants}
+}
+export const backdrop=scenery()
 export const shop = projectObject(data.shop)
 export const canopy = projectObject(data.canopy)
 export const spawn = { x: 3.2, z: 22.8, yaw: Math.atan2(3.2,22.8) }

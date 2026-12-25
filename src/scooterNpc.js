@@ -1,3 +1,4 @@
+import { attend } from './attention.js'
 import { terrain } from './terrain.js'
 import { MathUtils } from 'three'
 import { BODY, HEIGHT } from './player.js'
@@ -268,6 +269,11 @@ export class ScooterTrip {
   }
 
   update(dt,player,car,observer=player,visible=()=>false,blocked,chunks) {
+    const attention=attend(this.health,dt)
+    if(attention && this.target && attention.age<attention.pause && Math.abs(this.rider.z)>1.55) {
+      this.rider.gait=Math.max(0,this.rider.gait-dt*7)
+      return
+    }
     if(this.health.active) {
       this.health.update(dt,observer??this.rider,this.world,visible,blocked,
         !chunks || chunks.ready(this.rider.x,this.rider.z,1))

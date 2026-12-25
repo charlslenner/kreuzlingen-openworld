@@ -1,3 +1,4 @@
+import { attend } from './attention.js'
 import { Group, MathUtils } from 'three'
 import { NpcHealth } from './combat.js'
 import { EMPLOYEE } from './config.js'
@@ -51,6 +52,7 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
       return (pose.x-x)**2+(pose.z-z)**2<(radius+clearance)**2
     },
     update(dt,position,player,visible,blocked,chunks) {
+      const attention=attend(health,dt)
       const occupied=(u,v)=>blocked?.(u,v) || overlaps(player,u,v)
       if(health.active) {
         health.update(dt,position,world,visible,occupied,
@@ -59,6 +61,10 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
       }
       if(!inRange(position,pose)) return
       time+=dt
+      if(attention && attention.age<attention.pause && Math.abs(pose.x)>.96) {
+        pose.gait=Math.max(0,pose.gait-dt*7)
+        return
+      }
       const [x,z,facing]=stops[next]
       if(remaining>0) {
         remaining-=dt
