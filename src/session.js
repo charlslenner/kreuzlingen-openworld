@@ -1,7 +1,7 @@
 import { Player, BODY, HEIGHT } from './player.js'
 import { spawn } from './area.js'
 import { Car } from './car.js'
-import { SCOOTER } from './config.js'
+import { COMBAT, SCOOTER } from './config.js'
 import { access,animateBoarding,boardingSpeed,carPose,doorPoint,inDoorway,startBoarding } from './boarding.js'
 import { MathUtils } from 'three'
 import { scooterAccess, scooterDismount, scooterPose, VEHICLE_STATE } from './scooter.js'
@@ -91,6 +91,8 @@ export class Session {
       this.bike.syncFootprint()
     }
     this.player.crash=null
+    this.player.hp=COMBAT.health
+    this.player.down=this.player.hurt=0
     this.player.righting=0
     this.removeParked?.()
     this.exitRequested=false
@@ -166,7 +168,7 @@ export class Session {
   }
 
   entry() {
-    if(this.player.crash) return null
+    if(this.player.crash || this.player.down) return null
     for(const bus of this.buses) if(this.canBoard(bus)) return bus
     const p=this.player.position
     let best=null,distance=Infinity
@@ -198,7 +200,7 @@ export class Session {
   }
 
   interact() {
-    if(this.transition || this.player.crash) return false
+    if(this.transition || this.player.crash || this.player.down) return false
     if(this.passenger && !this.bus.accessible) {
       this.exitRequested=!this.exitRequested
       return true

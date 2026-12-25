@@ -14,6 +14,10 @@ export const HEIGHT = 1.82
 export class Player {
   position = new Vector3()
   velocity = new Vector3()
+  hp = COMBAT.health
+  down = 0
+  hurt = 0
+  hitSide = 0
 
   get worldY() { return worldY(this.position) }
 
@@ -69,7 +73,7 @@ export class Player {
   update(dt, input, yaw, world, pedestrian, crowd, chunks) {
     const pos = this.position, v = this.velocity
     const { right, forward, running } = input.axes()
-    const speed = (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
+    const speed = this.down ? 0 : (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * speed
     const dz = (-forward * Math.cos(yaw) - right * Math.sin(yaw)) * speed
     const moving=!!(dx || dz)
@@ -90,7 +94,7 @@ export class Player {
       MathUtils.smoothstep(Math.abs(turn),1.18,2.9)*Math.min(1,previous/3.2),moving?17:9,dt)
     const accel = !wasGrounded ? MOVEMENT.airControl : !moving ? MOVEMENT.braking :
       v.x*dx+v.z*dz<0 ? MOVEMENT.changeDirection : MOVEMENT.acceleration
-    this.jumped=!!(input.jump && wasGrounded)
+    this.jumped=!!(input.jump && wasGrounded && !this.down)
     if (this.jumped) {
       this.takeoff=1
       this.jumpRun=Math.min(1,previous/MOVEMENT.run)

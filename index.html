@@ -18,6 +18,11 @@
     <div class="address glass">
       <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ef343a"/><path stroke="white" stroke-width="6" d="M16 6v20M6 16h20"/></svg>
       <div><strong>Kreuzlingen</strong><span id="street">Konstanzerstrasse 35</span></div>
+      <div id="health" class="glass" role="status" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 21 3 12C-3 5 6-2 12 5 18-2 27 5 21 12Z"/></svg>
+        <div class="healthTrack"><div id="healthFill"></div></div>
+        <b id="healthLabel"></b>
+      </div>
     </div>
     <div class="tools">
       <div class="compass glass"><div id="dial"><b>N</b><i></i></div></div>
@@ -27,6 +32,9 @@
     <div id="busInfo" class="glass" hidden><b id="busLine">923</b> <span id="busDestination">Altnau</span> <span id="busSpeed"></span></div>
     <button id="interact" class="glass" hidden><kbd>E</kbd><span id="interactText">Einsteigen</span></button>
     <div id="vehicleControls" hidden>
+      <button id="horn" class="driveButton" aria-label="Hupen">
+        <svg viewBox="0 0 36 36"><path d="M4 14h7l11-6v20l-11-6H4zm7 0v8m15-9a8 8 0 0 1 0 10m4-14a14 14 0 0 1 0 18"/></svg>
+      </button>
       <button id="handbrake" class="driveButton" aria-label="Handbremse">
         <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="11"/><path d="M6 8q-7 10 0 20M30 8q7 10 0 20m-12-15v6m0 4v.2"/></svg>
       </button>
@@ -74,11 +82,13 @@
       <dt>Rennen</dt><dd>Renntaste halten · Shift</dd>
       <dt>Springen</dt><dd>Sprungtaste · Leertaste</dd>
       <dt>Schlagen</dt><dd>Fausttaste · Linksklick</dd>
+      <dt>Gegenschlag meiden</dt><dd>Zur Seite oder zurückgehen</dd>
       <dt>Einsteigen oder übernehmen</dt><dd>An der Tür · E</dd>
       <dt>Postauto und Busse</dt><dd>Offene Tür · E zum Mitfahren</dd>
       <dt>Lenken</dt><dd>Nach links oder rechts ziehen · A und D</dd>
       <dt>Gas / Bremse</dt><dd>Zwischen Pedalen gleiten · W und S</dd>
       <dt>Handbremse im Auto</dt><dd>Leertaste</dd>
+      <dt>Hupen</dt><dd>Huptaste · H</dd>
     </dl>
     </section>
     <section class="preferences">

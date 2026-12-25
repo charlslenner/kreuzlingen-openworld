@@ -1,5 +1,5 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
-import { attacks, closes, fist, opens, punchWeight } from './strike.js'
+import { attacks, closes, crouch, fist, opens, punchWeight, stagger } from './strike.js'
 import { legExtension,legHip,legLift,legLoad,legPoint } from './legStrike.js'
 import { COMBAT, MOVEMENT } from './config.js'
 import { motorcyclePose } from './motorcyclePose.js'
@@ -278,6 +278,23 @@ export function playerPose(root,model) {
         return
       }
       const {smoothstep,lerp}=MathUtils
+      const hurt=stagger(player)
+      if(player.down) {
+        // Unter den Schultern zusammensinken. Beide Schuhe bleiben an
+        // Ort und Stelle, auch direkt vor einer Wand oder einem Fahrzeug.
+        const fold=crouch(player)
+        body.position.y-=.48*fold
+        tilt(hips,.68*fold,0,0)
+        tilt(chest,.35*fold-.28*hurt,.16*player.hitSide*hurt,0)
+        tilt(neck,.41*fold-.2*hurt,0,0)
+        for(const {side,thigh,knee,arm,elbow} of limbs) {
+          target.set(.143*side,.096,-.04)
+          reach(thigh,knee,.433,.41,side*.45,0,-1,fold)
+          target.set(.19*side,.51,-.38)
+          reach(arm,elbow,.182,.235,side*.78,-1,.36,fold)
+        }
+        return
+      }
       const breath=Math.sin(clock*2.25)*(1-gait)
       const sway=Math.sin(clock*1.21)*(1-gait)
       const load=Math.sin(Math.PI*player.landing)*player.landing*(player.landForce||1)
@@ -325,6 +342,10 @@ export function playerPose(root,model) {
       const glance=(1-guard)*(player.glance+.155*Math.sin(clock*.87)*smoothstep(Math.sin(clock*.64),.49,.93)*(1-gait))
       tilt(neck,-.7*pitch-.018*breath+.23*strike,
         .049*twist+.31*player.turnLean-turn*.72+glance,.45*lean+side*.04*strike)
+      if(hurt) {
+        tilt(chest,-.23*hurt,.16*player.hitSide*hurt,.11*player.hitSide*hurt)
+        tilt(neck,-.17*hurt,-.28*player.hitSide*hurt,0)
+      }
       for(const limb of limbs) {
         const {side:s,thigh,knee,foot,arm,elbow,hand}=limb
         if(!player.grounded && flight>.001) {

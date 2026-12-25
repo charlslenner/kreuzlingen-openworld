@@ -1,4 +1,16 @@
-# Bewegungen und Reaktionen in Version 0.9.0
+# Bewegungen und Reaktionen
+
+## Gegenwehr und Erholung
+
+Nach dem ersten Kontakt einer Schlagserie kann die getroffene Person einen Gegenschlag ansetzen. [Combat](../src/combat.js) verwendet die beiden Geraden aus [strike.js](../src/strike.js). Ein Lenker kann sich erst nach dem Aussteigen wehren. Eine laufende Strassenquerung, das Einsteigen und ein Sturz haben Vorrang. Die Dame am Pylon steht vor der Gegenwehr auf. Der Rollator bleibt am Platz.
+
+Die Person dreht sich zur Spielfigur und macht höchstens 54 cm Boden gut. Sie beginnt frühestens nach 0,36 Sekunden zu schlagen. Die Ausrichtung bleibt ab dann fest. Die berechnete Faust und die Hände der [Passanten](../src/citizenRig.js) und der [drei individuellen Figuren](../src/counterPose.js) verwenden dieselbe Bahn. Die Bewegungen beider Personen zählen nur für den Teil des Zeitschritts innerhalb des Kontaktfensters. Wände, Glas, andere Personen und Fahrzeuge können den Schlag abfangen. Bei einem Treffer erklingen die Aufprallgeräusche, die Spielfigur zuckt zurück und verliert 20 HP. Nachsetzen kann die Gegenwehr unterbrechen und verlängert die Orientierungszeit nicht.
+
+Bei 0 HP bleibt die Spielfigur 2,5 Sekunden am Ort und richtet sich wieder auf. Währenddessen kann sie weder schlagen noch einsteigen oder springen. Die [Ablauftests](../test/counter.test.js) prüfen Ausweichen, Sichtlinie, Kontaktzeit und Abbrüche. Die [Modelltests](../test/counterPose.test.js) messen die Handpositionen bei 30, 60 und 120 Hz.
+
+## Alltag und Verkehr
+
+[Passanten](../src/citizenModel.js) verwenden die Spielzeit, ihre Wartezeit und bei einem Paar die tatsächliche Position der anderen Person. Die Gesten verändern keine Wege oder Haltezeiten. Eine Hupe wirkt auf Passanten bis 12 m und auf Lenker bis 17 m bei freier Sicht. [Die Verkehrssteuerung](../src/traffic.js) lässt je Tastendruck ein Signal zu, mit mindestens 0,4 Sekunden Abstand. Lenker reagieren zeitversetzt und beachten eine erneute Hupe erst nach einer Erholung von 3,5 Sekunden. Vortritt und Abstand gelten weiterhin.
 
 ## Schrittlänge und Bodenkontakt
 

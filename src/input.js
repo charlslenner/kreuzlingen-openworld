@@ -42,6 +42,7 @@ export function setupInput(canvas, camera, reset, sound) {
     pause,
     jump: false,
     punch:false,
+    horn:false,
     interact:false,
     drive:()=>drivingAxes(keys,buttons,x),
     setMode(value,scooter=false,passenger=false) {
@@ -49,7 +50,7 @@ export function setupInput(canvas, camera, reset, sound) {
       // Beim Herantreten wird auf Fahrsteuerung gewechselt. Bis die Tür
       // schliesst, können Gas und Lenkung bereits bewusst gehalten werden.
       if(next!==mode || next==='foot' || next==='bus') clear()
-      else input.interact=input.jump=input.punch=false
+      else input.interact=input.jump=input.punch=input.horn=false
       mode=next
       driving=value
       stick.setAttribute?.('aria-label',value?'Lenken':'Bewegen')
@@ -147,6 +148,7 @@ export function setupInput(canvas, camera, reset, sound) {
     element.onpointercancel = element.onlostpointercapture = e => {
       if(e.pointerId!==id) return
       if(element===get('punch')) clearPunch()
+      if(element===get('horn')) input.horn=false
       stop()
     }
   }
@@ -199,6 +201,10 @@ export function setupInput(canvas, camera, reset, sound) {
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
   bind(get('punch'), () => { if(!driving) input.punch=true }, noop, noop)
+  function honk() {
+    if(mode==='car' || mode==='bike') input.horn=true
+  }
+  bind(get('horn'),honk,noop,noop)
   bind(get('handbrake'),()=>buttons.add('handbrake'),noop,()=>buttons.delete('handbrake'))
   interact.onclick=()=>{ input.interact=true }
   function failed() {
@@ -253,6 +259,7 @@ export function setupInput(canvas, camera, reset, sound) {
     cancel.forEach(fn => fn())
     keys.clear()
     buttons.clear()
+    input.horn=false
     input.interact=false
     input.jump = false
     clearPunch()
@@ -288,6 +295,10 @@ export function setupInput(canvas, camera, reset, sound) {
     if (menu.open) return
     if(e.repeat) return
     sound?.enable()
+    if(e.code==='KeyH') {
+      honk()
+      return
+    }
     if(e.code==='KeyE') {
       e.preventDefault()
       input.interact=true

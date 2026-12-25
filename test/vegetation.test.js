@@ -5,7 +5,7 @@ import { country, kreisel, bruecken, backdrop } from '../src/area.js'
 import { terrain } from '../src/terrain.js'
 import { siteOffset } from '../src/siteGround.js'
 import { NeighbourhoodBatch } from '../src/buildingSurfaces.js'
-import { configureFoliage, plantInstances, plantMaterial, sightDistance } from '../src/foliage.js'
+import { advanceWind, configureFoliage, plantInstances, plantMaterial, sightDistance } from '../src/foliage.js'
 import { plantBatches, treeRecords } from '../src/vegetation.js'
 import { flowerRing } from '../src/kreiselDetails.js'
 import { placeDetails } from '../src/conform.js'
@@ -41,19 +41,53 @@ test('Blattmasken nutzen die verfügbare Mehrfachabtastung und schreiben immer T
     assert.ok(leaf.depthTest&&leaf.depthWrite&&!leaf.transparent)
     assert.ok(map.generateMipmaps&&map.anisotropy>=2)
     assert.equal(map.minFilter,LinearMipmapLinearFilter)
-    const shader={uniforms:{},fragmentShader:ShaderLib.lambert.fragmentShader}
+    const shader={...ShaderLib.lambert,uniforms:{}}
     leaf.onBeforeCompile(shader)
     assert.equal(shader.uniforms.sightDistance,sightDistance)
     assert.match(shader.fragmentShader,/depthToLeaf < sightDistance/)
     assert.match(shader.fragmentShader,samples>1 ? /diffuseColor.a \*= visibility/ : /visibility <= fract/)
     const trunk=plantMaterial({map})
-    const solid={uniforms:{},fragmentShader:ShaderLib.lambert.fragmentShader}
+    const solid={...ShaderLib.lambert,uniforms:{}}
     trunk.onBeforeCompile(solid)
     assert.equal(solid.uniforms.sightDistance,undefined)
+    assert.equal(solid.uniforms.windPhase,undefined)
+    assert.equal(solid.vertexShader,ShaderLib.lambert.vertexShader)
     trunk.dispose()
     leaf.dispose()
     map.dispose()
   }
+})
+
+test('Wind folgt der Spielzeit und bleibt über Baumarten und Detailwechsel synchron',()=>{
+  const parent=new Group()
+  function compile(kind,lod) {
+    const mesh=plantInstances(parent,kind,kind,lod,1,()=>0x678044)
+    const shader={...ShaderLib.lambert,uniforms:{}}
+    mesh.material.onBeforeCompile(shader)
+    const {vertexShader:source}=shader
+    const transform=source.indexOf('mvPosition = instanceMatrix')
+    const wind=source.indexOf('mvPosition.xz +=')
+    assert.ok(transform>=0 && transform<wind && wind<source.indexOf('mvPosition = modelViewMatrix'))
+    return shader.uniforms.windPhase
+  }
+  const phase=compile('crown',0)
+  const initial=phase.value.clone()
+  const versions=parent.children[0].instanceMatrix.version
+  for(let i=0;i<30;i++) advanceWind(1/30)
+  const elapsed=phase.value.clone()
+  assert.ok(elapsed.distanceTo(initial)>.1)
+  assert.equal(compile('pine',1),phase)
+  assert.equal(compile('shrub',2),phase)
+  advanceWind(0)
+  assert.deepEqual(phase.value,elapsed)
+  for(const hz of [60,120]) {
+    phase.value.copy(initial)
+    for(let i=0;i<hz;i++) advanceWind(1/hz)
+    assert.ok(phase.value.distanceTo(elapsed)<1e-10)
+  }
+  assert.equal(parent.children[0].instanceMatrix.version,versions)
+  phase.value.copy(initial)
+  for(const mesh of parent.children) mesh.dispose()
 })
 
 test('Laub und Nadeln behalten an Abschnittsgrenzen Geometrie, Licht und Blattmaske',()=>{

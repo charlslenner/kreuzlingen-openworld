@@ -5,6 +5,7 @@ import { updateCoasting } from './vehicleContacts.js'
 import { transmission } from './driving.js'
 import { angleDelta, trafficRoutes } from './trafficRoutes.js'
 import { planRecovery, separation } from './trafficRecovery.js'
+import { hearHorn } from './attention.js'
 
 // Startstationen in Metern ab dem Beginn der jeweiligen Rechtsfahrspur.
 const starts=[
@@ -311,7 +312,9 @@ class Driver {
     const near=d<TRAFFIC_DETAIL.view**2
     car.horn=Math.max(0,car.horn-dt)
     car.caution=Math.max(0,(car.caution??0)-dt)
-    car.look=MathUtils.damp(car.look??0,car.caution>0?car.watchAngle:0,7,dt)
+    const signal=this.signal
+    const alert=signal && signal.age>=0 && signal.age<signal.duration
+    car.look=MathUtils.damp(car.look??0,car.caution>0?car.watchAngle:alert?signal.look:0,7,dt)
     this.hornDelay=Math.max(0,this.hornDelay-dt)
     if(car.collisionTime>0 || this.stabilising) {
       car.state='COLLISION_RECOVERY'
@@ -343,7 +346,9 @@ class Driver {
     car.indicator=remaining+(this.link.node.radius?this.link.length:0)<13?this.link.indicator:0
     // Bei einem Unfall in Fahrtrichtung früh vom Gas, die normale
     // Abstandskontrolle kann jederzeit stärker bis zum Halt bremsen.
-    const target=car.caution?Math.min(this.limit,3.5):this.limit
+    let target=this.limit
+    if(car.caution) target=Math.min(target,3.5)
+    else if(alert && signal.slow) target=Math.min(target,Math.max(6.8,car.speed-1.9*dt))
     const speed=car.speed+clamp(target-car.speed,-5.8*dt,car.spec.acceleration*.42*(car.powerFactor??1)*dt)
     const step=dt*speed
     if(!this.move(this.at(step,this.sample),speed,step,dt,world,near)) {
@@ -371,6 +376,7 @@ export class Traffic {
   grid=new Map()
   pool=[]
   cells=[]
+  hornDelay=0
 
   constructor(cars,world,seed=1) {
     this.cars=cars
@@ -441,8 +447,29 @@ export class Traffic {
     cell.push(entry)
   }
 
+  // Ein Tastendruck löst einen kurzen Impuls aus. Das Fahrzeug selbst
+  // liefert dasselbe Signal für den Ton und die Reaktionen der Passanten.
+  playerHorn(dt,session) {
+    const {vehicle,input,transition}=session
+    this.hornDelay=Math.max(0,this.hornDelay-dt)
+    const previous=this.hornVehicle
+    if(previous) {
+      previous.horn=previous===vehicle && !transition?Math.max(0,previous.horn-dt):0
+      if(!previous.horn) this.hornVehicle=null
+    }
+    if(!input?.horn) return
+    input.horn=false
+    if(!vehicle || transition || session.passenger || this.hornDelay>0) return
+    this.hornDelay=.4
+    this.hornVehicle=vehicle
+    vehicle.horn=.16
+    for(const nav of this.drivers)
+      nav.signal??=hearHorn(this.world,nav.car,vehicle,nav.id)
+  }
+
   update(dt,session,people=[],chunks=null,visible=null) {
     if(dt<=0) return
+    this.playerHorn(dt,session)
     this.reserveJunctions(session.buses)
     this.grid.clear()
     this.count=0
@@ -454,6 +481,7 @@ export class Traffic {
     for(const person of people) this.add(person,pedestrian)
     for(const nav of this.drivers) {
       const {car,nearby}=nav
+      if(nav.signal && (!car.ai || nav.visit || (nav.signal.age+=dt)>3.5)) nav.signal=null
       if(!car.ai) continue
       const {x,z,y}=car.position
       nearby.length=0

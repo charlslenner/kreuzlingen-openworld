@@ -22,6 +22,8 @@ test('Switching controls cancels captures, pedal state, jump and held keys',()=>
     const input=setupInput(element('game'),{endLook(){}},()=>{})
     const press=(code,repeat=false)=>events.keydown({code,repeat,preventDefault(){}})
     const touch=(id,pointerId)=>element(id).onpointerdown({pointerId,button:0,preventDefault(){}})
+    press('KeyH')
+    assert.equal(input.horn,false)
     press('KeyW')
     touch('jump',1)
     assert.ok(input.jump)
@@ -29,6 +31,11 @@ test('Switching controls cancels captures, pedal state, jump and held keys',()=>
     assert.ok(input.punch)
     input.setMode(true)
     press('KeyW',true)
+    press('KeyH')
+    assert.equal(input.horn,true)
+    input.horn=false
+    press('KeyH',true)
+    assert.equal(input.horn,false)
     assert.equal(input.jump,false)
     assert.equal(input.punch,false)
     assert.equal(input.drive().gas,false)
@@ -43,8 +50,18 @@ test('Switching controls cancels captures, pedal state, jump and held keys',()=>
     assert.deepEqual(input.drive(),{gas:false,brake:false,steer:0,handbrake:false})
     press('KeyS')
     assert.ok(input.drive().brake)
+    touch('horn',5)
+    assert.ok(input.horn)
     events.blur()
     assert.equal(input.drive().brake,false)
+    assert.equal(input.horn,false)
+    assert.equal(element('horn').pointer,null)
+    input.setMode(true,true)
+    press('KeyH')
+    assert.ok(input.horn)
+    input.setMode(true,false,true)
+    press('KeyH')
+    assert.ok(!input.horn && element('vehicleControls').hidden)
   } finally {
     delete globalThis.window
     delete globalThis.document
@@ -86,7 +103,7 @@ test('Canvas distinguishes a desktop click from a drag, cancelled pointer or tou
   }
 })
 
-test('Durchgehende Daumenflächen wechseln Richtungen und Pedale bei vier gleichzeitigen Eingaben',()=>{
+test('Durchgehende Daumenflächen wechseln Richtungen und Pedale bei fünf gleichzeitigen Eingaben',()=>{
   const els=new Map(),events={}
   const element=id=>{
     if(!els.has(id)) els.set(id,{
@@ -112,7 +129,11 @@ test('Durchgehende Daumenflächen wechseln Richtungen und Pedale bei vier gleich
     touch('gas','down',2,655)
     touch('handbrake','down',3,580)
     touch('game','down',4,335)
+    touch('horn','down',5,48)
+    assert.ok(input.horn && looking)
     assert.deepEqual(input.drive(),{gas:true,brake:false,handbrake:true,steer:-1})
+    touch('horn','cancel',5,48)
+    assert.ok(!input.horn && looking)
     touch('left','move',1,99)
     assert.equal(input.drive().steer,0)
     touch('left','move',1,114)

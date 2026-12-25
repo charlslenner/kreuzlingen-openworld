@@ -9,6 +9,7 @@ import { EngineSound } from './engineSound.js'
 const {clamp,smoothstep}=MathUtils
 const levels=['master','vehicles','effects','ambience']
 const storageKey='kreuzlingen.ton'
+const hornHz={car:385,bike:526,city:453,hatch:425,saloon:403,estate:371,suv:349,van:312}
 
 export function footSurface(p,cell) {
   const kind=surfaceType(p,cell)
@@ -122,7 +123,7 @@ export class GameAudio {
   }
 
   // Kurze Hüllkurven laufen auf der Audio-Uhr weiter, auch zwischen Frames.
-  shot(output,duration,volume,from,to,attack=.003,delay=0,tone=false,pan=0) {
+  shot(output,duration,volume,from,to,attack=.003,delay=0,tone=false,pan=0,hold=0) {
     const {ctx}=this
     if(volume<.0001 || this.paused || this.shots>=26) return
     this.shots++
@@ -141,6 +142,7 @@ export class GameAudio {
     node.frequency.exponentialRampToValueAtTime(to,end)
     gain.gain.setValueAtTime(0,start)
     gain.gain.linearRampToValueAtTime(volume,start+attack)
+    if(hold) gain.gain.setValueAtTime(volume,start+attack+hold)
     gain.gain.exponentialRampToValueAtTime(.00001,end)
     node.connect(gain)
     let stereo
@@ -203,7 +205,7 @@ export class GameAudio {
     }
   }
 
-  event(kind,pose,strength,listener,yaw) {
+  event(kind,pose,strength,listener,yaw,profile) {
     if(this.paused || this.ctx?.state!=='running' || this.controls.muted.checked) return
     const x=pose.x-listener.x,z=pose.z-listener.z,d=Math.hypot(x,z)
     const pan=(x*Math.cos(yaw)-z*Math.sin(yaw))/(d+1)
@@ -211,7 +213,7 @@ export class GameAudio {
     if(!weight) return
     const colour=.9+Math.random()*.2
     const shot=(length,gain,from,to,tone=false,delay=0)=>
-      this.shot(kind==='step'||kind==='impact'||kind==='ground'||kind==='rise'||kind==='stumble'?this.effects:this.vehicles,length,
+      this.shot(kind==='step'||kind==='impact'||kind==='ground'||kind==='rise'||kind==='stumble'||kind==='counter'?this.effects:this.vehicles,length,
         gain*weight,from,to,.005,delay,tone,pan)
     if(kind==='step') {
       const shoe=pose.shoe??0
@@ -228,6 +230,9 @@ export class GameAudio {
     } else if(kind==='rise') {
       shot(.37,.16*strength,1730*colour,860)
       shot(.167,.097*strength,840,179,false,.21)
+    } else if(kind==='counter') {
+      shot(.15,.23,156*colour,46,true)
+      shot(.11,.42,730*colour,114)
     } else if(kind==='impact') {
       const f=clamp(strength/13,.05,1)
       shot(.156,.21*f,148,52,true)
@@ -243,8 +248,10 @@ export class GameAudio {
       shot(.146,.39,731,147)
       shot(.091,.16,1530,847,false,.043)
     } else if(kind==='horn') {
-      shot(.21,.155,396*colour,393*colour,true)
-      shot(.19,.102,502*colour,501*colour,true,.005)
+      const f=hornHz[profile]??hornHz.car
+      this.shot(this.vehicles,.21,.136*weight,f*.982,f,.009,0,true,pan,.137)
+      const overtone=profile==='bike'?2:1.26
+      this.shot(this.vehicles,.19,.081*weight,f*overtone*.99,f*overtone,.008,.005,true,pan,.126)
     } else if(kind==='bump') {
       shot(.19,.23*strength,126*colour,48,true)
       shot(.11,.21*strength,730,124*colour)
@@ -285,7 +292,7 @@ export class GameAudio {
       if(distance>=72**2) continue
       let entry=this.events.get(body)
       if(!entry) {
-        entry={body,nextImpact:0,nextScrape:0,nextBump:0,nextHorn:0,nextRattle:0}
+        entry={body,nextImpact:0,nextScrape:0,nextBump:0,nextRattle:0}
         this.events.set(body,entry)
       }
       if(body.impact>1.1 && t>=entry.nextImpact) {
@@ -300,10 +307,9 @@ export class GameAudio {
         entry.nextBump=t+.126
         this.event('bump',body.position,Math.min(1,body.bump),p,yaw)
       }
-      if(body.horn>0 && t>=entry.nextHorn) {
-        entry.nextHorn=t+6
-        this.event('horn',body.position,1,p,yaw)
-      }
+      if(body.horn>0 && !entry.honking)
+        this.event('horn',body.position,1,p,yaw,body===session.bike?'bike':body.spec?.kind)
+      entry.honking=body.horn>0
       const d=body.damage
       if(entry.damage!==d || entry.revision!==d?.revision) {
         const glass=(d?.zones.windshield??0)>=1.4

@@ -4,6 +4,16 @@ Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an 
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
+## Alltag, Hupe und Gegenwehr
+
+**Unterwegs.** Einzelne Passanten schauen sich um. Wer wartet, blickt gelegentlich aufs Handgelenk. Beim Paar wechseln sich Gesten und Nicken ab. Vor dem Queren hat der Blick auf den Verkehr Vorrang. Leichter Wind bewegt die Baumkronen und Sträucher. Beim Pausieren bleiben auch die Blätter stehen.
+
+**Hupen.** Drücke im Auto oder auf dem Motorrad **H** oder tippe auf die Huptaste über der Lenkung. Ein Druck löst einen kurzen Ton aus. Nahe Passanten schauen her, weichen zurück oder heben die Hand. Lenker können kurz vom Gas gehen, wenn du vor ihnen bist. Hupst du von hinten, schauen sie in den Spiegel. Busfahrgäste können nicht hupen.
+
+**Ausweichen.** Wer im Nahkampf getroffen wird, kann sich umdrehen, die Hände heben und einmal zurückschlagen. Geh dann zur Seite oder auf Abstand. Nach dem Ausholen bleibt die Schlagrichtung fest. Die Person flieht anschliessend. Insassen bleiben geschützt. Eine Hupe, ein Unfall oder ein verfehlter Schlag lösen keine Gegenwehr aus.
+
+**Lebenspunkte.** Du startest mit 100 HP. Jeder Gegentreffer kostet 20 HP. Die Anzeige erscheint unter dem Strassennamen. Bei 0 HP geht die Figur kurz in die Knie. Nach 2,5 Sekunden steht sie mit 100 HP am selben Ort wieder auf. Ein Fahrzeugwechsel erhält die HP. «Zurück zur Tankstelle» stellt sie vollständig wieder her.
+
 ## Neu in Version 0.9.0
 
 **Fahren.** Für eine kleine Spurkorrektur kurz lenken. Hältst du länger, schlagen die Vorderräder stärker ein. Das Coupé fährt sanfter an, beim Bremsen baut sich der Druck auf. Für einen Drift lenkst du ein und hältst kurz die Handbremse. Beim Loslassen greift die Hinterachse wieder. Die Kamera lässt den Wagen in die Kurve eindrehen und folgt mit etwas Abstand. Der [Fahrbericht](docs/Fahrphysik.md) vergleicht die Fahrten mit 0.8.0.

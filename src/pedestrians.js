@@ -34,6 +34,10 @@ function person(id,random,car=null,pool) {
     running:0,alarm:0,turn:0,shoe:id%3,stride}
   const citizen={
     id,car,route,pose,direction:dir,node:start,home,
+    // Die Entscheidung über die Gegenwehr und die Wegführung teilen
+    // dieselbe Querung. Auf dem Streifen hat die Flucht Vorrang.
+    get crossing() { return this.health.crossing },
+    set crossing(value) { this.health.crossing=value },
     wait:node.stop?3+random()*8:0,blocked:0,pending:0,stride,looking:0,
     attention:0,watchX:0,watchZ:0,
     pace:pair?1.32:1.02+random()*.61,friend:pair?9-id:null

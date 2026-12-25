@@ -2,8 +2,9 @@ import * as T from 'three'
 import { worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
 import { TRAFFIC_DETAIL, WORLD, PEOPLE_DETAIL } from './config.js'
-import { citizenRigs } from './citizenRig.js'
+import { citizenRigs, handPose } from './citizenRig.js'
 import { impactPose } from './impactPose.js'
+import { punchWeight } from './strike.js'
 
 const {lerp,smoothstep}=T.MathUtils
 const tops=[0x9d4336,0x32546b,0xe5b350,0x737682,0x52877d,0x961f42,0x333c46,0xe4e1cc,0x546647,0x8b7099,0xd27950]
@@ -13,6 +14,65 @@ const hair=[0xa86b40,0x262020,0xd8b37b,0x734735,0x382b24,0x473732,0x242122,0xa9a
 const shoes=[0xede8e0,0x634638,0x262b32,0x822d34,0x27292b]
 const black=0x211e21, white=0xf6f0e5
 const sides=[-1,1]
+
+// Kurze Gesten laufen auf der Spieluhr. Sie ändern weder die Wegphase
+// noch die Wartezeit und verbrauchen keine Zufallszahlen aus dem Verkehr.
+function relaxed(person) {
+  return !person.car && !person.exit && !person.crossing && !person.looking &&
+    !person.health.active && !person.health.notice && person.pose.alarm<.04
+}
+
+function upperBody(out,person,friend,time) {
+  const {id,pose:p,health,walkBack}=person
+  const counter=out.counter=person.car?null:health.counter
+  out.lean=out.turn=out.pitch=out.watch=out.gesture=0
+  out.look=p.look
+  if(counter) {
+    const {guard,age,id}=counter
+    out.extension=punchWeight(Math.max(0,age),id)
+    const push=guard*out.extension
+    out.lean=.064*guard+.18*push
+    out.turn=(id?-1:1)*.53*push
+    out.look=p.look*(1-guard)-out.turn*.5
+    return
+  }
+  if(!relaxed(person)) return
+  // Kurz vor dem Weitergehen an einer Haltestelle oder dem Rückweg
+  // zum parkierten Wagen den linken Unterarm heben und aufs Handgelenk sehen.
+  const wait=walkBack&&!walkBack.returning?walkBack.pause:
+    person.route?.[person.node]?.stop?person.wait:0
+  if(wait>0) {
+    const watch=out.watch=smoothstep(wait,.22,.79)*(1-smoothstep(wait,1.62,2.28))*(1-p.gait)
+    out.look=lerp(p.look,.28,watch)
+    out.lean=.107*watch
+    out.pitch=.74*watch
+    return
+  }
+  // Der Blick auf ein nahendes Fahrzeug hat Vorrang vor einem Seitenblick.
+  const free=p.gait*(1-smoothstep(Math.abs(p.look),.025,.21))*(1-smoothstep(Math.abs(p.turn),.12,.55))
+  if(!free) return
+  if(friend && relaxed(friend)) {
+    const q=friend.pose,x=q.x-p.x,z=q.z-p.z
+    const close=1-smoothstep(x*x+z*z,1,2.1**2)
+    if(close && Math.abs(angle(q.yaw-p.yaw))<1.1) {
+      // Beim Paar wechseln sich Handzeichen und ein kurzes Nicken ab.
+      const t=(time+.23)%5.8
+      const speaker=Math.floor((time+.23)/5.8)%2===id%2
+      const weight=free*close*smoothstep(t,.28,.82)*(1-smoothstep(t,2.58,3.14))
+      const side=T.MathUtils.clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/.62,-1,1)
+      out.turn=.22*side*weight
+      out.look+=.88*side*weight
+      if(speaker) out.gesture=side*weight*(.83+.17*Math.sin(6.8*t))
+      else out.pitch=.2*weight*Math.sin(Math.PI*smoothstep(t,1.42,2.12))
+      return
+    }
+  }
+  const period=7.8+.47*(id%7),clock=time+3.71*id,t=clock%period
+  const glance=free*smoothstep(t,0,.54)*(1-smoothstep(t,1.2,1.75))*
+    ((Math.floor(clock/period)+id)%2?-.72:.72)
+  out.look+=glance
+  out.turn=.17*glance
+}
 
 // Fernmodelle und Ersatz bei Ladefehlern verwenden drei gemeinsame
 // Instanzpuffer. Der Sitzwechsel verändert nur die Pose derselben Person.
@@ -41,7 +101,7 @@ export function citizenModel(actors,count) {
   const hip=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3()
   const shoulder=new T.Vector3(),hand=new T.Vector3(),elbow=new T.Vector3()
   const pivot=new T.Vector3(),bounds=new T.Sphere()
-  const impact={}
+  const impact={},upper={},goal=new T.Vector3()
 
   function put(mesh,parent,tint) {
     part.premultiply(parent)
@@ -124,8 +184,8 @@ export function citizenModel(actors,count) {
     root.makeRotationFromEuler(euler.set(pitch,yaw,bank))
       .scale(scale.set(width,stature,1)).setPosition(pivot)
     const rise=health.impulse?.elapsed>1.1 && health.hp ? Math.sin(Math.PI*fall) : 0
-    const bend=.085*gait-.27*recoil+.43*Math.sin(t*Math.PI)-.11*seated+.58*rise+(hit?.lean??0)
-    const twist=.11*gait*Math.sin(phase)+(hit?.twist??0),sway=.1*recoil+.038*weightShift+.16*rise+(hit?.tilt??0)
+    const bend=.085*gait-.27*recoil+.43*Math.sin(t*Math.PI)-.11*seated+.58*rise+(hit?.lean??0)+upper.lean
+    const twist=.11*gait*Math.sin(phase)+(hit?.twist??0)+upper.turn,sway=.1*recoil+.038*weightShift+.16*rise+(hit?.tilt??0)
     euler.set(bend,twist,sway)
     body.makeRotationFromEuler(euler).premultiply(root)
     shape(cloth,body,tint,0,.257,0,.198,.44,.128,Math.PI)
@@ -134,9 +194,9 @@ export function citizenModel(actors,count) {
     shape(cloth,body,jacket?tint:denim,0,.036,0,.184,.112,.128)
     if(near&&!jacket&&broad) shape(cloth,body,0x393138,0,.074,0,.174,.035,.125)
     shape(cloth,body,skin,0,.535,0,.064,.116,.063)
-    const look=car?.steer??p.look
-    face.makeRotationFromEuler(euler.set(-.04*gait+.08*recoil+(hit?.nod??0),
-      (car?1.1:1)*look+.055*breath+(hit && r?r.head*r.weight:0),.04*breath)).setPosition(0,.652,.014).premultiply(body)
+    const look=car?.steer??upper.look
+    face.makeRotationFromEuler(euler.set(-.04*gait+.08*recoil+(hit?.nod??0)+upper.pitch-.62*upper.lean,
+      (car?1.1:1)*look+.055*breath+(hit && r?r.head*r.weight:0)-upper.turn*.5,.04*breath)).setPosition(0,.652,.014).premultiply(body)
     shape(round,face,skin,0,0,0,.099,.14,.114)
     shape(round,face,locks,0,.065,-.026,.109,.099,.114)
     if(!broad) {
@@ -206,6 +266,14 @@ export function citizenModel(actors,count) {
       elbow.x+=s*(.018+.085*seated+.044*recoil)
       elbow.y-=.207*seated
       elbow.z-=.087+.018*step
+      const blend=handPose(goal,upper,s,width,height,stance,.022*weightShift)
+      if(blend) {
+        hand.lerp(goal,blend)
+        elbow.lerpVectors(shoulder,hand,.5)
+        elbow.y-=Math.sqrt(Math.max(0,.305**2-shoulder.distanceToSquared(hand)*.25))*blend
+        elbow.x+=s*lerp(.018,.07,blend)
+        elbow.z-=(.087+.018*step)*(1-blend)
+      }
       segment(shoulder,elbow,.071,tint)
       segment(elbow,hand,long?.055:.045,long?tint:skin,.056)
       shape(round,root,skin,hand.x,hand.y,hand.z,.043,.062,.049)
@@ -222,11 +290,12 @@ export function citizenModel(actors,count) {
       for(const person of people) {
         const p=person.car?.position??person.pose
         const distance=Math.hypot(p.x-position.x,p.z-position.z)
-        if(rigs?.draw(person,distance,time)) continue
-        if(distance>PEOPLE_DETAIL.far || person.car && !person.car.damage &&
-          distance>TRAFFIC_DETAIL.carModel+TRAFFIC_DETAIL.margin) continue
         const hz=PEOPLE_DETAIL.farHz
         const clock=distance<WORLD.npcRange?time:Math.floor(time*hz+person.id*.17)/hz
+        if(distance<=PEOPLE_DETAIL.far) upperBody(upper,person,people[person.friend],clock)
+        if(rigs?.draw(person,distance,time,upper)) continue
+        if(distance>PEOPLE_DETAIL.far || person.car && !person.car.damage &&
+          distance>TRAFFIC_DETAIL.carModel+TRAFFIC_DETAIL.margin) continue
         drawPerson(person,distance,clock)
       }
       bounds.radius+=1.5

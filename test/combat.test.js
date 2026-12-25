@@ -110,7 +110,7 @@ test('A punch connects once, alternates sides, and requires facing and a clear l
   assert.equal(target.hp,80)
 })
 
-test('The lady stands, flees and respawns at the same rollator',()=>{
+test('Die Dame steht vor der Gegenwehr auf, flieht und kehrt zum selben Rollator zurück',()=>{
   const world=new CollisionWorld(),scene=new Scene(), player=new Player()
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
   const lady=createNPC(scene,world)
@@ -120,7 +120,11 @@ test('The lady stands, flees and respawns at the same rollator',()=>{
   const combat=new Combat(world,[()=>lady.health])
   combat.update(.2,player,true,false)
   assert.equal(lady.health.hp,80)
-  for(let i=0;i<36;i++) lady.update(.04,player.position,()=>true)
+  for(let i=0;i<49;i++) {
+    lady.update(.04,player.position,()=>true)
+    if(lady.health.stand<1) assert.equal(player.hp,100)
+  }
+  assert.equal(player.hp,80)
   assert.equal(lady.health.state,NPC_STATE.FLEEING)
   assert.equal(lady.health.stand,1)
   assert.ok(Math.hypot(lady.health.pose.x-seat.x,lady.health.pose.z-seat.z)>.7)

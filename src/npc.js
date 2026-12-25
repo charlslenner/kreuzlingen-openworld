@@ -5,6 +5,7 @@ import { Batch,canvasTexture,panel } from './geometry.js'
 import { STATION, WORLD } from './config.js'
 import { NpcHealth } from './combat.js'
 import { impactPose, supportImpact } from './impactPose.js'
+import { counterJoints, counterSleeve, counterTorso } from './counterPose.js'
 
 export const seat=Object.freeze({x:STATION.pylon.x-.95,z:STATION.pylon.z-1.94,yaw:-1.52})
 export const inRange=({x,z},origin=seat)=>(x-origin.x)**2+(z-origin.z)**2<WORLD.npcRange**2
@@ -89,10 +90,20 @@ function lady(root) {
   b.oval(0,.494,.082,.186,.07,.145,scarf)
   b.box(.056,.393,.206,.077,.198,.029,scarf,0,.26)
   for(let i=0;i<4;i++) b.oval(0,.144+.073*i,.202,.014,.014,.009,0xffde9c)
+  b.flush(torso,false)
+  // Separate Drehpunkte am bisherigen Ärmel. In der Sitzpose behalten
+  // alle drei Teile ihre ursprünglichen Koordinaten.
+  const arm=new T.Group(),forearm=new T.Group(),palm=new T.Vector3(.082,.002,.262)
+  torso.add(arm)
+  arm.add(forearm)
+  arm.position.set(-.229,.414,.079)
+  forearm.position.y=-.24
+  forearm.name='Unterarm -1'
   b.oval(-.229,.303,.079,.085,.192,.096,coat)
+  b.flush(arm,false).position.copy(arm.position).negate()
   b.oval(-.205,.174,.201,.078,.069,.169,trim)
   b.oval(-.147,.176,.341,.069,.045,.079,skin)
-  b.flush(torso,false)
+  b.flush(forearm,false).position.set(.229,-.174,-.079)
 
   b.oval(0,0,0,.146,.176,.143,skin)
   b.oval(0,.074,-.024,.174,.147,.157,hair)
@@ -114,9 +125,12 @@ function lady(root) {
   b.flush(head,false)
   b.oval(.03,0,0,.049,.057,.068,skin)
   for(let i=0;i<3;i++) b.oval(.005,.024-i*.018,.007,.024,.011,.047,skin)
+  hand.name='Hand 1'
+  b.flush(hand,false)
   b.box(0,.018,.039,.01,.011,.119,0xfff7ed)
   b.box(0,.018,.1,.011,.012,.012,0xff6733)
-  b.flush(hand,false)
+  const cigarette=b.flush(hand,false)
+  cigarette.name='Zigarette'
 
   const shoulder=new T.Vector3(.208,.414,.043),elbow=new T.Vector3()
   const axis=new T.Vector3(0,1,0),delta=new T.Vector3()
@@ -191,6 +205,16 @@ function lady(root) {
       elbow.z+=.1*w*(r?.shoulderL??0)
       hand.position.y+=.13*w*(r?.elbowL??0)
       hand.position.z-=.12*w*(r?.elbowL??0)
+    }
+    arm.quaternion.identity()
+    forearm.quaternion.identity()
+    const counter=health?.counter
+    cigarette.visible=!counter
+    if(counter?.guard) {
+      counterTorso(torso,head,counter)
+      counterJoints(counter,-1,arm,forearm,palm)
+      counterSleeve(counter,1,shoulder,elbow,hand.position,torso)
+      hand.position.x-=.03*counter.guard
     }
     upper(shoulder,elbow)
     lower(elbow,hand.position)

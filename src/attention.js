@@ -28,6 +28,24 @@ export function warnDriver(world,car,source,owner,id) {
   car.watchAngle=clamp(turn,-.83,.83)
 }
 
+// Das selbst gesteuerte Fahrzeug hat während der Fahrt keinen eigenen
+// Kollisionskörper im Raster. Am Sitz nur den Wagen des Lenkers ausnehmen.
+export function hearHorn(world,car,vehicle,id) {
+  if(!car.ai || !car.driver || car===vehicle || car.caution>0) return
+  const p=car.position,source=vehicle.position,dx=source.x-p.x,dz=source.z-p.z
+  const d=Math.hypot(dx,dz)
+  if(d>17 || d<1 || !sees(world,p,source,d,car,1.15)) return
+  const turn=angle(Math.atan2(-dx,-dz)-car.yaw)
+  const rear=Math.abs(turn)>Math.PI/2
+  // Von hinten nur in den Spiegel schauen, ohne den Nachfolgenden
+  // auszubremsen. Vorne oder seitlich kann der Blick der Quelle folgen.
+  return {
+    age:-.1-.045*(id%4),duration:.65+.07*(id%5),
+    look:rear?Math.sign(turn)*.39:clamp(turn,-.78,.78),
+    slow:!rear && d<14
+  }
+}
+
 export function notice(world,health,id,kind,source,strength,owner) {
   if(!health || health.active || health.notice?.cooldown>0) return
   const p=health.pose,dx=source.x-p.x,dz=source.z-p.z

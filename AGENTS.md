@@ -73,7 +73,7 @@
 
 - Fausttaste und Linksklick mit eingefangener Maus lösen zu Fuss einen Schlag aus. Bei verweigertem Mausfang kurzen Klick und Ziehen unterscheiden. Abwechselnd links und rechts schlagen und die Pause von 0,6 Sekunden einhalten.
 - Treffer, Lebenspunkte und Reaktionen zentral in `src/combat.js` pflegen. 100 HP pro NPC, 20 HP pro Treffer. Distanz, Blickrichtung und freie Trefferlinie prüfen. Ein Schlag trifft höchstens einmal. Der Motorradfahrer ist beim Aufsteigen, Fahren und Absteigen geschützt.
-- Getroffene NPCs reagieren und fliehen zu Fuss mit Kollisionsprüfung. Bei 0 HP bleiben sie rund drei Minuten bewusstlos und erscheinen danach möglichst ausser Sicht an ihrem Ausgangsort. Die normalen Abläufe danach wieder aufnehmen. Kein Blut, keine grafischen Verletzungen und keine Gegenangriffe.
+- Nur direkt im Nahkampf getroffene Personen dürfen mit einem waffenlosen Gegenschlag reagieren. Sichtlinie, Kontaktfenster, Ausweichen und geschützte Insassen beachten. Danach fliehen die NPCs zu Fuss mit Kollisionsprüfung. Bei 0 HP bleiben sie rund drei Minuten bewusstlos und erscheinen danach möglichst ausser Sicht an ihrem Ausgangsort. Die normalen Abläufe danach wieder aufnehmen. Kein Blut und keine grafischen Verletzungen.
 
 ## Ton und Sonnenlicht ab Version 0.6.0
 

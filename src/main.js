@@ -6,14 +6,14 @@ import { setupViewport, ResolutionControl } from './viewport.js'
 import { FollowCamera } from './camera.js'
 import { characterModel } from './characterModel.js'
 import { loadModelAssets } from './modelAssets.js'
-import { configureFoliage, sightDistance } from './foliage.js'
+import { advanceWind, configureFoliage, sightDistance } from './foliage.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { country, centre, rotation, shop, kreisel } from './area.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { WORLD } from './config.js'
+import { COMBAT, WORLD } from './config.js'
 import { createFleet } from './fleet.js'
 import { trafficModels } from './trafficModels.js'
 import { loadVehicleModels } from './vehicleModels.js'
@@ -216,6 +216,24 @@ async function start() {
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
   const radialLabel='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
   const street=document.getElementById('street')
+  const health=document.getElementById('health'),healthLabel=document.getElementById('healthLabel')
+  const healthFill=document.getElementById('healthFill'),hud=document.getElementById('hud')
+  let previousHP=COMBAT.health
+  function displayHealth() {
+    if(player.hp!==previousHP) {
+      previousHP=player.hp
+      health.hidden=player.hp===COMBAT.health
+      hud.classList.toggle('down',!player.hp)
+      healthFill.style.transform='scaleX('+player.hp/COMBAT.health+')'
+      healthLabel.textContent=player.hp+' HP'
+    }
+    if(health.hidden) return
+    health.classList.toggle('hit',player.hurt>.17)
+    if(player.down) {
+      const text='K. o. · '+Math.ceil(player.down)+' s'
+      if(healthLabel.textContent!==text) healthLabel.textContent=text
+    }
+  }
   const quality=new ResolutionControl()
   let resolution=1, redraw=false
   const resize=setupViewport(canvas,renderer,camera,()=>{ idleSeconds=0; redraw=true })
@@ -257,7 +275,8 @@ async function start() {
     const axes=input.axes(), drive=input.drive()
     const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
       subject.settling || subject.collisionTime || session.transition)
-    const moving=session.passenger || rolling || player.crash || effects.active || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake :
+    const moving=session.passenger || rolling || player.crash || combat.defender || player.hurt || player.down ||
+      effects.active || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
@@ -277,6 +296,7 @@ async function start() {
       if(driving && !streetVisible && !busVisible && !riderVisible && !ladyVisible && !employeeVisible && !waterVisible) return
       idleAnimation+=dt
       if(idleAnimation<(streetVisible || busVisible || riderVisible || employeeVisible ? 1/30 : 1/15)) return
+      advanceWind(idleAnimation)
       drawCity(subject.position)
       avatar.draw(player,idleAnimation,session.passenger || closeView)
       lady.draw(idleAnimation,subject.position)
@@ -296,6 +316,7 @@ async function start() {
     if(combat.struck) follow.punch(combat.side,combat.power)
     input.punch=false
     updateNPCs(dt,subject,driving)
+    displayHealth()
     scooterNPC.draw(subject.position)
     employee.draw(subject.position)
     const {x,y,z}=subject.position
@@ -314,6 +335,7 @@ async function start() {
         Math.atan(height(x-.5,z)-height(x+.5,z)),0)
     }
     shadow.material.opacity=1-Math.min(.76,(y-floor)*.53)
+    advanceWind(dt)
     drawCity(subject.position)
     input.display(session)
     updateLight(subject.position,camera)

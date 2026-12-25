@@ -8,6 +8,7 @@ import { angle } from './scooterRoute.js'
 import { PEOPLE_DETAIL } from './config.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 import { impactPose } from './impactPose.js'
+import { fist } from './strike.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
 const tau=Math.PI*2
@@ -21,6 +22,30 @@ const sides=[-1,1]
 const down=new Vector3(0,-1,0)
 const axis=new Vector3(),bend=new Vector3(),target=new Vector3(),direction=new Vector3()
 const inverse=new Quaternion(),turn=new Quaternion(),rotation=new Euler()
+const armBase=new Quaternion(),elbowBase=new Quaternion(),handBase=new Quaternion()
+const palm=new Vector3()
+
+// Gemeinsames Ziel der Hand in beiden Detailstufen und im Ersatzmodell.
+// Die Gegenwehr blickt nach +Z. Die Höhe der Faust wird ab Boden gemessen.
+export function handPose(out,upper,s,width,height,stance,shift) {
+  const {counter,watch,gesture}=upper
+  if(counter) {
+    const {age,id,reach,hit}=counter
+    const hand=s>0?1:0
+    fist(out,hand===id?Math.max(0,age):0,hand,hit,reach)
+    out.set((out.x-shift)/width,out.y/height-stance,-out.z)
+    return counter.guard
+  }
+  if(s>0 && watch) {
+    out.set(.002,.321,.336)
+    return watch
+  }
+  if(s*gesture>0) {
+    out.set(s*.224,.066+.18*s*gesture,.407)
+    return s*gesture
+  }
+  return 0
+}
 
 // +1 färbt das Oberteil, -1 die Hose, 0 belässt das Original. Alle
 // Detailstufen verwenden dieselben Farben und die gleichen Knochen.
@@ -169,7 +194,7 @@ function supportBody(rig,p,lift,hit) {
   mesh.position.y+=offset+.002
 }
 
-function animate(rig,person,time,close) {
+function animate(rig,person,time,close,upper) {
   const {mesh,chest,head,limbs,width,height,style}=rig
   const {id,pose:p,car,exit,health}=person
   const {fall,flail,impulse,reaction}=health
@@ -185,19 +210,19 @@ function animate(rig,person,time,close) {
   const shift=.018*roll+.019*Math.sin(time*.93+id*5.79)*(1-gait)*(1-fall)
   const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm-(hit?.sink??0)
   const seated=place(rig,person,stance,shift,hit)
-  if(!close && time<rig.next && !exit && !health.active) return
+  if(!close && time<rig.next && !exit && !health.active && !upper.counter) return
   rig.next=time+1/PEOPLE_DETAIL.mediumHz
   const motion=car?occupantMotion(rig.motion,car,time+id):null
   const glance=(person.notice??0)*(1-smoothstep(t,.1,.59))
-  const lean=.073*gait+.145*run+.009*breath-.16*recoil+.523*duck+.94*rising+
+  const lean=.073*gait+.145*run+.009*breath-.16*recoil+.523*duck+.94*rising+upper.lean+
     (car?(-.068-motion.pitchBody+.03*motion.brace-.048*glance)*seated:0)
   const guardTurn=car ? (exit?.point.side??0)*duck*.28+.17*glance+.16*motion.look*seated : 0
-  const upperTurn=.112*swing+guardTurn+(reaction?.twist??0)*reactionWeight
+  const upperTurn=.112*swing+guardTurn+(reaction?.twist??0)*reactionWeight+upper.turn
   const bank=.064*recoil+.037*roll+.15*rising+(p.turn??0)*.09+(car?-motion.rollBody*seated:0)
   chest.rotation.set(clamp(lean+(hit?.lean??(reaction?.lean??0)*reactionWeight),-.48,1),
     clamp(upperTurn,-.63,.63),clamp(bank+(reaction?.tilt??0)*reactionWeight,-.48,.48),'YXZ')
-  const look=car?(motion.look-.13*motion.pitchBody)*seated+.94*glance:p.look
-  head.rotation.set(-lean*.62+.06*recoil+(hit?.nod??.06*fall),clamp(look+.045*breath-(hit?.12:.5)*upperTurn+
+  const look=car?(motion.look-.13*motion.pitchBody)*seated+.94*glance:upper.look
+  head.rotation.set(-lean*.62+.06*recoil+(hit?.nod??.06*fall)+upper.pitch,clamp(look+.045*breath-(hit?.12:.5)*upperTurn+
     (reaction?.head??0)*reactionWeight,-1.15,1.15),.025*breath-bank*.48,'YXZ')
   for(const {side:s,suffix,arm,elbow,hand,thigh,calf,foot} of limbs) {
     // In der Stützphase läuft der Fuss genau gleich weit zurück wie das
@@ -285,6 +310,27 @@ function animate(rig,person,time,close) {
       reach(arm,elbow,target,s*(.5+.34*motion.brace),-1,-.23)
       turn.copy(chest.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
       hand.quaternion.setFromEuler(rotation.set(-1.5*grip,s*.11,0)).premultiply(turn)
+    } else {
+      const blend=handPose(target,upper,s,width,height,stance,shift)
+      if(!blend) continue
+      armBase.copy(arm.quaternion)
+      elbowBase.copy(elbow.quaternion)
+      handBase.copy(hand.quaternion)
+      // Vom Handziel zum Handgelenk zurück. Die Uhr liegt am linken
+      // Unterarm, dafür zeigt die Hand zur Körpermitte statt nach vorn.
+      const counter=upper.counter
+      const extension=counter?.id===(s>0?1:0)?upper.extension:0
+      if(upper.watch) rotation.set(0,0,-Math.PI*.5)
+      else rotation.set(-Math.PI*.5-(counter?1.03*(1-extension):.45),0,0)
+      target.sub(palm.set(0,-.104,0).applyEuler(rotation))
+      inverse.copy(chest.quaternion).invert()
+      target.sub(chest.position).applyQuaternion(inverse)
+      reach(arm,elbow,target,s*(upper.watch?.88:.38),-1,-.24)
+      turn.copy(chest.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
+      hand.quaternion.setFromEuler(rotation).premultiply(turn)
+      arm.quaternion.slerp(armBase,1-blend)
+      elbow.quaternion.slerp(elbowBase,1-blend)
+      hand.quaternion.slerp(handBase,1-blend)
     }
   }
   if(close && !car && (fall || reactionWeight)) {
@@ -315,7 +361,7 @@ export function citizenRigs(actors,{scene},count) {
   const detail=PEOPLE_DETAIL
   return {
     profile(id) {return rigs[id]},
-    draw(person,distance,time) {
+    draw(person,distance,time,upper) {
       const rig=rigs[person.id],{mesh,near,middle}=rig
       if(distance>detail.medium+(mesh.parent?detail.margin:0)) {
         if(mesh.parent) mesh.removeFromParent()
@@ -327,7 +373,7 @@ export function citizenRigs(actors,{scene},count) {
         rig.next=0
       }
       mesh.geometry=close?near:middle
-      animate(rig,person,time,close)
+      animate(rig,person,time,close,upper)
       return true
     },
     dispose() {

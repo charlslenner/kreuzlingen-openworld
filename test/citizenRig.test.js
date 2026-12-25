@@ -7,7 +7,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { CollisionWorld } from '../src/collision.js'
 import { Pedestrians } from '../src/pedestrians.js'
 import { Car } from '../src/car.js'
-import { FLEET_SPECS } from '../src/config.js'
+import { COMBAT, FLEET_SPECS } from '../src/config.js'
+import { opens, closes, fist, punches } from '../src/strike.js'
 import { steeringAngle } from '../src/driving.js'
 import { worldY } from '../src/terrain.js'
 
@@ -190,6 +191,83 @@ test('Hupen, Unfall, Treffer und Aufstehen bewegen die Gelenke derselben Person'
   assert.equal(health.fall,0)
   assert.equal(health.impulse,null)
   assert.equal(health.hp,60)
+  people.dispose()
+})
+
+test('Seitenblick und Blick aufs Handgelenk verändern weder Schritt noch Halt und weichen der Gefahr',async()=>{
+  const {people,person,draw}=await setup()
+  const walker=people.people[0],p=walker.pose
+  Object.assign(p,{x:0,y:0,z:8,yaw:0,gait:1,phase:0})
+  people.time=.9
+  draw()
+  const bone=name=>person(0).skeleton.getBoneByName(name)
+  const head=bone('Head'),hand=bone('HandL')
+  assert.ok(head.rotation.y>.5)
+  walker.crossing=true
+  draw()
+  assert.ok(walker.health.crossing && Math.abs(head.rotation.y)<.13)
+  walker.crossing=false
+  walker.node=walker.route.findIndex(q=>q.stop)
+  walker.wait=1.2
+  p.gait=0
+  const snapshot={...p}
+  draw()
+  assert.ok(head.rotation.x>.56)
+  assert.ok(hand.getWorldPosition(new Vector3()).y>worldY(p)+1.1)
+  assert.deepEqual(p,snapshot)
+  assert.equal(walker.wait,1.2)
+  people.alert('horn',{x:0,y:0,z:10},1)
+  draw()
+  assert.ok(head.rotation.x<.1)
+  assert.ok(hand.getWorldPosition(new Vector3()).y<worldY(p)+.95)
+  people.dispose()
+})
+
+test('Das Paar schaut zueinander und wechselt die gestikulierende Hand ab',async()=>{
+  const {people,person,draw}=await setup()
+  const pair=people.people.slice(4,6)
+  for(const [i,{pose}] of pair.entries())
+    Object.assign(pose,{x:i?.34:-.34,y:0,z:8,yaw:0,gait:1,phase:0})
+  for(const [speaker,time] of [1,6.8].entries()) {
+    people.time=time
+    draw()
+    for(const [i,{id,pose}] of pair.entries()) {
+      const bone=name=>person(id).skeleton.getBoneByName(name)
+      assert.ok(bone('Head').rotation.y*(i?-1:1)>.55)
+      const height=bone(i?'HandR':'HandL').getWorldPosition(new Vector3()).y-worldY(pose)
+      assert.ok(i===speaker?height>1:height<.96)
+    }
+    people.time+=.54
+    draw()
+    assert.ok(person(pair[1-speaker].id).skeleton.getBoneByName('Head').rotation.x>.1)
+  }
+  people.dispose()
+})
+
+test('Gegenwehr aller 30 Personen hält die Deckung und trifft entlang der logischen Faustbahn',async()=>{
+  const {people,fleet,person,draw}=await setup()
+  for(const car of fleet) {
+    car.driver.leave({x:0,y:0,z:8,side:1})
+  }
+  for(const {pose,health} of people.people) {
+    health.resume()
+    Object.assign(pose,{x:0,y:0,z:8,yaw:.76,gait:0})
+  }
+  const up=new Vector3(0,1,0)
+  for(const id of [0,1]) for(const reach of [.45,COMBAT.counterReach])
+    for(const age of [opens(id),punches[id].peak,closes(id)]) {
+      for(const {health} of people.people) health.counter={age,id,guard:1,reach,hit:false}
+      draw()
+      for(const {id:number,pose} of people.people) for(const side of [0,1]) {
+        const bone=person(number).skeleton.getBoneByName(side?'HandL':'HandR')
+        const hand=bone.localToWorld(new Vector3(0,-.104,0))
+        const target=fist(new Vector3(),side===id?age:0,side,false,reach)
+        target.z*=-1
+        target.applyAxisAngle(up,pose.yaw).add(new Vector3(pose.x,worldY(pose),pose.z))
+        assert.ok(hand.distanceTo(target)<.008,'Person '+number+' Hand '+side)
+      }
+    }
+  for(const {health} of people.people) health.counter=null
   people.dispose()
 })
 

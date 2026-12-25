@@ -2,7 +2,7 @@ import { MOVEMENT } from './config.js'
 import { worldY } from './terrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { attacks,punchAlignment,punchWeight } from './strike.js'
+import { attacks,crouch,punchAlignment,punchWeight,stagger } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
 
 // Each joint has one vertex-coloured mesh, including its clothing.
@@ -129,6 +129,19 @@ export function createAvatar(scene) {
     hips.position.y-=.09*(player.takeoff||0)+.045*(player.pivot||0)
     root.rotation.z=.16*player.turnLean+.1*(player.shoulder||0)
     drawRide(player.ride)
+    if(!player.ride && (player.hurt || player.down)) {
+      const hurt=stagger(player),fold=crouch(player)
+      hips.position.y-=.39*fold
+      torso.rotation.x+=.29*hurt-.72*fold
+      torso.rotation.y+=player.hitSide*.23*hurt
+      head.rotation.x+=.24*hurt-.27*fold
+      for(const {thigh,shin,arm,wrist} of limbs) {
+        thigh.rotation.x+=fold
+        shin.rotation.x-=2*fold
+        arm.rotation.x+=.54*fold
+        wrist.rotation.x+=.44*fold
+      }
+    }
     if(!player.ride && (player.guard || player.punch)) {
       const {age=0,side=-1,id=0,hit=false}=player.punch??{}
       const weight=punchWeight(age,id),move=attacks[id]

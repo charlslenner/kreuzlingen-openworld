@@ -1,7 +1,8 @@
-import { CylinderGeometry, Group, MathUtils, SphereGeometry } from 'three'
+import { CylinderGeometry, Group, MathUtils, Quaternion, SphereGeometry, Vector3 } from 'three'
 import { terrain } from './terrain.js'
 import { Batch } from './geometry.js'
 import { impactPose, supportImpact } from './impactPose.js'
+import { counterJoints, counterTorso } from './counterPose.js'
 
 const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
 const skin=0xc38f73, beard=0x766056
@@ -54,6 +55,7 @@ export function createEmployeeModel(root) {
   const limbs=[-1,1].map(side=>{
     const thigh=joint(body,side*.092,-.012,0), shin=joint(thigh,0,-.425,0)
     const arm=joint(body,side*.198,.407,0), forearm=joint(arm,0,-.283,0)
+    forearm.name='Unterarm '+side
     taper(0,-.205,0,.091,.069,.435,1.14,denim)
     b.flush(thigh,false)
     oval(0,0,0,.069,.07,.078,denim)
@@ -75,6 +77,7 @@ export function createEmployeeModel(root) {
   scalp.dispose()
 
   const impact={}
+  const hips=new Quaternion(),palm=new Vector3(0,-.291,.006)
   const contacts=[[body,0,0,0,.113],[body,0,.37,0,.134],[head,0,.095,-.01,.106]]
   for(const {shin,forearm} of limbs) {
     contacts.push([shin,0,-.457,-.056,.021],[shin,0,-.457,.15,.021],
@@ -88,7 +91,8 @@ export function createEmployeeModel(root) {
     const w=r?.weight??0
     let guard=Math.max(r?.guard??0,n?.alarm??0,hit?0:balance)
     const brace=Math.sin(fall*Math.PI)
-    root.position.set(x,terrain(x,z)+.17*fall+rise,z)
+    const ground=terrain(x,z)
+    root.position.set(x,ground+.17*fall+rise,z)
     root.rotation.set(-1.56*fall,impactYaw??yaw,tumble,'YXZ')
     body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
     body.rotation.set(.07*gait-.22*recoil+(hit?.lean??(.12*fall+w*(r?.lean??0)+.32*brace)),
@@ -115,16 +119,17 @@ export function createEmployeeModel(root) {
     for(const {side,thigh,shin,arm,forearm} of limbs) {
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
+      thigh.position.set(side*.092,-.012,0)
       thigh.rotation.set(-.38*swing-.15*lift-.13*fall,0,0)
       shin.rotation.x=.42*lift+.17*fall+.59*flail
-      arm.rotation.x=.28*swing+.21*recoil-.46*flail
+      arm.rotation.set(.28*swing+.21*recoil-.46*flail,0,0)
       const suffix=hit?(side>0?'L':'R'):(side<0?'L':'R')
       thigh.rotation.x-=.24*brace+.17*guard
       shin.rotation.x+=.5*brace+.32*guard
       const shoulder=w*(r?.['shoulder'+suffix]??0)
       arm.rotation.x-=shoulder*(1-.87*tight)+(.58-.57*tight)*guard
       arm.rotation.z=side*(.1+.28*fall+.78*flail)
-      forearm.rotation.x=-.12-.23*lift-.42*recoil-.51*flail-1.13*guard-.61*brace
+      forearm.rotation.set(-.12-.23*lift-.42*recoil-.51*flail-1.13*guard-.61*brace,0,0)
       if(hit) {
         // Die Beine hängen am Oberkörper. Dessen Schlagdrehung an der
         // Hüfte ausgleichen, sonst heben beide Schuhe gleichzeitig ab.
@@ -146,5 +151,18 @@ export function createEmployeeModel(root) {
       }
     }
     if(hit) supportImpact(root,health,hit,body.position.y,contacts)
+    const {counter}=health
+    if(counter?.guard) {
+      // Die Schuhe bleiben an ihren Stützpunkten, auch wenn sich die
+      // Schlagseite nach vorne dreht. Die Bodenanpassung ist schon erfolgt.
+      hips.copy(body.quaternion)
+      counterTorso(body,head,counter)
+      hips.invert().multiply(body.quaternion).invert()
+      for(const {side,thigh,arm,forearm} of limbs) {
+        thigh.position.applyQuaternion(hips)
+        thigh.quaternion.premultiply(hips)
+        counterJoints(counter,side,arm,forearm,palm,ground-root.position.y)
+      }
+    }
   }
 }

@@ -9,6 +9,29 @@ let material,unlit
 let multisampling=false
 export const sightDistance={value:0}
 
+// Nah- und Fernmodelle teilen dieselben zwei Windphasen. Nur die Simulation
+// schaltet sie weiter, auch nach einer Pause gibt es keinen Zeitsprung.
+const windPhase={value:new T.Vector2()}
+export function advanceWind(dt) {
+  const p=windPhase.value
+  p.x=(p.x+1.73*dt)%(2*Math.PI)
+  p.y=(p.y+4.47*dt)%(2*Math.PI)
+}
+
+// Nach der Instanztransformation läuft die Böe durch die ganze Strasse.
+// Die Y-Zeile berücksichtigt auch die im GLB gedrehte Kiefer. An der
+// Unterkante ruht der Zweig, an der Spitze weicht er höchstens 12 cm aus.
+const windProjection=T.ShaderChunk.project_vertex.replace(
+  'mvPosition = instanceMatrix * mvPosition;',`
+    mvPosition = instanceMatrix * mvPosition;
+    float halfHeight = length(vec3(instanceMatrix[0].y, instanceMatrix[1].y, instanceMatrix[2].y));
+    float bend = clamp((mvPosition.y - instanceMatrix[3].y + halfHeight) * 0.018, 0.0, 0.12);
+    vec3 leafWorld = (modelMatrix * mvPosition).xyz;
+    float sway = sin(windPhase.x - dot(leafWorld.xz, vec2(0.25, 0.16)));
+    float rustle = sin(windPhase.y - dot(leafWorld, vec3(0.72, 0.63, 0.21)));
+    mvPosition.xz += bend * (vec2(0.68, 0.42) * sway + vec2(0.20, -0.14) * rustle);
+  `)
+
 export function configureFoliage(renderer) {
   const gl=renderer.getContext()
   multisampling=gl.getParameter(gl.SAMPLES)>1
@@ -37,6 +60,9 @@ export function plantMaterial(options,unlit=false) {
     // Rand folgt dem Sichtkegel, auch wenn eine Wand die Kamera verkürzt.
     // Die separate Tiefenkarte der Sonne bleibt unverändert.
     if(mat.alphaTest) {
+      shader.uniforms.windPhase=windPhase
+      shader.vertexShader='uniform vec2 windPhase;\n'+shader.vertexShader.replace(
+        '#include <project_vertex>',windProjection)
       shader.uniforms.sightDistance=sightDistance
       shader.fragmentShader='uniform float sightDistance;\n'+shader.fragmentShader.replace(
         '#include <alphahash_fragment>',`

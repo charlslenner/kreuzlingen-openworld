@@ -4,6 +4,7 @@ import { Batch } from './geometry.js'
 import { SCOOTER } from './config.js'
 import { motorcycle } from './motorcycle.js'
 import { impactPose, supportImpact } from './impactPose.js'
+import { counterSleeve, counterTorso } from './counterPose.js'
 import { column, helmetShell, seatY, riderSeatZ, footPoint, gripPoint } from './motorcyclePose.js'
 export { riderSeatZ, scooterGrip } from './motorcyclePose.js'
 
@@ -96,6 +97,8 @@ function man(root,b,oval,cylinder) {
     head.rotation.y+=w*(r?.head??0)+(1-blend)*(n?.look??0)
     head.rotation.z=-.52*curve
     helmet.visible=blend>.82
+    const counter=!blend && health?.counter
+    if(counter?.guard) counterTorso(torso,head,counter)
     for(const {side,thigh,shin,upperArm,forearm,shoe,palm} of limbs) {
       const stride=Math.sin(phase)*side*gait
       const lift=Math.max(0,Math.cos(phase)*side)*gait
@@ -142,6 +145,7 @@ function man(root,b,oval,cylinder) {
       hand.x+=side*(.18*surprised+.33*flail)
       hand.y+=.37*surprised+.42*flail
       hand.z+=.16*surprised
+      if(counter?.guard) counterSleeve(counter,side,shoulder,elbow,hand)
       thigh(hip,knee)
       shin(knee,ankle)
       shoe.position.copy(ankle)

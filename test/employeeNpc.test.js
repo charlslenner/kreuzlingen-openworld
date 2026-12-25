@@ -90,7 +90,8 @@ test('The employee stays a single actor across chunk changes and uses the shared
     assert.deepEqual(scene.children.filter(o=>o.name===root.name),[root])
   }
   const combat=new Combat(world,[()=>health])
-  const player={position:{x:employeeHome.x-1,y:0,z:employeeHome.z},yaw:-Math.PI/2}
+  const player=new Player()
+  player.reset({x:employeeHome.x-1,y:0,z:employeeHome.z,yaw:-Math.PI/2})
   const punch=()=>{
     combat.update(COMBAT.impact,player,true,false)
     combat.update(COMBAT.cooldown,player,false,false)
@@ -98,7 +99,8 @@ test('The employee stays a single actor across chunk changes and uses the shared
   punch()
   assert.equal(health.hp,80)
   assert.equal(health.state,NPC_STATE.HIT_REACTION)
-  for(let i=0;i<25;i++) employee.update(.04,player.position,player.position,()=>false,null,chunks)
+  for(let i=0;i<36;i++) employee.update(.04,player.position,player.position,()=>false,null,chunks)
+  assert.equal(player.hp,80)
   assert.equal(health.state,NPC_STATE.FLEEING)
   assert.ok(Math.hypot(health.pose.x-employeeHome.x,health.pose.z-employeeHome.z)>.4)
   assert.ok(world.clearBox(health.pose.x,health.pose.z,0,.249,.249,1.74))

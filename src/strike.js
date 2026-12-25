@@ -4,6 +4,16 @@ import { COMBAT } from './config.js'
 // Zeitangaben ab Tastendruck. Beide Berechnungen verwenden dieselbe
 // Faustbahn in Körperkoordinaten, auch wenn ein Bild übersprungen wird.
 const {smoothstep,lerp}=MathUtils
+export function stagger(player) {
+  const t=player.hurt||0
+  return smoothstep(t,0,.29)*(1-smoothstep(t,.29,.38))
+}
+
+export function crouch(player) {
+  const t=player.down||0
+  return smoothstep(t,0,.72)*smoothstep(COMBAT.recoverStanding-t,.04,.56)
+}
+
 export const punches=[
   {name:'Linke Gerade',peak:COMBAT.impact,reach:.766,height:1.36,step:.128,settle:.21,turn:.44},
   {name:'Rechte Gerade',peak:.194,reach:.779,height:1.42,step:.13,settle:.26,turn:.55},
