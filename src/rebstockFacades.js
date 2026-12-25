@@ -1,4 +1,5 @@
 import { elevation, survey, stairway } from './landmarks.js'
+import { schuetzenWing } from './schuetzenWest.js'
 
 const chalk=0xf6f2e7, glass=0x58717b, iron=0x404951, stone=0xaaa69d, slate=0x555864
 const burgundy=0x623440, clay=0x975943, red=0xab3634, sage=0x556c55
@@ -10,7 +11,7 @@ const surveyed={
   665402:[0xf5f0e3,slate,0x695346,[[11,14,3,2],[18,19,1,2],[10,11,2,2]]],
   665397:[0xf1e8d9,0x655e56,burgundy,[[12,14,3,2],[0,1,1,2],[5,6,2,2],[10,11,1,2],[22,0,3,2]]],
   665403:[0xf5edda,slate,sage,[[17,19,2,2],[22,26,2,2],[26,27,1,2]]],
-  665401:[0xf8f6ef,slate,0,[[5,7,4,2],[0,1,4,2],[19,20,3,2],[11,12,3,2]]],
+  665401:[0xf8f6ef,slate,0,[[5,7,4,2],[0,1,4,2],[19,20,3,2]]],
   665404:[0xd49866,0x864b37,0x695342,[[9,10,1,2],[14,15,1,2],[19,20,1,2],[21,22,3,2],[6,7,2,2]]],
   665398:[0xe8ddcc,clay,0x685242,[[0,1,4,2],[2,3,3,3],[21,22,1,3],[11,12,5,2]]],
   665405:[0xfff3dc,clay,burgundy,[[2,4,2,2],[5,6,1,2],[1,2,3,2]]],
@@ -239,6 +240,7 @@ export function rebstockFacade(house) {
   const eave=depth?h-(id==='weiher'?3.1:id==='garten'?1.51:2.56):h
   const frame=(a,c)=>elevation(p[a],p[c])
   const solids=[],labels=[]
+  const wing=schuetzenWing(id,frame,solids)
   let flight
   function stairs(edge,u,w,top,n) {
     flight=stairway(solids,edge,n,i=>[u,.14+i*.28,w,.28,top*(n-i)/n])
@@ -319,6 +321,7 @@ export function rebstockFacade(house) {
     b.plasterFrom(start)
     if(depth) roof(b,frame(...walls[0]),eave,h,depth,tile,id==='weiher')
     if(id==='665401') turret(b,frame(2,5))
+    wing?.(b,lod)
     if(id==='baer') {
       const attic=frame(0,1).draw(b)
       attic.box(10.8,-4.6,12.8,16,7.9,1.65,0xdad9d2)

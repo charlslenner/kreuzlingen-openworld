@@ -40,6 +40,10 @@ import { mammaFacades } from './mammaFacades.js'
 import { mammaAxis, mammaTrees } from './mammaStreet.js'
 import { nationalFacades } from './nationalFacades.js'
 import { nationalAxis, nationalTrees } from './nationalAxis.js'
+import { schuetzenAxis, schuetzenTrees } from './schuetzenAxis.js'
+import { schuetzenZentrum } from './schuetzenZentrum.js'
+import { schuetzenQuartier } from './schuetzenQuartier.js'
+import { schuetzenWest } from './schuetzenWest.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -136,6 +140,11 @@ mammaTrees(mamma,trees)
 nationalFacades(buildings,project)
 export const national=nationalAxis(roads,project)
 nationalTrees(national,trees)
+export const schuetzen=schuetzenAxis(roads,project,national)
+schuetzenZentrum(buildings,project,schuetzen)
+schuetzenQuartier(buildings,project)
+schuetzenWest(buildings,project)
+schuetzenTrees(schuetzen,trees)
 // Die dokumentierten Achsen behalten ihre Kartenanker. Als bisherige
 // Schweizer Daten dienen nur die physischen Teile am Landespolygon.
 const outsideCustoms=[]

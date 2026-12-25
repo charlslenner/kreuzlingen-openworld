@@ -101,12 +101,13 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   const villa=buildings.filter(b=>b.frontage?.street==='Dreispitz'&&b.frontage.id==='villa')
   assert.equal(villa.length,1)
   assert.deepEqual(villa[0].p[6],project([954.92,330.25]))
-  // Turm und Loggien am Fust sowie Rampendach und Dachaufbauten an
-  // der Nationalstrasse haben keine eigenen Wände bis zum Terrain.
+  // Turm und Loggien am Fust, Rampendach und Aufbauten an der
+  // Nationalstrasse sowie der Quergiebel beim Palmenweg stehen erhöht.
   const raised=[
     ['bandhochhaus',414.73,588.6,13,32],['westloggien',375.02,543.26,4,18],
     ['ostloggien',394.47,547.25,4,18],['laderampe',265.04,272.76,4,5],
-    ['mansardeAufbau',301.51,116.81,4,16],['obstgartenAufbau',287.21,35.14,4,13]
+    ['mansardeAufbau',301.51,116.81,4,16],['obstgartenAufbau',287.21,35.14,4,13],
+    ['palmenwegGiebel',213.44,163.37,4,14]
   ]
   for(const [id,x,z,n,h] of raised) {
     const matches=buildings.filter(b=>b.frontage?.id===id)
@@ -117,7 +118,7 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
     assert.equal(b.h,h,id)
     assert.ok(b.frontage.base>0&&b.frontage.base<b.frontage.top,id)
   }
-  // Der siebte Grundriss bewahrt den schrägen Durchlass als individuelles
+  // Dieser Grundriss bewahrt den schrägen Durchlass als individuelles
   // Modell mit derselben Durchfahrtshöhe und dem bisherigen Tragkörper.
   const passage=buildings.filter(b=>b.frontage?.id==='aussentreppe')
   assert.equal(passage.length,1)
