@@ -1,4 +1,5 @@
 import { plantInstances } from './foliage.js'
+import { fadeSunShadows } from './shadowFade.js'
 import { BoxGeometry, MeshLambertMaterial } from 'three'
 import { elevation } from './landmarks.js'
 import { instances } from './kreiselDetails.js'
@@ -162,18 +163,21 @@ function benches(parent,lod,{items,e}) {
     for(const x of [-1.24,1.24]) parts.push([x,-.24,.65,.075,.08,.45,iron])
   }
   const [x,z]=e.point(0,0),[u,v]=e.point(1,0)
-  instances(parent,'Parkbänke',new BoxGeometry(),new MeshLambertMaterial(),items.length*parts.length,(pose,i)=>{
+  const material=new MeshLambertMaterial()
+  material.onBeforeCompile=fadeSunShadows
+  const mesh=instances(parent,'Parkbänke',new BoxGeometry(),material,items.length*parts.length,(pose,i)=>{
     const [s,d,y,side]=items[Math.floor(i/parts.length)]
     const [a,b,h,w,t,k,c]=parts[i%parts.length],[px,pz]=e.point(s+a,d+side*b)
     pose.position.set(px,y+h,pz)
     pose.scale.set(w,k,t)
     pose.rotation.y=-Math.atan2(v-z,u-x)
     return c
-  }).receiveShadow=true
+  })
+  mesh.receiveShadow=mesh.castShadow=true
 }
 
 function bushes(parent,lod,{items,e}) {
-  const mesh=plantInstances(parent,'Formschnitt','shrub',lod,
+  plantInstances(parent,'Formschnitt','shrub',lod,
     items.length,(pose,i)=>{
       const [s,d,y,w,h,t]=items[i],[x,z]=e.point(s,d)
       pose.position.set(x,y,z)
@@ -181,8 +185,6 @@ function bushes(parent,lod,{items,e}) {
       pose.scale.set(w,h,t)
       return [0x648437,0x638435,0x809840,0x557631][i%4]
     })
-  mesh.receiveShadow=true
-  mesh.castShadow=!lod
 }
 
 function island(e,add,detail) {

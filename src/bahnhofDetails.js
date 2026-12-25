@@ -1,4 +1,5 @@
 import { plantInstances } from './foliage.js'
+import { fadeSunShadows } from './shadowFade.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
 import { elevation } from './landmarks.js'
@@ -40,6 +41,7 @@ function panels(f) {
 
 function instances(parent,name,geometry,count,place) {
   const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),count)
+  mesh.material.onBeforeCompile=fadeSunShadows
   const pose=new T.Object3D(),color=new T.Color()
   for(let i=0;i<count;i++) {
     mesh.setColorAt(i,color.set(place(pose,i)))
@@ -48,7 +50,7 @@ function instances(parent,name,geometry,count,place) {
   }
   mesh.name=name
   mesh.computeBoundingSphere()
-  mesh.receiveShadow=true
+  mesh.receiveShadow=mesh.castShadow=true
   parent.add(mesh)
 }
 

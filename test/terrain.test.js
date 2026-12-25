@@ -7,7 +7,7 @@ import { groundGeometry } from '../src/terrainMesh.js'
 import { createIndex } from '../src/spatial.js'
 import { CollisionWorld } from '../src/collision.js'
 import { BODY, Player } from '../src/player.js'
-import { BUS, CAR, WORLD } from '../src/config.js'
+import { BUS, CAR, SCOOTER, WORLD } from '../src/config.js'
 import { Car } from '../src/car.js'
 import { Scooter, VEHICLE_STATE } from '../src/scooter.js'
 import { PostBus } from '../src/postBus.js'
@@ -98,7 +98,7 @@ test('Schweizer Sichtflächen, Grundrisse, Strassen und Gleise enden am Landespo
   assert.ok(tiles>20)
 })
 
-test('Zollgrenze stoppt Sprint, Flucht, Auto mit 100 km/h und Vespa mit 50 km/h',()=>{
+test('Zollgrenze stoppt Sprint, Flucht, Auto mit 100 km/h und Motorrad mit 90 km/h',()=>{
   const world=new CollisionWorld(),[x,z]=emmishofen.at(596)
   const {dx,dz}=emmishofen.frame(596),yaw=Math.atan2(-dx,-dz)
   const player=new Player()
@@ -109,7 +109,7 @@ test('Zollgrenze stoppt Sprint, Flucht, Auto mit 100 km/h und Vespa mit 50 km/h'
   car.speed=CAR.topSpeed
   const bike=new Scooter(world,{x,z,yaw:yaw+Math.PI},{})
   bike.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)
-  bike.speed=50/3.6
+  bike.speed=SCOOTER.playerTopSpeed
   const npc=new NpcHealth({x,z,yaw,phase:0,gait:0},{x,z,yaw})
   for(let i=0;i<180;i++) {
     player.update(.05,walk,yaw,world)
@@ -118,7 +118,9 @@ test('Zollgrenze stoppt Sprint, Flucht, Auto mit 100 km/h und Vespa mit 50 km/h'
     npc.move(.05,yaw+Math.PI,4,world)
     assert.ok(country.containsDisc(player.position.x,player.position.z,BODY))
     assert.ok(country.fits(npc.pose.x,npc.pose.z,0,.25,.25))
-    for(const [u,v] of [...car.footprint(),...bike.footprint]) assert.ok(ch(u,v))
+    for(const [u,v] of car.footprint()) assert.ok(ch(u,v))
+    // Während der Spielerfahrt ist der parkierte Kollisionskörper ausgetragen.
+    assert.ok(country.fits(bike.x,bike.z,bike.yaw,SCOOTER.halfWidth,SCOOTER.halfLength))
   }
   assert.equal(car.speed,0)
   assert.equal(bike.speed,0)

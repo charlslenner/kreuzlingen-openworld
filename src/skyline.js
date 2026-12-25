@@ -1,3 +1,4 @@
+import { fadeSunShadows } from './shadowFade.js'
 import * as T from 'three'
 import { WORLD } from './config.js'
 import { Batch } from './geometry.js'
@@ -10,6 +11,7 @@ import { terrain } from './terrain.js'
 // einem Geschoss und einer Spalte. Keine zweite Fläche im Tiefenpuffer.
 const material=new T.MeshLambertMaterial({vertexColors:true})
 material.onBeforeCompile=shader=>{
+  fadeSunShadows(shader)
   shader.vertexShader='attribute vec2 grid; varying vec2 vGrid;\n'+shader.vertexShader.replace(
     '#include <begin_vertex>','#include <begin_vertex>\nvGrid=grid;')
   shader.fragmentShader='varying vec2 vGrid;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -64,9 +66,8 @@ class SkylineBatch extends Batch {
         grid[i/3*2+1]=p[i+1]*scale
       }
     }
-    const mesh=super.flush(scene,false,material)
+    const mesh=super.flush(scene,true,material)
     mesh.geometry.setAttribute('grid',new T.BufferAttribute(grid,2))
-    mesh.receiveShadow=false
     conform(mesh,this.anchors)
     // Erst nach dem Grenzschnitt quantisieren. Die Position bleibt exakt.
     const g=mesh.geometry
@@ -144,8 +145,8 @@ export function stationOutline(scene) {
   b.prism(shop.p,-.1,shop.h,0xece8de,0xd6d6cf)
   b.prism(canopy.p,4.18,5.27,0x0056b5,0x0056b5)
   b.face(0,1.78,.06,18.5,3.5,0x536470,0)
-  const mesh=b.flush(scene,false)
-  mesh.receiveShadow=mesh.visible=false
+  const mesh=b.flush(scene,true)
+  mesh.visible=false
   return mesh
 }
 
@@ -179,18 +180,23 @@ export class SkylineLayer extends T.Group {
       page=new T.BatchedMesh(capacity,capacity*size,0,material)
       page.frustumCulled=false
       page.sortObjects=false
-      page.userData={size,free:[]}
+      page.userData={size,free:[],shadowRevision:0}
+      page.receiveShadow=page.castShadow=true
       this.add(page)
     }
     const slot=page.userData.free.pop()
     item.geometryId=slot===undefined?page.addGeometry(g,size):page.setGeometryAt(slot,g)
     item.instanceId=page.addInstance(item.geometryId)
     item.page=page
+    page.userData.shadowRevision++
     g.dispose()
   }
 
   show(item,visible) {
-    if(item.page) item.page.setVisibleAt(item.instanceId,visible)
+    if(item.page) {
+      if(visible&&!item.page.getVisibleAt(item.instanceId)) item.page.userData.shadowRevision++
+      item.page.setVisibleAt(item.instanceId,visible)
+    }
     else if(item.mesh) item.mesh.visible=visible
   }
 

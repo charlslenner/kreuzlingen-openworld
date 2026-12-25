@@ -10,7 +10,7 @@ export function characterModel(scene) {
   const drawFallback=createAvatar(fallback)
   const root=new T.Group()
   scene.add(root)
-  let mixer, actions, active, pose
+  let mixer, actions, pose, gait=0, sprint=0, flight=0, clock=0
 
   return {
     install({scene:model,animations}) {
@@ -27,9 +27,7 @@ export function characterModel(scene) {
       root.visible=false
       mixer=new T.AnimationMixer(model)
       pose=playerPose(root,model)
-      actions=clips.map(clip=>mixer.clipAction(clip))
-      actions[3].setLoop(T.LoopOnce,1)
-      actions[3].clampWhenFinished=true
+      actions=clips.map(clip=>mixer.clipAction(clip).play())
     },
     draw(player,dt,hidden) {
       if(!mixer) return drawFallback(player,dt,hidden)
@@ -42,17 +40,26 @@ export function characterModel(scene) {
       else root.position.copy(player.position)
       root.position.y=worldY(ride??player.position)
       root.rotation.set(ride?.pitch??player.incline??0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
-      const next=actions[ride ? 0 : !player.grounded ? 3 : player.speed<.15 ? 0 :
-        player.speed>MOVEMENT.walk*1.35 ? 2 : 1]
-      if(next!==active) {
-        active?.fadeOut(.13)
-        next.reset().setEffectiveWeight(1).fadeIn(.13).play()
-        active=next
-      }
-      if(next===actions[1]) next.setEffectiveTimeScale(T.MathUtils.clamp(player.speed/MOVEMENT.walk,.3,1.35))
-      if(next===actions[2]) next.setEffectiveTimeScale(T.MathUtils.clamp(player.speed/MOVEMENT.run,.65,1.12))
-      mixer.update(dt)
-      pose.draw(player.punch,ride)
+      // Der linke Fuss setzt im Laufclip eine halbe Periode später auf.
+      // Beim Beschleunigen bleibt der stützende Fuss deshalb derselbe.
+      const {damp,smoothstep,clamp}=T.MathUtils
+      clock+=dt
+      gait=ride?0:damp(gait,smoothstep(player.speed,.05,1.7),20,dt)
+      sprint=damp(sprint,smoothstep(player.speed,MOVEMENT.walk,MOVEMENT.run),13,dt)
+      flight=ride?0:damp(flight,player.grounded?0:1,24,dt)
+      const phase=player.phase/(2*Math.PI)
+      const [idle,walk,run,jump]=actions
+      idle.time=clock%idle.getClip().duration
+      walk.time=((phase+.065)%1)*walk.getClip().duration
+      run.time=((phase+.5)%1)*run.getClip().duration
+      const arc=clamp(.5-player.velocity.y/(2*MOVEMENT.jumpSpeed),0,1)
+      jump.time=(player.grounded?.96:.16+.78*arc)*jump.getClip().duration
+      idle.setEffectiveWeight((1-gait)*(1-flight))
+      walk.setEffectiveWeight(gait*(1-sprint)*(1-flight))
+      run.setEffectiveWeight(gait*sprint*(1-flight))
+      jump.setEffectiveWeight(flight)
+      mixer.update(0)
+      pose.draw(player.punch,ride,player,clock,gait,sprint,flight)
     }
   }
 }

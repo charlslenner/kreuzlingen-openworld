@@ -1,6 +1,7 @@
 import { hedgeMap } from './plantTextures.js'
 import * as T from 'three'
 import { Batch } from './geometry.js'
+import { fadeSunShadows } from './shadowFade.js'
 import { surfacePixels } from './surfaces.js'
 
 const size=128
@@ -16,6 +17,7 @@ plaster.needsUpdate=true
 
 const material=new T.MeshLambertMaterial({vertexColors:true})
 material.onBeforeCompile=shader=>{
+  fadeSunShadows(shader)
   shader.uniforms.hedgeMap={value:hedgeMap()}
   shader.uniforms.plaster={value:plaster}
   shader.vertexShader=shader.vertexShader

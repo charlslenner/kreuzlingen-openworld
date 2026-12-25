@@ -10,9 +10,9 @@ import { Session } from '../src/session.js'
 import { Car } from '../src/car.js'
 import { drivingAxes } from '../src/input.js'
 
-const gas={gas:true,brake:false,steer:0}
+const gas={gas:true,brake:false,steer:0,handbrake:false}
 const brake={gas:false,brake:true,steer:0}
-const coast={gas:false,brake:false,steer:0}
+const coast={gas:false,brake:false,steer:0,handbrake:false}
 function run(car,world,controls,seconds) {
   for(let i=0;i<Math.round(seconds*60);i++) car.update(1/60,controls,world)
 }
@@ -34,6 +34,32 @@ function enter(game) {
   assert.ok(game.interact())
   assert.ok(game.driving)
 }
+
+test('Rückwärtsblick folgt dem Rollen, wartet nach manuellem Schwenken und bleibt im Stand',()=>{
+  const {game,car,follow}=setup()
+  enter(game)
+  function look(speed,n=90) {
+    car.speed=speed
+    for(let i=0;i<n;i++) follow.update(1/60,car,false,true)
+  }
+  look(4)
+  const forward=follow.pitch
+  look(0)
+  assert.ok(Math.cos(follow.yaw-car.yaw)>.99)
+  look(-4)
+  assert.ok(Math.cos(follow.yaw-car.yaw)<-.99 && follow.pitch>forward)
+  follow.beginLook()
+  follow.drag(190,30)
+  look(-3)
+  const manual=follow.yaw
+  follow.endLook()
+  look(-2,30)
+  look(0)
+  assert.ok(Math.abs(follow.yaw-manual)<.001)
+  look(2)
+  assert.ok(Math.cos(follow.yaw-car.yaw)>.99)
+  assert.ok(Math.abs(forward-follow.pitch)<.001)
+})
 
 test('Simultaneous steering and pedals combine keyboard and touch independently',()=>{
   const keys=new Set(['KeyA']), touches=new Set(['gas'])

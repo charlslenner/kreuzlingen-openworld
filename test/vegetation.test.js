@@ -1,11 +1,11 @@
 ﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, LinearMipmapLinearFilter, Matrix4, Texture } from 'three'
+import { Group, LinearMipmapLinearFilter, Matrix4, ShaderLib, Texture } from 'three'
 import { country, kreisel, bruecken } from '../src/area.js'
 import { terrain } from '../src/terrain.js'
 import { siteOffset } from '../src/siteGround.js'
 import { NeighbourhoodBatch } from '../src/buildingSurfaces.js'
-import { configureFoliage, plantInstances, plantMaterial } from '../src/foliage.js'
+import { configureFoliage, plantInstances, plantMaterial, sightDistance } from '../src/foliage.js'
 import { plantBatches, treeRecords } from '../src/vegetation.js'
 import { flowerRing } from '../src/kreiselDetails.js'
 import { placeDetails } from '../src/conform.js'
@@ -38,6 +38,16 @@ test('Blattmasken nutzen die verfügbare Mehrfachabtastung und schreiben immer T
     assert.ok(leaf.depthTest&&leaf.depthWrite&&!leaf.transparent)
     assert.ok(map.generateMipmaps&&map.anisotropy>=2)
     assert.equal(map.minFilter,LinearMipmapLinearFilter)
+    const shader={uniforms:{},fragmentShader:ShaderLib.lambert.fragmentShader}
+    leaf.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.sightDistance,sightDistance)
+    assert.match(shader.fragmentShader,/depthToLeaf < sightDistance/)
+    assert.match(shader.fragmentShader,samples>1 ? /diffuseColor.a \*= visibility/ : /visibility <= fract/)
+    const trunk=plantMaterial({map})
+    const solid={uniforms:{},fragmentShader:ShaderLib.lambert.fragmentShader}
+    trunk.onBeforeCompile(solid)
+    assert.equal(solid.uniforms.sightDistance,undefined)
+    trunk.dispose()
     leaf.dispose()
     map.dispose()
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { terrain } from './terrain.js'
-import { buildings,centre,places,roads,streets,trees } from './area.js'
+import { bahnhof,buildings,centre,haupt,loewen,places,roads,streets,trees } from './area.js'
 import { contains } from './collision.js'
 import { WORLD } from './config.js'
 import { widths } from './markings.js'
@@ -12,13 +12,23 @@ function gap(x,z,[[a,b],[u,v]]) {
   return Math.hypot(x-a-t*dx,z-b-t*dz)
 }
 
-export function streetAt(cell,x,z) {
-  if(Math.hypot(x-centre[0],z-centre[1])>WORLD.detailRadius) return
+export function streetAt(cell,x,z,velocity,previous) {
+  const speed=velocity ? Math.hypot(velocity.x,velocity.z) : 0
   let best=Infinity,result
   for(const {name,main,p} of cell.streets) {
     const d=gap(x,z,p)
-    if(d<best && d<=(main?6:3.8)) {
-      best=d
+    if(d>(main?6:3.8)) continue
+    // An einer Einmündung kann die Seitenstrasse näher als die eigene
+    // Achse liegen. Der Queranteil gilt in beiden Fahrtrichtungen.
+    if(speed<.4 && name===previous) return name
+    let score=d
+    if(speed>=.4) {
+      const [[a,b],[u,v]]=p,dx=u-a,dz=v-b
+      const across=(dx*velocity.z-dz*velocity.x)/(speed*Math.hypot(dx,dz)||1)
+      score+=4*across*across-(name===previous?1:0)
+    }
+    if(score<best) {
+      best=score
       result=name
     }
   }
@@ -28,6 +38,12 @@ export function streetAt(cell,x,z) {
 // Use the shared nodes of named ways. Find a pavement corner clear of
 // traffic and walls, then mount both names on one post.
 export function orientation(distribute,owner) {
+  // Bereits belegte swisstopo-Achsen nur fürs HUD verwenden. Kreisel,
+  // Seitenarme und die lokalen Schilder bleiben separat.
+  for(const [name,points] of [['Hauptstrasse',haupt.nodes],['Bahnhofstrasse',bahnhof.west],
+    ['Löwenstrasse',loewen.nodes]]) {
+    for(let i=1;i<points.length;i++) distribute({name,main:true,p:[points[i-1],points[i]]})
+  }
   const junctions=new Map()
   for(const {p,name,main,country='CH'} of streets) for(let i=0;i<p.length;i++) {
     const pt=p[i],key=String(pt)

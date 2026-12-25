@@ -5,7 +5,8 @@ import { spawn } from '../src/area.js'
 import { ChunkManager } from '../src/chunks.js'
 import { CollisionWorld } from '../src/collision.js'
 import { Combat, NPC_STATE } from '../src/combat.js'
-import { COMBAT } from '../src/config.js'
+import { COMBAT, EMPLOYEE } from '../src/config.js'
+import { BODY, Player } from '../src/player.js'
 import { createEmployeeNPC, employeeHome } from '../src/employeeNpc.js'
 import { ScooterTrip } from '../src/scooterNpc.js'
 import { station } from '../src/station.js'
@@ -24,7 +25,31 @@ function setup() {
   return {world,scene,employee,chunks}
 }
 
-test('The employee visits the shop, checkout and forecourt without obstructing the door or Vespa trip',()=>{
+test('Am linken Regal halten beide Figuren Abstand, seitlich bleibt der Weg frei',()=>{
+  const {world,employee,chunks}=setup()
+  const {health}=employee, {pose}=health
+  Object.assign(pose,{x:-2.08,z:-2.95})
+  const player=new Player()
+  player.reset({x:0,z:pose.z,yaw:Math.PI/2})
+  function walk(right,forward,steps) {
+    for(let i=0;i<steps;i++) {
+      player.update(.06,{axes:()=>({right,forward,running:true})},0,world,employee)
+      assert.ok(Math.hypot(player.position.x-pose.x,player.position.z-pose.z)>=BODY+EMPLOYEE.radius-1e-6)
+    }
+  }
+  walk(-1,0,15)
+  assert.ok(Math.abs(player.position.x-pose.x-BODY-EMPLOYEE.radius)<1e-5)
+  const combat=new Combat(world,[()=>health])
+  combat.update(COMBAT.impact,player,true,false)
+  assert.equal(health.hp,80)
+  walk(0,1,4)
+  assert.ok(player.position.z<pose.z-1)
+  health.hp=0
+  assert.equal(employee.blocksPlayer({...pose,y:0}),false)
+  chunks.dispose()
+})
+
+test('Rundgang des Mitarbeiters hält Tür und Motorradroute frei',()=>{
   const {world,employee,chunks}=setup()
   const rider=new ScooterTrip(world,{random:()=>.5,pedestrianBlocked:employee.occupies})
   const {pose}=employee.health

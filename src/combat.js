@@ -98,6 +98,7 @@ export class NpcHealth {
       const [x,z,yaw]=this.trail.at(-1)
       const gap=Math.hypot(x-p.x,z-p.z)
       if(gap<.055 && this.trail.length===1) {
+        if(blocked?.(x,z)) return
         p.x=x
         p.z=z
         p.yaw+=MathUtils.clamp(angle(yaw-p.yaw),-8*dt,8*dt)
@@ -155,6 +156,7 @@ export class Combat {
   }
 
   update(dt,player,requested,driving) {
+    this.struck=this.swung=false
     const {cooldown,impact,range}=COMBAT
     if(driving) {
       this.age=cooldown
@@ -162,6 +164,7 @@ export class Combat {
       return
     }
     if(requested && this.age>=cooldown) {
+      this.swung=true
       this.age=0
       this.side=-this.side
     }
@@ -184,7 +187,7 @@ export class Combat {
       best=npc
       distance=length
     }
-    best?.hit(p)
+    this.struck=best?.hit(p)??false
   }
 }
 

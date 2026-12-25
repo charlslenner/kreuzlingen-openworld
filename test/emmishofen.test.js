@@ -95,7 +95,7 @@ test('Emmishofen – Parkfelder und Zufahrt bei SOCAR bleiben frei',()=>{
   chunks.dispose()
 })
 
-test('Emmishofen – Fahrt mit Sportwagen und Vespa in beiden Richtungen',()=>{
+test('Emmishofen – Fahrt mit Sportwagen und Motorrad in beiden Richtungen',()=>{
   const {world,chunks}=setup()
   for(const bike of [false,true]) for(const dir of [1,-1]) {
     const d=dir*2.17

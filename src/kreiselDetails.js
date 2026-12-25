@@ -1,6 +1,7 @@
 import { plantInstances } from './foliage.js'
 import * as T from 'three'
 import { randomSequence } from './geometry.js'
+import { fadeSunShadows } from './shadowFade.js'
 
 // Eigene Geometrie pro geladenem Abschnitt. Alle Exemplare eines Typs
 // teilen Material und Netz. Die Freigabe erfolgt zusammen mit dem Schilderatlas.
@@ -84,19 +85,22 @@ export function shelterGlass(parent,lod,e) {
       pose.position.set(x,1.66,z)
       pose.scale.set(.118,3,.14)
     })
-  supports.castShadow=!lod
+  supports.material.onBeforeCompile=fadeSunShadows
+  supports.receiveShadow=supports.castShadow=true
   if(lod===2) return
   const panes=[]
   for(let s=44;s<=66;s+=2) panes.push([s,0,3.24,1.985,3.87,.055])
   for(const s of [46,48,51,53,57,59,62,64]) panes.push([s,0,1.55,1.96,.045,2.48])
   const [x,z]=e.point(0,0),[u,v]=e.point(1,0)
-  instances(parent,'Glas der Wartehalle',new T.BoxGeometry(),
+  const glass=instances(parent,'Glas der Wartehalle',new T.BoxGeometry(),
     new T.MeshLambertMaterial({color:0x99c4cc,transparent:true,opacity:.28,depthWrite:false}),panes.length,(pose,i)=>{
       const [s,d,h,w,t,k]=panes[i],[a,b]=e.point(s,d)
       pose.position.set(a,h,b)
       pose.scale.set(w,k,t)
       pose.rotation.y=-Math.atan2(v-z,u-x)
     })
+  glass.material.onBeforeCompile=fadeSunShadows
+  glass.receiveShadow=true
 }
 
 // Ortszeit des Geräts. Die zwei Seiten teilen ein einziges Netz mit

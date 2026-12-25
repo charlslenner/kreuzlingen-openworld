@@ -7,7 +7,7 @@ import { createScooterModels, riderSeatZ } from './scooterModel.js'
 import { NpcHealth } from './combat.js'
 import { Scooter, scooterSide, VEHICLE_STATE } from './scooter.js'
 
-const {halfWidth,halfLength}=SCOOTER
+const {halfWidth,halfLength,riderHeight}=SCOOTER
 const approach=(value,target,step)=>value+MathUtils.clamp(target-value,-step,step)
 const near=(a,b,range)=>(a.x-b.x)**2+(a.z-b.z)**2<range**2
 const mix=MathUtils.lerp
@@ -113,7 +113,10 @@ export class ScooterTrip {
       const standing=dismounting?yaw-Math.PI/2:this.standingYaw
       p.yaw=standing+angle(yaw-standing)*blend
     }
-    p.blend=blend
+    p.side=dismounting?-1:this.mountSide??-1
+    p.blend=b.riderBlend=blend
+    p.speed=b.speed=this.state==='REJOIN_ROUTE'?b.speed:this.speed??0
+    if(!p.speed) b.braking=false
     p.swing=swing
     p.gait=0
     p.steer=b.steer*blend
@@ -143,13 +146,14 @@ export class ScooterTrip {
         break
       }
     }
+    bike.braking=target<this.speed-.01
     this.speed=approach(this.speed,target,(target<this.speed?SCOOTER.braking:SCOOTER.acceleration)*dt)
     // When the braking profile reaches zero at the route end, creep the last
     // few centimetres. An occupied endpoint still blocks the swept step.
     const step=Math.min(remaining,Math.max(remaining<=.12 && target>0 ? .14 : 0,this.speed)*dt)
     route.sample(distance+step,pose)
     if(!step || !this.clearRide(pose,playerClose,carClose) ||
-       !this.world.clearBox(pose.x,pose.z,pose.yaw,halfWidth,halfLength,1.64,this)) {
+       !this.world.clearBox(pose.x,pose.z,pose.yaw,halfWidth,halfLength,riderHeight,this)) {
       this.speed=0
       bike.lean=MathUtils.damp(bike.lean,0,7,dt)
       this.onBike(1)
@@ -162,7 +166,7 @@ export class ScooterTrip {
     bike.roll=(bike.roll+step/SCOOTER.tyreRadius)%(2*Math.PI)
     const lean=MathUtils.clamp(-Math.atan(this.speed**2*pose.bend/9.81),-.25,.25)
     bike.lean=MathUtils.damp(bike.lean,lean,7,dt)
-    bike.steer=MathUtils.damp(bike.steer,MathUtils.clamp(pose.bend*1.27,-.38,.38),8,dt)
+    bike.steer=MathUtils.damp(bike.steer,MathUtils.clamp(Math.atan(pose.bend*SCOOTER.wheelbase),-.38,.38),8,dt)
     bike.syncFootprint()
     this.onBike(1)
     return step>=remaining
@@ -210,7 +214,7 @@ export class ScooterTrip {
     const b=this.bike,dx=target.x-b.x,dz=target.z-b.z
     const gap=Math.hypot(dx,dz),yaw=gap>.1?Math.atan2(dx,dz):target.yaw
     const steps=Math.max(1,Math.ceil(gap/.18))
-    const clear=(x,z,a)=>this.world.clearBox(x,z,a,halfWidth,halfLength,1.64,this)
+    const clear=(x,z,a)=>this.world.clearBox(x,z,a,halfWidth,halfLength,riderHeight,this)
     for(const [x,z,start,end] of [[b.x,b.z,b.yaw,yaw],[target.x,target.z,yaw,target.yaw]]) {
       const turn=angle(end-start), count=Math.ceil(Math.abs(turn)/.10)
       for(let i=0;i<=count;i++) if(!clear(x,z,start+turn*i/(count||1))) return false
@@ -228,8 +232,9 @@ export class ScooterTrip {
     const pose={x:bike.x+Math.sin(yaw)*step,z:bike.z+Math.cos(yaw)*step,
       yaw:bike.yaw+MathUtils.clamp(turn,-2*dt,2*dt)}
     if(!this.clearRide(pose,player,car) ||
-      !this.world.clearBox(pose.x,pose.z,pose.yaw,halfWidth,halfLength,1.64,this)) return
+      !this.world.clearBox(pose.x,pose.z,pose.yaw,halfWidth,halfLength,riderHeight,this)) return
     Object.assign(bike,pose)
+    bike.speed=step/dt
     bike.roll+=step/SCOOTER.tyreRadius
     bike.syncFootprint()
     this.onBike(1)

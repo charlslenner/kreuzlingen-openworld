@@ -1,0 +1,152 @@
+import * as T from 'three'
+import { Batch } from './geometry.js'
+import { worldY } from './terrain.js'
+
+// Lokales Motorradkoordinatensystem, +Z nach vorne. Beide Fahrer benutzen
+// dieselben Gelenkpunkte am Motorrad, unabhängig vom Skelett der Spielfigur.
+export const riderSeatZ=-.232
+export const seatY=.793
+export const peg={x:.244,y:.321,z:-.225}
+export const column=.505
+export const scooterGrip={x:.294,y:1.014,z:.397}
+const {smoothstep,lerp}=T.MathUtils
+
+export function gripPoint(out,side,steer) {
+  const x=side*scooterGrip.x, z=scooterGrip.z-column
+  const c=Math.cos(steer),s=Math.sin(steer)
+  return out.set(x*c+z*s,scooterGrip.y,column+z*c-x*s-riderSeatZ)
+}
+
+export function footPoint(out,side,speed=0,step=0) {
+  const support=side===-1?1-smoothstep(Math.abs(speed),.08,1.28):0
+  return out.set(side*(lerp(peg.x,.324,support)+.14*step),
+    lerp(peg.y+.085,.098,support)+(.65+.31*support)*step,
+    lerp(peg.z-.084-riderSeatZ,.052,support)-.47*step)
+}
+
+// Geschlossene Helmschale mit dunklem Visier und zwei Lüftungsöffnungen.
+export function helmetShell(parent) {
+  const b=new Batch(),black=0x10141d,coat=0x252e3d
+  const shell=new T.SphereGeometry(1,14,8).toNonIndexed()
+  const detail=new T.SphereGeometry(1,8,5).toNonIndexed()
+  b.shape(shell,0,.012,-.017,.151,.175,.169,coat)
+  b.shape(shell,0,-.096,.029,.133,.073,.154,coat)
+  b.shape(shell,0,-.135,.018,.128,.047,.14,black)
+  b.shape(shell,0,.011,.031,.156,.101,.154,black)
+  b.shape(shell,0,.013,.042,.156,.086,.152,0x365469)
+  b.shape(shell,0,.044,.044,.155,.047,.151,0x668294)
+  for(const s of [-1,1]) {
+    b.shape(detail,s*.148,.006,.017,.012,.032,.032,black)
+    b.shape(detail,s*.157,.006,.017,.004,.018,.018,0x929da7)
+    b.box(.031*s,-.103,.175,.057,.015,.013,black,s*.22)
+    b.box(.045*s,-.118,.164,.046,.007,.015,black,s*.37)
+  }
+  b.shape(detail,0,-.015,-.173,.074,.016,.013,0xec3432)
+  shell.dispose()
+  detail.dispose()
+  const helmet=b.flush(parent,false)
+  helmet.visible=false
+  helmet.name='Integralhelm'
+  return helmet
+}
+
+export function motorcyclePose(root,model,target,reach) {
+  const bone=name=>model.getObjectByName(name)
+  const body=bone('Body'),hips=bone('Hips'),neck=bone('Neck'),head=bone('Head')
+  const helmet=helmetShell(head)
+  helmet.position.set(0,.111,.02)
+  const limbs=[-1,1].map(side=>{
+    const suffix=side===-1?'L':'R'
+    const joint=name=>bone(name+suffix)
+    return {side,arm:joint('UpperArm'),elbow:joint('LowerArm'),hand:joint('Wrist'),
+      thigh:joint('UpperLeg'),knee:joint('LowerLeg'),foot:joint('Foot'),
+      fingers:['Index','Middle','Ring','Pinky'].flatMap(name=>[2,3].map(i=>joint(name+i)))}
+  })
+  const changed=[body,...limbs.flatMap(({foot,hand,fingers})=>[foot,hand,...fingers])]
+  const saved=changed.map(()=>({q:new T.Quaternion(),p:new T.Vector3()}))
+  const turn=new T.Quaternion(),euler=new T.Euler(),parent=new T.Quaternion(),local=new T.Vector3()
+  let applied=false
+  function orient(joint,x,y,z,weight) {
+    joint.parent.getWorldQuaternion(parent).invert()
+    turn.setFromEuler(euler.set(x,y,z,'YXZ')).premultiply(root.quaternion).premultiply(parent)
+    joint.quaternion.slerp(turn,weight)
+  }
+
+  return {
+    restore() {
+      if(!applied) return
+      changed.forEach((joint,i)=>{
+        joint.quaternion.copy(saved[i].q)
+        joint.position.copy(saved[i].p)
+      })
+      helmet.visible=false
+      applied=false
+    },
+    draw({blend,lift,side:mountSide,steer,speed}) {
+      changed.forEach((joint,i)=>{
+        saved[i].q.copy(joint.quaternion)
+        saved[i].p.copy(joint.position)
+      })
+      applied=true
+      helmet.visible=blend>.74
+      const pitch=(.68+.12*Math.abs(steer))*blend
+      body.position.lerp(local.set(0,seatY+.021,-.094),blend)
+      body.position.y+=.055*lift
+      hips.quaternion.premultiply(turn.setFromEuler(euler.set(pitch,.29*steer*blend,0,'YXZ')))
+      neck.quaternion.premultiply(turn.setFromEuler(euler.set(-.84*pitch,.49*steer*blend,0)))
+      for(const {side,arm,elbow,thigh,knee,foot,hand,fingers} of limbs) {
+        // Die lokale Vorwärtsachse der Spielfigur ist -Z. Die Handfläche
+        // liegt vor dem Gelenk und dreht sich mit dem Lenker um die Hochachse.
+        gripPoint(local,-side,steer)
+        target.set(-local.x+.126*Math.sin(steer),local.y+.051,-local.z+.126*Math.cos(steer))
+        reach(arm,elbow,.182,.235,side*.68,-1,.59,blend)
+        orient(hand,-1.73,steer,0,blend)
+        for(const finger of fingers) finger.rotateX(-1.08*blend)
+
+        const swing=side===mountSide?lift**2:0
+        const weight=Math.max(blend,swing)
+        footPoint(local,-side,speed,swing)
+        target.set(-local.x,local.y,-local.z)
+        reach(thigh,knee,.433,.41,side*(.26+1.8*swing),-.12,-1,weight)
+        // Die Füsse dieses GLB hängen separat am Root-Knochen. Erst nach
+        // der Zweigelenklösung den Fuss an den tatsächlichen Knöchel setzen.
+        knee.localToWorld(local.set(0,.41,0))
+        foot.parent.worldToLocal(local)
+        local.y-=.067
+        foot.position.lerp(local,smoothstep(weight,0,.18))
+        orient(foot,Math.PI/2+.075*blend,Math.PI-side*.095,0,weight)
+      }
+    }
+  }
+}
+
+// Ersatzfigur während des Ladens der GLB-Datei.
+export function fallbackRide(root,head,hips,torso,limbs) {
+  const helmet=helmetShell(head)
+  helmet.position.set(0,.148,-.016)
+  helmet.rotation.y=Math.PI
+  helmet.scale.setScalar(1.15)
+  return ride=>{
+    helmet.visible=!!ride && ride.blend>.74
+    if(!ride) {
+      for(const {thigh,shin} of limbs) thigh.rotation.z=shin.rotation.z=0
+      return
+    }
+    const {x,z,yaw,blend,lift,lean,side:mountSide,steer,speed}=ride
+    root.position.set(x,worldY(ride)+.06*lift,z)
+    root.rotation.set(ride.pitch,yaw,-lean,'YXZ')
+    hips.position.y=lerp(hips.position.y,seatY+.105,blend)
+    torso.rotation.set(-.63*blend,.21*steer*blend,0)
+    head.rotation.x=.51*blend
+    for(const {thigh,shin,arm,wrist,side} of limbs) {
+      const support=side===1?1-smoothstep(Math.abs(speed??0),.08,1.28):0
+      const swing=side===mountSide?lift:0
+      thigh.rotation.x=lerp(1.08,.31,support)*blend+1.22*swing
+      shin.rotation.x=-lerp(1.82,.51,support)*blend-1.56*swing
+      thigh.rotation.z=side*(.38*blend+.82*swing)
+      shin.rotation.z=-side*(.43*blend+.23*swing)
+      arm.rotation.x=(.94+side*steer)*blend
+      wrist.rotation.x=1.45*blend
+    }
+  }
+}

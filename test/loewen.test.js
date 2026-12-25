@@ -66,7 +66,7 @@ function circuit() {
   return path.getSpacedPoints(Math.ceil(path.getLength()*4))
 }
 
-test('Sportwagen und Vespa fahren vom Bärenplatz um die Nationalstrasse und zurück',()=>{
+test('Sportwagen und Motorrad fahren vom Bärenplatz um die Nationalstrasse und zurück',()=>{
   const path=circuit()
   for(const bike of [false,true]) {
     const world=new CollisionWorld(),chunks=new ChunkManager(new Scene(),world,{index})

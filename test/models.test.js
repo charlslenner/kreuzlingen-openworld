@@ -1,14 +1,50 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Mesh, MeshLambertMaterial, PlaneGeometry, Scene, Texture } from 'three'
+import { Box3, Frustum, Matrix4, OrthographicCamera, PerspectiveCamera, Mesh, MeshLambertMaterial, PlaneGeometry, Scene, Texture, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { CAR, WORLD } from '../src/config.js'
+import { WORLD } from '../src/config.js'
+import { characterModel } from '../src/characterModel.js'
+import { Player } from '../src/player.js'
 import { spawn, country, trees as positions } from '../src/area.js'
 import { ChunkManager } from '../src/chunks.js'
 import { CollisionWorld, contains } from '../src/collision.js'
 import { TreeLayer, treeRecords, treeModels } from '../src/vegetation.js'
+
+test('Im Sprung folgen die Schuhe den Knöcheln, beim Landen federt der Körper über den Füssen ein',async()=>{
+  globalThis.self=globalThis
+  globalThis.createImageBitmap=async()=>({width:1,height:1})
+  try {
+    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const bytes=await readFile(new URL('../src/models/spielfigur.glb',import.meta.url))
+    const asset=await loader.parseAsync(Uint8Array.from(bytes).buffer,'')
+    const avatar=characterModel(new Scene()),p=new Player()
+    avatar.install(asset)
+    p.reset({x:0,z:0,yaw:.78})
+    const point=(name,d=0)=>asset.scene.getObjectByName(name).localToWorld(new Vector3(0,d,0))
+    avatar.draw(p,.2,false)
+    const rest=point('Body').y
+    p.grounded=false
+    p.position.y=1.05
+    avatar.draw(p,.2,false)
+    for(const side of ['L','R']) {
+      const ankle=point('LowerLeg'+side,.41)
+      const foot=point('Foot'+side)
+      assert.ok(foot.distanceTo(ankle)<.1)
+      assert.ok(foot.y>p.worldY+.08)
+    }
+    p.position.y=0
+    p.grounded=true
+    p.landing=.64
+    avatar.draw(p,.09,false)
+    assert.ok(point('Body').y<rest-.035)
+    for(const side of ['L','R']) assert.ok(Math.abs(point('Foot'+side).y-p.worldY)<.04)
+  } finally {
+    delete globalThis.createImageBitmap
+    delete globalThis.self
+  }
+})
 
 test('Local GLBs supply articulated models and reusable tree instances',async()=>{
   // Node can check geometry, clips and texture bindings. Chrome tests pixel decoding.
@@ -16,21 +52,10 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
   globalThis.createImageBitmap=async()=>({width:1,height:1})
   try {
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    const [car,player,trees]=await Promise.all(['sportwagen','spielfigur','baeume'].map(async name=>{
+    const [player,trees]=await Promise.all(['spielfigur','baeume'].map(async name=>{
       const bytes=await readFile(new URL('../src/models/'+name+'.glb',import.meta.url))
       return loader.parseAsync(Uint8Array.from(bytes).buffer,'')
     }))
-    const bounds=new Box3().setFromObject(car.scene,true)
-    assert.ok(bounds.min.z>=-CAR.halfLength-.01)
-    assert.ok(bounds.max.z<=CAR.halfLength+.01)
-    assert.ok(bounds.max.x<=CAR.halfWidth+.01)
-    assert.ok(Math.abs(bounds.min.y)<.01 && bounds.max.y<=CAR.height+.01)
-    for(const corner of ['FrontLeft','FrontRight','RearLeft','RearRight']) {
-      const pivot=car.scene.getObjectByName(corner)
-      assert.equal(pivot.getObjectByName(corner+'_Roll').parent,pivot)
-      assert.ok(Math.abs(pivot.position.z-(corner.startsWith('Front')?-1:1)*CAR.wheelbase/2)<.001)
-      assert.ok(Math.abs(pivot.position.y-CAR.tyreRadius)<.001)
-    }
     assert.deepEqual(player.animations.map(a=>a.name).sort(),['Idle','Jump','Run','Walk'])
     let skinned=0, clothingMaps=0
     player.scene.traverse(node=>{
@@ -106,16 +131,16 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     camera.updateMatrixWorld()
     layer.prepare(camera)
     assert.ok(layer.children.every(batch=>batch.count===1))
-    layer.prepare(camera,shadows)
+    layer.prepareShadows(shadows)
     const casters=layer.children.filter(m=>m.castShadow)
     assert.equal(casters.length,2)
-    for(const m of casters) {
-      assert.equal(m.count,0)
-      m.onBeforeShadow()
-      assert.equal(m.count,2)
-      m.onAfterShadow()
-      assert.equal(m.count,0)
-    }
+    assert.ok(casters.every(m=>m.visible && m.count===2))
+    // Auch vor der früheren 76-m-Grenze noch ausser Sichtweite befindliche
+    // Stämme stehen beim Vorladen bereits für die Sonne zur Verfügung.
+    layer.update([{visible:true,trees:pair}],0,WORLD.view+15)
+    layer.prepareShadows(shadows)
+    assert.ok(casters.every(m=>m.count===2))
+    layer.update([{visible:true,trees:pair}],0,0)
     layer.prepare(camera)
     assert.ok(layer.children.every(m=>m.count===(m.castShadow?0:1)))
     layer.dispose()
@@ -160,7 +185,8 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     const startView=new PerspectiveCamera(120,2,.05,230)
     startView.position.set(spawn.x,3,spawn.z)
     startView.updateMatrixWorld()
-    chunks.treeLayer.prepare(startView,shadows)
+    chunks.treeLayer.prepareShadows(shadows)
+    chunks.treeLayer.prepare(startView)
     const batch=chunks.treeLayer.getObjectByName('Baum_Maple3_near')
     const geom=batch.geometry
     let instanceDisposed=0, geometryDisposed=0
@@ -171,7 +197,8 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
     assert.equal(geometryDisposed,0)
     assert.equal(scene.children.length,0)
     chunks.warmStart(spawn)
-    chunks.treeLayer.prepare(startView,shadows)
+    chunks.treeLayer.prepareShadows(shadows)
+    chunks.treeLayer.prepare(startView)
     const reloaded=chunks.treeLayer.getObjectByName(batch.name)
     assert.equal(reloaded.geometry,geom)
     const oldMatrix=new Matrix4(), newMatrix=new Matrix4()

@@ -234,7 +234,7 @@ test('Kollisionsprüfung auf Hauptachsen, Abzweigungen und Engstellen im Nebenne
   t.diagnostic(main+' Hauptachsenpunkte, '+total+' insgesamt, '+restricted+' eingeschränkte Messpunkte auf Nebenachsen')
 })
 
-test('Sportwagen und Vespa durchfahren alle neuen Strassentunnel in beiden Richtungen',t=>{
+test('Sportwagen und Motorrad durchfahren alle neuen Strassentunnel in beiden Richtungen',t=>{
   let completed=0
   for(const route of passages) {
     if(route.rail) continue

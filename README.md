@@ -1,24 +1,33 @@
-# Kreuzlingen Open World 0.5.0
+# Kreuzlingen Open World 0.6.0
 
 Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Die Spielwelt reicht bis zu 1’000 Meter weit und endet an der Schweizer Landesgrenze. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
-## 3D-Modelle in Version 0.5.0
+## Neu in Version 0.6.0
+
+Klicke einmal ins Spiel, um die Maus einzufangen. Bewege sie zum Umschauen. Mit **WASD** läufst du in Blickrichtung, seitwärts oder zurück, mit **Shift** sprintest du. **E** wechselt zwischen Figur und Fahrzeug. **Escape** pausiert das Spiel und gibt die Maus frei. Auf dem Touchscreen bleiben der linke Joystick, die freie Wischfläche und die kontextabhängigen Tasten aktiv.
+
+Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Motorrad sind es 4,85 m und im Sportwagen 6,35 m. Hindernisse verkürzen den Abstand. Wenn der Weg wieder frei wird, fährt die Kamera sanft zurück. Beim Sprint wächst der vertikale Blickwinkel um bis zu 4°, beim Fahren um bis zu 7°. Die Kamera blickt leicht in die Kurve. Die separate Fahrgastkamera bleibt erhalten.
+
+## 3D-Modelle und Animationen
 
 | Modell | Quelle und Lizenz | Aufbereitung |
 | --- | --- | --- |
-| Schwarzer Sportwagen | [Spectral GT RS von Jaron K. Bragg](https://github.com/JaronKBragg7337/spectral-gt-rs), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 31’244 Dreiecke. Schwarzer Lack, statische Himmelsreflexion, texturierte Reifen und Carbonteile, vier drehende Räder und lenkbare Vorderräder. Die Abmessungen folgen der Fahrzeugkonfiguration. |
+| Schwarzes Sportcoupé | Eigenes [Karosseriemodell](src/carModel.js) ohne Markenlogo | 18’936 Dreiecke mit vereinfachtem Fahrer. Keilform, 4,50 m Länge, 2,58 m Radstand, ausgeschnittene Radläufe, lenkbare Vorderachse, Felgen und Bremsen, getönte Scheiben, Innenraum, Brems- und Rückfahrlichter sowie fiktives TG-Kontrollschild. Die Lackreflexion bildet Himmel und Strasse vereinfacht ab. |
+| Rotes Sportmotorrad | Eigene [Verkleidung und Mechanik](src/motorcycle.js) und [Fahrerpose](src/motorcyclePose.js) | 1,42 m Radstand, breites Hinterrad, bewegliche Gabel, Tank, Kette, Auspuff, Seitenständer und Bremslicht. Beide Fahrer lehnen sich mit dem Motorrad in die Kurve, halten den Lenker und tragen während der Fahrt einen Integralhelm. |
 | Spielfigur | [Ultimate Modular Men Pack von Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), bezogen als [GLB aus Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator) | 6’270 Dreiecke. Oberteil und Kopf von Casual, lange Hose von Worker, Texturen für den blauen Trainingsanzug mit weissen Streifen. Stillstehen, Gehen und Rennen stammen aus dem Paket, der Sprung wurde auf demselben Skelett ergänzt. |
 | Zwei Ahorne und eine Kiefer | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) und [Pine Trees Pack](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) von LOLIPOP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) | Geometrie und Texturen reduziert. Nach Entfernen deckungsgleicher Dreiecke werden pro Baum 1’455–4’788 Dreiecke instanziert. |
 
-Die drei lokalen GLB-Dateien belegen zusammen rund 1,43 MB. Meshopt komprimiert die Geometrie. Die Webversion lädt die Modelle parallel und die eigenständige HTML-Datei enthält sie direkt. Bei einem Ladefehler bleibt das jeweilige Ersatzmodell aktiv.
+Die beiden lokalen GLB-Dateien für Figur und Bäume belegen zusammen rund 1,06 MB. Meshopt komprimiert die Geometrie. Die Webversion lädt beide parallel, die Einzeldatei enthält sie direkt. Bei einem Ladefehler bleibt das jeweilige Ersatzmodell aktiv. Das frühere Modell [Spectral GT RS von Jaron K. Bragg](https://github.com/JaronKBragg7337/spectral-gt-rs) ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) aus Version 0.5.0 bleibt als Quelldatei im Projekt und wird seit 0.6.0 nicht mehr ausgeliefert.
+
+[characterModel.js](src/characterModel.js) mischt die bestehenden Bewegungen abhängig von Geschwindigkeit und Bodenkontakt. Die Schrittphase folgt der nach der Kollisionsprüfung zurückgelegten Strecke. [playerPose.js](src/playerPose.js) ergänzt Atmung, Gewichtsverlagerung, Hüft- und Schulterbewegung, Neigung, Absprung und Einfedern. Die Arme behalten ihre Nahkampfbewegung. Beim Aufsteigen können sich Kleidung und Sitz kurz überschneiden.
 
 ## Vegetation
 
 [vegetation.js](src/vegetation.js) verwendet je Baumart zwei dreidimensionale Modelle der lokalen GLB-Datei mit gemeinsamer Blattmaske. Beim Annähern wechselt die Geometrie bei 68 m zum feineren Netz, beim Entfernen erst bei 80 m zurück. Standort, Ausrichtung, Grösse und Farbton bleiben gleich. Das Spiel wartet vor dem ersten Bild auf die Baumdatei. Bei einem Ladefehler übernimmt das Ersatzmodell mit texturierten Zweigen. Grenzbäume behalten ihr zugeschnittenes Netz bis zum Entladen.
 
-Die Kamerasicht der Kartenbäume reicht bis 184 m zuzüglich Kronenradius. Pro Art und Detailstufe teilen sich die Bäume Instanzpuffer. Nur Änderungen der Belegung erfordern neue Matrix- und Farbdaten. Die Sonne hat eine eigene Liste mit den vereinfachten Modellen im Umkreis von 76 m, auch hinter der Kamera. Auf den Blättern klingen die gefilterten Schatten zwischen 26 und 40 m aus. Die Abstände stehen in [config.js](src/config.js).
+Die Kamerasicht der Kartenbäume reicht bis 184 m zuzüglich Kronenradius. Pro Art und Detailstufe teilen sich die Bäume Instanzpuffer. Nur Änderungen der Belegung erfordern neue Matrix- und Farbdaten. Die Sonne berücksichtigt vereinfachte Baumkronen im verfügbaren Datenpuffer bis 234 m, auch hinter der Kamera. Die Abstände stehen in [config.js](src/config.js).
 
 [foliage.js](src/foliage.js) filtert die Blatttexturen über benachbarte Mipmap-Stufen. Bei aktiver Mehrfachabtastung (MSAA) verteilt Alpha-to-Coverage die Blattränder auf die Abtastpunkte eines Pixels. Ohne MSAA gilt der Alpha-Test. Die Blattflächen schreiben in beiden Fällen in den Tiefenpuffer. Auch die handmodellierten Kronen behalten beim Wechsel der Gebäudedetails ihre Zweige und Beleuchtung.
 
@@ -32,7 +41,9 @@ Die [Vegetationstests](test/vegetation.test.js) und [Modelltests](test/models.te
 
 Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare und befahrbare Teil des 1’000-m-Kreises liegt vollständig in der Schweiz. Gleich rechts vor dem Preispylon sitzt eine Dame auf einem roten Rollator mit gelb-schwarzem «FAKE TAXI»-Schild. Sie bewegt den Kopf, atmet und hebt gelegentlich ihre Zigarette zum Mund.
 
-Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen. Im Testgebiet zeigt das HUD zu Fuss und im Auto den Namen der nächsten Strasse innerhalb der Fahrbahn- und Trottoirbreite. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege «Umgebung». An Kreuzungen und bei versetzten Kartenachsen kann die Anzeige schon vor dem Abbiegen wechseln.
+Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen.
+
+An Einmündungen berücksichtigt die [Strassenanzeige](src/orientation.js) neben dem Abstand zur Strassenachse auch die Bewegungsrichtung und den bisherigen Namen. Die Anzeige folgt den lokal gespeicherten OSM-Wegen auch ausserhalb des 200-m-Kreises. Hinzu kommen die im Spiel dokumentierten Abschnitte der Bahnhofstrasse, Hauptstrasse und Löwenstrasse entlang der swisstopo-Achsen. Auf dem Stationsgelände erscheinen Adresse oder Shop, abseits benannter Wege und Plätze «Umgebung».
 
 ### Bahnhofstrasse vom Bahnhofskreisel bis zur Apollo-Zufahrt
 
@@ -48,19 +59,19 @@ Dreh dich bei der Tamoil zur Konstanzerstrasse um. Bei freier Fahrt hält das ge
 
 Die Anzeige «923 Altnau» bleibt auf beiden Seiten der Runde gleich. Die [Spielroute](src/postBus.js) folgt den Strassenachsen von swisstopo und den beiden Haltepositionen aus OpenStreetMap (ODbL). Strecke und Haltezeiten sind für das Spiel gewählt. Altnau liegt ausserhalb der Spielkarte.
 
-**Als Fahrgast mitfahren** – Geh auf dem Trottoir zur offenen Vorder- oder Mitteltür. Tippe auf «923 · Einsteigen» oder drücke E. Die Kamera folgt dem Postauto von schräg oben. Mit Wischen oder Ziehen der Maus kannst du dich umsehen. Nach dem Loslassen richtet sich die Kamera wieder in Fahrtrichtung aus.
+**Als Fahrgast mitfahren** – Geh auf dem Trottoir zur offenen Vorder- oder Mitteltür. Tippe auf «923 · Einsteigen» oder drücke E. Die Kamera folgt dem Postauto von schräg oben. Mit Wischen oder Mausbewegungen kannst du dich umsehen. Nach dem Loslassen richtet sich die Kamera wieder in Fahrtrichtung aus.
 
 Während der Fahrt kannst du mit «Ausstieg vormerken» oder E den Ausstieg am nächsten Halt wählen und mit derselben Taste stornieren. Bei offenen Türen steigst du mit «Aussteigen» oder E direkt aus. Bleibst du sitzen, fährt der Bus weiter. Bei einem Hindernis am Ausstieg prüft das Spiel zuerst die andere Tür. Sind beide Wege versperrt, bleibt die Figur im Bus.
 
 Das lokale [3D-Modell](src/postBusModel.js) ist nach einer Fotovorlage gestaltet.
 
-### Vespa-Fahrer beim Thai Express
+### Motorradfahrer beim Thai Express
 
-Beim Thai Express startet ein fiktiver Bewohner auf einer hellblauen Vespa mit drehenden Rädern und sichtbarer Kurvenneigung. Die erste Abfahrt beginnt rund sieben Sekunden nach dem Spielstart. Vom Startpunkt an der Tankstelle ist die Ankunft nach etwa einer Minute zu sehen. Der Fahrer parkiert rechts vom Shop-Eingang, geht durch die offene Tür in den avec-Shop und bleibt dort 15–30 Sekunden. Nach der Rückfahrt zum Thai Express wartet er am Hauseingang zwei bis fünf Minuten bis zur nächsten Abfahrt.
+Beim Thai Express startet ein fiktiver Bewohner auf einem roten Sportmotorrad mit drehenden Rädern und sichtbarer Kurvenneigung. Die erste Abfahrt beginnt rund sieben Sekunden nach dem Spielstart. Vom Startpunkt an der Tankstelle ist die Ankunft nach etwa einer Minute zu sehen. Der Fahrer parkiert rechts vom Shop-Eingang, geht durch die offene Tür in den avec-Shop und bleibt dort 15–30 Sekunden. Nach der Rückfahrt zum Thai Express wartet er am Hauseingang zwei bis fünf Minuten bis zur nächsten Abfahrt.
 
-Die Hin- und Rückfahrt folgen getrennten Fahrspuren auf der Konstanzerstrasse. Der Fahrer bremst für Spielfigur und Sportwagen und fährt bei freier Strecke weiter. Auch beim Wechsel der Kartenabschnitte läuft der Tagesablauf weiter. Figur und Vespa sind lokale Three.js-Modelle. Die [Wegpunkte](src/scooterRoute.js) beziehen sich auf die vorhandene Strassengeometrie. [Automatisierte Tests](test/scooterNpc.test.js) prüfen die Fahrspuren, die Kollisionen, den Shopbesuch und den wiederholten Rundlauf.
+Die Hin- und Rückfahrt folgen getrennten Fahrspuren auf der Konstanzerstrasse. Der Fahrer fährt mit höchstens 34 km/h, bremst für Spielfigur und Sportwagen und fährt bei freier Strecke weiter. Auch beim Wechsel der Kartenabschnitte läuft der Tagesablauf weiter. Figur und Motorrad sind lokale Three.js-Modelle. Die [Wegpunkte](src/scooterRoute.js) beziehen sich auf die vorhandene Strassengeometrie. [Automatisierte Tests](test/scooterNpc.test.js) prüfen die Fahrspuren, die Kollisionen, den Shopbesuch und den wiederholten Rundlauf.
 
-Ist die Vespa bei seiner Rückkehr weg, schaut sich der Fahrer am Parkplatz um und wartet kurz. Vom Shop aus geht er danach auf dem Trottoir zum Thai Express zurück. Findet er den Roller wieder in seiner Nähe und ist der Zugang frei, kann er erneut aufsteigen. Der Fahrer und die Spielfigur benutzen dieselbe Vespa.
+Ist das Motorrad bei seiner Rückkehr weg, schaut sich der Fahrer am Parkplatz um und wartet kurz. Vom Shop aus geht er danach auf dem Trottoir zum Thai Express zurück. Findet er das Motorrad wieder in seiner Nähe und ist der Zugang frei, kann er erneut aufsteigen. Der Fahrer und die Spielfigur benutzen dasselbe Motorrad.
 
 ### Tamoil an der Konstanzerstrasse 35
 
@@ -74,7 +85,7 @@ Nach Kartenänderungen mit `node --test test/tamoil.test.js` die drei Detailstuf
 
 ### Tamoil-Mitarbeiter
 
-Der Mitarbeiter beginnt bei der Kasse. Er geht in ruhigem Tempo durch den Shop, hält seitlich neben dem Eingang und schaut kurz vor dem Shop nach draussen. Er benutzt die westliche Seite der offenen Tür und weicht dem Vespa-Fahrer aus. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
+Der Mitarbeiter beginnt bei der Kasse. Er geht in ruhigem Tempo durch den Shop, hält seitlich neben dem Eingang und schaut kurz vor dem Shop nach draussen. Er benutzt die westliche Seite der offenen Tür und weicht dem Motorradfahrer aus. Die Spielfigur und der stehende oder gehende Mitarbeiter halten gegenseitig 56 cm Abstand zwischen ihren Mittelpunkten. Du kannst seitlich vorbeigehen und ihn im Nahkampf weiterhin erreichen. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
 
 ### Weitere Landmarken
 
@@ -115,7 +126,7 @@ Vom Shop aus zur Strasse gehen und rechts Richtung Bahnhof abbiegen. Hinter der 
 
 Die modellierten Aussenansichten sind Platzhalter für nicht vermessene Details. Dazu gehören die Fensterteilungen, die Ausführung der Loggien, die Fortsetzung der Giebel über die Basisgrundrisse und die weniger sichtbaren Gebäudeseiten. Die Glasfelder sind beidseitig schattierte Flächen mit fest eingezeichneten Lichtstreifen. Treppen, Brüstungen und Vordächer haben vereinfachte Kollisionskörper. Die Konstanzerstrasse 38 behält ihr separates Modell mit Milchglasbalkonen und Rampe.
 
-**Lokale Prüfung** · [Tests für die Konstanzerstrasse](test/konstanzer.test.js) prüfen unter anderem die eindeutige Zuordnung, die Glasneigung, beide Fahrspuren und Trottoirs, sechs Zufahrten, die Fahrt mit dem Sportwagen und die Kollisionsfreigabe nach Ortswechseln. Die Vespa-Tests prüfen weiterhin beide Richtungen und den Shopbesuch.
+**Lokale Prüfung** · [Tests für die Konstanzerstrasse](test/konstanzer.test.js) prüfen unter anderem die eindeutige Zuordnung, die Glasneigung, beide Fahrspuren und Trottoirs, sechs Zufahrten, die Fahrt mit dem Sportwagen und die Kollisionsfreigabe nach Ortswechseln. Die Motorradtests prüfen weiterhin beide Richtungen und den Shopbesuch.
 
 | Chrome auf Windows, Intel Arc, 960 × 540 Pixel | Vorher | Nachher |
 | --- | ---: | ---: |
@@ -143,7 +154,7 @@ Am SOCAR-Kreisel die Ausfahrt entlang des Grünstreifens nehmen. Die Leitplanken
 
 Die markierte Karte und die 19 Fotos im lokalen Referenzordner dienen ausschliesslich als Zeichenreferenz. Sie werden weder als Texturen noch im Build verwendet. Fahrbahnbreiten, Parkfelder, Querungen, Geschossaufteilungen, Dachprofile, einzelne Gebäudehöhen, der gerundete Eckvorbau und die Möblierung sind Annäherungen. Die Gebäude sind Aussenmodelle mit vereinfachten Rückseiten und Kollisionshüllen. Die oberirdische Strasse folgt dem Höhenraster.
 
-[Streckentests](test/emmishofen.test.js) prüfen die Abgrenzung zur Unterführung, die Modellzuordnung und Detailstufen, Zufahrten, Parkfelder, Durchfahrtshöhen sowie Fahrten mit Sportwagen und Vespa in beiden Richtungen.
+[Streckentests](test/emmishofen.test.js) prüfen die Abgrenzung zur Unterführung, die Modellzuordnung und Detailstufen, Zufahrten, Parkfelder, Durchfahrtshöhen sowie Fahrten mit Sportwagen und Motorrad in beiden Richtungen.
 
 ### Auf der Hauptstrasse vom Zollplatz Richtung Migros
 
@@ -153,7 +164,7 @@ An der Brückenstrasse führt der Weg nach Norden am Hotel SiX vorbei zur Traube
 
 [hauptStreet.js](src/hauptStreet.js) zeichnet die Tempo-30-Markierungen und die gelben Querungen. Nach der Einmündung Bahnhofstrasse und Hafenstrasse folgen Tempo 20, flache Belagswechsel, blaue Parkfelder, Baumgruben, Sitzbänke, Veloabstellplätze und die Wartehalle. Markierungen und Schwellen sind optisch umgesetzt. Das Höhenprofil und die bestehenden Gleise bleiben erhalten. Die drei Detailstufen nutzen die gemeinsamen Geometriepuffer, Bauminstanzen und Schilderatlanten der Kartenabschnitte.
 
-Die rot markierte Übersicht und die 19 Ansichten im lokalen Ordner `hauptstrasse_zoll_bis_migros_references/` dienten als Zeichenreferenz. Die Bilder bleiben ausserhalb von Git und Build. Stockwerkhöhen, Dächer, Ladenfronten, Bepflanzung und Möblierung sind stilisierte Annäherungen. Die Läden sind Aussenmodelle. [Streckentests](test/haupt.test.js) prüfen die Zuordnung, Detailstufen, Parkfelder, Einmündungen und die Fahrt mit Sportwagen und Vespa in beiden Richtungen.
+Die rot markierte Übersicht und die 19 Ansichten im lokalen Ordner `hauptstrasse_zoll_bis_migros_references/` dienten als Zeichenreferenz. Die Bilder bleiben ausserhalb von Git und Build. Stockwerkhöhen, Dächer, Ladenfronten, Bepflanzung und Möblierung sind stilisierte Annäherungen. Die Läden sind Aussenmodelle. [Streckentests](test/haupt.test.js) prüfen die Zuordnung, Detailstufen, Parkfelder, Einmündungen und die Fahrt mit Sportwagen und Motorrad in beiden Richtungen.
 
 ### Vom Löwenkreisel zum Bärenkreisel
 
@@ -209,7 +220,7 @@ Bei der Einmündung gegenüber der Hauptstrasse in Richtung Westen gehen. Am Gla
 
 [brueckenFacades.js](src/brueckenFacades.js) ordnet 33 vorhandenen Grundrissen und Teilflächen individuelle Aussenansichten zu. Zusammengehörige Gebäudeteile teilen sich ein Dach. Die verbliebene Häuserzeile neben Gottliebenstrasse 17 erhält die Pastellfronten und die Dachterrasse. Das vermessene Eckhaus selbst bleibt unverändert. [emmishofenFacades.js](src/emmishofenFacades.js) führt die Lamellen der vorhandenen GardenCity-Ecke entlang der Brückenstrasse weiter und ergänzt die Fassade am Parkplatz. Die Schilder verwenden den gemeinsamen Texturatlas des Abschnitts.
 
-Die rot markierte Übersicht und 19 Ansichten aus Apple Karten im lokalen Ordner `hauptstrasse_brueckenstrasse_gottliebenstrasse_references/` dienten als Zeichenreferenzen. Die Bilder bleiben ausserhalb von Git und Build. Fassadenaufteilungen, Trauf- und Firsthöhen, die weniger sichtbaren Rückseiten, Fahrbahnbreiten, Grünflächen, Schilder und Parkfelder sind angenäherte Platzhalter. Die Böschung ist optisch modelliert. Die Lauffläche folgt dem lokalen Höhenmodell. Die [Streckentests](test/bruecken.test.js) prüfen beide Anschlüsse, die eindeutige Zuordnung, drei Detailstufen, Fussweg, Parkfelder, Kollisionen nach Ortswechseln und Fahrten mit Sportwagen und Vespa in beiden Richtungen.
+Die rot markierte Übersicht und 19 Ansichten aus Apple Karten im lokalen Ordner `hauptstrasse_brueckenstrasse_gottliebenstrasse_references/` dienten als Zeichenreferenzen. Die Bilder bleiben ausserhalb von Git und Build. Fassadenaufteilungen, Trauf- und Firsthöhen, die weniger sichtbaren Rückseiten, Fahrbahnbreiten, Grünflächen, Schilder und Parkfelder sind angenäherte Platzhalter. Die Böschung ist optisch modelliert. Die Lauffläche folgt dem lokalen Höhenmodell. Die [Streckentests](test/bruecken.test.js) prüfen beide Anschlüsse, die eindeutige Zuordnung, drei Detailstufen, Fussweg, Parkfelder, Kollisionen nach Ortswechseln und Fahrten mit Sportwagen und Motorrad in beiden Richtungen.
 
 ### Finkernweg von der Tamoil Richtung Minervaweg
 
@@ -221,7 +232,7 @@ Vom Vorplatz zwischen der Waschanlage und dem Fachwerkhaus in den Finkernweg geh
 
 Die neun Aufnahmen vom Juli 2024 bleiben lokale Zeichenreferenzen ausserhalb von Git und Build. Die eingeblendeten Adressen wurden nicht zur Gebäudezuordnung übernommen. Fenster, Dachdetails, Balkonaufteilung, Garagenmasse, Gartenanlagen und Strassenmöblierung sind nach den Bildern angenäherte Platzhalter. Die Häuser und Garagen sind Aussenansichten. Der weitere Weg bis zur Schützenstrasse ist auf den Bildern nicht vollständig dokumentiert und bleibt unverändert.
 
-[Tests zum Finkernweg](test/finkern.test.js) prüfen die Zuordnung der Gebäude, die Ausrichtung des Quergiebels, freie Einfahrten und die Kollisionen nach Ortswechseln. Sportwagen und Vespa durchfahren den Abschnitt mit der regulären Fahrphysik in beiden Richtungen.
+[Tests zum Finkernweg](test/finkern.test.js) prüfen die Zuordnung der Gebäude, die Ausrichtung des Quergiebels, freie Einfahrten und die Kollisionen nach Ortswechseln. Sportwagen und Motorrad durchfahren den Abschnitt mit der regulären Fahrphysik in beiden Richtungen.
 
 | Chrome auf Windows mit Intel Arc, 960 × 540 Pixel | Vorher | Nachher |
 | --- | ---: | ---: |
@@ -272,21 +283,23 @@ Die von Vite angezeigte URL im Browser öffnen. Für einen Test auf dem iPhone i
 | Laufen mit 12 km/h | Joystick links | W, A, S, D |
 | Rennen mit 30 km/h | Laufsymbol halten und steuern | Shift und Richtung |
 | Springen | Sprungsymbol antippen | Leertaste |
-| Schlagen | Faustsymbol antippen | Kurzer Linksklick auf die Spielwelt |
-| Umschauen | Auf freier Fläche wischen | Mit linker Maustaste ziehen |
+| Schlagen | Faustsymbol antippen | Linksklick bei eingefangener Maus |
+| Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
 | Pause und Rückkehr zur Station | Pause oben rechts | Escape oder Pause anklicken |
 
-Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Während einer durchgehenden Eingabe bleibt diese Richtung stabil. So führt auch ein gehaltener seitlicher Joystick geradeaus, während die Kamera hinter die Figur schwenkt. Den Joystick loslassen oder die Richtungstasten kurz freigeben, um sich an der neuen Ansicht zu orientieren. Manuelles Umschauen hat Vorrang. Bei Bewegung folgt die Kamera 0,85 Sekunden nach dem Loslassen wieder automatisch. Im Stand bleibt die Blickrichtung erhalten. Joystick, Rennen, Sprung und Kamerabewegung können sich überlagern. Die Spielfläche unterdrückt Scrollen und Zoomen. Systemgesten am Displayrand können auf iOS weiterhin Vorrang haben.
+Der erste kurze Mausklick fordert Pointer Lock an und löst dabei keinen Schlag aus. Ohne Mausfang schwenkst du mit gedrückter linker Maustaste und schlägst mit einem kurzen Klick. Im Pausenmenü kannst du die Empfindlichkeit einstellen und die vertikale Mausachse umkehren. **Weiterspielen** nimmt das Spiel wieder auf. Bei Fokusverlust pausiert das Spiel.
+
+Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Der automatische Schwenk ändert sie während einer durchgehenden Eingabe nicht. Wenn du selbst die Kamera drehst, lenkst du auch die laufende Figur. Nach 0,85 Sekunden ohne manuelle Kamerabewegung folgt sie bei Bewegung wieder automatisch. Im Stand bleibt die Blickrichtung erhalten. Joystick, Rennen, Sprung und Wischen funktionieren gleichzeitig. Systemgesten am Displayrand können auf iOS Vorrang haben.
 
 ### Nahkampf
 
-Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Alle drei NPCs starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Vespa-Fahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
+Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Alle drei NPCs starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
 
-Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort der Vespa. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
+Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort des Motorrads. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
 ## Steuerung im Sportwagen
 
-![Fahrmodus mit Lenkung links und Pedalen rechts](docs/fahrmodus.png)
+![Frühere Ansicht des Fahrmodus mit Lenkung links und Pedalen rechts](docs/fahrmodus.png)
 
 | Aktion | Touch | Computer |
 | --- | --- | --- |
@@ -294,25 +307,38 @@ Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten mö
 | Beschleunigen bis 100 km/h | Rechtes, hohes Pedal halten | W |
 | Bremsen, danach rückwärtsfahren | Breites Pedal halten | S |
 | Links und rechts lenken | Pfeile links unten | A und D |
-| Umschauen | Auf freier Fläche wischen | Mit linker Maustaste ziehen |
+| Handbremse | Taste mit Ausrufezeichen | Leertaste |
+| Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
 | Aussteigen | Aussteigen | E |
 
-Ohne Gas rollt das Auto aus. Nach dem Bremsen wechselt es bei weiterhin gedrückter Bremse nach einer kurzen Pause in den Rückwärtsgang. Die Anzeige unten zeigt km/h und die Fahrtrichtung D oder R. Lenken und Gasgeben sind gleichzeitig möglich.
+Ohne Gas rollt das Auto aus. Bleibst du nach dem Anhalten auf der Bremse, wechselt es nach einer kurzen Pause in den Rückwärtsgang. Die Anzeige unten zeigt km/h und die Fahrtrichtung D oder R. Bei niedriger Geschwindigkeit lenkt der Wagen enger ein. Die Handbremse lässt das Heck in der Kurve leicht ausbrechen. Beim Bremsen taucht die Front ein.
+
+Sobald der Wagen rückwärts rollt, schwenkt die Kamera nach vorne und blickt etwas höher über das Auto nach hinten. Beim Anhalten bleibt der Blick erhalten. Beim Vorwärtsfahren folgt die Kamera wieder von hinten. Mit Wischen oder Mausbewegungen kannst du jederzeit selbst schwenken. Nahe Blätter im Blickfeld werden vorübergehend ausgeblendet. Stämme und Baumschatten bleiben sichtbar.
 
 Zum Aussteigen anhalten oder bis auf etwa 1,6 km/h abbremsen. Zuerst wird die Fahrerseite geprüft, danach die Beifahrerseite. Fehlt auf beiden Seiten Platz, bleibt der Knopf deaktiviert. Dann etwas umparken. Das Auto bleibt am letzten Standort, auch wenn die Umgebung entladen wird. **Pause → Zurück zur Tankstelle** setzt Figur und Auto zurück.
 
-## Steuerung auf der Vespa
+## Steuerung auf dem Motorrad
 
-An die Seite der parkierten Vespa treten, sobald der Fahrer abgestiegen ist. **Vespa fahren** antippen oder **E** drücken. Mit **W** oder dem hohen Pedal bis 50 km/h beschleunigen. **S** oder das breite Pedal bremst bis zum Stillstand. Mit **A/D** oder den Pfeilen lenken. Die Vespa legt sich in die Kurve und die Kamera folgt näher als beim Sportwagen.
+Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du bis 90 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Mit **A/D** oder den Pfeilen lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
 
-Zum Absteigen anhalten und **Aussteigen** oder **E** drücken. Auf mindestens einer Seite muss Platz vorhanden sein. Der Roller bleibt dort stehen, wo er abgestellt wurde, auch beim Wechsel der Kartenabschnitte und bei der Rückkehr der Spielfigur zur Tankstelle.
+Zum Absteigen anhalten und **Absteigen** oder **E** drücken. Auf mindestens einer Seite muss Platz vorhanden sein. Das Motorrad bleibt beim Wechsel der Kartenabschnitte und beim Zurücksetzen der Spielfigur dort stehen, wo du es parkiert hast. Der Fahrer kann es bei freiem Zugang wieder übernehmen.
+
+## Ton
+
+Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sich Gesamtlautstärke, Fahrzeuge, Effekte und Umgebung einzeln regeln oder alle Geräusche stummschalten. Der Browser speichert die Einstellungen lokal, soweit der Speicher zugänglich ist. Pause, Tabwechsel und Fokusverlust halten die Audiowiedergabe an.
+
+- Die Schritte folgen den Fusskontakten. Die Bodenmaske, Strassen und Flächen unterscheiden Asphalt, Beton, Gras und Shopboden näherungsweise. Auch Absprung, Landung, Schläge und Treffer haben eigene kurze Geräusche.
+- [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
+- Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
+
+Alle Geräusche entstehen lokal aus Oszillatoren, einem Rauschpuffer und Filtern. Es gibt keine Musik, Audiodownloads oder zusätzlichen Verkehr.
 
 ## iPhone und Homescreen
 
 Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausführen. Falls der Ordner `dist` fehlt oder der Quellcode geändert wurde, vorher `npm run standalone` ausführen. Ein einzelner Aufruf von `npm run build` leert den Ausgabeordner und erstellt nur die Webversion. Im selben vertrauenswürdigen WLAN die von Vite ausgegebene Netzwerkadresse auf dem iPhone in Safari aufrufen. Für den Homescreen-Test die Seite über das Teilen-Menü zum Home-Bildschirm hinzufügen und über das Symbol öffnen. Für den Vergleich mit einer HTTPS-Installation kann später die GitHub-Pages-Adresse verwendet werden.
 
 1. In Safari und als Web-App die runden Bedienelemente und die Proportionen der Figur bei gleicher Blickrichtung vergleichen.
-2. Zu Fuss und im Auto zwischen Hoch- und Querformat drehen. Beide Querformatausrichtungen testen und auf Abstand zur Dynamic Island und zum Home-Indikator achten.
+2. Zu Fuss, im Auto und auf dem Motorrad zwischen Hoch- und Querformat drehen. Beide Querformatausrichtungen testen und auf Abstand zur Dynamic Island und zum Home-Indikator achten.
 3. Das Spiel in den Hintergrund schicken, das Gerät drehen, wieder öffnen und aus der Pause fortsetzen. Bei längerem Fahren auf Bildrate und Nachladen achten.
 
 [viewport.js](src/viewport.js) synchronisiert Bühne und HUD über VisualViewport, dynamische CSS-Einheiten, ResizeObserver und Ereignisse für Rotation und Rückkehr. Das gemessene Seitenverhältnis des Canvas bestimmt die Projektion. Nur die Pixelzahl des WebGL-Puffers ändert sich mit der dynamischen Renderauflösung. Das [Manifest](public/manifest.webmanifest) verwendet `standalone` und relative Start-, Geltungs- und Symbolpfade. Die lokale Einzeldatei benötigt kein Manifest.
@@ -321,7 +347,7 @@ Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausfü
 
 | Befehl | Ergebnis |
 | --- | --- |
-| `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Eingabemodi, Nahkampf, Fahrzeugen, Kollisionen und Weltgrenze |
+| `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Mausfang, Audio, Schatten, Eingabemodi, Nahkampf, Fahrzeugen, Kollisionen und Weltgrenze |
 | `npm run build` | Statische Website in `dist/` |
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |
@@ -418,16 +444,31 @@ Die Pflasterrinne, Schachtdeckel und Markierungen liegen auf der vorhandenen Gel
 - [area.js](src/area.js) richtet die Karte an der Shopfassade aus. Die kompakten Vektordaten und der [räumliche Index](src/spatial.js) bleiben lokal im Arbeitsspeicher. Dadurch funktionieren auch die Offline-Datei und Kollisionen ohne Netzverbindung.
 - [chunks.js](src/chunks.js) aktiviert 64 × 64 m grosse Abschnitte. Kollisionen und lokale Grafik nutzen 196 m plus 30 m Vorladung. Der Vorlauf wächst bei schneller Fahrt in Bewegungsrichtung um bis zu 64 m. Auch die Blickrichtung beeinflusst die Reihenfolge. Boden, Gebäude und Schilder entstehen in getrennten Arbeitsschritten. Für die Aufschriften auf den Fahrbahnen wird ein gemeinsamer Shader beim Start vorbereitet. Die vorhandene Darstellung bleibt bis zum vollständigen Ersatz sichtbar.
 - [neighbourhood.js](src/neighbourhood.js) baut Fassaden bis 60 m detailliert und bis 180 m vereinfacht. Strassendetails und Schilder wechseln getrennt bei 110 m. Die Entfernung zählt zum nächsten Punkt des Abschnitts einschliesslich überstehender Dächer. Eine Toleranz von 12 m verhindert wiederholte Wechsel.
-- [skyline.js](src/skyline.js) fasst entfernte Häuser und ein grobes Geländeraster bis 400 m in einem Netz pro Abschnitt zusammen. Die Gebäude nutzen die bestehenden Grundrisse, Farben und Dachformen. Bei generischen Häusern zeichnet der Shader die Fenster direkt auf die Wand. Die Fernansicht benötigt keine Bildtexturen, Kollisionen oder Schatten. Mit `WEBGL_multi_draw` teilen sich Kacheln ähnlicher Grösse wiederverwendbare Puffer. Ohne diese Erweiterung zeichnet Three.js die Kacheln einzeln. Die hintere Kameraebene berücksichtigt die grösste Kachelausdehnung. [Tests](test/skyline.test.js) prüfen unter anderem das Hochhaus, die Dachspitzen und den Grenzschnitt.
+- [skyline.js](src/skyline.js) fasst entfernte Häuser und ein grobes Geländeraster bis 400 m in einem Netz pro Abschnitt zusammen. Die Gebäude nutzen die bestehenden Grundrisse, Farben und Dachformen. Bei generischen Häusern zeichnet der Shader die Fenster direkt auf die Wand. Die Fernansicht nutzt vereinfachte Schatten und benötigt keine eigenen Bildtexturen oder Kollisionen. Mit `WEBGL_multi_draw` teilen sich Kacheln ähnlicher Grösse wiederverwendbare Puffer. Ohne diese Erweiterung zeichnet Three.js die Kacheln einzeln. Die hintere Kameraebene berücksichtigt die grösste Kachelausdehnung. [Tests](test/skyline.test.js) prüfen unter anderem das Hochhaus, die Dachspitzen und den Grenzschnitt.
 - [npc.js](src/npc.js) gruppiert Rollator, Körper, Kopf, Arm und Hand. Drei wiederverwendete Rauchpartikel begleiten die Bewegung. Bis 32 m Abstand zur aktiven Figur oder zum Auto laufen die Animationen. Steht die Kamera still, wird bei sichtbarer Dame höchstens 15-mal pro Sekunde neu gezeichnet, sobald alle Grafikaufträge abgeschlossen sind. Während der Pause stoppt die Animation. Ab 110 m wird das ganze Modell ausgeblendet.
 - [groundTiles.js](src/groundTiles.js) zeichnet überlappende Strassen, Gehwege und Grünflächen im selben Koordinatensystem. Der 16-Pixel-Rand verhindert helle Nähte beim Filtern. [markings.js](src/markings.js) führt Fahrbahnlinien als schmale Flächen über Abschnittsgrenzen weiter.
 - [collision.js](src/collision.js) registriert Hindernisse vor dem nächsten Physikschritt. Die Grafik folgt zeitlich gestaffelt mit einem Richtwert von 3 ms pro Bild. Ein einzelner Arbeitsschritt kann länger dauern. Bei Detailwechseln bleibt das vorhandene Modell bis zur Fertigstellung sichtbar. Beim Entladen werden Kollisionsreferenzen, Geometrien, Bodentexturen und individuelle Materialien freigegeben.
-- [main.js](src/main.js) aktualisiert die Schattenkarte nach 18 m Ortswechsel. Die Renderauflösung ändert sich in Schritten von fünf Prozentpunkten zwischen 85 und 100 % der begrenzten Pixeldichte. Zwei langsame oder vier schnelle Messfenster von je drei Sekunden sind für einen Wechsel nötig. Die Station bleibt als eigene Gruppe verfügbar und wechselt in der Ferne auf ihre Aussenkontur.
-- [session.js](src/session.js) trennt die beiden Steuerungsmodi. [input.js](src/input.js) setzt gehaltene Tasten und Pointer beim Wechsel zurück. [camera.js](src/camera.js) folgt dem aktiven Objekt mit weichem Winkelübergang und Wandabstand.
-- [sportsCar.js](src/sportsCar.js) verbindet die Radgelenke des GLB mit der vorhandenen Lenkung und Drehung. [carModel.js](src/carModel.js) enthält das Ersatzmodell. [car.js](src/car.js) verwendet eine drehbare Fahrzeugfläche und Teilschritte von höchstens acht Zentimetern. Die Fahrzeugbreite, Länge und die Weltgrenze fliessen in die Prüfung ein. Geschwindigkeiten und Parkposition stehen in [config.js](src/config.js).
+- [sunShadows.js](src/sunShadows.js) speichert die Tiefen aus konstanter Sonnenrichtung in drei Stufen. Ihre Halbausdehnungen betragen 58, 240 und 576 m bei 1536², 2048² und 1280² Pixeln. Nach 16, 29 und 86 m in der Lichtprojektion werden die jeweiligen Karten auf ganze Texel neu ausgerichtet. Neue Abschnittsgeometrie ergänzt bestehende Karten. Die beiden kleineren dynamischen Karten mit 1024² und 768² Pixeln folgen Figuren und Fahrzeugen.
+- [shadowFade.js](src/shadowFade.js) überblendet die Auflösungen. Auch jenseits der früheren 31–42 m fällt Schatten auf das tatsächliche Gelände. Pro Sonnenstrahl gilt die kleinere der beiden Sichtbarkeiten aus Stadt und bewegten Objekten. Die fünf Tiefen- und Farbflächen belegen rechnerisch 28,1 MiB ohne Treiberkosten. Entfernte Schatten, Spiegelungen und Kontakte bleiben Näherungen. Bei Detailwechseln können Konturen noch leicht variieren.
+- Die Renderauflösung ändert sich in Schritten von fünf Prozentpunkten zwischen 85 und 100 % der begrenzten Pixeldichte. Zwei langsame oder vier schnelle Messfenster von je drei Sekunden sind für einen Wechsel nötig. Die Station bleibt als eigene Gruppe verfügbar und wechselt in der Ferne auf ihre Aussenkontur.
+- [session.js](src/session.js) wechselt zwischen Fussweg, Sportwagen, Motorrad und Bus. [input.js](src/input.js) setzt gehaltene Tasten und Pointer beim Wechsel zurück. [camera.js](src/camera.js) folgt dem aktiven Objekt mit weichem Winkelübergang und Wandabstand.
+- [car.js](src/car.js) und [scooter.js](src/scooter.js) verwenden die gemeinsame [Fahrphysik](src/driving.js). Drehbare Fahrzeugflächen, kurze Teilschritte, vorab geladene Kollisionen und seitliches Gleiten an Kanten begrenzen die Bewegung. Geschwindigkeiten, Radstand, Ausmasse und Parkposition stehen in [config.js](src/config.js).
 - Das lokale Umgebungspaket bleibt für die eigenständige HTML-Datei eingebettet. Vite weist deshalb auf die Grösse der JavaScript-Datei hin. Grafikressourcen werden weiterhin abschnittsweise aufgebaut und freigegeben.
 
-## Prüfstand für Version 0.5.0
+## Prüfstand für Version 0.6.0
+
+Die lokalen Vergleichsfahrten in Edge unter Windows verwendeten dieselbe Kamerabahn auf der Konstanzerstrasse, Intel Arc mit Direct3D 11 und je 100 gemessene Bilder nach 18 Aufwärmbildern. Die Zeitmessung enthält Abschnittsaufbau und Rendering mit synchroner GPU-Rücklese. Die Bildfolge wurde mit `requestAnimationFrame` gemessen. Die Messung isoliert die Darstellung ohne laufende Fahrzeugphysik und Audio. Kleine Unterschiede zwischen Läufen können Messrauschen sein.
+
+| Browserfenster | FPS vorher → neu | Median pro Bild | 95. Perzentil | Zeichenvorgänge im Median inkl. Schatten |
+| --- | ---: | ---: | ---: | ---: |
+| 1280 × 720 | 58,2 → 58,8 | 9,8 → 9,5 ms | 21,6 → 23,7 ms | 84 → 105 |
+| 852 × 393, emuliert mit doppelter Pixeldichte | 58,8 → 58,2 | 10,1 → 10,0 ms | 20,9 → 20,3 ms | 90 → 109 |
+
+Bei fester Kamera und 17 Positionen des Schattenzentrums auf der Konstanzerstrasse sank die Spannweite des mittleren Grünkanals an 2’250 Messpunkten der gleichen Fahrbahnfläche von 37,38 auf 0,24 Stufen von 255. Die Messung gilt für diese Fläche. Bildfolgen bei 12, 30, 90 und 100 km/h zeigen denselben Weg über eine Abschnittsgrenze. Für den 90-km/h-Vergleich wurde auch das frühere Zweirad entlang der Kamerabahn versetzt. Im alten Spiel war es auf 50 km/h begrenzt.
+
+Geprüft wurden auch Desktop mit 1920 × 1080, Hochformat mit 393 × 852, Mehrfingereingabe, Abbruch, Orientierung, Mausfang, Shop, Fahrzeugwechsel, Pause und Wiederaufnahme. Die mobilen Ansichten sind Browseremulationen. Messungen auf einem echten iPhone, in iOS Safari und im Homescreen-Modus stehen aus.
+
+## Historischer Prüfstand für Version 0.5.0
 
 46 Tests bestanden mit `npm test`. `npm run build` und `npm run standalone` waren erfolgreich. Chromium lud alle drei GLBs unter dem Pages-Unterpfad. Die Browserprüfung umfasste Desktop, mobiles Hoch- und Querformat, Mehrfingereingabe zu Fuss und im Auto, Pointer-Abbruch und Reset. Bei gezielt blockierten Modellanfragen griffen alle drei Ersatzmodelle. Die 4,23 MB grosse Einzeldatei wurde bei abgeschaltetem Netzwerk geöffnet und lud ihre eingebetteten Texturen.
 

@@ -30,7 +30,7 @@ test('Hochhaus bleibt beim Übergang vollständig, Fernansicht erzeugt keine Kol
   visit(340)
   chunks.pump(Infinity)
   const far=chunks.distant.get(cell.key).mesh
-  assert.ok(far.visible && !far.castShadow && !far.receiveShadow)
+  assert.ok(far.visible && far.castShadow && far.receiveShadow)
   assert.ok(!chunks.active.has(cell.key))
   assert.ok(chunks.cameraFar>WORLD.buildingView+Math.hypot(r-l,b-t)+24)
   const {color,position}=far.geometry.attributes
@@ -169,6 +169,10 @@ test('Gebündelte Fernkacheln teilen den Puffer und geben ihn am Ende frei',()=>
   install(1)
   const page=items[0].page
   assert.equal(page,items[1].page)
+  assert.ok(page.receiveShadow && page.castShadow)
+  const revision=page.userData.shadowRevision
+  group.show(items[0],true)
+  assert.equal(page.userData.shadowRevision,revision)
   let released=0
   page.geometry.addEventListener('dispose',()=>released++)
   group.show(items[0],false)
@@ -177,6 +181,7 @@ test('Gebündelte Fernkacheln teilen den Puffer und geben ihn am Ende frei',()=>
   group.release(items[0])
   assert.equal(released,0)
   install(2)
+  assert.ok(page.userData.shadowRevision>revision)
   assert.equal(items[2].geometryId,items[0].geometryId)
   assert.equal(items[2].page,page)
   assert.equal(page.getVisibleAt(items[2].instanceId),true)

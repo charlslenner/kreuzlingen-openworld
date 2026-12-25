@@ -22,33 +22,43 @@ export class Player {
     this.yaw = yaw
     this.grounded = true
     this.phase = this.incline = 0
+    this.landing=this.airTime=this.turnLean=this.brace=0
+    this.steps=0
+    this.jumped=false
     this.speed = 0
     this.punch = this.ride = null
   }
 
-  update(dt, input, yaw, world) {
+  update(dt, input, yaw, world, pedestrian) {
     const pos = this.position, v = this.velocity
     const { right, forward, running } = input.axes()
     const speed = (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * speed
     const dz = (-forward * Math.cos(yaw) - right * Math.sin(yaw)) * speed
-    if (dx || dz) {
+    const moving=!!(dx || dz)
+    let turn=0
+    if (moving) {
       const angle = Math.atan2(-dx, -dz) - this.yaw
-      this.yaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-15 * dt))
+      turn=Math.atan2(Math.sin(angle),Math.cos(angle))
+      this.yaw+=turn*(1-Math.exp(-MOVEMENT.turn*dt))
     }
-    const accel = this.grounded ? 18 : 5
-    v.x = MathUtils.damp(v.x, dx, accel, dt)
-    v.z = MathUtils.damp(v.z, dz, accel, dt)
-    if (input.jump && this.grounded) v.y = 6.25
+    const previous=this.speed,wasGrounded=this.grounded
+    const accel = !wasGrounded ? MOVEMENT.airControl : !moving ? MOVEMENT.braking :
+      v.x*dx+v.z*dz<0 ? MOVEMENT.changeDirection : MOVEMENT.acceleration
+    this.jumped=!!(input.jump && wasGrounded)
+    if (this.jumped) v.y=MOVEMENT.jumpSpeed
     input.jump = false
     const prevX = pos.x, prevZ = pos.z
     // Small steps keep the body on the correct side of even thin panes.
-    const steps = Math.ceil(dt * 120)
+    const steps = Math.max(1,Math.ceil(dt * 120))
+    const h=dt/steps, response=1-Math.exp(-accel*h)
     for (let i = 0; i < steps; i++) {
-      const h = dt / steps
-      v.y -= 16.5 * h
+      v.x+=(dx-v.x)*response
+      v.z+=(dz-v.z)*response
+      v.y -= MOVEMENT.gravity*h
       const {x,z,y:oldY}=pos
       pos.addScaledVector(v, h)
+      pedestrian?.separate(pos)
       // Im Flug bleibt die Höhe im Raum unabhängig vom Boden darunter.
       const airborne=!this.grounded || v.y>0
       const deck=deckOffset(pos.x,pos.z)
@@ -59,13 +69,20 @@ export class Player {
       }
       if(airborne) pos.y+=terrain(x,z)-terrain(pos.x,pos.z)
       this.grounded = world.resolve(pos, oldY, v, this.grounded)
-      if(!country.containsDisc(pos.x,pos.z,BODY)) {
+      // Wenn ein Regal den Spieler zurück in die Person drückt, bleibt
+      // der letzte freie Teilschritt erhalten.
+      if(pedestrian?.blocksPlayer(pos) || !country.containsDisc(pos.x,pos.z,BODY)) {
         if(airborne) pos.y+=terrain(pos.x,pos.z)-terrain(x,z)
         pos.x=x
         pos.z=z
       }
     }
-    this.speed = Math.hypot(pos.x - prevX, pos.z - prevZ) / dt
+    const distance=Math.hypot(pos.x-prevX,pos.z-prevZ)
+    this.speed=dt>0?distance/dt:0
+    this.turnLean=MathUtils.damp(this.turnLean,MathUtils.clamp(turn,-1,1)*Math.min(1,this.speed/5),12,dt)
+    this.brace=MathUtils.damp(this.brace,MathUtils.clamp((previous-this.speed)/Math.max(.01,dt*50),-1,1),13,dt)
+    this.landing=(!wasGrounded && this.grounded) ? Math.min(1,this.airTime*2.2) : Math.max(0,this.landing-dt*3.8)
+    this.airTime=this.grounded?0:this.airTime+dt
     // Beim Steigen den Oberkörper leicht nach vorne nehmen.
     const sample=d=>{
       const x=pos.x-d*Math.sin(this.yaw),z=pos.z-d*Math.cos(this.yaw)
@@ -73,7 +90,14 @@ export class Player {
     }
     const rise=this.grounded?MathUtils.clamp(sample(.5)-sample(-.5),-.2,.2):0
     this.incline=MathUtils.damp(this.incline,-.42*rise*Math.min(1,this.speed/2),12,dt)
-    const stride=MathUtils.smoothstep(this.speed,MOVEMENT.walk,MOVEMENT.run)
-    this.phase += this.speed * dt * MathUtils.lerp(3.45,2.18,stride)
+    // Der Weg nach der Kollisionsauflösung treibt beide Füsse und die Geräusche an.
+    if(this.grounded && wasGrounded && this.speed>.09) {
+      const run=MathUtils.smoothstep(this.speed,MOVEMENT.walk,MOVEMENT.run)
+      const stride=MathUtils.lerp(MOVEMENT.walkStride,MOVEMENT.runStride,run)
+      const before=Math.floor(this.phase/Math.PI)
+      this.phase+=distance*2*Math.PI/stride
+      this.steps+=Math.floor(this.phase/Math.PI)-before
+      this.phase%=2*Math.PI
+    }
   }
 }

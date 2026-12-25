@@ -105,7 +105,7 @@ test('Hauptstrasse – beidseitig zusammenhängende Fusswege zwischen Bäumen, M
   chunks.dispose()
 })
 
-test('Hauptstrasse – Sportwagen und Vespa durchfahren die Strecke in beiden Richtungen',()=>{
+test('Hauptstrasse – Sportwagen und Motorrad durchfahren die Strecke in beiden Richtungen',()=>{
   const {world,chunks}=setup()
   for(const bike of [false,true]) for(const dir of [1,-1]) {
     const path=Array.from({length:Math.floor(length*4)+1},(_,i)=>at(i/4,dir*1.5))

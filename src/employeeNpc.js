@@ -3,10 +3,13 @@ import { NpcHealth } from './combat.js'
 import { EMPLOYEE } from './config.js'
 import { createEmployeeModel } from './employeeModel.js'
 import { inRange } from './npc.js'
-import { BODY } from './player.js'
+import { BODY, HEIGHT } from './player.js'
 import { angle } from './scooterRoute.js'
 
 const {radius,walkSpeed,wait}=EMPLOYEE
+const playerClearance=BODY+radius
+const overlaps=(player,x,z)=>player?.y<1.65 && player.y> -HEIGHT &&
+  (player.x-x)**2+(player.z-z)**2<playerClearance**2-1e-9
 export const employeeHome=Object.freeze({x:2.48,z:-2.86,yaw:1.15})
 
 // Cross the central aisle beyond the rider's indoor stop. Use the west side
@@ -33,12 +36,24 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
 
   return {
     health,
+    blocksPlayer(player) {
+      return health.hp>0 && overlaps(player,pose.x,pose.z)
+    },
+    // Nur den Anteil in Richtung Mitarbeiter abfangen. Seitlich kann
+    // die Figur am Regal vorbeigleiten, der Kamerastrahl bleibt frei.
+    separate(player) {
+      if(!this.blocksPlayer(player)) return
+      const x=player.x-pose.x,z=player.z-pose.z,d=Math.hypot(x,z)
+      player.x=pose.x+(d ? x/d : 1)*playerClearance
+      player.z=pose.z+(d ? z/d : 0)*playerClearance
+    },
     occupies(x,z,clearance) {
       return (pose.x-x)**2+(pose.z-z)**2<(radius+clearance)**2
     },
     update(dt,position,player,visible,blocked,chunks) {
+      const occupied=(u,v)=>blocked?.(u,v) || overlaps(player,u,v)
       if(health.active) {
-        health.update(dt,position,world,visible,blocked,
+        health.update(dt,position,world,visible,occupied,
           !chunks || chunks.ready(pose.x,pose.z,1))
         return
       }
@@ -53,8 +68,6 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
         return
       }
       const dx=x-pose.x,dz=z-pose.z,gap=Math.hypot(dx,dz)
-      const occupied=(u,v)=>blocked?.(u,v) || (player?.y<1.65 &&
-        (player.x-u)**2+(player.z-v)**2<(BODY+radius)**2)
       const step=Math.min(gap,walkSpeed*dt)
       if(step && !health.move(dt,Math.atan2(dx,dz),step/dt,world,occupied)) {
         pose.gait=Math.max(0,pose.gait-dt*5)

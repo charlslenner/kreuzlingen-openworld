@@ -1,6 +1,7 @@
 ﻿import { canvasTexture } from './geometry.js'
 import { Mesh, MeshLambertMaterial, Vector4 } from 'three'
 import { WORLD } from './config.js'
+import { fadeSunShadows } from './shadowFade.js'
 
 // Eigene, längs gestreckte Schablonen nach Schweizer Bodenschriften.
 // Die Schablonen sind 3 m breit. Der freie Rand trennt auch die Mip-Stufen.
@@ -90,7 +91,10 @@ function stencils(ctx) {
 // Die UVs entstehen aus der lokalen Bodenposition, unabhängig von der
 // Rasterweite und den Ausschnitten für Unterführungen. Keine zweite Fläche.
 export function roadInk(material,{left,top,legends}) {
-  if(!legends?.length) return
+  if(!legends?.length) {
+    material.onBeforeCompile=fadeSunShadows
+    return
+  }
   atlas??=canvasTexture(2*size,4*size,stencils)
   const frames=[],tiles=[]
   for(const {x,z,ux,uz,kind,span} of legends) {
@@ -105,6 +109,7 @@ export function roadInk(material,{left,top,legends}) {
   }
   material.defines={ROAD_COUNT:capacity}
   material.onBeforeCompile=shader=>{
+    fadeSunShadows(shader)
     shader.uniforms.roadCount={value:legends.length}
     shader.uniforms.roadAtlas={value:atlas}
     shader.uniforms.roadFrame={value:frames}

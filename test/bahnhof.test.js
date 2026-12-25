@@ -118,7 +118,7 @@ function drivePath(dir) {
   return curve.getSpacedPoints(Math.ceil(curve.getLength()*4))
 }
 
-test('Sportwagen und Vespa durchfahren die Bahnhofstrasse samt voller Kreiselrunde',()=>{
+test('Sportwagen und Motorrad durchfahren die Bahnhofstrasse samt voller Kreiselrunde',()=>{
   for(const bike of [false,true]) for(const dir of [1,-1]) {
     const {world,chunks}=setup(),path=drivePath(dir)
     const {x,z}=path[0],yaw=Math.atan2(x-path[4].x,z-path[4].z)

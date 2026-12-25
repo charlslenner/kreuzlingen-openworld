@@ -14,23 +14,24 @@ export function wheelHeight(vehicle,{x,z},radius) {
   return radius+(vehicle.travel?.[index]??0)
 }
 
+// Räder und Kontaktschatten bleiben auch an einer Brückenkante auf
+// derselben Ebene. Die untere Strasse kann mehrere Meter tiefer liegen.
+export function vehicleGround(x,z,base) {
+  const ground=terrain(x,z)
+  const height=ground+floorHeight(x,z,base-ground)
+  return Math.abs(height-base)>.85 ? base : height
+}
+
 // Lokale Neigung entlang der Achsen des Modells, auch bei Schrägfahrt.
 export function alignVehicle(vehicle,{wheelbase,halfTrack:w,axleCentre=0,suspension}) {
   const {x,y,z}=vehicle.position
   const base=terrain(x,z)+y
-  const level=(u,v)=>{
-    const ground=terrain(u,v)
-    const height=ground+floorHeight(u,v,base-ground)
-    // Neben einer Brückenkante darf ein einzelnes Rad die Karosserie
-    // nicht mehrere Meter zur unteren Strasse kippen.
-    return Math.abs(height-base)>.85 ? base : height
-  }
   const c=Math.cos(vehicle.yaw),s=Math.sin(vehicle.yaw)
-  const sample=(u,v)=>level(x+u*c+v*s,z-u*s+v*c)
+  const sample=(u,v)=>vehicleGround(x+u*c+v*s,z-u*s+v*c,base)
   const back=axleCentre-wheelbase/2,front=axleCentre+wheelbase/2
   const a=sample(-w,back),b=sample(w,back),l=sample(-w,front),r=sample(w,front)
   vehicle.bank=Math.atan(Math.max(-.12,Math.min(.12,(r+b-a-l)/(4*w))))
-  // Beim Roller liegen die Aufstandspunkte auf der Mittellinie.
+  // Beim Motorrad liegen die Aufstandspunkte auf der Mittellinie.
   const rear=suspension?(a+b)/2:sample(0,back)
   const nose=suspension?(l+r)/2:sample(0,front)
   vehicle.pitch=-Math.atan((nose-rear)/wheelbase)

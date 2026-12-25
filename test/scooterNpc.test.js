@@ -48,7 +48,7 @@ function roadDistance({x,z}) {
   return {nearest,side}
 }
 
-test('Vespa uses separate right-hand lanes and its entire swept route clears the authored world',()=>{
+test('Motorrad fährt rechts und hat auf dem gesamten Hin- und Rückweg Platz',()=>{
   const {world,chunks}=setup()
   const pose={}
   for(const [route,sign] of [[scooterTrip.outbound,-1],[scooterTrip.inbound,1]]) {
@@ -117,7 +117,7 @@ test('Rider finishes the round trip, waits indoors, and restarts after chunks ha
   assert.equal(world.nearby(trip.bike).filter(o=>o.owner===trip).length,1)
 })
 
-test('Vespa brakes for the player and a moving car, then continues when the route is clear',()=>{
+test('Motorrad bremst für Figur und fahrendes Auto und fährt bei freier Strecke weiter',()=>{
   for(const obstruction of ['player','car']) {
     const world=new CollisionWorld()
     const trip=new ScooterTrip(world)
@@ -253,7 +253,7 @@ test('An unconscious rider respawns without moving a scooter being used by the p
   chunks.dispose()
 })
 
-test('Player scooter reaches 50 km/h, banks into a turn and stops at a thin wall',()=>{
+test('Spielermotorrad erreicht 90 km/h, neigt sich in Kurven und stoppt vor dünner Wand',()=>{
   const world=new CollisionWorld(),trip=new ScooterTrip(world),bike=trip.bike
   bike.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)
   bike.position.set(0,0,0)
@@ -261,7 +261,7 @@ test('Player scooter reaches 50 km/h, banks into a turn and stops at a thin wall
   const ready={ready:()=>true}
   const gas={gas:true,brake:false,steer:0}
   for(let i=0;i<120;i++) bike.update(.05,gas,ready)
-  assert.ok(Math.abs(bike.speed*3.6-50)<.01)
+  assert.ok(Math.abs(bike.speed*3.6-90)<.01)
   for(let i=0;i<7;i++) bike.update(.05,{...gas,steer:1},ready)
   assert.ok(bike.lean>.05 && bike.yaw<-.05)
   bike.yaw=0

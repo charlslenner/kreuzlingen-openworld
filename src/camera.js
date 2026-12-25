@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { terrain, worldY } from './terrain.js'
 import { soffit } from './underpass.js'
-import { MOVEMENT } from './config.js'
+import { CAMERA, MOVEMENT, CAR, SCOOTER } from './config.js'
 
 const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
 
@@ -9,6 +9,8 @@ export class FollowCamera {
   focus = new Vector3()
   direction = new Vector3()
   probe = new Vector3()
+  offset = new Vector3()
+  fovBoost=0
 
   constructor(camera,world) {
     this.camera=camera
@@ -16,22 +18,24 @@ export class FollowCamera {
   }
 
   reset(player) {
+    this.reversing=false
     this.passenger=false
     this.yaw=this.targetYaw=player.yaw
-    this.pitch=this.targetPitch=.036
-    this.distance=5.15
+    this.pitch=this.targetPitch=CAMERA.pitch
+    this.distance=CAMERA.walk
     this.focus.copy(player.position)
-    this.focus.y=worldY(player.position)+1.72
+    this.focus.y=worldY(player.position)+1.62
     this.delay=0
     this.looking=this.alignCar=false
     this.reference=null
   }
 
   switchMode(driving,scooter=false,passenger=false) {
+    this.reversing=false
     this.passenger=passenger
     this.reference=null
     this.alignCar=driving
-    this.targetPitch=passenger ? .61 : scooter ? .22 : driving ? .255 : .09
+    this.targetPitch=passenger ? .61 : scooter ? .185 : driving ? .218 : CAMERA.pitch
     this.targetYaw=this.yaw
     this.delay=0
   }
@@ -48,6 +52,7 @@ export class FollowCamera {
     this.looking=true
     this.alignCar=false
     this.targetYaw=this.yaw
+    if(this.reversing) this.targetPitch=this.pitch
   }
 
   endLook() {
@@ -55,11 +60,13 @@ export class FollowCamera {
     this.looking=false
   }
 
-  drag(x,y) {
-    const delta=-x*.005
-    this.targetYaw+=delta
+  drag(x,y,sensitivity=CAMERA.drag) {
+    const delta=-x*sensitivity
+    this.alignCar=false
+    this.yaw=this.targetYaw+=delta
     if(this.reference!==null) this.reference+=delta
-    this.targetPitch=MathUtils.clamp(this.targetPitch+y*.0045,this.passenger ? .4 : -.38,1.16)
+    this.pitch=this.targetPitch=MathUtils.clamp(this.targetPitch+y*sensitivity*.9,
+      this.passenger ? .4 : CAMERA.minPitch,CAMERA.maxPitch)
     this.delay=MOVEMENT.lookDelay
   }
 
@@ -100,13 +107,34 @@ export class FollowCamera {
   }
 
   update(dt,subject,inside=false,driving=false) {
-    const damp=(from,to)=>MathUtils.damp(from,to,19,dt)
+    const damp=(from,to)=>MathUtils.damp(from,to,22,dt)
     this.delay=Math.max(0,this.delay-dt)
+    const speed=Math.abs(subject.speed)
+    const moving=speed>.1
+    const scooter=subject.cameraYaw!==undefined
+    const pace=driving ? speed/(scooter ? SCOOTER.playerTopSpeed : CAR.topSpeed) :
+      MathUtils.smoothstep(speed,MOVEMENT.walk,MOVEMENT.run)
+    const boost=this.passenger ? 0 : Math.min(1,pace)*(driving ? CAMERA.driveFov : CAMERA.sprintFov)
+    this.fovBoost=MathUtils.damp(this.fovBoost,boost,5,dt)
+    const fov=(this.camera.aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
+    if(Math.abs(this.camera.fov-fov)>.01) {
+      this.camera.fov=fov
+      this.camera.updateProjectionMatrix()
+    }
     if(this.passenger) return this.followBus(dt,subject)
-    const moving=Math.abs(subject.speed)>.1
     if(!this.looking && !this.delay && (moving || this.alignCar)) {
-      const delta=angle((subject.cameraYaw ?? subject.yaw)-this.yaw)
-      const step=MathUtils.clamp(delta*(1-Math.exp(-(driving?6:4.8)*dt)),-4.2*dt,4.2*dt)
+      // Erst beim Rollen umschwenken. Beim Bremsen und im Stand bleibt
+      // der zuletzt gewählte Blick erhalten, auch an einem Hindernis.
+      if(driving && !scooter && moving && this.reversing!==(subject.speed<0)) {
+        this.reversing=subject.speed<0
+        if(this.reversing) this.forwardPitch=this.targetPitch
+        this.targetPitch=this.reversing ? .46 : this.forwardPitch
+      }
+      const lead=driving ? MathUtils.clamp((subject.yawRate||0)*.095,-.14,.14) : 0
+      const heading=(subject.cameraYaw ?? subject.yaw)+(this.reversing?Math.PI:0)+lead
+      const delta=angle(heading-this.yaw)
+      const rate=driving?CAMERA.followVehicle:CAMERA.follow
+      const step=MathUtils.clamp(delta*(1-Math.exp(-rate*dt)),-CAMERA.maxTurn*dt,CAMERA.maxTurn*dt)
       this.targetYaw=this.yaw+=step
       if(Math.abs(delta)<.002) this.alignCar=false
     } else {
@@ -114,13 +142,14 @@ export class FollowCamera {
     }
     this.pitch=damp(this.pitch,this.targetPitch)
     const p=subject.position
-    this.focus.x=damp(this.focus.x,p.x)
-    this.focus.z=damp(this.focus.z,p.z)
-    const scooter=subject.cameraYaw!==undefined
-    this.focus.y=damp(this.focus.y,worldY(p)+(scooter ? 1.36 : driving ? 1.05 : inside ? 1.34 : 1.72))
+    // Begrenzter Vorhalt gleicht den Dämpfungsweg bei schneller Fahrt aus.
+    const lead=driving ? .046 : .014
+    this.focus.x=damp(this.focus.x,p.x+(subject.velocity?.x||0)*lead)
+    this.focus.z=damp(this.focus.z,p.z+(subject.velocity?.z||0)*lead)
+    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+(scooter ? 1.4 : driving ? 1.12 : inside ? 1.28 : 1.62),14,dt)
     const horizontal=Math.cos(this.pitch)
     this.direction.set(Math.sin(this.yaw)*horizontal,Math.sin(this.pitch),Math.cos(this.yaw)*horizontal)
-    let desired=scooter ? 4.65 : driving ? 7.6 : inside ? 3.8 : 5.15
+    let desired=scooter ? CAMERA.bike : driving ? CAMERA.car : inside ? CAMERA.shop : CAMERA.walk
     // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
     // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.
     if(p.y< -3 && this.direction.y>0) {
@@ -128,8 +157,14 @@ export class FollowCamera {
       const safe=Math.max(.3,clearance/this.direction.y)
       desired=MathUtils.lerp(desired,Math.min(desired,safe),MathUtils.smoothstep(-p.y,3,5.35))
     }
-    const limit=this.world.cameraDistance(this.focus,this.direction,Math.max(this.distance,desired)+.18)
-    this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,6,dt))
+    let limit=this.world.cameraDistance(this.focus,this.direction,Math.max(this.distance,desired)+.18)
+    // Die Ecken der vorderen Kameraebene vor schrägen Wänden und Pfosten schützen.
+    const width=this.camera.near*Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect+.025
+    for(const sign of [-1,1]) {
+      this.offset.set(Math.cos(this.yaw)*width*sign,0,-Math.sin(this.yaw)*width*sign).add(this.focus)
+      limit=Math.min(limit,this.world.cameraDistance(this.offset,this.direction,limit+.18))
+    }
+    this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,CAMERA.returnRate,dt))
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
     this.camera.lookAt(this.focus)
     return this.camera.position.distanceToSquared(this.probe.set(p.x,worldY(p),p.z))<2.45 || this.distance<.86

@@ -1,3 +1,5 @@
+import { CAMERA } from './config.js'
+
 const get = id => document.getElementById(id)
 
 export function drivingAxes(keys,buttons) {
@@ -5,19 +7,33 @@ export function drivingAxes(keys,buttons) {
   return {
     gas:active('KeyW','gas'),
     brake:active('KeyS','brake'),
-    steer:Number(active('KeyD','right'))-Number(active('KeyA','left'))
+    steer:Number(active('KeyD','right'))-Number(active('KeyA','left')),
+    handbrake:active('Space','handbrake')
   }
 }
 
-export function setupInput(canvas, camera, reset) {
+export function setupInput(canvas, camera, reset, sound) {
   const menu = get('menu'), stick = get('stick'), knob = get('knob')
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
   const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
   const line=get('busLine'), destination=get('busDestination')
   let driving=false
+  let locked=false, lockFailed=false, pending=false
+  const sensitivity=get('sensitivity'),invert=get('invertY')
+  try {
+    sensitivity.value=window.localStorage?.getItem('kreuzlingen.mouse')??'100'
+    invert.checked=window.localStorage?.getItem('kreuzlingen.invert')==='1'
+  } catch {}
+  sensitivity.oninput=invert.onchange=()=>{
+    try {
+      window.localStorage?.setItem('kreuzlingen.mouse',sensitivity.value)
+      window.localStorage?.setItem('kreuzlingen.invert',invert.checked?'1':'0')
+    } catch {}
+  }
   let x = 0, y = 0, sprint = false
   const input = {
+    pause,
     jump: false,
     punch:false,
     interact:false,
@@ -28,10 +44,11 @@ export function setupInput(canvas, camera, reset) {
       get('hud').classList.toggle('driving',value)
       get('hud').classList.toggle('passenger',passenger)
       get('vehicleControls').hidden=!value || passenger
+      get('handbrake').hidden=scooter || passenger
       busInfo.hidden=!passenger
       interact.hidden=!value
       interact.disabled=false
-      label.textContent=value ? 'Aussteigen' : 'Einsteigen'
+      label.textContent=scooter ? 'Absteigen' : value ? 'Aussteigen' : 'Einsteigen'
       brake.setAttribute?.('aria-label',scooter?'Bremsen':'Bremsen und rückwärtsfahren')
     },
     display(session) {
@@ -54,7 +71,7 @@ export function setupInput(canvas, camera, reset) {
         const vehicle=session.entry()
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
-          vehicle && vehicle===session.bike ? 'Vespa fahren' : 'Einsteigen'
+          vehicle && vehicle===session.bike ? 'Motorrad fahren' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
         return
       }
@@ -89,6 +106,10 @@ export function setupInput(canvas, camera, reset) {
     cancel.push(stop)
     element.onpointerdown = e => {
       if (id !== null || menu.open || e.button !== 0) return
+      if(element===canvas && e.pointerType==='mouse' && locked) {
+        if(!driving) input.punch=true
+        return
+      }
       e.preventDefault()
       id = e.pointerId
       element.setPointerCapture(id)
@@ -115,9 +136,33 @@ export function setupInput(canvas, camera, reset) {
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
   bind(get('punch'), () => { if(!driving) input.punch=true }, noop, noop)
-  for(const id of ['left','right','gas','brake'])
+  for(const id of ['left','right','gas','brake','handbrake'])
     bind(get(id),()=>buttons.add(id),noop,()=>buttons.delete(id))
   interact.onclick=()=>{ input.interact=true }
+  function failed() {
+    pending=false
+    lockFailed=true
+  }
+  function capture() {
+    if(lockFailed || !canvas.requestPointerLock) return false
+    if(pending || locked) return true
+    pending=true
+    try { canvas.requestPointerLock()?.catch(failed) }
+    catch { failed() }
+    return true
+  }
+  document.addEventListener('pointerlockerror',failed)
+  document.addEventListener('pointerlockchange',()=>{
+    const wasLocked=locked
+    pending=false
+    locked=document.pointerLockElement===canvas
+    if(locked && menu.open) document.exitPointerLock()
+    if(wasLocked && !locked && !menu.open) pause()
+  })
+  document.addEventListener('mousemove',e=>{
+    if(!locked || menu.open || (!e.movementX && !e.movementY)) return
+    camera.drag(e.movementX,e.movementY*(invert.checked?-1:1),CAMERA.mouse*Number(sensitivity.value)/100)
+  })
   let lastX, lastY, startX, startY, dragged
   const track = e => { lastX = e.clientX; lastY = e.clientY }
   bind(canvas, e=>{
@@ -129,11 +174,13 @@ export function setupInput(canvas, camera, reset) {
   }, e => {
     if(e.pointerType==='mouse' && !dragged && Math.hypot(e.clientX-startX,e.clientY-startY)<5) return
     dragged=true
-    camera.drag(e.clientX - lastX, e.clientY - lastY)
+    const mouse=e.pointerType==='mouse'
+    camera.drag(e.clientX-lastX,(e.clientY-lastY)*(mouse && invert.checked?-1:1),
+      CAMERA.drag*(mouse ? Number(sensitivity.value||100)/100 : 1))
     track(e)
   }, ()=>camera.endLook(), e=>{
-    if(!driving && e.pointerType==='mouse' && !dragged &&
-      Math.hypot(e.clientX-startX,e.clientY-startY)<5) input.punch=true
+    if(e.pointerType==='mouse' && !dragged && Math.hypot(e.clientX-startX,e.clientY-startY)<5 &&
+      !capture() && !driving) input.punch=true
   })
 
   function clear() {
@@ -146,20 +193,35 @@ export function setupInput(canvas, camera, reset) {
   }
   function pause() {
     clear()
-    if (!menu.open) menu.showModal()
+    sound?.pause()
+    if(locked) document.exitPointerLock()
+    if (!menu.open) menu.showModal?.()
+  }
+  function resume(e) {
+    menu.close()
+    sound?.enable()
+    if(e?.pointerType==='mouse') {
+      lockFailed=false
+      capture()
+    }
   }
   get('pause').onclick = pause
-  get('resume').onclick = () => menu.close()
-  get('reset').onclick = () => { reset(); menu.close() }
+  get('resume').onclick = resume
+  get('reset').onclick = e => { reset(); resume(e) }
   menu.oncancel = e => e.preventDefault()
+  window.addEventListener('pointerdown',()=>{ if(!menu.open) sound?.enable() })
+  // Auf Touchgeräten kann erst das Loslassen eine Audiogeste sein.
+  window.addEventListener('pointerup',e=>{ if(e.pointerType==='touch' && !menu.open) sound?.enable() })
   window.addEventListener('keydown', e => {
     if (e.code === 'Escape' && !e.repeat) {
       e.preventDefault()
-      if (menu.open) menu.close()
+      if (menu.open) resume()
       else pause()
+      return
     }
     if (menu.open) return
     if(e.repeat) return
+    sound?.enable()
     if(e.code==='KeyE') {
       e.preventDefault()
       input.interact=true
@@ -172,7 +234,9 @@ export function setupInput(canvas, camera, reset) {
     keys.add(e.code)
   })
   window.addEventListener('keyup', e => keys.delete(e.code))
-  window.addEventListener('blur', clear)
+  window.addEventListener('blur', pause)
+  window.addEventListener('pagehide', pause)
+  window.addEventListener('orientationchange',clear)
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
   for (const event of ['contextmenu','gesturestart','touchmove']) {
     document.addEventListener(event, e => { if (!menu.open) e.preventDefault() }, { passive:false })

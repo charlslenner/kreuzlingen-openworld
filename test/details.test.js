@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { Mesh, PlaneGeometry, MeshBasicMaterial, Scene, Texture } from 'three'
 import { model } from '../scripts/city.mjs'
 import { origin } from '../scripts/tiles.mjs'
-import { buildings, canopy, centre, places, shop, spawn, surface } from '../src/area.js'
+import { bahnhof, buildings, canopy, centre, haupt, loewen, places, roads, shop, spawn, surface } from '../src/area.js'
+import { rebstockAxis } from '../src/rebstockStreet.js'
 import { WORLD,CAR } from '../src/config.js'
 import { createIndex } from '../src/spatial.js'
 import { streetAt } from '../src/orientation.js'
@@ -66,7 +67,11 @@ test('HUD follows named roads across chunks and signs reference real OSM feature
   for(const x of [-65,-63,15,64]) assert.equal(at(x,35),'Konstanzerstrasse')
   assert.equal(at(-28,26),'Finkernweg')
   assert.equal(at(-24,63),'Weiherstrasse')
-  assert.equal(at(265,50),undefined)
+  assert.equal(at(265,50),'Konstanzerstrasse')
+  assert.equal(at(265,70),undefined)
+  assert.equal(at(...bahnhof.lane(105,-2)),'Bahnhofstrasse')
+  assert.equal(at(...haupt.at(795,2)),'Hauptstrasse')
+  assert.equal(at(...loewen.at(230,2)),'Löwenstrasse')
   assert.equal(at(spawn.x,spawn.z),undefined)
   const signs=[...cells.values()].flatMap(c=>c.signs)
   const stripes=[...cells.values()].flatMap(c=>c.paint).filter(s=>s.color===0xffda3f)
@@ -78,6 +83,27 @@ test('HUD follows named roads across chunks and signs reference real OSM feature
   for(const {name,kind,pt:[x,z]} of places) {
     assert.equal(kind,'bus')
     assert.ok(stops.some(s=>s.x===x && s.z===z && s.labels[0].name===name),name)
+  }
+})
+
+test('An den Einmündungen bleibt der Name bis zum tatsächlichen Abbiegen stabil',()=>{
+  const {cell}=createIndex(),axis=rebstockAxis(roads)
+  const name=(x,z,v,last)=>streetAt(cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk)),x,z,v,last)
+  for(const sign of [-1,1]) {
+    let last
+    for(let i=0;i<640;i++) {
+      const s=sign===1 ? 16+i/2 : 336-i/2
+      const [x,z]=axis.at(s,2*sign),[u,v]=axis.at(s+sign,2*sign)
+      last=name(x,z,{x:14*(u-x),z:14*(v-z)},last)
+      assert.equal(last,'Konstanzerstrasse',String([x,z]))
+    }
+  }
+  for(const [x,z,street] of [[175.69,37.11,'Grödelistrasse'],[75.19,33.96,'Schützenstrasse']]) {
+    const main='Konstanzerstrasse'
+    assert.equal(name(x,z,{x:-14,z:0},main),main)
+    assert.equal(name(x,z,{x:0,z:0},main),main)
+    assert.equal(name(x,z-2,{x:0,z:-6},main),street)
+    assert.equal(name(x,z-2,{x:0,z:0},street),street)
   }
 })
 

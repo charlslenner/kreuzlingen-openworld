@@ -3,6 +3,7 @@ import { worldY } from './terrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { punchWeight } from './combat.js'
+import { fallbackRide } from './motorcyclePose.js'
 
 // Each joint has one vertex-coloured mesh, including its clothing.
 export function createAvatar(scene) {
@@ -97,17 +98,22 @@ export function createAvatar(scene) {
     p.add(mesh)
     delete p.userData.shapes
   })
-  let gait = 0
+  const drawRide=fallbackRide(root,head,hips,torso,limbs)
+  let gait = 0,clock=0
   return (player, dt, close) => {
     root.position.copy(player.position)
     root.position.y=worldY(player.position)
     root.rotation.set(player.incline??0,player.yaw,0,'YXZ')
     root.visible = !close
-    const t = player.phase, air = !player.grounded
+    clock+=dt
+    const t = player.phase-Math.PI/2, air = !player.grounded
     gait = T.MathUtils.damp(gait, Math.min(1, player.speed / 2), 14, dt)
     const run = T.MathUtils.smoothstep(player.speed,MOVEMENT.walk,MOVEMENT.run)
     hips.position.y = .934 + gait * (.03 + run*.035) * Math.abs(Math.cos(t))
-    torso.rotation.x = air ? -.22 : -.04 - .16 * run
+    const load=Math.sin(Math.PI*player.landing)*player.landing
+    hips.position.y-=.068*load
+    hips.rotation.y=.055*gait*Math.sin(t)
+    torso.rotation.x = air ? -.22 : -.04-.16*run-.14*load+.085*player.brace+.012*Math.sin(clock*2.25)
     torso.rotation.y = .125 * gait * Math.sin(t)
     head.rotation.x = -.6 * torso.rotation.x
     for (const { thigh, shin, arm, wrist, side } of limbs) {
@@ -118,21 +124,9 @@ export function createAvatar(scene) {
       arm.rotation.x = air ? -.34-side*.92 : -.14 - swing*gait*(.44+.5*run)-.21*run
       wrist.rotation.x = air ? .83 : .29 + gait*(.21+.83*run)
     }
-    root.rotation.z=0
-    if(player.ride) {
-      const {x,z,yaw,blend,lift,lean,side:mountSide}=player.ride
-      root.position.set(x,worldY(player.ride)+.06*lift,z)
-      root.rotation.set(player.ride.pitch,yaw,-lean,'YXZ')
-      hips.position.y-=.13*blend
-      torso.rotation.x=.60*blend
-      torso.rotation.y=0
-      for(const {thigh,shin,arm,wrist,side} of limbs) {
-        thigh.rotation.x=-1.05*blend-(side===mountSide?0:.85*lift)
-        shin.rotation.x=1.55*blend
-        arm.rotation.x=-1.55*blend
-        wrist.rotation.x=.33*blend
-      }
-    } else if(player.punch) {
+    root.rotation.z=.16*player.turnLean
+    drawRide(player.ride)
+    if(!player.ride && player.punch) {
       const {age,side}=player.punch,weight=punchWeight(age)
       torso.rotation.y-=side*.42*weight
       torso.rotation.x+=.12*weight

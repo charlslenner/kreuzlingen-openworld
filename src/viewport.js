@@ -1,3 +1,5 @@
+import { CAMERA } from './config.js'
+
 // The CSS rectangle defines the projection. Render scale changes pixel
 // density only, including when the iOS home screen app changes orientation.
 export function dimensions(width,height,dpr,resolution) {
@@ -30,7 +32,8 @@ export function setupViewport(canvas,renderer,camera,wake) {
     const next=dimensions(rect.width,rect.height,devicePixelRatio,scale)
     if(!next) return
     camera.aspect=next.aspect
-    camera.fov=next.aspect<1 ? 73 : 58
+    if((camera.fov<CAMERA.portraitFov)!==(next.aspect>=1))
+      camera.fov=next.aspect<1 ? CAMERA.portraitFov : CAMERA.fov
     camera.updateProjectionMatrix()
     if(canvas.width!==next.pixelsX || canvas.height!==next.pixelsY)
       renderer.setSize(next.pixelsX,next.pixelsY,false)

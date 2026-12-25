@@ -1,4 +1,4 @@
-import { WORLD } from './config.js'
+import { fadeSunShadows, shadeGroundCover } from './shadowFade.js'
 import * as T from 'three'
 import { leafAtlas } from './plantTextures.js'
 import { randomSequence } from './geometry.js'
@@ -7,43 +7,19 @@ const templates=new Map()
 let material,unlit
 
 let multisampling=false
+export const sightDistance={value:0}
 
 export function configureFoliage(renderer) {
   const gl=renderer.getContext()
   multisampling=gl.getParameter(gl.SAMPLES)>1
 }
 
-// Vier Tiefenvergleiche mit bilinearer Gewichtung pro Blatt. Hinter dem
-// Übergang sind die Texturzugriffe auch bei vielen Blattlagen überflüssig.
-const leafShadow=`
-  #include <shadowmap_pars_fragment>
-  #ifdef USE_SHADOWMAP
-    float leafShadow(sampler2D depths, vec2 size, float intensity, float bias, float radius, vec4 coord) {
-      float distanceToEye = length(vViewPosition);
-      if (distanceToEye >= ${WORLD.foliageShadowEnd.toFixed(1)}) return 1.0;
-      vec3 uvz = coord.xyz / coord.w;
-      vec2 pixel = uvz.xy * size - 0.5;
-      vec2 base = floor(pixel);
-      if (uvz.z > 1.0 || any(lessThan(base, vec2(0.0))) || any(greaterThanEqual(base, size-1.0))) return 1.0;
-      vec2 uv = (base + 0.5) / size;
-      vec2 stepUV = 1.0 / size;
-      vec2 f = fract(pixel);
-      float depth = uvz.z + bias;
-      float light = mix(
-        mix(texture2DCompare(depths, uv, depth), texture2DCompare(depths, uv + vec2(stepUV.x,0.), depth), f.x),
-        mix(texture2DCompare(depths, uv + vec2(0.,stepUV.y), depth), texture2DCompare(depths, uv + stepUV, depth), f.x),
-        f.y);
-      float fade = smoothstep(${WORLD.foliageShadowStart.toFixed(1)}, ${WORLD.foliageShadowEnd.toFixed(1)}, distanceToEye);
-      return mix(1.0, light, intensity * (1.0-fade));
-    }
-  #endif
-`
-
 // Die Abdeckung wird über die MSAA-Samples verteilt. Eine symmetrische
 // Kante hält auch gemittelte Blätter im Mipmap um den Grenzwert sichtbar.
 // Ohne MSAA bleibt der normale Tiefentest mit harter Maske erhalten.
 export function plantMaterial(options,unlit=false) {
   const mat=unlit?new T.MeshBasicMaterial(options):new T.MeshLambertMaterial(options)
+  mat.defines={...mat.defines,LEAVES:1}
   if(mat.alphaTest) {
     mat.map.minFilter=T.LinearMipmapLinearFilter
     mat.map.anisotropy=2
@@ -56,11 +32,28 @@ export function plantMaterial(options,unlit=false) {
         diffuseColor.a = smoothstep(alphaTest-width, alphaTest+width, diffuseColor.a);
         if (diffuseColor.a <= 0.0) discard;
       `)
-    if(unlit) return
-    shader.fragmentShader=shader.fragmentShader
-      .replace('#include <shadowmap_pars_fragment>',leafShadow)
-      .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace(
-        'getShadow( directionalShadowMap','leafShadow( directionalShadowMap'))
+    if(unlit) return shadeGroundCover(shader)
+    // Nur Blattpixel zwischen Objekt und Kamera ausblenden. Der weiche
+    // Rand folgt dem Sichtkegel, auch wenn eine Wand die Kamera verkürzt.
+    // Die separate Tiefenkarte der Sonne bleibt unverändert.
+    if(mat.alphaTest) {
+      shader.uniforms.sightDistance=sightDistance
+      shader.fragmentShader='uniform float sightDistance;\n'+shader.fragmentShader.replace(
+        '#include <alphahash_fragment>',`
+          #include <alphahash_fragment>
+          float depthToLeaf = vViewPosition.z;
+          if (depthToLeaf < sightDistance) {
+            float radius = 0.5 + 0.45 * depthToLeaf;
+            float edge = smoothstep(0.72, 1.16, length(vViewPosition.xy) / radius);
+            float behind = smoothstep(sightDistance - 1.2, sightDistance, depthToLeaf);
+            float visibility = max(edge, behind);
+            ${mat.alphaToCoverage
+              ? 'diffuseColor.a *= visibility; if (diffuseColor.a <= 0.0) discard;'
+              : 'if (visibility <= fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711,0.00584))))) discard;'}
+          }
+        `)
+    }
+    fadeSunShadows(shader)
   }
   return mat
 }

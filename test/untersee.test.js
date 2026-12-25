@@ -65,7 +65,7 @@ function traverse(world,chunks,mode,dir) {
   throw Error('Endpunkt verfehlt')
 }
 
-test('Unterseestrasse – Fussweg, Auto und Vespa in beiden Richtungen mit Abschnittswechseln',()=>{
+test('Unterseestrasse – Fussweg, Auto und Motorrad in beiden Richtungen mit Abschnittswechseln',()=>{
   const world=new CollisionWorld(), chunks=new ChunkManager(new Scene(),world,{index})
   for(const mode of ['walk','car','bike']) for(const dir of [1,-1]) traverse(world,chunks,mode,dir)
   chunks.dispose()

@@ -67,5 +67,5 @@ export function loewenAxis(roads,project,kreisel) {
     }
     return result
   }
-  return {segments,stations,at,local,length,ring,circle,arms,exits}
+  return {segments,nodes,stations,at,local,length,ring,circle,arms,exits}
 }

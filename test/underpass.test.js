@@ -103,7 +103,7 @@ test('Kreisel und beide Spuren bleiben über die ganze Fahrzeugfläche frei',()=
   chunks.dispose()
 })
 
-for(const mode of ['Auto','Vespa']) test(mode+' parkiert auf der Rampe und unter der Bahn',()=>{
+for(const mode of ['Auto','Motorrad']) test(mode+' parkiert auf der Rampe und unter der Bahn',()=>{
   const {chunks,world,session}=setup()
   for(const s of [60,140,205]) {
     const f=frame(s),vehicle=mode==='Auto'?session.car:session.bike
@@ -179,7 +179,7 @@ test('Steile Fahrzeugkamera zieht vor dem Portal ein und kehrt sanft zurück',()
     if(s>=entry && s<=exit) assert.ok(localY<soffit-.1 && follow.distance<5)
     assert.ok(follow.distance-prev<.35)
   }
-  assert.ok(follow.distance>7.5)
+  assert.ok(follow.distance>6.25)
   chunks.dispose()
 })
 
@@ -194,7 +194,7 @@ function driveLoop({session,follow,chunks},mode) {
   const curve=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)))
   curve.arcLengthDivisions=3000
   const path=curve.getSpacedPoints(Math.ceil(curve.getLength()*4))
-  const walking=mode==='Figur',bike=mode==='Vespa'
+  const walking=mode==='Figur',bike=mode==='Motorrad'
   const subject=walking?session.player:bike?session.bike:session.car
   if(!walking) {
     if(bike) subject.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)
@@ -242,7 +242,7 @@ function driveLoop({session,follow,chunks},mode) {
   assert.equal(p.y,0)
 }
 
-for(const mode of ['Figur','Auto','Vespa']) test(mode+' von der Bahnhofstrasse um beide Kreisel und zurück',()=>{
+for(const mode of ['Figur','Auto','Motorrad']) test(mode+' von der Bahnhofstrasse um beide Kreisel und zurück',()=>{
   const game=setup()
   driveLoop(game,mode)
   game.chunks.dispose()

@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>Kreuzlingen • Open World 0.4</title>
+  <title>Kreuzlingen • Open World 0.6.0</title>
   <link rel="icon" href="data:,">
 </head>
 <body>
@@ -27,6 +27,9 @@
     <div id="busInfo" class="glass" hidden><b id="busLine">923</b> <span id="busDestination">Altnau</span> <span id="busSpeed"></span></div>
     <button id="interact" class="glass" hidden><kbd>E</kbd><span id="interactText">Einsteigen</span></button>
     <div id="vehicleControls" hidden>
+      <button id="handbrake" class="driveButton" aria-label="Handbremse">
+        <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="11"/><path d="M6 8q-7 10 0 20M30 8q7 10 0 20m-12-15v6m0 4v.2"/></svg>
+      </button>
       <div class="steering">
         <button id="left" class="driveButton" aria-label="Links lenken"><svg viewBox="0 0 32 32"><path d="M21 6 11 16l10 10"/></svg></button>
         <button id="right" class="driveButton" aria-label="Rechts lenken"><svg viewBox="0 0 32 32"><path d="m11 6 10 10-10 10"/></svg></button>
@@ -62,9 +65,12 @@
   <dialog id="menu">
     <small>KREUZLINGEN &nbsp; / &nbsp; OPEN WORLD</small>
     <h1>Spiel pausiert</h1>
+    <div class="settings">
+    <section>
+    <h2>Steuerung</h2>
     <dl>
       <dt>Bewegen</dt><dd>Joystick · WASD</dd>
-      <dt>Umschauen</dt><dd>Wischen · Maus ziehen</dd>
+      <dt>Umschauen</dt><dd>Wischen · Maus bewegen</dd>
       <dt>Rennen</dt><dd>Renntaste halten · Shift</dd>
       <dt>Springen</dt><dd>Sprungtaste · Leertaste</dd>
       <dt>Schlagen</dt><dd>Fausttaste · Linksklick</dd>
@@ -72,9 +78,24 @@
       <dt>Postauto und Busse</dt><dd>Offene Tür · E zum Mitfahren</dd>
       <dt>Lenken</dt><dd>Pfeile · A und D</dd>
       <dt>Gas / Bremse</dt><dd>Pedale · W und S</dd>
+      <dt>Handbremse im Auto</dt><dd>Leertaste</dd>
     </dl>
+    </section>
+    <section class="preferences">
+      <h2>Ton <label><input type="checkbox" id="muted"> Stumm</label></h2>
+      <label>Gesamtlautstärke<input type="range" id="master" min="0" max="100" value="65"></label>
+      <label>Fahrzeuge<input type="range" id="vehicles" min="0" max="100" value="65"></label>
+      <label>Effekte<input type="range" id="effects" min="0" max="100" value="75"></label>
+      <label>Umgebung<input type="range" id="ambience" min="0" max="100" value="55"></label>
+      <h2>Maus <label><input type="checkbox" id="invertY"> Y umkehren</label></h2>
+      <label>Empfindlichkeit<input type="range" id="sensitivity" min="25" max="220" value="100"></label>
+      <p>Ein Klick ins Spiel fängt die Maus ein. Falls das gesperrt ist, zum Schwenken ziehen. Esc pausiert und gibt die Maus frei.</p>
+    </section>
+    </div>
+    <div class="menuActions">
     <button id="resume">Weiterspielen</button>
     <button id="reset">Zurück zur Tankstelle</button>
+    </div>
     <footer>
       © swisstopo (swissALTI3D, swissBOUNDARIES3D) · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap contributors (ODbL)</a><br>
       Bäume von <a href="https://sketchfab.com/lolipop_1707" target="_blank" rel="noopener" style="color:inherit">LOLIPOP</a>, bearbeitet · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>

@@ -83,7 +83,7 @@ test('Brückenstrasse – Allee, separater Fussweg, Querungen und Parkfelder',()
   assert.equal(world.cells.size,0)
 })
 
-test('Hauptstrasse bis Döbelistrasse – Fahrt mit Sportwagen und Vespa in beiden Richtungen',()=>{
+test('Hauptstrasse bis Döbelistrasse – Fahrt mit Sportwagen und Motorrad in beiden Richtungen',()=>{
   const {world,chunks}=setup()
   for(const bike of [false,true]) for(const dir of [1,-1]) {
     const path=Array.from({length:Math.floor(length*4)+1},(_,i)=>{

@@ -91,7 +91,7 @@ test('Hecke, Zaun, Insel und Garagen vor dem Zeichnen aktiv, Hof und Parknische 
   assert.equal(world.cells.size,0)
 })
 
-test('Sportwagen und Vespa durchfahren die Kurve und den ganzen Abschnitt in beiden Richtungen',()=>{
+test('Sportwagen und Motorrad durchfahren die Kurve und den ganzen Abschnitt in beiden Richtungen',()=>{
   const {world,chunks,scene}=setup()
   const ctx=new Proxy({},{get:()=>()=>ctx})
   globalThis.document={createElement:()=>({getContext:()=>ctx})}
@@ -114,7 +114,7 @@ test('Sportwagen und Vespa durchfahren die Kurve und den ganzen Abschnitt in bei
       const input={gas:speed<6,brake:false,steer:Math.max(-1,Math.min(1,Math.sin(angle)*(bike?2.8:4)))}
       if(bike) vehicle.update(1/60,input,chunks)
       else vehicle.update(1/60,input,world,chunks)
-      assert.ok(vehicle.speed>0,(bike?'Vespa':'Auto')+' bei '+s)
+      assert.ok(vehicle.speed>0,(bike?'Motorrad':'Auto')+' bei '+s)
       s=lane.local(p.toArray())[0]
     }
     assert.ok(dir*(s-start)>=98)

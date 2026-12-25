@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fadeSunShadows } from './shadowFade.js'
 
 const cube = new T.BoxGeometry().toNonIndexed()
 const facade = new T.PlaneGeometry().toNonIndexed()
@@ -143,6 +144,7 @@ export class Batch {
   }
 }
 const paint = new T.MeshLambertMaterial({vertexColors:true})
+paint.onBeforeCompile=fadeSunShadows
 
 export function canvasTexture(width,height,draw) {
   const canvas = document.createElement('canvas')

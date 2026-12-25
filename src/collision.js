@@ -79,6 +79,35 @@ export class CollisionWorld {
     return true
   }
 
+  // Nächste streifende Fläche des orientierten Fahrzeugs. Das Ergebnis
+  // ist nur ein Vorschlag und wird mit der gesamten Fahrzeugfläche geprüft.
+  slideVector(pos,yaw,w,d,dx,dz,height,ignore,out) {
+    const c=Math.cos(yaw),s=Math.sin(yaw),step=Math.hypot(dx,dz)
+    let best=step+.001
+    for(const obj of this.nearby(pos)) {
+      if(ignore && obj.owner===ignore) continue
+      const delta=obj.anchor===undefined?0:obj.anchor-terrain(pos.x,pos.z)
+      if(obj.base+delta>=pos.y+height || obj.top+delta<=pos.y) continue
+      const ring=obj.p
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++) {
+        const [x,z]=ring[j],u=ring[i][0]-x,v=ring[i][1]-z,length=Math.hypot(u,v)
+        if(length<.001) continue
+        const a=u/length,b=v/length
+        const along=(pos.x-x)*a+(pos.z-z)*b
+        const ab=Math.abs(a*c-b*s),ac=Math.abs(a*s+b*c)
+        if(along< -w*ab-d*ac || along>length+w*ab+d*ac) continue
+        const distance=(pos.x-x)*b-(pos.z-z)*a
+        const gap=Math.abs(distance)-w*ac-d*ab
+        const normal=dx*b-dz*a
+        if(gap<-.001 || gap>=best || normal*distance>=0 || Math.abs(normal)>step*.6) continue
+        const forward=dx*a+dz*b
+        out.set(a*forward,0,b*forward)
+        best=gap
+      }
+    }
+    return best<step+.001
+  }
+
   resolve(pos, oldY, v, grounded=false) {
     let floor = -Infinity
     const obstacles = this.nearby(pos)

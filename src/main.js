@@ -6,14 +6,16 @@ import { setupViewport, ResolutionControl } from './viewport.js'
 import { FollowCamera } from './camera.js'
 import { characterModel } from './characterModel.js'
 import { loadModelAssets } from './modelAssets.js'
-import { configureFoliage } from './foliage.js'
+import { configureFoliage, sightDistance } from './foliage.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { country, centre, rotation, shop, kreisel } from './area.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { WORLD } from './config.js'
+import { WORLD, SCOOTER } from './config.js'
+import { shadowPoint,sunDirection } from './shadowFade.js'
+import { setupSunShadows } from './sunShadows.js'
 import { ChunkManager } from './chunks.js'
 import { prepareRoadInk } from './roadInk.js'
 import { stationOutline } from './skyline.js'
@@ -27,10 +29,10 @@ import { baerenBuses } from './baerenBus.js'
 import { PostBus } from './postBus.js'
 import { postBusModel } from './postBusModel.js'
 import { Combat } from './combat.js'
+import { GameAudio } from './audio.js'
 
-function lightScene(scene,renderer) {
+function lightScene(scene) {
   const horizon=new T.Color(0xced7dc)
-  const sunDirection=new T.Vector3(-38,56,36)
   scene.background=horizon
   const sky=new T.Mesh(new T.SphereGeometry(WORLD.buildingView+8,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
@@ -57,38 +59,12 @@ function lightScene(scene,renderer) {
   const hemi=new T.HemisphereLight(0xe8effa,0xc2bcb0,1.5)
   const sun=new T.DirectionalLight(0xfff3df,2.42)
   sun.position.copy(sunDirection)
-  sun.castShadow=true
-  Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:175})
-  sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.mapSize.set(2048,2048)
-  sun.shadow.bias=-.00028
-  sun.shadow.normalBias=.045
-  sun.shadow.radius=1.55
   scene.add(hemi,sun,sun.target)
-  renderer.shadowMap.enabled=true
-  renderer.shadowMap.type=T.PCFShadowMap
-  // Reuse shadow depth between steps of the moving light volume.
-  renderer.shadowMap.autoUpdate=false
-  renderer.shadowMap.needsUpdate=true
-  // Verschiebungen nur um ganze Texel in den beiden Achsen der
-  // Schattenkarte. Dadurch behalten die Zweige ihre Abtastpunkte.
-  const right=new T.Vector3().crossVectors(sun.up,sunDirection).normalize()
-  const up=new T.Vector3().crossVectors(sunDirection,right).normalize()
-  const texel=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x
   function updateLight(position,camera) {
     sky.position.copy(camera.position)
-    const {x,z}=position
-    if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>WORLD.shadowStep) {
-      sun.target.position.set(x,worldY(position),z)
-      for(const axis of [right,up]) {
-        const offset=sun.target.position.dot(axis)
-        sun.target.position.addScaledVector(axis,Math.round(offset/texel)*texel-offset)
-      }
-      sun.position.copy(sun.target.position).add(sunDirection)
-      renderer.shadowMap.needsUpdate=true
-    }
+    shadowPoint(position.x,worldY(position),position.z)
   }
-  return {updateLight,sun}
+  return {updateLight}
 }
 
 async function start() {
@@ -100,17 +76,19 @@ async function start() {
   const renderer=new T.WebGLRenderer({canvas,context,...options})
   configureFoliage(renderer)
   const scene=new T.Scene()
-  const {updateLight,sun}=lightScene(scene,renderer)
+  const {updateLight}=lightScene(scene)
   const world=new CollisionWorld()
   const landmark=new T.Group()
   scene.add(landmark)
   station(landmark,world)
   const outline=stationOutline(scene)
-  const lady=createNPC(scene,world)
-  const employee=createEmployeeNPC(scene,world)
-  const scooterNPC=createScooterNPC(scene,world,employee.occupies)
+  const actors=new T.Group()
+  scene.add(actors)
+  const lady=createNPC(actors,world)
+  const employee=createEmployeeNPC(actors,world)
+  const scooterNPC=createScooterNPC(actors,world,employee.occupies)
   const bus=new PostBus(world)
-  const drawBus=postBusModel(scene)
+  const drawBus=postBusModel(actors)
   let localBuses
   let busVisible=false
   const combat=new Combat(world,[()=>lady.health,()=>scooterNPC.target,()=>employee.health])
@@ -128,20 +106,16 @@ async function start() {
       prepared.add(mesh.material)
     }
   })
+  const shadows=setupSunShadows(scene,chunks,landmark,outline,actors)
   const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
   prepareRoadInk(renderer,camera,scene,inkCell)
   camera.far=chunks.cameraFar
   camera.updateProjectionMatrix()
-  scene.onBeforeRender=(renderer,_,camera)=>{
-    const shadows=renderer.shadowMap.needsUpdate
-    if(shadows) sun.shadow.updateMatrices(sun)
-    chunks.treeLayer?.prepare(camera,shadows?sun.shadow.getFrustum():null)
-  }
-  const carModel=sportsCar(scene)
-  const avatar=characterModel(scene)
+  const carModel=sportsCar(actors)
+  const avatar=characterModel(actors)
   const shadowMap=canvasTexture(64,64,ctx=>{
     const grad=ctx.createRadialGradient(32,32,0,32,32,32)
-    grad.addColorStop(0,'#090b18ac')
+    grad.addColorStop(0,'#090b187a')
     grad.addColorStop(1,'#090b1800')
     ctx.fillStyle=grad
     ctx.fillRect(0,0,64,64)
@@ -158,14 +132,15 @@ async function start() {
     return Math.abs(npcScreen.x)<1.23 && Math.abs(npcScreen.y)<1.35 && Math.abs(npcScreen.z)<1
   }
   let idleSeconds=0,idleAnimation=0,closeView=false
+  const sound=new GameAudio()
   const input=setupInput(canvas,follow,()=>{
     session.reset()
     combat.reset()
     chunks.warmStart(session.subject.position)
-    renderer.shadowMap.needsUpdate=true
+    shadows.invalidate()
     idleSeconds=0
-  })
-  const session=new Session(world,follow,input,scooterNPC.bike,bus)
+  },sound)
+  const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
   const blocksPedestrian=(x,z)=>session.blocksPedestrian(x,z)
   const blocksRider=(x,z)=>blocksPedestrian(x,z) || employee.occupies(x,z,.29)
   const blocksEmployee=(x,z)=>blocksPedestrian(x,z) || scooterNPC.pedestrianAt(x,z) ||
@@ -178,7 +153,7 @@ async function start() {
     if(nearSquare && !localBuses) {
       localBuses=baerenBuses(world,kreisel).map((vehicle,i)=>{
         session.buses.push(vehicle)
-        return {vehicle,draw:postBusModel(scene,i?'rot':'blau')}
+        return {vehicle,draw:postBusModel(actors,i?'rot':'blau')}
       })
     }
     if(nearSquare) for(const {vehicle,draw} of localBuses)
@@ -192,7 +167,7 @@ async function start() {
     for(const npc of [lady.health,scooterNPC.target,employee.health]) {
       if(!npc?.hp) continue
       const dx=npc.pose.x-x,dz=npc.pose.z-z
-      if(Math.abs(dx*c-dz*s)<.65 && Math.abs(dx*s+dz*c)<1.24) return true
+      if(Math.abs(dx*c-dz*s)<SCOOTER.halfWidth+.26 && Math.abs(dx*s+dz*c)<SCOOTER.halfLength+.26) return true
     }
     return false
   }
@@ -200,7 +175,6 @@ async function start() {
   // Schon das erste Bild verwendet die endgültigen Kronen. Die übrigen
   // Modelle können parallel und unabhängig fertig laden.
   await loadModelAssets({
-    car:asset=>{ carModel.install(asset); idleSeconds=0 },
     player:asset=>{ avatar.install(asset); idleSeconds=0 },
     trees:asset=>chunks.useTreeModels(treeModels(asset.scene),session.subject)
   })
@@ -216,6 +190,7 @@ async function start() {
   let contextLost=false
   canvas.addEventListener('webglcontextlost',()=>{
     contextLost=true
+    input.pause()
     chunks.dispose()
   })
   canvas.addEventListener('webglcontextrestored',()=>{
@@ -223,7 +198,7 @@ async function start() {
     prepared=new WeakSet()
     prepareRoadInk(renderer,camera,scene,inkCell)
     chunks.warmStart(session.subject.position)
-    renderer.shadowMap.needsUpdate=true
+    shadows.invalidate()
     resize(resolution)
   })
   let last=0, location=''
@@ -246,21 +221,22 @@ async function start() {
     }
     let {driving,subject}=session
     const axes=input.axes(), drive=input.drive()
-    const moving=session.passenger || (driving ? drive.gas || drive.brake || drive.steer || subject.speed!==0 || session.transition :
+    const moving=session.passenger || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || subject.speed!==0 || session.transition :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
-      follow.looking || follow.alignCar ||
+      follow.looking || follow.delay || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
       Math.abs(follow.targetPitch-follow.pitch)>.0001
     idleSeconds=moving ? 0 : idleSeconds+dt
     if (idleSeconds>1.25 && !chunks.pending) {
       updateNPCs(dt,subject,driving)
+      sound.update(dt,session,follow.yaw,chunks.index,null,employee.health.pose,scooterNPC.target?.pose)
       const riderVisible=scooterNPC.needsRender(subject.position,camera,npcScreen)
       const ladyVisible=inRange(subject.position,lady.health.pose) && visible(lady.health.pose)
       const employeeVisible=employee.needsRender(subject.position,visible)
       input.display(session)
       const spray=kreisel.fountain
       const waterVisible=Math.hypot(subject.position.x-spray.x,subject.position.z-spray.z)<WORLD.near && visible(spray)
-      if(!busVisible && !riderVisible && !ladyVisible && !employeeVisible && !waterVisible) return
+      if(driving && !busVisible && !riderVisible && !ladyVisible && !employeeVisible && !waterVisible) return
       idleAnimation+=dt
       if(idleAnimation<(busVisible || riderVisible || employeeVisible ? 1/30 : 1/15)) return
       avatar.draw(player,idleAnimation,(driving && !session.scootering) || closeView)
@@ -285,6 +261,8 @@ async function start() {
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
     closeView=follow.update(dt,subject,inside,driving)
+    sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
+    sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,(driving && !session.scootering) || closeView)
     lady.draw(dt,subject.position)
     shadow.visible=!driving
@@ -296,7 +274,7 @@ async function start() {
         Math.atan(height(x-.5,z)-height(x+.5,z)),0)
     }
     shadow.material.opacity=1-Math.min(.76,(y-floor)*.53)
-    carModel.draw(car,car.position.distanceToSquared(subject.position)<WORLD.view**2)
+    carModel.draw(car,car.position.distanceToSquared(subject.position)<WORLD.view**2,subject===car)
     input.display(session)
     updateLight(subject.position,camera)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
@@ -308,7 +286,7 @@ async function start() {
     const edgeLabel=atBorder?'Landesgrenze Schweiz':radialLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
-    const name=inside?'avec. · Shop':streetAt(cell,x,z) ?? kreisel.location(x,z) ??
+    const name=inside?'avec. · Shop':kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
       (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)
