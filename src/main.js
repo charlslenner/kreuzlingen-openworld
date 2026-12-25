@@ -16,6 +16,7 @@ import { CollisionWorld, contains } from './collision.js'
 import { WORLD } from './config.js'
 import { createFleet } from './fleet.js'
 import { trafficModels } from './trafficModels.js'
+import { loadVehicleModels } from './vehicleModels.js'
 import { Traffic } from './traffic.js'
 import { Pedestrians } from './pedestrians.js'
 import { stepTraffic } from './city.js'
@@ -35,6 +36,7 @@ import { PostBus } from './postBus.js'
 import { postBusModel } from './postBusModel.js'
 import { Combat } from './combat.js'
 import { GameAudio } from './audio.js'
+import { VehicleEffects } from './vehicleEffects.js'
 
 function lightScene(scene) {
   const horizon=new T.Color(0xced7dc)
@@ -73,6 +75,8 @@ function lightScene(scene) {
 }
 
 async function start() {
+  const vehicleReady=loadVehicleModels()
+  const assets=loadModelAssets()
   const canvas=document.getElementById('game')
   // Die Blattmaske nutzt Alpha für MSAA. Die Webseite darf an diesen
   // Kanten nicht durch den fertigen Frame scheinen.
@@ -91,6 +95,7 @@ async function start() {
   scene.add(actors)
   const lady=createNPC(actors,world)
   const employee=createEmployeeNPC(actors,world)
+  await vehicleReady
   const scooterNPC=createScooterNPC(actors,world,employee.occupies)
   const bus=new PostBus(world)
   const drawBus=postBusModel(actors)
@@ -152,11 +157,14 @@ async function start() {
   },sound)
   const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
   const vehicles=[session.car,session.bike,...fleet,bus]
+  const effects=session.effects=new VehicleEffects(scene,world)
+  for(const v of vehicles) if(v.spec?.mass) v.effects=effects
   Object.assign(session,{fleet,traffic,people,vehicles})
   world.dynamicVehicles=true
   for(const car of fleet) car.syncFootprint(world)
   people.onSound=session.onSound=(kind,pose,strength)=>
     sound.event(kind,pose,strength,session.subject.position,follow.yaw)
+  for(const npc of [lady,employee,scooterNPC]) npc.health.onSound=people.onSound
   let cityTime=0,trafficVisible=false
   function drawCity(position) {
     trafficVisible=drawFleet(position,cityTime)
@@ -186,14 +194,19 @@ async function start() {
     lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
     employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
     stepTraffic(dt,session,chunks,visible)
+    effects.update(dt,vehicles,subject.position,visible)
+    for(const v of vehicles) {
+      if(v.horn>0) people.alert?.('horn',v.position,1)
+      if(v.impact>3) people.alert?.('impact',v.position,v.impact)
+    }
   }
   const {car,player}=session
   // Schon das erste Bild verwendet die endgültigen Kronen. Die übrigen
   // Modelle können parallel und unabhängig fertig laden.
-  await loadModelAssets({
-    player:asset=>{ avatar.install(asset); idleSeconds=0 },
-    trees:asset=>chunks.useTreeModels(treeModels(asset.scene),session.subject)
-  })
+  assets.citizens.then(asset=>{ if(asset) people.model.install(asset); idleSeconds=0 })
+  assets.player.then(asset=>{ if(asset) avatar.install(asset); idleSeconds=0 })
+  const trees=await assets.trees
+  if(trees) chunks.useTreeModels(treeModels(trees.scene),session.subject)
   chunks.warmStart(player.position)
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
   const radialLabel='Weltgrenze · '+WORLD.radius.toLocaleString('de-CH')+' m'
@@ -239,7 +252,7 @@ async function start() {
     const axes=input.axes(), drive=input.drive()
     const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
       subject.settling || subject.collisionTime || session.transition)
-    const moving=session.passenger || rolling || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake :
+    const moving=session.passenger || rolling || player.crash || effects.active || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
@@ -274,7 +287,7 @@ async function start() {
     session.update(dt,chunks)
     driving=session.driving
     subject=session.subject
-    combat.update(dt,player,input.punch,driving)
+    combat.update(dt,player,input.punch,driving || !!player.crash)
     input.punch=false
     updateNPCs(dt,subject,driving)
     scooterNPC.draw(subject.position)

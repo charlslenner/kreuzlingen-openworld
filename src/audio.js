@@ -1,41 +1,17 @@
 import { MathUtils } from 'three'
 import { contains } from './collision.js'
-import { centre,rotation,shop,surface } from './area.js'
-import { decodeSurface } from './groundTiles.js'
-import { widths } from './markings.js'
+import { shop } from './area.js'
+import { surfaceType } from './surfaceType.js'
 import { MOVEMENT,WORLD } from './config.js'
 import { EngineSound } from './engineSound.js'
 
 const {clamp,smoothstep}=MathUtils
 const levels=['master','vehicles','effects','ambience']
 const storageKey='kreuzlingen.ton'
-let cover
 
-// Dieselben Prioritäten wie beim Zeichnen der Geländetextur. Die
-// Strassenachsen reichen auch über den Ausschnitt der Bodenmaske hinaus.
-export function footSurface({x,y,z},cell) {
-  if(contains(shop.p,x,z)) return 'shop'
-  if(x>=-14 && x<=13 && z>=0 && z<30) return z<16?'concrete':'asphalt'
-  if(y<-.45 || cell.parking.some(p=>contains(p,x,z))) return 'asphalt'
-  let paved=false
-  for(const {p,kind} of cell.roads) {
-    const width=widths[kind]??2
-    for(let i=1;i<p.length;i++) {
-      const [a,b]=p[i-1],u=p[i][0]-a,v=p[i][1]-b
-      const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1),0,1)
-      const distance=Math.hypot(x-a-u*t,z-b-v*t)-width*.5
-      if(distance<=0 && width>=4) return 'asphalt'
-      if(distance<1.55) paved=true
-    }
-  }
-  if(paved) return 'concrete'
-  const dx=x-centre[0],dz=z-centre[1],c=Math.cos(rotation),s=Math.sin(rotation)
-  const i=Math.floor(surface.span*.5+dx*c+dz*s),j=Math.floor(surface.span*.5+dz*c-dx*s)
-  if(i>=0 && j>=0 && i<surface.span && j<surface.span) {
-    cover??=decodeSurface(surface)
-    if(cover[j*surface.span+i]===2) return 'concrete'
-  }
-  return 'grass'
+export function footSurface(p,cell) {
+  const kind=surfaceType(p,cell)
+  return kind==='pavement' || kind==='paving'?'concrete':kind
 }
 
 export function attenuation(distance,radius) {
@@ -44,7 +20,7 @@ export function attenuation(distance,radius) {
 
 const steps={
   asphalt:[108,1650,.11,.29], concrete:[142,2350,.08,.23],
-  grass:[77,3700,.205,.4], shop:[173,940,.095,.18]
+  grass:[77,3700,.205,.4], gravel:[114,2310,.17,.39], shop:[173,940,.095,.18]
 }
 const doorNear=p=>p && Math.abs(p.x)<1.35 && Math.abs(p.z)<1.72
 
@@ -107,10 +83,18 @@ export class GameAudio {
 
   setup(ctx) {
     this.ctx=ctx
+    // Sanfte Summenbegrenzung bei mehreren gleichzeitigen Kontakten.
+    // Der lineare Bereich lässt leise Umgebungsgeräusche unverändert.
+    const output=ctx.createWaveShaper()
+    output.curve=Float32Array.from({length:2049},(_,i)=>{
+      const x=i/1024-1,u=Math.abs(x)
+      return u<.58?x:Math.sign(x)*(.58+.38*Math.tanh((u-.58)/.38))
+    })
+    output.connect(ctx.destination)
     for(const key of levels) {
       this[key]=ctx.createGain()
       this[key].gain.value=0
-      this[key].connect(key==='master'?ctx.destination:this.master)
+      this[key].connect(key==='master'?output:this.master)
     }
     this.mix()
     this.noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
@@ -185,6 +169,7 @@ export class GameAudio {
     this.shot(this.effects,.128,.15*weight,bass*colour,49,.004,0,true,pan)
     this.shot(this.effects,tail,.33*weight,high*colour,high*.31,.005,0,false,pan)
     this.shot(this.effects,tail*1.21,grain*weight,high*.8,high*.6,.009,landing?.066:.034,false,pan)
+    if(weight>.72) this.shot(this.effects,.18,.052*weight,3170*colour,1170,.036,.046,false,-pan)
     if(kind==='shop') this.shot(this.effects,.085,.05*weight,433,272,.004,.019,true)
   }
 
@@ -195,10 +180,20 @@ export class GameAudio {
       this.footstep(player,index,.47+.55*clamp(player.speed/MOVEMENT.run,0,1))
     this.airborne=!player.grounded
     this.lastStep=player.steps
-    if(combat.swung) this.shot(this.effects,.215,.21,490,2140,.079,0,false,combat.side*.23)
+    const t=this.ctx.currentTime
+    if(player.speed>MOVEMENT.run*.86 && t>=(this.breath??0)) {
+      this.breath=t+.78+Math.random()*.13
+      this.shot(this.effects,.47,.075,840,450,.095)
+      this.shot(this.effects,.32,.046,1280,840,.087,.41)
+    }
+    const colour=.87+.26*Math.random()
+    if(combat.swung) {
+      this.shot(this.effects,.196,.186,480*colour,1880,.082,.038,false,combat.side*.23)
+      this.shot(this.effects,.23,.074,2800*colour,770,.024,0,false,-combat.side*.13)
+    }
     if(combat.struck) {
-      this.shot(this.effects,.153,.25,162,45,.006,0,true)
-      this.shot(this.effects,.107,.48,780,116,.003)
+      this.shot(this.effects,.153,.25,162*colour,45,.006,0,true,combat.side*.14)
+      this.shot(this.effects,.107,.48,780*colour,116,.003,0,false,combat.side*.14)
     }
   }
 
@@ -208,36 +203,64 @@ export class GameAudio {
     const pan=(x*Math.cos(yaw)-z*Math.sin(yaw))/(d+1)
     const weight=attenuation(d,kind==='step'?15:52)
     if(!weight) return
+    const colour=.9+Math.random()*.2
     const shot=(length,gain,from,to,tone=false,delay=0)=>
-      this.shot(kind==='step'||kind==='impact'?this.effects:this.vehicles,length,
+      this.shot(kind==='step'||kind==='impact'||kind==='ground'||kind==='rise'?this.effects:this.vehicles,length,
         gain*weight,from,to,.005,delay,tone,pan)
     if(kind==='step') {
-      shot(.087,.072*strength,1740+Math.random()*420,498)
-      shot(.097,.038*strength,114,56,true)
+      const shoe=pose.shoe??0
+      shot(.083+shoe*.016,.07*strength,(1920-shoe*290)*colour,498)
+      shot(.097,.038*strength,(120-shoe*13)*colour,56,true)
+      if(pose.running) shot(.128,.047*strength,3100,1740,false,.043)
+    } else if(kind==='ground') {
+      shot(.184,.21*strength,128*colour,49,true)
+      shot(.26,.29*strength,850*colour,209)
+      shot(.32,.098*strength,2480*colour,1230,false,.06)
+    } else if(kind==='rise') {
+      shot(.37,.16*strength,1730*colour,860)
+      shot(.167,.097*strength,840,179,false,.21)
     } else if(kind==='impact') {
       const f=clamp(strength/13,.05,1)
       shot(.156,.21*f,148,52,true)
-      shot(.137,.27*f,638,214)
+      shot(.137,.27*f,638*colour,214)
+      if(strength<8) shot(.162,.12,2020*colour,370,false,.083)
     } else if(kind==='open') {
-      shot(.102,.32,1850,500)
+      shot(.102,.32,1850*colour,500)
       shot(.194,.18,380,141,false,.064)
     } else if(kind==='close') {
-      shot(.214,.28,109,41,true)
+      shot(.214,.28,109*colour,41,true)
       shot(.146,.39,731,147)
       shot(.091,.16,1530,847,false,.043)
     } else if(kind==='horn') {
-      shot(.21,.155,396,393,true)
-      shot(.19,.102,502,501,true,.005)
+      shot(.21,.155,396*colour,393*colour,true)
+      shot(.19,.102,502*colour,501*colour,true,.005)
     } else if(kind==='bump') {
-      shot(.19,.23*strength,126,48,true)
-      shot(.11,.21*strength,730,124)
+      shot(.19,.23*strength,126*colour,48,true)
+      shot(.11,.21*strength,730,124*colour)
+      if(strength>.65) shot(.24,.14*strength,469*colour,218,false,.065)
     } else if(kind==='scrape') {
-      shot(.214,.22*strength,1867,910)
+      shot(.214,.22*strength,1867*colour,910)
       shot(.177,.17*strength,566,373)
+      shot(.087,.062*strength,1357*colour,1541,true,.044)
     } else if(kind==='crash') {
-      shot(.23,.42*strength,230,60)
-      shot(.16,.28*strength,122,36,true)
-      shot(.085,.21*strength,2100,500,false,.025)
+      shot(.1+.16*strength,.54*strength,380*colour,60)
+      shot(.15,.31*strength,122*colour,36,true)
+      if(strength>.28) shot(.133,.31*strength,2100*colour,480,false,.025)
+      if(strength>.67) {
+        shot(.37,.36*strength,710,216,false,.069)
+        shot(.24,.18*strength,177*colour,95,true,.11)
+      }
+    } else if(kind==='glass') {
+      shot(.21,.43,5430,1990)
+      for(let i=1;i<4;i++) shot(.125,.075/i,1847*colour*i,1563*i,true,i*.039)
+    } else if(kind==='part' || kind==='stand' || kind==='rattle') {
+      const drop=kind==='part'
+      shot(drop?.27:.09,.24*strength,drop?1220:2340,334)
+      shot(.126,.13*strength,(drop?302:681)*colour,drop?134:415,true,.019)
+      if(drop) shot(.19,.23*strength,1042,272,false,.17)
+    } else if(kind==='off') {
+      shot(.26,.19,104,36,true)
+      shot(.16,.145,318,128,false,.066)
     }
   }
 
@@ -251,12 +274,12 @@ export class GameAudio {
       if(distance>=72**2) continue
       let entry=this.events.get(body)
       if(!entry) {
-        entry={body,nextImpact:0,nextScrape:0,nextBump:0,nextHorn:0}
+        entry={body,nextImpact:0,nextScrape:0,nextBump:0,nextHorn:0,nextRattle:0}
         this.events.set(body,entry)
       }
-      if(body.impact>1.7 && t>=entry.nextImpact) {
+      if(body.impact>1.1 && t>=entry.nextImpact) {
         entry.nextImpact=t+.32
-        this.event('crash',body.position,Math.min(1,body.impact/14),p,yaw)
+        this.event('crash',body.position,Math.min(1,.07+body.impact/15),p,yaw)
       }
       if(body.scrape>.8 && t>=entry.nextScrape) {
         entry.nextScrape=t+.145
@@ -270,9 +293,32 @@ export class GameAudio {
         entry.nextHorn=t+6
         this.event('horn',body.position,1,p,yaw)
       }
+      const d=body.damage
+      if(entry.damage!==d || entry.revision!==d?.revision) {
+        const glass=(d?.zones.windshield??0)>=1.4
+        const parts=d?Object.keys(d.detached).length:0
+        if(d && d.time-d.last.time<.15) {
+          if(glass && !entry.glass) this.event('glass',body.position,1,p,yaw)
+          if(parts>(entry.parts??0)) this.event('part',body.position,1,p,yaw)
+        }
+        entry.loose=d && ['hood','frontBumper','rearBumper'].some(k=>d.zones[k]>2 && !(k in d.detached))
+        entry.glass=glass
+        entry.parts=parts
+        entry.damage=d
+        entry.revision=d?.revision
+      }
+      if(entry.loose && Math.abs(body.speed)>3 && t>=entry.nextRattle) {
+        entry.nextRattle=t+.45+Math.random()*.76
+        this.event('rattle',body.position,body.bump?.55:.27,p,yaw)
+      }
       const bus=session.buses.includes(body),bike=body===session.bike
-      if(bike ? body.state==='PARKED' || body.riderBlend<.75 :
-         !bus && !body.ai && (session.vehicle!==body || session.transition && !session.transition.exiting)) continue
+      const running=bike ? body.state!=='PARKED' && body.riderBlend>=.75 :
+        bus || body.ai || session.vehicle===body && (!session.transition || session.transition.exiting)
+      if(entry.running && !running) this.event('off',body.position,1,p,yaw)
+      if(bike && entry.running!==undefined && entry.running!==running)
+        this.event('stand',body.position,.85,p,yaw)
+      entry.running=running
+      if(!running) continue
       entry.kind=bus?'bus':bike?'bike':body.spec.kind??'car'
       entry.priority=body===session.vehicle?-1:distance*(engines.has(body)?.8:1)
       nearest.push(entry)

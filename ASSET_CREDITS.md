@@ -1,0 +1,30 @@
+# Herkunft der Spielressourcen
+
+## Eigene Arbeiten in Version 0.8.0
+
+| Ressource | Urheber und Quelldateien | Verwendung und Bearbeitung |
+| --- | --- | --- |
+| Elf Autos und Sportmotorrad | Projekt Kreuzlingen Open World, [Fahrzeugaufbereitung](scripts/vehicles.mjs), [Blender-Modellierung](scripts/vehicles.py), [Motorrad](src/motorcycle.js) | [fahrzeuge.glb](src/models/fahrzeuge.glb) enthält neu konstruierte Karosserien und die weiterbearbeitete eigene Maschine. Einzelteile mit lokalen Drehpunkten, Vertexfarben, vereinfachte Karosserien und Meshopt-Kompression. |
+| Passanten und Lenker | Projekt Kreuzlingen Open World, [Blender-Modellierung](scripts/passanten.py) und [Posen](src/citizenRig.js) | [passanten.glb](src/models/passanten.glb) enthält zwölf selbst konstruierte Körper mit Skelett, Kleidung und zwei geometrischen Detailstufen. Das Spiel ergänzt Gang, Gestik, Sitz- und Sturzbewegungen. |
+| Motoren und Geräusche | Projekt Kreuzlingen Open World, [engineSound.js](src/engineSound.js) und [audio.js](src/audio.js) | Eigene Synthese über Web Audio. Neun Gruppen mit je vier Drehzahlbereichen, dazu lokale Fahr-, Personen-, Kontakt- und Umgebungsgeräusche. Keine externen Audiodateien oder Musik. |
+| Bewegungen und Reaktionen | Projekt Kreuzlingen Open World, [playerPose.js](src/playerPose.js), [strike.js](src/strike.js), [bodyReaction.js](src/bodyReaction.js) und [motorcycleCrash.js](src/motorcycleCrash.js) | Prozedurale Bewegungen auf den vorhandenen und neuen Figuren. |
+
+Für diese Ergänzungen fallen keine zusätzlichen Quellenangaben Dritter an. Die Referenz für das Fahrgefühl lieferte keine Modelle, Animationen, Audiodateien, Texturen oder Programmteile. Die Entwicklungswerkzeuge Blender und [Meshoptimizer](https://github.com/zeux/meshoptimizer) werden für den Export verwendet. Three.js liefert den lokalen Meshopt-Decoder mit. Die Lizenzen dieser Werkzeuge bleiben bei den jeweiligen Projekten.
+
+## Bereits vorhandene externe Modelle
+
+| Modell und Ersteller | Quelle und Lizenz | Lokale Datei und Änderungen | Quellenangabe |
+| --- | --- | --- | --- |
+| Ultimate Modular Men Pack von Quaternius | [Original](https://quaternius.com/packs/ultimatemodularcharacters.html), [GLB-Bezug über Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [spielfigur.glb](src/models/spielfigur.glb). Kopf und Oberteil von Casual, Hose von Worker. Blauer Trainingsanzug und eigene Sprungbewegung. Stand, Gehen und Rennen stammen aus dem Paket. | Freiwillige Nennung von Quaternius. |
+| Maple Trees Pack von LOLIPOP | [Sketchfab](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [baeume.glb](src/models/baeume.glb). Zwei Ahorne mit reduzierten Geometrien, verkleinerten Texturen und bereinigten Dreiecken. | Maple Trees Pack von LOLIPOP, CC BY 4.0, bearbeitet. Links und Änderungshinweis beibehalten. |
+| Pine Trees Pack von LOLIPOP | [Sketchfab](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | [baeume.glb](src/models/baeume.glb). Eine Kiefer mit denselben Optimierungen. Beide Baumpakete wurden über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) bezogen. | Pine Trees Pack von LOLIPOP, CC BY 4.0, bearbeitet. Links und Änderungshinweis beibehalten. |
+| Spectral GT RS von Jaron K. Bragg | [Original](https://github.com/JaronKBragg7337/spectral-gt-rs), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [sportwagen.glb](src/models/sportwagen.glb). Archivbestand aus 0.5.0. Seit 0.6.0 vom Build ausgeschlossen, in 0.8.0 unverändert. | Freiwillige Nennung des Urhebers. |
+
+## Ortsdaten
+
+Die [Dokumentation der Kartenaufbereitung](README.md#standort-und-geodaten) nennt Produkte, Kacheln, Bezugszeitpunkte und Modellannahmen im Einzelnen. Version 0.8.0 verwendet den vorhandenen Datenstand.
+
+| Quelle und Nutzungsbedingungen | Lokaler Ausschnitt und Verarbeitung | Quellenangabe |
+| --- | --- | --- |
+| Bundesamt für Landestopografie, [Vektorkarte](https://docs.geo.admin.ch/visualize-data/vector-tiles.html), SWISSIMAGE, swissBUILDINGS3D, swissALTI3D und swissBOUNDARIES3D, [Nutzungsbedingungen für freie Geodaten](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) | `src/area.json`, `detail.json`, `terrain.json`, `border.json`, `tunnels.json`, `bridges.json` und `arcades.json`. Ausschnitt, Drehung und Aufbereitung als Grundrisse, Höhen, Baukörper, Strassen, Konturen und Bodenmaske. Das Luftbild dient auch als Zeichenreferenz. | Geodaten © swisstopo |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | `src/orientation.json`, `borderOsm.json` und `konstanz.json`. Getrennte Auszüge für Orientierung, Grenzbereich und historischen deutschen Kartenabschnitt. | © OpenStreetMap contributors, ODbL 1.0. Lizenzlink und getrennte Datenbestände beibehalten. |

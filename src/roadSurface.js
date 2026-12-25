@@ -44,9 +44,12 @@ export function alignVehicle(vehicle,spec,world,dt=0) {
   const a=sample(-track,back),b=bike?a:sample(track,back)
   const l=sample(-track,front),r=bike?l:sample(track,front)
   const rear=(a+b)/2,nose=(l+r)/2
-  const pitch=-Math.atan((nose-rear)/wheelbase)
+  const slopeAngle=-Math.atan((nose-rear)/wheelbase)
+  // Beim Bremsen taucht die Gabel ein. Die Radaufstandsfläche und damit
+  // die Referenzhöhe bleiben unverändert, auch unter einer Brücke.
+  const pitch=slopeAngle-(bike && dt?clamp((vehicle.accel??0)*spec.forkDive,.049):0)
   const bank=bike?0:Math.atan(clamp((r+b-a-l)/(4*w),.12))
-  const target=(rear+nose)/2+axleCentre*Math.tan(pitch)
+  const target=(rear+nose)/2+axleCentre*Math.tan(slopeAngle)
   const prev=vehicle.spring
   if(!dt || !prev || (x-prev.x)**2+(z-prev.z)**2>9 || Math.abs(target-prev.target)>1) {
     vehicle.contact=target
@@ -62,7 +65,7 @@ export function alignVehicle(vehicle,spec,world,dt=0) {
     const impulse=Math.max(Math.abs(va-(prev.va??va)),Math.abs(vb-(prev.vb??vb)),
       Math.abs(vl-(prev.vl??vl)),Math.abs(vr-(prev.vr??vr)))
     if(impulse>1.05) vehicle.bump=Math.max(vehicle.bump??0,Math.min(6,impulse))
-    const rate=DYNAMICS.suspensionRate
+    const rate=spec.suspensionRate??DYNAMICS.suspensionRate
     const response=1-Math.exp(-rate*dt)
     vehicle.pitch+=(pitch-vehicle.pitch)*response
     vehicle.bank+=(bank-vehicle.bank)*response
@@ -74,7 +77,10 @@ export function alignVehicle(vehicle,spec,world,dt=0) {
       const error=goal-vehicle.contact
       if(error< -suspension) prev.velocity-=DYNAMICS.gravity*h
       else {
-        if(vehicle.airborne && prev.velocity<-.8) vehicle.bump=Math.max(vehicle.bump??0,-prev.velocity)
+        if(vehicle.airborne && prev.velocity<-.8) {
+          vehicle.landing=Math.max(vehicle.landing??0,-prev.velocity)
+          vehicle.bump=Math.max(vehicle.bump??0,vehicle.landing)
+        }
         prev.velocity=(prev.velocity+rate*rate*error*h)/(1+1.36*rate*h)
       }
       vehicle.contact+=prev.velocity*h

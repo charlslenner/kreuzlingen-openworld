@@ -42,6 +42,15 @@ export function characterModel(scene) {
       else root.position.copy(player.position)
       root.position.y=worldY(ride??player.position)
       root.rotation.set(ride?.pitch??player.incline??0,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
+      if(player.crash) {
+        const {side,fall,lift}=player.crash
+        const angle=fall*1.46
+        const offset=side*.83*Math.sin(angle)
+        root.rotation.z=-angle*side
+        root.position.x-=Math.cos(player.yaw)*offset
+        root.position.z+=Math.sin(player.yaw)*offset
+        root.position.y+=lift+.226*Math.sin(angle)
+      }
       // Der linke Fuss setzt im Laufclip eine halbe Periode später auf.
       // Beim Beschleunigen bleibt der stützende Fuss deshalb derselbe.
       const {damp,smoothstep,clamp}=T.MathUtils

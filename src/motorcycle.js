@@ -2,6 +2,7 @@ import * as T from 'three'
 import { SCOOTER } from './config.js'
 import { Batch } from './geometry.js'
 import { column, peg, scooterGrip, seatY } from './motorcyclePose.js'
+import { detailedBike,motorcycleAttitude } from './vehicleModels.js'
 
 const axle=SCOOTER.wheelbase/2, radius=SCOOTER.tyreRadius
 const red=0xe21b23, cherry=0xa50e1b, bright=0xff3934, ivory=0xfffaf1
@@ -275,6 +276,8 @@ function steering(b,{pipe,cap}) {
 }
 
 export function motorcycle(root) {
+  const detail=detailedBike(root)
+  if(detail) return detail
   const b=new Batch(),parts=makeComponents(b)
   frame(b,parts)
   body(b,parts)
@@ -313,10 +316,7 @@ export function motorcycle(root) {
   parts.dispose()
 
   return pose=>{
-    const blend=pose.state==='PARKED'?0:(pose.riderBlend??1)
-    stand.rotation.x=1.22*T.MathUtils.smoothstep(blend,.04,.46)
-    stand.visible=blend<.47
-    root.rotation.z=pose.lean+.12*(1-T.MathUtils.smoothstep(blend,.04,.48))
+    motorcycleAttitude(root,stand,pose)
     fork.rotation.y=pose.steer
     for(const [i,wheel] of wheels.entries()) {
       wheel.rotation.x=pose.roll

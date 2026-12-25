@@ -9,6 +9,8 @@ import { busDoors } from './postBus.js'
 import { riderSeatZ } from './scooterModel.js'
 import { worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
+import { resetDamage } from './vehicleDamage.js'
+import { startBikeCrash,advanceBikeCrash } from './motorcycleCrash.js'
 
 export class Session {
   player=new Player()
@@ -46,9 +48,13 @@ export class Session {
     const {transition:t,vehicle:car}=this
     if(!t) return
     this.transition=null
+    this.player.righting=0
     if(this.scootering) {
       if(t.exiting) this.drawRider(1,0)
-      else this.bike.parkPlayer()
+      else {
+        if(t.raising) this.bike.fall=1
+        this.bike.parkPlayer()
+      }
     } else {
       car.doorAngle=0
       if(car.driver) car.driver.exit=null
@@ -74,10 +80,20 @@ export class Session {
     if(this.fleet.includes(this.vehicle)) this.park(this.vehicle)
     this.people?.reset()
     if(this.scootering) this.bike.parkPlayer()
+    if(this.bike?.fall && this.bike.state===VEHICLE_STATE.PARKED) {
+      this.bike.stop()
+      this.bike.fall=0
+      this.bike.crashing=false
+      this.bike.syncFootprint()
+    }
+    this.player.crash=null
+    this.player.righting=0
     this.removeParked?.()
     this.exitRequested=false
     this.player.reset(spawn)
     this.car.reset()
+    for(const v of [this.car,this.bike,...this.fleet]) if(v) resetDamage(v)
+    this.effects?.reset()
     this.park()
     this.vehicle=null
     this.transition=null
@@ -97,6 +113,7 @@ export class Session {
   scooterEntry() {
     if(this.driving || this.bike?.state!==VEHICLE_STATE.PARKED ||
        !this.player.grounded || this.aboveFloor()>.2) return null
+    if(this.bike.crashing || this.bike.fall && !this.canRaise()) return null
     const {position}=this.player
     if(Math.abs(worldY(position)-worldY(this.bike.position))>.3) return null
     const left=scooterAccess(this.world,this.bike,position,-1,HEIGHT,BODY)
@@ -104,6 +121,12 @@ export class Session {
     if(!left || !right) return left ?? right
     return Math.hypot(position.x-left.x,position.z-left.z) <
       Math.hypot(position.x-right.x,position.z-right.z) ? left : right
+  }
+
+  canRaise() {
+    const b=this.bike
+    return Math.hypot(b.speed,b.lateral)<.05 && this.world.clearBox(b.x,b.z,b.yaw,
+      SCOOTER.halfWidth,SCOOTER.halfLength,SCOOTER.riderHeight,b.owner,b.position.y)
   }
 
   // Nur von der Trottoirseite durch eine offene Tür. Prüfe auch den Weg
@@ -138,6 +161,7 @@ export class Session {
   }
 
   entry() {
+    if(this.player.crash) return null
     for(const bus of this.buses) if(this.canBoard(bus)) return bus
     const p=this.player.position
     let best=null,distance=Infinity
@@ -156,7 +180,7 @@ export class Session {
     if(!this.driving || this.transition) return null
     if(this.passenger) return this.busExit()
     if(this.scootering) {
-      if(Math.abs(this.bike.speed)>.025) return null
+      if(Math.abs(this.bike.speed)>.025 || this.bike.impact>=SCOOTER.crashSpeed) return null
       for(const side of [-1,1]) {
         const point=scooterDismount(this.world,this.bike,side,HEIGHT,BODY)
         if(point && !this.occupied(point)) return point
@@ -169,7 +193,7 @@ export class Session {
   }
 
   interact() {
-    if(this.transition) return false
+    if(this.transition || this.player.crash) return false
     if(this.passenger && !this.bus.accessible) {
       this.exitRequested=!this.exitRequested
       return true
@@ -202,8 +226,10 @@ export class Session {
         if(!vehicle.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)) return false
         const {x,y,z}=this.player.position
         const from={x,y,z,yaw:this.player.yaw}
-        const point={x:tx,y,z:tz,side,yaw:vehicle.cameraYaw+side*Math.PI/3}
-        this.transition={from,point,time:0,exiting:false,approach:Math.hypot(tx-x,tz-z)/3.3}
+        const point={x:tx,y,z:tz,side,yaw:vehicle.cameraYaw-side*Math.PI/(vehicle.fall?2:3)}
+        this.transition={from,point,time:0,exiting:false,
+          approach:Math.max(vehicle.fall?.23:0,Math.hypot(tx-x,tz-z)/3.3),
+          raising:vehicle.fall?SCOOTER.raiseDuration:0}
         this.player.ride=null
       } else if(this.buses.includes(vehicle)) {
         this.player.reset({...vehicle.pose,yaw:vehicle.cameraYaw})
@@ -225,7 +251,7 @@ export class Session {
 
   updateScooter(dt,chunks) {
     if(this.transition) {
-      const {exiting,point,from,approach=0}=this.transition
+      const {exiting,point,from,approach=0,raising=0}=this.transition
       if(exiting && (!scooterDismount(this.world,this.bike,point.side,HEIGHT,BODY) || this.occupied(point))) {
         this.cancelTransition()
         return
@@ -239,7 +265,24 @@ export class Session {
         this.player.phase=time*10
         return
       }
-      const t=Math.min(1,(time-approach)/.84)
+      if(raising && time<approach+raising) {
+        if(!this.canRaise() || this.occupied(point)) {
+          this.cancelTransition()
+          return
+        }
+        const k=(time-approach)/raising
+        this.player.position.copy(point)
+        this.player.yaw=point.yaw
+        this.player.speed=0
+        this.player.righting=k
+        this.bike.fall=1-MathUtils.smoothstep(k,.25,.87)
+        return
+      }
+      if(raising) {
+        this.bike.fall=0
+        this.player.righting=0
+      }
+      const t=Math.min(1,(time-approach-raising)/.84)
       const eased=MathUtils.smoothstep(t,0,1)
       this.drawRider(exiting?1-eased:eased,Math.sin(Math.PI*t))
       if(t===1) {
@@ -256,11 +299,16 @@ export class Session {
       }
       return
     }
+    if(startBikeCrash(this,chunks)) {
+      advanceBikeCrash(this,dt,chunks)
+      return
+    }
     this.bike.update(dt,this.input.drive(),chunks,this.scooterBlocked)
     this.drawRider(1,0)
   }
 
   update(dt,chunks) {
+    if(this.player.crash) return advanceBikeCrash(this,dt,chunks)
     if(this.passenger) {
       if(this.exitRequested && this.bus.accessible) this.interact()
       return

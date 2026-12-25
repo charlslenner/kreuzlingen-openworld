@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
-import { TRAFFIC_DETAIL, WORLD } from './config.js'
+import { TRAFFIC_DETAIL, WORLD, PEOPLE_DETAIL } from './config.js'
+import { citizenRigs } from './citizenRig.js'
 
 const {lerp,smoothstep}=T.MathUtils
 const tops=[0x9d4336,0x32546b,0xe5b350,0x737682,0x52877d,0x961f42,0x333c46,0xe4e1cc,0x546647,0x8b7099,0xd27950]
@@ -12,9 +13,10 @@ const shoes=[0xede8e0,0x634638,0x262b32,0x822d34,0x27292b]
 const black=0x211e21, white=0xf6f0e5
 const sides=[-1,1]
 
-// Drei gemeinsame Instanzpuffer, auch für die Lenker. Der Sitzwechsel
-// verändert nur die Gelenkpositionen derselben Person.
+// Fernmodelle und Ersatz bei Ladefehlern verwenden drei gemeinsame
+// Instanzpuffer. Der Sitzwechsel verändert nur die Pose derselben Person.
 export function citizenModel(actors,count) {
+  let rigs
   const material=new T.MeshLambertMaterial({flatShading:true})
   function instances(name,geometry,capacity) {
     const mesh=new T.InstancedMesh(geometry,material,count*capacity)
@@ -62,16 +64,18 @@ export function citizenModel(actors,count) {
 
   function drawPerson(person,distance,time) {
     const {id,pose:p,health,car,exit}=person
-    const near=distance<WORLD.npcRange
-    const tint=tops[id%tops.length],denim=trousers[(id*5)%trousers.length]
-    const skin=tones[(id*3)%tones.length],locks=hair[id%hair.length]
-    const height=.925+((id*7)%13)*.012
-    const broad=id%2===0, width=(broad?1.03:.87)+(id%5)*.04
-    const long=id%4!==1,jacket=id%4===0, blouse=id%4===2
+    const near=!rigs && distance<WORLD.npcRange
+    const profile=rigs?.profile(id),palette=profile?.palette,style=profile?.style??id
+    const tint=palette?.[0]??tops[id%tops.length],denim=palette?.[1]??trousers[(id*5)%trousers.length]
+    const skin=palette?.[2]??tones[(id*3)%tones.length],locks=palette?.[3]??hair[id%hair.length]
+    const shoe=palette?.[4]??shoes[id%5]
+    const height=profile?.height??(.925+((id*7)%13)*.012)
+    const broad=style%2===0, width=profile?.width??((broad?1.03:.87)+(id%5)*.04)
+    const long=profile?style!==4&&style!==7&&style!==10:id%4!==1,jacket=id%4===0, blouse=id%4===2
     const {fall,recoil,lift}=health
     const t=exit?.progress??0, leaving=smoothstep(t,.08,.91)
     const seated=car?1-leaving:0
-    const gait=p.gait,phase=p.phase,breath=Math.sin(id*7.2+time*(1.52+id%4*.19))
+    const gait=p.gait,phase=p.phase+(profile?Math.PI/2:0),breath=Math.sin(id*7.2+time*(1.52+id%4*.19))
     const weightShift=Math.cos(phase)*gait
     const stance=.913-.018*gait+.025*gait*Math.abs(Math.sin(phase))+.004*breath
     let yaw=p.yaw, bank=0,pitch=0,ground=0
@@ -127,9 +131,13 @@ export function citizenModel(actors,count) {
     shape(round,face,locks,0,.065,-.026,.109,.099,.114)
     if(!broad) {
       shape(round,face,locks,0,-.021,-.091,.118,.148,.082)
-      if(id%3===1) shape(round,face,locks,0,.114,-.112,.071,.074,.073)
+      if(style===1) shape(round,face,locks,0,.114,-.112,.071,.074,.073)
       else shape(round,face,locks,-.061,-.147,-.13,.064,.132,.08)
-    } else if(id%3===0) shape(round,face,locks,.028,.126,.006,.092,.042,.102,-.2)
+    } else if(style%3===0) shape(round,face,locks,.028,.126,.006,.092,.042,.102,-.2)
+    if(profile && !car) {
+      if(style===2 || style===7) shape(round,body,0x633932,0,.26,-.16,.16,.188,.105)
+      if(style===1 || style===11) shape(block,body,0x774131,-.16,.03,.083,.19,.18,.105)
+    }
     if(near) {
       for(const s of sides) {
         shape(round,face,skin,s*.097,-.008,-.006,.018,.03,.02)
@@ -171,7 +179,7 @@ export function citizenModel(actors,count) {
       knee.x+=s*(.04*leg+.078*fall+.105*shake)
       segment(hip,knee,.088,denim)
       segment(knee,ankle,.071,denim)
-      shape(round,root,shoes[id%5],ankle.x,ankle.y-.02,ankle.z+.046,.066,.054,.13)
+      shape(round,root,shoe,ankle.x,ankle.y-.02,ankle.z+.046,.066,.054,.13)
       if(near) shape(block,root,id%2?white:black,ankle.x,ankle.y-.06,ankle.z+.046,.115,.025,.218)
       shoulder.set(s*.197,.4,0).applyEuler(euler.set(bend,twist,sway))
       hand.set(s*lerp(.243+.26*fall+.23*shake+.115*recoil,.154/width,seated),
@@ -188,14 +196,20 @@ export function citizenModel(actors,count) {
   }
 
   return {
+    install(asset) {
+      if(!rigs) rigs=citizenRigs(actors,asset,count)
+    },
     draw(people,position,time) {
       for(const mesh of meshes) mesh.count=0
       bounds.makeEmpty()
       for(const person of people) {
         const p=person.car?.position??person.pose
         const distance=Math.hypot(p.x-position.x,p.z-position.z)
-        if(distance>WORLD.medium || person.car && distance>TRAFFIC_DETAIL.near+6) continue
-        const clock=distance<WORLD.npcRange?time:Math.floor(time*10+person.id*.17)/10
+        if(rigs?.draw(person,distance,time)) continue
+        if(distance>PEOPLE_DETAIL.far || person.car && !person.car.damage &&
+          distance>TRAFFIC_DETAIL.carModel+TRAFFIC_DETAIL.margin) continue
+        const hz=PEOPLE_DETAIL.farHz
+        const clock=distance<WORLD.npcRange?time:Math.floor(time*hz+person.id*.17)/hz
         drawPerson(person,distance,clock)
       }
       bounds.radius+=1.5
@@ -213,6 +227,7 @@ export function citizenModel(actors,count) {
       }
     },
     dispose() {
+      rigs?.dispose()
       for(const mesh of meshes) {
         mesh.removeFromParent()
         mesh.dispose()

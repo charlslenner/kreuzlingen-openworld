@@ -1,17 +1,86 @@
 import { MathUtils } from 'three'
+import { GEARS } from './config.js'
 
-// Eine Periode umfasst zwei Kurbelwellenumdrehungen. Kleine Unterschiede
-// zwischen den Zündungen lassen auch halbe Motorordnungen hörbar werden.
+// Zündstärken, Resonanzen von Endtopf und Ansaugtrakt in Hz, Ventilgeräusch
+// und Laufzeit der ersten Reflexion im Auspuff. Eigenständige Klangentwürfe.
 const engines={
-  city:{idle:990,redline:5830,shifts:[6,11,16,20],pulses:[.94,.68,.82],low:530,high:1800},
-  hatch:{idle:860,redline:6280,shifts:[7,13,18,23],pulses:[.97,.84,.62,.81],low:460,high:1940},
-  saloon:{idle:740,redline:5710,shifts:[7,13,19,24],pulses:[1,.8,.62,.93,.72,.67],low:426,high:1650},
-  estate:{idle:795,redline:4680,shifts:[6,11,17,23],pulses:[.76,.95,.69,.9],low:401,high:1480},
-  suv:{idle:825,redline:4970,shifts:[6,12,17,21],pulses:[.93,.77,.73,1,.83],low:392,high:1600},
-  van:{idle:680,redline:3710,shifts:[5,10,15,19],pulses:[1,.53,.87,.6],low:327,high:1380},
-  car:{idle:870,redline:6700,shifts:[8,14,20,25],pulses:[1,.63,.78,.91,.71,.85,.61,.94],low:470,high:2260},
-  bike:{idle:1420,redline:11400,shifts:[7,12,17,21,24],pulses:[1,.82,.92,.7],low:730,high:3950},
-  bus:{idle:630,redline:2140,shifts:[4,7,10],pulses:[1,.63,.8,.71,.95,.68],low:275,high:1050}
+  city:  {pulses:[.94,.68,.82],body:142,port:478,tick:.24,pipe:.0093},
+  hatch: {pulses:[.97,.84,.62,.81],body:112,port:385,tick:.21,pipe:.011},
+  saloon:{pulses:[1,.8,.62,.93,.72,.67],body:93,port:337,tick:.12,pipe:.016},
+  estate:{pulses:[.76,.95,.69,.9],body:87,port:292,tick:.22,pipe:.013},
+  suv:   {pulses:[.93,.77,.73,1,.83],body:78,port:230,tick:.48,pipe:.0135},
+  van:   {pulses:[1,.53,.87,.6],body:75,port:210,tick:.64,pipe:.016},
+  car:   {pulses:[1,.34,.43,1,.38,.96,.88,.32],body:101,port:381,tick:.31,pipe:.0072},
+  bike:  {pulses:[1,.82,.92,.7],body:206,port:795,tick:.39,pipe:.0042},
+  bus:   {pulses:[1,.63,.8,.71,.95,.68],body:61,port:162,tick:.57,pipe:.022}
+}
+
+const tau=2*Math.PI,cycle=1536,cycles=8,sampleRate=24000
+const baseRpm=120*sampleRate/cycle
+export const bandCount=4
+const bandRpm=({idle,redline},i)=>idle*(redline/idle)**(i/(bandCount-1))
+
+// Druckimpulse und abklingende Rohrresonanzen im Winkelraster der
+// Kurbelwelle. Jeder Puffer enthält acht ganze Viertaktzyklen. Auch das
+// Ausschwingen der letzten Zündung wird am Schleifenanfang mitgerechnet.
+// So teilen sich alle vier Drehzahlbereiche eine durchgängige Zündphase.
+export function combustion(kind,band) {
+  const {pulses,body,port,tick,pipe}=engines[kind]
+  const rpm=bandRpm(GEARS[kind],band)
+  const hz=cycle*rpm/120,level=band/(bandCount-1)
+  const wave=new Float32Array(cycle*cycles)
+  const impulse=new Float32Array(Math.ceil(hz*.036))
+  let seed=body*3571
+  const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5)
+  for(let i=0;i<impulse.length;i++) {
+    const t=i/hz
+    const pressure=(1-Math.exp(-3600*t))*Math.exp(-t*(408+90*level))
+    const exhaust=Math.sin(tau*body*t)*Math.exp(-t*119)
+    const inlet=Math.sin(tau*port*t)*Math.exp(-t*232)
+    const valves=(Math.sin(tau*(1450+port)*t)*.56+noise())*Math.exp(-t*860)
+    impulse[i]=pressure*.84+exhaust*.53+inlet*(.21+level*.39)+tick*valves
+  }
+  // Winzige Zündversätze und Druckschwankungen unterscheiden die Zylinder.
+  const spacing=cycle/pulses.length
+  const turbulence=Math.min(1,tau*port*2.4/hz)
+  for(let i=0;i<pulses.length*cycles;i++) {
+    const cylinder=pulses[i%pulses.length]
+    // Die zweite Bank des Coupés hat einen etwas längeren Abgasweg.
+    const offset=kind==='car' && cylinder<.6?.16:0
+    const start=Math.round((i+.11+offset+noise()*(.104-.058*level))*spacing)
+    const peak=cylinder*(1+noise()*.33)
+    let k=start,air=0
+    for(let j=0;j<impulse.length;j++) {
+      air+=turbulence*(noise()-air)
+      wave[k]+=impulse[j]*peak*(1+air*(.55+tick))
+      if(++k===wave.length) k=0
+    }
+  }
+  const data=new Float32Array(wave.length)
+  const delay=Math.round(hz*pipe),n=data.length
+  let mean=0
+  for(let i=0;i<n;i++) {
+    const pressure=wave[i]-.38*wave[(i-delay+n)%n]+.15*wave[(i-2*delay+n)%n]
+    mean+=data[i]=Math.tanh(pressure*(1.26+level*.4))
+  }
+  mean/=n
+  let peak=0,square=0
+  for(let i=0;i<n;i++) {
+    data[i]-=mean
+    peak=Math.max(peak,Math.abs(data[i]))
+    square+=data[i]**2
+  }
+  const normalise=Math.min(.87/peak,.225/Math.sqrt(square/n))
+  for(let i=0;i<n;i++) data[i]*=normalise
+  return data
+}
+
+function sampleBank(ctx,kind) {
+  return Array.from({length:bandCount},(_,i)=>{
+    const buffer=ctx.createBuffer(1,cycle*cycles,sampleRate)
+    buffer.getChannelData(0).set(combustion(kind,i))
+    return buffer
+  })
 }
 
 export function motorWave(ctx,kind) {
@@ -31,9 +100,9 @@ export function motorWave(ctx,kind) {
 }
 
 export function transmission(kind,speed,gear=0) {
-  const spec=engines[kind],limits=spec.shifts
-  while(gear<limits.length && speed>limits[gear]) gear++
-  while(gear>0 && speed<limits[gear-1]*.79) gear--
+  const {limits}=GEARS[kind]
+  while(gear<limits.length-1 && speed>limits[gear]*.924) gear++
+  while(gear>0 && speed<limits[gear-1]*.71) gear--
   return gear
 }
 
@@ -43,23 +112,40 @@ export class EngineSound {
     this.audio=audio
     this.kind=kind
     this.gear=0
-    this.rpm=engines[kind].idle
+    this.rpm=GEARS[kind].idle
     this.gain=ctx.createGain()
     this.gain.gain.value=0
     this.pan=ctx.createStereoPanner()
     this.pan.pan.value=pan
     this.gain.connect(this.pan).connect(audio.vehicles)
-    const cutoff=ctx.createBiquadFilter()
+    const cutoff=this.filter=ctx.createBiquadFilter()
     cutoff.type='lowpass'
     cutoff.Q.value=.4
     this.cutoff=cutoff.frequency
     cutoff.connect(this.gain)
+    const samples=audio.samples??={}
+    const bank=samples[kind]??=sampleBank(ctx,kind)
+    this.sources=[]
+    this.bands=bank.map(buffer=>{
+      const source=ctx.createBufferSource(),level=ctx.createGain()
+      level.gain.value=0
+      source.buffer=buffer
+      source.loop=true
+      source.playbackRate.value=this.rpm/baseRpm
+      source.connect(level).connect(cutoff)
+      this.sources.push(source)
+      return {source,level}
+    })
+    const at=ctx.currentTime
+    for(const source of this.sources) source.start(at)
     this.exhaust=ctx.createOscillator()
     this.exhaust.setPeriodicWave(audio.wave[kind]??=motorWave(ctx,kind))
     this.exhaust.frequency.value=this.rpm/120
-    this.exhaust.connect(cutoff)
+    this.overrun=ctx.createGain()
+    this.overrun.gain.value=0
+    this.exhaust.connect(this.overrun).connect(cutoff)
     this.exhaust.start()
-    this.intake=audio.loop(cutoff,kind==='bike'?1670:740,'bandpass')
+    this.intake=audio.loop(cutoff,engines[kind].port*2.7,'bandpass')
     this.road=audio.loop(this.gain,670,'bandpass')
     this.brakes=audio.loop(this.gain,2650,'bandpass')
     this.squeal=ctx.createOscillator()
@@ -68,6 +154,7 @@ export class EngineSound {
     this.skid.gain.value=0
     this.squeal.connect(this.skid).connect(this.gain)
     this.squeal.start()
+    this.sources.push(this.exhaust,this.squeal,this.road.source,this.brakes.source,this.intake.source)
     this.start=starting ? t : -10
     this.shift=-10
 
@@ -78,36 +165,52 @@ export class EngineSound {
   }
 
   update(body,volume,pan,distance,dt) {
-    const {kind,audio}=this,{ctx}=audio,t=ctx.currentTime,spec=engines[kind]
+    const {kind,audio}=this,{ctx}=audio,t=ctx.currentTime,spec=GEARS[kind]
     const speed=kind==='bike'?Math.max(0,body.speed):Math.abs(body.speed)
     const bus=kind==='bus'
     const delta=speed-(this.speed??speed)
     const braking=bus?delta<-.003:body.braking
-    const gas=bus||body.state==='NPC_DRIVING'?delta>.002:body.throttle
-    const gear=transmission(kind,speed,this.gear)
+    const governed=bus||body.state==='NPC_DRIVING'||!body.rpm
+    const gas=governed?delta>.002:body.throttle
+    const gear=governed?transmission(kind,speed,this.gear):Math.max(0,body.gear-1)
     if(gear!==this.gear && this.speed!==undefined) {
       this.shift=t
       audio.shot(this.gain,.12,.09,285,105,.018)
     }
     this.gear=gear
-    const limit=spec.shifts[gear]??(bus?14:kind==='car'?33:29)
-    const ratio=speed/limit
-    const age=t-this.start,shift=t-this.shift
-    const start=age<.27 ? .37 : 1+.69*Math.exp(-7*(age-.27))
-    const target=start*(spec.idle+(spec.redline-spec.idle)*ratio*(gas?1:.91)+
-      (gas?spec.idle*.29:0)+Math.sin(t*15)*14+Math.sin(t*9)*11)
-    this.rpm=MathUtils.damp(this.rpm,target,shift<.18?22:gas?13:8,dt)
-    const approach=MathUtils.clamp(((this.distance??distance)-distance)/dt,-32,32)
-    const load=(gas?.98:.35)*(shift<.10?.6:1)
-    this.exhaust.frequency.setTargetAtTime(this.rpm*(body.spec?.variant?1.045:1)/(120*(1-approach/343)),t,.032)
-    this.cutoff.setTargetAtTime(spec.low+spec.high*load*(.27+ratio),t,.08)
-    this.gain.gain.setTargetAtTime(volume*(.19+.14*load+.056*ratio)*(age<.27?.52:1),t,.043)
+    const age=t-this.start
+    const start=age<.25 ? .48 : 1+.53*Math.exp(-8*(age-.25))
+    const target=governed?Math.max(spec.idle,spec.redline*speed/spec.limits[gear]):body.rpm
+    const jitter=Math.sin(t*15)*14+Math.sin(t*9)*11
+    this.rpm=MathUtils.damp(this.rpm,start*target+jitter,governed?13:32,dt)
+    const approach=MathUtils.clamp(((this.distance??distance)-distance)/Math.max(dt,.001),-32,32)
+    const pitch=this.rpm*(body.spec?.variant?1.045:1)/(1-approach/343)
+    const load=(governed?gas?1:.16:body.load)*(t-this.shift<.078?.52:1)
+    const ratio=MathUtils.clamp(this.rpm/spec.redline,0,1)
+    const f=MathUtils.clamp(Math.log(this.rpm/spec.idle)/Math.log(spec.redline/spec.idle),0,1)
+    const band=(bandCount-1)*f
+    for(let i=0;i<this.bands.length;i++) {
+      const {source,level}=this.bands[i]
+      const weight=Math.max(0,1-Math.abs(i-band))
+      source.playbackRate.setTargetAtTime(pitch/baseRpm,t,.016)
+      level.gain.setTargetAtTime(Math.sin(Math.PI*.5*weight),t,.03)
+    }
+    this.exhaust.frequency.setTargetAtTime(pitch/120,t,.018)
+    this.overrun.gain.setTargetAtTime(.045+(1-load)*.22*ratio,t,.038)
+    this.cutoff.setTargetAtTime(610+engines[kind].port*(1.5+load*4+ratio*2.4),t,.05)
+    this.gain.gain.setTargetAtTime(volume*(.28+.25*load+.15*ratio)*(age<.25?.52:1),t,.035)
     this.pan.pan.setTargetAtTime(pan,t,.045)
-    this.intake.level.setTargetAtTime(.21*load+.1*ratio,t,.09)
-    this.road.level.setTargetAtTime(.012*speed,t,.095)
-    this.brakes.level.setTargetAtTime(braking?Math.min(.44,speed*.043):0,t,.055)
+    this.intake.level.setTargetAtTime((kind==='bike'?.33:.45)*load+.15*ratio,t,.05)
+    const rough=body.surface==='grass' || body.surface==='gravel'
+    const rolling=rough?body.surface==='grass'?340:1720:body.surface==='paving'?920:640
+    this.road.filter.frequency.setTargetAtTime(rolling+speed*9,t,.08)
+    this.road.level.setTargetAtTime(body.airborne?0:Math.min(.47,speed*(rough?.028:.011)),t,.082)
+    const skid=body.airborne?0:(body.tyreSlip??0)*(rough?.16:1)
+    this.brakes.level.setTargetAtTime((braking?Math.min(.24,speed*.013):0)+.31*skid,t,.055)
     this.squeal.frequency.setTargetAtTime(715+speed*8+Math.sin(t*26)*30,t,.03)
-    this.skid.gain.setTargetAtTime(Math.max(0,Math.abs(body.slip||0)-.076)*.7,t,.045)
+    this.skid.gain.setTargetAtTime(skid*.145,t,.045)
+    if(body.handbrake && !this.handbrake) audio.shot(this.gain,.17,.24,1350,460)
+    this.handbrake=body.handbrake
     if(bus) {
       if(this.speed>0 && !speed) audio.shot(this.gain,.8,.57,3050,1200,.045)
       const opening=body.doorOpen>0 && this.door===0
@@ -126,10 +229,10 @@ export class EngineSound {
     const t=this.audio.ctx.currentTime
     this.gain.gain.setTargetAtTime(0,t,.02)
     this.exhaust.onended=()=>{
-      this.gain.disconnect()
-      this.pan.disconnect()
+      for(const node of this.sources) node.disconnect()
+      for(const {level} of this.bands) level.disconnect()
+      for(const node of [this.gain,this.pan,this.filter,this.skid,this.overrun]) node.disconnect()
     }
-    for(const node of [this.exhaust,this.squeal,this.road.source,this.brakes.source,this.intake.source])
-      node.stop(t+.12)
+    for(const node of this.sources) node.stop(t+.12)
   }
 }

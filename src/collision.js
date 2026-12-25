@@ -265,6 +265,7 @@ function contactEdge(hit,a,b,u,v,w,d,c,s,x,z,motion,low,rise) {
     hit.x=x+q*c+r*s
     hit.z=z+r*c-q*s
     hit.restitution=rise<.5?.03:len<.7?.048:DYNAMICS.wallBounce
+    hit.material=rise<.5?'kerb':len<.7?'post':'wall'
   }
   return true
 }

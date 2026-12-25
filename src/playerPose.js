@@ -1,5 +1,5 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
-import { punchWeight } from './combat.js'
+import { fist, punches, punchWeight } from './strike.js'
 import { motorcyclePose } from './motorcyclePose.js'
 
 export function playerPose(root,model) {
@@ -9,9 +9,12 @@ export function playerPose(root,model) {
     const suffix=side<0?'L':'R'
     return {side, arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix), hand:bone('Wrist'+suffix),
       foot:bone('Foot'+suffix), footHome:new Vector3(),
-      thigh:bone('UpperLeg'+suffix), knee:bone('LowerLeg'+suffix)}
+      thigh:bone('UpperLeg'+suffix), knee:bone('LowerLeg'+suffix),
+      digits:['Index','Middle','Ring','Pinky'].flatMap(f=>[2,3,4].map(i=>bone(f+i+suffix))),
+      thumb:bone('Thumb2'+suffix)}
   })
   const changed=[chest,body,neck,hips,...limbs.flatMap(({arm,elbow,thigh,knee,foot,hand})=>[arm,elbow,thigh,knee,foot,hand])]
+  for(const {digits,thumb} of limbs) changed.push(...digits,thumb)
   const saved=changed.map(()=>new Quaternion())
   let posed=false,bodyY=0
   const start=new Vector3(),axis=new Vector3(),pole=new Vector3(),end=new Vector3(),
@@ -110,6 +113,44 @@ export function playerPose(root,model) {
         else rider.draw(ride)
         return
       }
+      if(player.crash) {
+        const {side,fall,elapsed}=player.crash
+        const brace=Math.sin(fall*Math.PI)
+        const rise=elapsed>.95?brace:0
+        tilt(hips,-.37*rise-.12*fall,.19*fall*side,.09*side*fall)
+        tilt(chest,-.27*rise,-.24*fall*side,-.17*side*fall)
+        tilt(neck,.25*fall,.18*side*fall,.22*side*brace)
+        for(const limb of limbs) {
+          const down=limb.side===side
+          const fold=(down?.39:.17)*fall+.51*rise
+          tilt(limb.thigh,-fold,0,0)
+          tilt(limb.knee,fold*1.4,0,0)
+          target.set(limb.side*(.19+.11*brace),1.07+.23*fall-.35*rise,-.32-.12*brace)
+          reach(limb.arm,limb.elbow,.182,.235,limb.side*.36,-1,.24,Math.min(1,fall*4))
+        }
+        return
+      }
+      if(player.righting) {
+        // Mit beiden Händen an die Verkleidung greifen. Die Beine strecken
+        // sich mit der Maschine, die Füsse bleiben dabei am Boden.
+        const {smoothstep}=MathUtils
+        const t=player.righting
+        const grip=smoothstep(t,0,.25)*(1-smoothstep(t,.84,1))
+        const squat=grip*(1-smoothstep(t,.25,.87))
+        body.position.y-=.29*squat+.07*grip
+        tilt(hips,.67*squat+.44*grip,0,0)
+        tilt(chest,.14*grip,0,0)
+        tilt(neck,-.36*squat,0,0)
+        for(const {side,arm,elbow,hand,digits,thigh,knee} of limbs) {
+          target.set(.135*side,.098,-.026)
+          reach(thigh,knee,.433,.41,side*.33,0,-1,grip)
+          target.set(.232*side,1.034-.48*squat,-.648+.095*squat)
+          reach(arm,elbow,.182,.235,side*.51,-1,.23,grip)
+          orient(hand,-1.95,0,grip)
+          for(const joint of digits) joint.rotateX(-.74*grip)
+        }
+        return
+      }
       const breath=Math.sin(clock*2.25)*(1-gait)
       const shift=Math.sin(clock*1.21)*(1-gait)
       const load=Math.sin(Math.PI*player.landing)*player.landing
@@ -136,16 +177,44 @@ export function playerPose(root,model) {
       tilt(chest,.012*breath,-.08*twist,.024*shift)
       tilt(neck,-.7*pitch-.018*breath,.038*twist+.08*player.turnLean,.45*lean)
       if(punch) {
-        const {age,side}=punch
-        const strike=punchWeight(age)
-        const wind=MathUtils.smoothstep(age,0,.095)*(1-MathUtils.smoothstep(age,.095,.18))
-        chest.quaternion.premultiply(rotation.setFromEuler(euler.set(-.075*strike,
-          -side*(.45*strike-.27*wind),-side*.075*strike)))
-        root.position.x+=Math.cos(root.rotation.y)*side*.035*strike
-        root.position.z-=Math.sin(root.rotation.y)*side*.035*strike
-        const limb=limbs[side<0?0:1]
-        target.set(side*MathUtils.lerp(.23,.115,strike),1.32+.075*strike,-.25-.25*strike)
-        reach(limb.arm,limb.elbow,.182,.235,side,-1,.1,Math.max(wind,strike))
+        const {age,side,id=0}=punch,move=punches[id]
+        const {smoothstep}=MathUtils
+        const strike=punchWeight(age,id)
+        const wind=smoothstep(age,0,move.peak*.46)*(1-smoothstep(age,move.peak*.46,move.peak))
+        const guard=smoothstep(age,0,.115)*(1-smoothstep(age,.32,.595))
+        const drive=smoothstep(age,.045,move.peak)*(1-smoothstep(age,move.peak+.06,.55))
+        const shift=move.step*drive*(1-.52*gait)
+        const turn=side*(move.turn*strike-.23*wind)
+        body.position.y-=.043*wind+.023*guard
+        tilt(hips,-.17*drive,turn*.43,.038*side*wind)
+        tilt(chest,-.168*strike,turn*.74,-side*.083*strike)
+        tilt(neck,.23*strike,-turn*.72,side*.04*strike)
+        root.position.x-=Math.sin(root.rotation.y)*shift
+        root.position.z-=Math.cos(root.rotation.y)*shift
+        for(const limb of limbs) {
+          const active=limb.side===side
+          const grip=Math.max(guard,wind)
+          for(const digit of limb.digits) digit.rotateX(-1.08*grip)
+          limb.thumb.rotateX(-.59*grip)
+          if(player.grounded && gait<.68) {
+            const footStep=active?drive:smoothstep(age,.09,.26)*(1-smoothstep(age,.36,.56))
+            const flex=.13*guard+.17*wind
+            const lift=.038*Math.sin(footStep*Math.PI)
+            tilt(limb.thigh,-flex+(active?.13:-.07)*footStep,0,0)
+            tilt(limb.knee,flex*1.46,0,0)
+            limb.foot.position.y+=lift
+          }
+          if(active) {
+            fist(target,age,id)
+            target.z+=.139+shift
+            reach(limb.arm,limb.elbow,.182,.235,side,move.hook?-.18:-.73,.17,Math.max(guard,wind))
+            orient(limb.hand,-1.57,move.hook?side*.54:0,guard)
+          } else {
+            target.set(-side*.197,1.336+.093*strike,-.254)
+            reach(limb.arm,limb.elbow,.182,.235,-side*.47,-1,.05,guard)
+            orient(limb.hand,-.59,0,guard)
+          }
+        }
       }
     }
   }

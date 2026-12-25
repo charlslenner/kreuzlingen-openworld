@@ -69,9 +69,20 @@ footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
   h1 { font-size:23px }
 }
 
-#hud.driving :is(#stick,#run,#jump,#punch) { display:none }
+#hud.driving :is(#run,#jump,#punch),#hud.passenger #stick { display:none }
 .steering,.pedals { display:flex; align-items:flex-end; gap:clamp(8px,1.8vw,20px); position:absolute; bottom:calc(var(--bottom) + 2%); }
 .steering { left:calc(var(--left) + 2%) }
+/* Am Rand tippen oder den Knopf stufenlos mit dem Daumen verschieben. */
+@media (any-pointer:coarse), (hover:none) {
+  .driving { --steering-size:min(var(--size),17vw); --steering-left:calc(var(--left) + 2%) }
+  .driving .steering { gap:var(--steering-size); left:var(--steering-left); z-index:1 }
+  .driving #stick {
+    left:var(--steering-left); width:calc(3*var(--steering-size)); height:var(--steering-size);
+    bottom:calc(var(--bottom) + 2%); aspect-ratio:auto; border-radius:var(--steering-size)
+  }
+  .driving #stick:before { inset:46% 10%; border:0; background:#ffffff4d }
+  .driving #knob { width:21%; z-index:1 }
+}
 .pedals { right:calc(var(--right) + 2%) }
 .driveButton {
   width:var(--size); height:var(--size); border-radius:50%; background:#14273996;

@@ -1,6 +1,6 @@
 import { MathUtils } from 'three'
 import { NpcHealth, NPC_STATE } from './combat.js'
-import { CAR, SCOOTER, WORLD } from './config.js'
+import { CAR, SCOOTER, WORLD, PEOPLE_DETAIL } from './config.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
 import { widths } from './markings.js'
@@ -8,7 +8,7 @@ import { citizenModel } from './citizenModel.js'
 import { footpaths } from './footpaths.js'
 import { PersonContacts } from './personContacts.js'
 
-const {clamp,damp}=MathUtils
+const {clamp,damp,lerp,smoothstep}=MathUtils
 const radius=.245
 // Tatsächlicher Aufbau aus postBus.js, ohne seitliche Sicherheitsreserve.
 const busBody={halfWidth:1.26,halfLength:6}
@@ -28,14 +28,18 @@ function person(id,random,car=null,pool) {
   const pair=id===4 || id===5
   const home={x:node.x,z:node.z,y:node.y,yaw}
   if(pair) home.z+=id===4?.34:-.34
-  const pose={...home,vx:0,vz:0,gait:0,phase:random()*Math.PI*2,look:0}
+  const stride=1.22+.022*(id*7%8)
+  const pose={...home,vx:0,vz:0,gait:0,phase:random()*Math.PI*2,look:0,
+    running:0,alarm:0,turn:0,shoe:id%3,stride}
   const citizen={
     id,car,route,pose,direction:dir,node:start,home,
-    wait:node.stop?3+random()*8:0,blocked:0,pending:0,steps:0,looking:0,
+    wait:node.stop?3+random()*8:0,blocked:0,pending:0,stride,looking:0,
+    attention:0,noticeAfter:0,watchX:0,watchZ:0,
     pace:pair?1.32:1.02+random()*.61,friend:pair?9-id:null
   }
   const health=citizen.health=new NpcHealth(pose,home,{onRespawn(){
-    Object.assign(pose,home,{gait:0,vx:0,vz:0})
+    Object.assign(pose,home,{gait:0,vx:0,vz:0,running:0,turn:0,alarm:0})
+    citizen.attention=0
     citizen.node=citizen.homeNode??start
     citizen.direction=citizen.homeDirection??dir
     citizen.crossing=false
@@ -176,9 +180,34 @@ export class Pedestrians {
     this.refresh()
   }
 
+  get onSound() { return this.sound }
+  set onSound(callback) {
+    this.sound=callback
+    // Auch noch sitzende Lenker können später stürzen oder aufstehen.
+    for(const {health} of this.people) health.onSound=callback
+  }
+
   reset() {
     this.contacts.reset()
+    for(const person of this.people) {
+      person.attention=person.noticeAfter=person.pose.alarm=0
+    }
     this.refresh()
+  }
+
+  // Gefahren kurz beachten. Die querende Person behält ihre Richtung
+  // und ihren Vortritt. Wiederholte Signale halten niemanden fest.
+  alert(kind,source,strength) {
+    const range=kind==='horn'?12:kind==='impact'?clamp(strength*1.6,5,17):3.3
+    for(const citizen of this.people) {
+      const {pose:p}=citizen
+      if(citizen.car || citizen.health.active || this.time<citizen.noticeAfter ||
+        distance2(p,source.x,source.z)>range*range || Math.abs(p.y-(source.y??0))>2) continue
+      citizen.watchX=source.x
+      citizen.watchZ=source.z
+      citizen.attention=.64+(citizen.id*3%7)*.081
+      citizen.noticeAfter=this.time+1.85
+    }
   }
 
   refresh() {
@@ -254,9 +283,10 @@ export class Pedestrians {
     p.gait=Math.max(0,p.gait-dt*5)
     p.look=damp(p.look,0,4,dt)
     const target=node+dir,q=route[target]
+    const attention=citizen.attention>0
     if(citizen.wait>0) {
       citizen.wait-=dt
-      p.look=.62*Math.sin(this.time*1.3+citizen.id)
+      if(!attention) p.look=.62*Math.sin(this.time*1.3+citizen.id)
       return
     }
     let dx=q.x-p.x,dz=q.z-p.z
@@ -283,6 +313,14 @@ export class Pedestrians {
     const d=Math.hypot(dx,dz),u=dx/(d||1),v=dz/(d||1)
     let pace=citizen.crossing?1.64:citizen.pace
     let side=0
+    if(!citizen.crossing && d>.31) {
+      const turn=angle(Math.atan2(dx,dz)-p.yaw)
+      if(Math.abs(turn)>1.14) {
+        p.yaw+=clamp(turn,-4.5*dt,4.5*dt)
+        return
+      }
+      pace*=1-.36*smoothstep(Math.abs(turn),.4,1.14)
+    }
     if(ready) {
       for(const other of this.obstacles) {
         if(other===p) continue
@@ -292,14 +330,25 @@ export class Pedestrians {
         if(ahead<-.19 || Math.abs(lateral)>.64) continue
         side=(Math.abs(lateral)<.12?-1:-Math.sign(lateral))*(1-Math.abs(lateral)/.65)
       }
+      if(!citizen.crossing && attention) {
+        const x=p.x-citizen.watchX,z=p.z-citizen.watchZ
+        const distance=Math.hypot(x,z)
+        if(distance<3 && x*u+z*v<.25) {
+          side=(Math.sign(x*v-z*u)||1)*.88
+          pace*=.52
+        } else if(distance<6) pace*=.85
+      }
       if(!citizen.crossing) for(const {car,spec,vx,vz} of this.vehicles) {
         const x=p.x-car.position.x,z=p.z-car.position.z
         if(x*x+z*z>13**2 || x*vx+z*vz<.5 || Math.abs(car.position.y-p.y)>1.5) continue
         const t=clamp((x*vx+z*vz)/(vx*vx+vz*vz),0,.6)
+        if(!attention && x*x+z*z<8*8 && vx*vx+vz*vz>5)
+          p.look=damp(p.look,clamp(angle(Math.atan2(-x,-z)-p.yaw),-.91,.91),7,dt)
         if(!insideCar(car,spec,p.x-vx*t,p.z-vz*t,.48)) continue
-        side=Math.sign(x*v-z*u)*1.65
+        side=(Math.sign(x*v-z*u)||1)*1.65
         pace*=.6
         p.look=-Math.sign(side)*.82
+        p.alarm=Math.max(p.alarm,.7)
       }
     }
     if(citizen.friend!==null && !citizen.crossing) {
@@ -319,7 +368,6 @@ export class Pedestrians {
       p.x=x
       p.z=z
       p.gait=Math.min(1,p.gait+dt*9)
-      p.phase=(p.phase+step*4.66)%(Math.PI*2)
       citizen.blocked=0
       if(Math.hypot(dx-(u+v*dodge)*length,dz-(v-u*dodge)*length)<.06) {
         citizen.node=target
@@ -342,6 +390,7 @@ export class Pedestrians {
   update(dt,session,visible=()=>false,chunks) {
     if(dt<=0) return
     this.time+=dt
+    if(!session.driving && session.player.punch) this.alert('punch',session.player.position,1)
     const position=session.subject.position
     let n=0
     const add=(car,spec,dir)=>{
@@ -368,14 +417,17 @@ export class Pedestrians {
       if(!health.active && !citizen.crossing && !citizen.walkBack &&
          citizen.pending<(dist>WORLD.medium**2?.22:dist>WORLD.npcRange**2?.069:0) &&
          !this.vehicles.some(({car})=>distance2(car.position,p.x,p.z)<14**2)) continue
-      const h=citizen.pending,x=p.x,z=p.z
+      const h=citizen.pending,x=p.x,z=p.z,yaw=p.yaw,phase=p.phase
       citizen.pending=0
+      citizen.attention=Math.max(0,citizen.attention-h)
+      const alert=citizen.attention>0&&!health.active
+      p.alarm=damp(p.alarm,alert?1:0,alert?14:6,h)
       const ready=!chunks || chunks.ready(x,z,1)
       if(canReturn(citizen)) this.parkingWalk(citizen,h,session)
       else if(health.active) {
         health.update(h,position,this.world,visible,(u,v)=>!this.clear(p,u,v,session),ready)
         if(!citizen.route && health.state===NPC_STATE.FLEEING && health.time>3.3) {
-          health.state=NPC_STATE.NORMAL
+          health.resume()
           health.trail.length=0
         }
       } else if(citizen.route) this.walk(citizen,h,session,ready)
@@ -385,10 +437,24 @@ export class Pedestrians {
       }
       p.vx=(p.x-x)/h
       p.vz=(p.z-z)/h
+      p.turn=damp(p.turn,clamp(angle(p.yaw-yaw)/(3*h),-1,1),9,h)
+      if(alert && !citizen.crossing && !citizen.looking) {
+        const glance=angle(Math.atan2(citizen.watchX-p.x,citizen.watchZ-p.z)-p.yaw)
+        p.look=damp(p.look,clamp(glance,-1.06,1.06),12,h)
+      }
       if(health.active || citizen.id>=starts.length) p.y=floorHeight(p.x,p.z,p.y)
-      if(!health.impulse && !health.fall && (citizen.steps+=Math.hypot(p.x-x,p.z-z))>.68) {
-        citizen.steps=0
-        if(dist<15**2) this.onSound?.('step',p,p.gait)
+      // Gehen, Parkweg und Flucht teilen eine Wegphase. Die Ferse setzt
+      // pro halber Periode auf. Ein blockierter Schritt bleibt lautlos.
+      const travel=Math.hypot(p.x-x,p.z-z)
+      const walking=!health.impulse&&!health.fall&&travel<h*4.5
+      p.running=damp(p.running,walking?smoothstep(travel/h,1.82,2.8):0,12,h)
+      if(p.running<.001) p.running=0
+      if(walking) {
+        p.stride=lerp(citizen.stride,1.72+.032*(citizen.id%4),p.running)
+        const next=phase+travel*2*Math.PI/p.stride
+        p.phase=next%(2*Math.PI)
+        if(dist<15**2 && Math.floor(phase/Math.PI)!==Math.floor(next/Math.PI))
+          this.onSound?.('step',p,p.gait)
       }
     }
     this.contacts.index(this.bodies)
@@ -397,7 +463,7 @@ export class Pedestrians {
   }
 
   needsRender(position,visible) {
-    return this.walkers.some(p=>distance2(p,position.x,position.z)<WORLD.medium**2 && visible(p))
+    return this.walkers.some(p=>distance2(p,position.x,position.z)<PEOPLE_DETAIL.far**2 && visible(p))
   }
 
   draw(position) { this.model?.draw(this.people,position,this.time) }

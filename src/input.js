@@ -1,13 +1,16 @@
-import { CAMERA } from './config.js'
+import { CAMERA,DYNAMICS } from './config.js'
 
 const get = id => document.getElementById(id)
 
-export function drivingAxes(keys,buttons) {
+export function drivingAxes(keys,buttons,x=0) {
   const active=(code,id)=>keys.has(code) || buttons.has(id)
+  const dead=DYNAMICS.steerDeadZone
+  const t=Math.min(1,Math.max(0,(Math.abs(x)-dead)/(1-dead)))
+  const analogue=t?Math.sign(x)*t*(.37+.63*t):0
   return {
     gas:active('KeyW','gas'),
     brake:active('KeyS','brake'),
-    steer:Number(active('KeyD','right'))-Number(active('KeyA','left')),
+    steer:Number(active('KeyD','right'))-Number(active('KeyA','left')) || analogue,
     handbrake:active('Space','handbrake')
   }
 }
@@ -37,10 +40,11 @@ export function setupInput(canvas, camera, reset, sound) {
     jump: false,
     punch:false,
     interact:false,
-    drive:()=>drivingAxes(keys,buttons),
+    drive:()=>drivingAxes(keys,buttons,x),
     setMode(value,scooter=false,passenger=false) {
       clear()
       driving=value
+      stick.setAttribute?.('aria-label',value?'Lenken':'Bewegen')
       get('hud').classList.toggle('driving',value)
       get('hud').classList.toggle('passenger',passenger)
       get('vehicleControls').hidden=!value || passenger
@@ -77,7 +81,8 @@ export function setupInput(canvas, camera, reset, sound) {
         const vehicle=session.entry()
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
-          vehicle && vehicle===session.bike ? 'Motorrad fahren' : vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
+          vehicle && vehicle===session.bike ? vehicle.fall?'Aufrichten und fahren':'Motorrad fahren' :
+          vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
         return
       }
@@ -86,7 +91,7 @@ export function setupInput(canvas, camera, reset, sound) {
       if(label.textContent!==action) label.textContent=action
       const value=String(Math.round(Math.abs(speed)*3.6))
       if(kmh.textContent!==value) kmh.textContent=value
-      const direction=speed<-.01 ? 'R' : 'D'
+      const direction=speed<-.01 ? 'R' : 'D'+(session.subject.gear>0?session.subject.gear:'')
       if(gear.textContent!==direction) gear.textContent=direction
       const canExit=!!session.exitPoint()
       if(interact.disabled===canExit) interact.disabled=!canExit
@@ -131,9 +136,9 @@ export function setupInput(canvas, camera, reset, sound) {
   }
 
   function steer(e) {
-    const rect = stick.getBoundingClientRect(), radius = rect.width * .34
+    const rect = stick.getBoundingClientRect(), radius = rect.width * (driving?.37:.34)
     const dx = (e.clientX-rect.left-rect.width/2)/radius
-    const dy = (e.clientY-rect.top-rect.height/2)/radius
+    const dy = driving ? 0 : (e.clientY-rect.top-rect.height/2)/radius
     const scale = Math.max(1, Math.hypot(dx, dy))
     x = dx/scale
     y = -dy/scale

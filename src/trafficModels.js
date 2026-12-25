@@ -3,6 +3,7 @@ import { Batch,canvasTexture } from './geometry.js'
 import { attachDoor } from './carModel.js'
 import { wheelHeight } from './roadSurface.js'
 import { FLEET_SPECS,TRAFFIC_DETAIL } from './config.js'
+import { detailedCar,distantCar } from './vehicleModels.js'
 
 const sides=[-1,1],dark=0x19202a,tyre=0x17191e,trim=0x35404c,steel=0xafbcc6,glass=0x426379
 const paint=new T.MeshPhongMaterial({vertexColors:true,specular:0x282c35,shininess:42,side:T.DoubleSide})
@@ -211,6 +212,8 @@ function lamps(parent,spec,near,body) {
 function model(root,spec,near) {
   const group=new T.Group(),frame=new T.Group()
   root.add(group)
+  const detail=near?detailedCar(group,spec):distantCar(group,spec)
+  if(detail) return detail
   group.add(frame)
   const body=new Batch(),pane=near?new Batch():body,doors={parent:frame},wheels=[]
   shell(spec,body,pane,doors,near)
@@ -257,7 +260,7 @@ export function trafficModels(parent,fleet) {
     parent.add(root)
     return {car,root}
   })
-  const {near,view}=TRAFFIC_DETAIL
+  const {carModel,medium,view,margin}=TRAFFIC_DETAIL
   return (position,time)=>{
     let moving=false
     for(const entry of models) {
@@ -266,13 +269,13 @@ export function trafficModels(parent,fleet) {
       root.visible=distance<view*view
       if(!root.visible) continue
       moving ||= car.ai || !!car.speed || !!car.collisionTime
-      const full=distance<(near+(entry.high?.group.visible?6:0))**2
+      const full=distance<((car.damage?medium:carModel)+(entry.high?.group.visible?margin:0))**2
       const current=full?(entry.high??=model(root,car.spec,true)):(entry.low??=model(root,car.spec,false))
       if(entry.high) entry.high.group.visible=full
       if(entry.low) entry.low.group.visible=!full
       root.position.set(car.position.x,car.contact,car.position.z)
       root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
-      current.draw(car,time)
+      current.draw(car,time,distance)
     }
     return moving
   }

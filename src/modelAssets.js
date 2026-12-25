@@ -2,15 +2,18 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import playerUrl from './models/spielfigur.glb?url'
 import treesUrl from './models/baeume.glb?url'
+import citizensUrl from './models/passanten.glb?url'
 
-export function loadModelAssets({player,trees}) {
+export function loadModelAssets() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  function load(url,install,name) {
-    return loader.loadAsync(url).then(install).catch(error=>{
+  function load(url,name) {
+    return loader.loadAsync(url).catch(error=>{
       console.warn(name+' konnte nicht geladen werden. Das Ersatzmodell bleibt aktiv.',error)
     })
   }
-  const ready=load(treesUrl,trees,'Bäume')
-  load(playerUrl,player,'Spielfigur')
-  return ready
+  return {
+    trees:load(treesUrl,'Bäume'),
+    player:load(playerUrl,'Spielfigur'),
+    citizens:load(citizensUrl,'Passanten')
+  }
 }

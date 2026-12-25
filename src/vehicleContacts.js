@@ -1,6 +1,7 @@
 import { MathUtils } from 'three'
 import { DYNAMICS } from './config.js'
 import { alignVehicle, floorHeight } from './roadSurface.js'
+import { damageContact } from './vehicleDamage.js'
 
 // Nachlauf nach einem Stoss nutzt dieselben Teilschritte und dieselben
 // statischen Hindernisse wie die Spielerfahrt.
@@ -27,7 +28,7 @@ function prepare(b,v,locked) {
   b.vehicle=v
   b.spec=spec
   b.p=v.position
-  b.w=spec.halfWidth
+  b.w=v.fall && spec.fallenHalfWidth || spec.halfWidth
   b.d=spec.halfLength
   b.s=Math.sin(v.yaw)
   b.c=Math.cos(v.yaw)
@@ -35,8 +36,8 @@ function prepare(b,v,locked) {
   b.inertiaInv=1.36*b.massInv/(b.w*b.w+b.d*b.d)
   b.direction=spec.riderHeight || spec===bus?1:-1
   const forward=v.speed*b.direction
-  b.vx=forward*Math.sin(v.yaw+(v.slip??0))+b.c*(v.lateral??0)
-  b.vz=forward*Math.cos(v.yaw+(v.slip??0))-b.s*(v.lateral??0)
+  b.vx=forward*b.s+b.c*(v.lateral??0)
+  b.vz=forward*b.c-b.s*(v.lateral??0)
   b.rx=extent(b,1,0)
   b.rz=extent(b,0,1)
   // Beginn des Fahrzeitschritts für den Spieler, zuletzt aufgelöste
@@ -100,7 +101,17 @@ function intersect(a,b,h) {
   const {nx,nz}=h
   const u=x*nz-z*nx
   const ra=extent(a,nz,-nx),rb=extent(b,nz,-nx)
-  const t=(Math.max(-ra,u-rb)+Math.min(ra,u+rb))*.5
+  const lo=Math.max(-ra,u-rb),hi=Math.min(ra,u+rb)
+  // Bei schrägem Kontakt zuerst die vorstehende Ecke belasten. Fast
+  // parallele Kanten teilen die Last auf der ganzen Überlappung.
+  const edge=(box,sign)=>{
+    const w=nx*box.c-nz*box.s,d=nx*box.s+nz*box.c
+    return sign*(box.w*Math.sign(w)*d-box.d*Math.sign(d)*w)
+  }
+  const square=Math.abs(a.s*b.c-b.s*a.c)*Math.abs(a.s*b.s+a.c*b.c)
+  const corner=Math.min(Math.abs(nx*a.c-nz*a.s),Math.abs(nx*a.s+nz*a.c))<1e-6
+    ?u+edge(b,-1):edge(a,1)
+  const t=MathUtils.lerp((lo+hi)*.5,MathUtils.clamp(corner,lo,hi),MathUtils.smoothstep(square,.018,.22))
   h.x=h.support*nx+t*nz
   h.z=h.support*nz-t*nx
   h.otherX=h.x-x
@@ -137,11 +148,19 @@ function impulse(a,b,h) {
   const closing=dx*nx+dz*nz
   if(closing<=0) return
   const inv=a.massInv+b.massInv
-  const normal=(1+DYNAMICS.pairBounce)*closing/
+  const bounce=DYNAMICS.pairBounce*MathUtils.smoothstep(closing,.6,6)
+  const normal=(1+bounce)*closing/
     (inv+(z*nx-x*nz)**2*a.inertiaInv+(v*nx-u*nz)**2*b.inertiaInv)
-  const tangent=clamp((dx*nz-dz*nx)/
+  // Reibung gegen die nach dem Normalimpuls verbleibende Bewegung
+  // berechnen. Bei Eckkontakten ändert sich auch die Drehrichtung.
+  const along=dx*nz-dz*nx
+  const coupling=(z*nx-x*nz)*(z*nz+x*nx)*a.inertiaInv+
+    (v*nx-u*nz)*(v*nz+u*nx)*b.inertiaInv
+  const tangent=clamp((along-normal*coupling)/
     (inv+(z*nz+x*nx)**2*a.inertiaInv+(v*nz+u*nx)**2*b.inertiaInv),normal*DYNAMICS.pairFriction)
   const jx=nx*normal+nz*tangent,jz=nz*normal-nx*tangent
+  if(a.massInv) damageContact(a.vehicle,x,z,closing,normal,along,'vehicle')
+  if(b.massInv) damageContact(b.vehicle,u,v,closing,normal,along,'vehicle')
   kick(a,x,z,-jx,-jz,closing)
   kick(b,u,v,jx,jz,closing)
 }

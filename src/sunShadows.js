@@ -93,10 +93,12 @@ export function setupSunShadows(scene,chunks,landmark,outline,actors) {
   let moving=false,traffic=false
   const view=new T.Frustum(),projection=new T.Matrix4(),sphere=new T.Sphere(),point=new T.Vector2()
   function relevant(mesh) {
-    if(mesh.isSkinnedMesh) return !traffic
+    // Die Spielfigur bleibt in der Nahkarte. Passanten besitzen eine
+    // eigene Hülle um das Becken und werfen auch in der Verkehrskarte Schatten.
+    if(mesh.isSkinnedMesh && !mesh.userData.citizen) return !traffic
     const geometry=mesh.geometry
     if(!geometry.boundingSphere) geometry.computeBoundingSphere()
-    sphere.copy(geometry.boundingSphere).applyMatrix4(mesh.matrixWorld)
+    sphere.copy(mesh.isSkinnedMesh?mesh.boundingSphere:geometry.boundingSphere).applyMatrix4(mesh.matrixWorld)
     const {x,y,z}=sphere.center
     // Acht Meter Reserve für Schatten ausserhalb des Bildausschnitts.
     const radius=sphere.radius*1.5+1

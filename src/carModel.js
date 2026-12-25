@@ -4,6 +4,7 @@ import { wheelHeight, vehicleGround } from './roadSurface.js'
 import { worldY } from './terrain.js'
 import { Batch, canvasTexture } from './geometry.js'
 import { CAR } from './config.js'
+import { detailedCar } from './vehicleModels.js'
 
 const black=0x10141b, graphite=0x242a32, joint=0x040508, rim=0xbac1c8
 const sides=[-1,1], turns=Math.PI*2
@@ -430,6 +431,17 @@ export function attachDoor(parent,side,panel,pane,x,z,paint,glass) {
 export function createCarModel(scene) {
   const root=new T.Group(),body=new T.Group()
   root.name='Sportwagen'
+  const carModel=detailedCar(root)
+  if(carModel) {
+    scene.add(root)
+    return (car,visible)=>{
+      root.visible=visible
+      if(!visible) return
+      root.position.set(car.position.x,car.contact,car.position.z)
+      root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
+      carModel.draw(car)
+    }
+  }
   body.name='Karosserie'
   root.add(body)
   scene.add(root)

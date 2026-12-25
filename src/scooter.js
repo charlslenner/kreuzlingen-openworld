@@ -3,13 +3,15 @@ import { SCOOTER } from './config.js'
 import { terrain, worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight, alignVehicle } from './roadSurface.js'
-import { advance, steerWheel, beginMotion, finishMotion, resetMotion } from './driving.js'
+import { advance, steerWheel, beginMotion, finishMotion, resetMotion, driveSpeed } from './driving.js'
+import { roadGrip } from './surfaceType.js'
 
 export const VEHICLE_STATE=Object.freeze({
   PARKED:'PARKED', NPC_DRIVING:'NPC_DRIVING', PLAYER_DRIVING:'PLAYER_DRIVING'
 })
 const {PARKED,PLAYER_DRIVING}=VEHICLE_STATE
 const {halfWidth,halfLength,height,wheelbase,tyreRadius}=SCOOTER
+const fallen={...SCOOTER,halfWidth:SCOOTER.fallenHalfWidth,riderHeight:SCOOTER.fallenHeight}
 const shape=[[-halfWidth,-halfLength],[halfWidth,-halfLength],
   [halfWidth,halfLength],[-halfWidth,halfLength]]
 export const scooterSide=.8
@@ -28,6 +30,9 @@ export class Scooter {
   pitch=0
   bank=0
   lean=0
+  fall=0
+  fallSide=1
+  crashing=false
   steer=0
   footprint=shape.map(()=>[0,0])
   indexedAt={x:Infinity,z:Infinity}
@@ -54,7 +59,7 @@ export class Scooter {
   }
 
   setState(from,to) {
-    if(this.state!==from) return false
+    if(this.state!==from || from===PARKED && this.crashing) return false
     this.state=to
     if(to===PLAYER_DRIVING) {
       this.removeFootprint()
@@ -75,15 +80,17 @@ export class Scooter {
     if(this.state===PLAYER_DRIVING) return
     if(this.state!==PARKED || this.spring?.x!==this.x || this.spring?.z!==this.z)
       alignVehicle(this,SCOOTER,this.world)
+    const down=this.fall>0
     for(const [i,[u,v]] of shape.entries()) {
-      const {x,z}=this.point(u,v)
+      const {x,z}=this.point(down?Math.sign(u)*SCOOTER.fallenHalfWidth:u,v)
       this.footprint[i][0]=x
       this.footprint[i][1]=z
     }
-    if(Math.hypot(this.x-this.indexedAt.x,this.z-this.indexedAt.z)<.75) return
+    if(down===this.indexedAt.down && Math.hypot(this.x-this.indexedAt.x,this.z-this.indexedAt.z)<.75) return
     this.removeFootprint?.()
     const y=this.position.y
-    this.removeFootprint=this.world.add(this.footprint,y+height,y,this.owner,false,undefined,false,true)
+    this.removeFootprint=this.world.add(this.footprint,y+(down?SCOOTER.fallenHeight:height),y,this.owner,false,undefined,false,true)
+    this.indexedAt.down=down
     this.indexedAt.x=this.x
     this.indexedAt.z=this.z
   }
@@ -99,40 +106,31 @@ export class Scooter {
 
   update(dt,{gas,brake,steer=0},chunks,blocked) {
     if(dt<=0) return
-    const {playerTopSpeed,playerAcceleration,playerBraking,pushAcceleration,reverseSpeed}=SCOOTER
-    this.throttle=!!gas && !brake
+    const sliding=this.fall>0 && this.state===PARKED
+    this.throttle=!sliding && !!gas && !brake
     const oldYaw=this.yaw
     const steps=beginMotion(this,dt)
     const h=dt/steps
     for(let i=0;i<steps;i++) {
+      if(sliding) {
+        // Auf der Verkleidung rutscht das Motorrad mit seinem Restimpuls
+        // weiter. Die gleiche Kollisionsprüfung begrenzt jeden Teilschritt.
+        const friction=SCOOTER.slideFriction*h
+        this.speed-=MathUtils.clamp(this.speed,-friction,friction)
+        if(!advance(this,this.world,chunks,fallen,this.speed*h,0,blocked,h)) break
+        continue
+      }
       // Erst die Fahrt abbremsen. Steht das Motorrad schon an einem
       // Hindernis, kann der Fahrer sofort mit beiden Füssen schieben.
-      let target=0,acceleration=1.35+.075*Math.abs(this.speed)
-      if(brake && (this.speed>0 || gas)) {
-        acceleration=playerBraking
-        this.reverseDelay=SCOOTER.pushDelay
-      } else if(brake) {
-        if(this.reverseDelay>0) this.reverseDelay-=h
-        else {
-          target=-reverseSpeed
-          acceleration=pushAcceleration
-        }
-      } else {
-        this.reverseDelay=0
-        if(gas) {
-          target=playerTopSpeed
-          acceleration=this.speed<0 ? playerBraking : playerAcceleration*(1-.32*(this.speed/playerTopSpeed)**2)
-        }
-      }
-      this.speed+=MathUtils.clamp(target-this.speed,-acceleration*h,acceleration*h)
+      const road=roadGrip(this,chunks)
+      driveSpeed(this,h,road,gas,brake)
       this.steer=steerWheel(this.steer,steer,this.speed,SCOOTER,1,h)
       if(!this.speed && !this.lateral && !this.spin && !this.rebound) continue
-      const travel=this.speed*h, turn=travel*Math.tan(this.steer)/wheelbase
-      if(!advance(this,this.world,chunks,SCOOTER,travel,turn,0,blocked,h)) {
-        this.impact=Math.max(this.impact,Math.abs(this.speed))
-        this.spin=this.lateral=this.speed=this.reverseDelay=0
-        break
-      }
+      const travel=this.speed*h,request=this.speed*Math.tan(this.steer)/wheelbase
+      const cap=12.4*road.grip/Math.max(1,Math.abs(this.speed))
+      const turn=this.airborne?0:MathUtils.clamp(request,-cap,cap)*h
+      this.tyreSlip=MathUtils.smoothstep(Math.abs(request)/cap,.91,1.55)
+      if(!advance(this,this.world,chunks,SCOOTER,travel,turn,blocked,h)) break
       this.roll=(this.roll+travel/tyreRadius)%(2*Math.PI)
       if(travel<0) this.pushPhase=(this.pushPhase-travel*2*Math.PI/SCOOTER.pushStride)%(2*Math.PI)
     }
@@ -146,7 +144,7 @@ export class Scooter {
 
 // The existing vehicle interaction uses the same side clearance for both riders.
 export function scooterAccess(world,bike,position,side,height,body) {
-  const point=bike.point(side*scooterSide)
+  const point=bike.point(side*(bike.fall?SCOOTER.fallenHalfWidth+body+.08:scooterSide))
   const dx=point.x-position.x,dz=point.z-position.z
   const gap=Math.hypot(dx,dz)
   return gap<=1.28 && world.clearBox((position.x+point.x)/2,(position.z+point.z)/2,

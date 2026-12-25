@@ -6,6 +6,7 @@ import { parkVisit, returningDrivers } from './park.js'
 // Grafikaufbau. Pro Schritt gibt es genau eine Steuerung pro Fahrzeug.
 export function stepTraffic(dt,session,chunks,visible) {
   const {traffic,people,world,vehicles,vehicle,bike,car,fleet}=session
+  for(const v of vehicles) if(v?.damage) v.damage.time+=dt
   traffic.parking=parkVisit
   returningDrivers(session)
   traffic.update(dt,session,people.obstacles,chunks,visible)

@@ -1,0 +1,302 @@
+import {
+  BufferGeometry, Color, Euler, MathUtils, MeshLambertMaterial, Quaternion,
+  Skeleton, SkinnedMesh, Sphere, Vector3
+} from 'three'
+import { worldY, terrain } from './terrain.js'
+import { floorHeight } from './roadSurface.js'
+import { angle } from './scooterRoute.js'
+import { PEOPLE_DETAIL } from './config.js'
+
+const {clamp,lerp,smoothstep}=MathUtils
+const tau=Math.PI*2
+// Lenker tragen im Sitz keine Taschen. Das zugeteilte Modell bleibt beim
+// Aussteigen und späteren Zurückkehren auf dem Trottoir dasselbe.
+const driverStyles=[5,4,3,10,0,9,6,8,3,4]
+const jackets=[0x9c604d,0x756087,0x347478,0x445369,0x883540,0x455b42,0xcfaa72,0xa94937,
+  0x4a655b,0x697b91,0x973543,0xb5783c,0x535c7a,0x357285,0x815744,0xb49c7e,0x315853,0x5f5459]
+const trousers=[0x4b5164,0x292c38,0x495a77,0x665645,0x384452,0x364d64,0x3c3432]
+const sides=[-1,1]
+const down=new Vector3(0,-1,0)
+const axis=new Vector3(),bend=new Vector3(),target=new Vector3(),direction=new Vector3()
+const inverse=new Quaternion(),turn=new Quaternion(),rotation=new Euler()
+
+// +1 färbt das Oberteil, -1 die Hose, 0 belässt das Original. Alle
+// Detailstufen verwenden dieselben Farben und die gleichen Knochen.
+function outfit(source,id) {
+  if(id<12) return source
+  const top=new Color(jackets[id-12]),jeans=new Color(trousers[id%trousers.length])
+  const geometry=new BufferGeometry()
+  geometry.index=source.index
+  const mask=source.attributes._kleidung
+  const colours=source.attributes.color.clone()
+  for(let i=0;i<mask.count;i++) {
+    const value=mask.getX(i)
+    if(!value) continue
+    const c=value>0?top:jeans,k=Math.abs(value)
+    colours.setXYZ(i,c.r*k,c.g*k,c.b*k)
+  }
+  geometry.attributes={...source.attributes,color:colours}
+  return geometry
+}
+
+function createRig(id,styles,material) {
+  const style=driverStyles[id-20]??id%12
+  const [close,medium]=styles[style]
+  const hips=close.skeleton.getBoneByName('Hips').clone()
+  const joints={}
+  hips.traverse(bone=>{ joints[bone.name]=bone })
+  const bones=close.skeleton.bones.map(bone=>joints[bone.name])
+  const skeleton=new Skeleton(bones,close.skeleton.boneInverses)
+  const near=outfit(close.geometry,id)
+  const middle=outfit(medium.geometry,id)
+  const palette=close.userData.palette.slice()
+  if(id>=12) {
+    palette[0]=jackets[id-12]
+    palette[1]=trousers[id%trousers.length]
+  }
+  const mesh=new SkinnedMesh(near,material)
+  mesh.name='Passant '+id
+  mesh.userData.citizen=true
+  mesh.receiveShadow=true
+  mesh.add(hips)
+  mesh.bind(skeleton,close.bindMatrix)
+  // Auch ausgestreckte Hände und Füsse beim Fallen liegen in der Hülle.
+  mesh.boundingSphere=new Sphere(new Vector3(),1.32)
+  mesh.rotation.order='YXZ'
+  const limbs=sides.map(side=>{
+    const suffix=side<0?'R':'L'
+    return {side,suffix,arm:joints['Arm'+suffix],elbow:joints['Elbow'+suffix],
+      hand:joints['Hand'+suffix],thigh:joints['Thigh'+suffix],
+      calf:joints['Calf'+suffix],foot:joints['Foot'+suffix]}
+  })
+  const back=[.14,.14,.293,.178,.14,.194,.14,.293,.14,.216,.14,.183][style]
+  return {mesh,limbs,head:joints.Head,chest:joints.Chest,style,near,middle,palette,back,
+    height:.918+(id*7%15)*.011,width:.94+(id*11%9)*.016,next:0}
+}
+
+// Zweigliedrige Kette. Ziel und Beugeebene liegen im Koordinatensystem
+// des Elternknochens. Die beiden Segmentlängen bleiben auch am Anschlag fest.
+function reach(upper,lower,end,poleX,poleY,poleZ) {
+  axis.subVectors(end,upper.position)
+  const a=-lower.position.y,b=-lower.children[0].position.y
+  const length=clamp(axis.length(),Math.abs(a-b)+.07,a+b-.0006)
+  axis.normalize()
+  bend.set(poleX,poleY,poleZ)
+  bend.addScaledVector(axis,-axis.dot(bend)).normalize()
+  const along=(a*a+length*length-b*b)/(2*length)
+  bend.multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along)
+  direction.copy(axis).multiplyScalar(length).sub(bend).normalize()
+  upper.quaternion.setFromUnitVectors(down,bend.normalize())
+  inverse.copy(upper.quaternion).invert()
+  lower.quaternion.setFromUnitVectors(down,direction).premultiply(inverse)
+}
+
+function place(rig,person,stance,shift) {
+  const {car,exit,pose:p,health}=person
+  const {mesh,height,width}=rig
+  const {fall,lift,tumble,impactYaw}=health
+  const pos=mesh.position
+  if(car) {
+    const {seatX,seatY,seatZ}=car.spec
+    const t=exit?.progress??0,leaving=smoothstep(t,.08,.91)
+    const bank=(car.bank+(car.bodyRoll||0))*(1-leaving)
+    const pitch=(car.pitch+(car.bodyPitch||0))*(1-leaving)
+    pos.set(seatX,seatY,seatZ).applyEuler(rotation.set(pitch,car.yaw,bank,'YXZ'))
+    pos.x+=car.position.x
+    pos.z+=car.position.z
+    pos.y+=car.contact
+    let yaw=car.yaw+Math.PI
+    if(exit) {
+      const q=exit.point,s=Math.sin(car.yaw),c=Math.cos(car.yaw)
+      yaw-=q.side*Math.PI/2*smoothstep(t,0,.63)
+      // Erst seitlich durch die Öffnung, dann neben der Tür aufrichten.
+      const back=((q.x-car.position.x)*s+(q.z-car.position.z)*c-seatZ)*(smoothstep(t,.42,.97)-leaving)
+      pos.x=lerp(pos.x,q.x,leaving)+s*back
+      pos.z=lerp(pos.z,q.z,leaving)+c*back
+      pos.y=lerp(pos.y,worldY(q)+stance*height,smoothstep(t,.38,.97))
+    }
+    mesh.rotation.set(-pitch,yaw,-bank)
+    mesh.scale.set(width,lerp(.965,height,leaving),1)
+    return 1-leaving
+  }
+  let yaw=p.yaw
+  if(impactYaw!=null) yaw+=angle(impactYaw-yaw)*fall
+  const pitch=-Math.PI*.5*fall
+  const y=stance*height*Math.cos(pitch)-rig.back*Math.sin(pitch)
+  pos.set(p.x+Math.cos(yaw)*shift,worldY(p)+y+lift,p.z-Math.sin(yaw)*shift)
+  mesh.rotation.set(pitch,yaw,tumble)
+  mesh.scale.set(width,height,1)
+  return 0
+}
+
+// Nur während einer Reaktion die tiefsten Kontaktpunkte nachführen.
+// Die vom Kollisionssystem berechnete Flughöhe bleibt erhalten.
+function supportBody(rig,p,lift) {
+  const {mesh,head,chest,limbs,back}=rig
+  mesh.updateMatrixWorld(true)
+  const base=worldY(p)
+  let offset=0
+  function sample(part,x,y,z) {
+    const q=target.set(x,y,z).applyMatrix4(part.matrixWorld)
+    const height=terrain(q.x,q.z)+floorHeight(q.x,q.z,p.y)
+    offset=Math.max(offset,clamp(height,base-.19,base+.19)+lift-q.y)
+  }
+  sample(head,0,.112,-.115)
+  if(back>.14) sample(head,0,.029,-Math.min(.183,back))
+  if(rig.style===1) sample(head,0,.204,-.206)
+  sample(chest,0,.187,-back)
+  for(const {side:s,foot,elbow,hand} of limbs) {
+    sample(chest,s*.169,.323,-.089)
+    sample(elbow,0,-.01,-.059)
+    sample(hand,0,-.106,-.041)
+    sample(foot,0,-.078,-.078)
+    sample(foot,0,-.083,.179)
+    sample(foot,s*.039,-.083,-.074)
+    sample(foot,-s*.057,-.08,-.057)
+    sample(foot,s*.057,-.08,-.057)
+  }
+  mesh.position.y+=offset+.002
+}
+
+function animate(rig,person,time,close) {
+  const {mesh,chest,head,limbs,width,height,style}=rig
+  const {id,pose:p,car,exit,health}=person
+  const {fall,recoil,flail,impulse,reaction}=health
+  const rising=impulse?.elapsed>1.1 && health.hp ? Math.sin(Math.PI*fall) : 0
+  const reactionWeight=reaction?.weight??0
+  const alarm=p.alarm??0,guard=Math.max(alarm*.7,reaction?.guard??0)
+  const t=exit?.progress??0,duck=Math.sin(t*Math.PI)
+  const gait=car?0:p.gait*(1-fall),run=p.running??0,phase=p.phase
+  const swing=gait*Math.cos(phase),roll=gait*Math.sin(phase)
+  const breath=(1-fall)*Math.sin(id*7.2+time*(1.52+id%4*.19))
+  const shift=.018*roll+.019*Math.sin(time*.93+id*5.79)*(1-gait)*(1-fall)
+  const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm
+  const seated=place(rig,person,stance,shift)
+  if(!close && time<rig.next && !exit && !health.active) return
+  rig.next=time+1/PEOPLE_DETAIL.mediumHz
+  const steer=car?.steer??0
+  const lean=.073*gait+.145*run+.009*breath-.16*recoil+.53*duck-.128*seated+.94*rising
+  const guardTurn=exit?exit.point.side*duck*.28:0
+  const upperTurn=.112*swing+guardTurn+(reaction?.twist??0)*reactionWeight
+  const bank=.064*recoil+.037*roll+.15*rising+(p.turn??0)*.09
+  chest.rotation.set(clamp(lean+(reaction?.lean??0)*reactionWeight,-.48,1),
+    clamp(upperTurn,-.63,.63),clamp(bank+(reaction?.tilt??0)*reactionWeight,-.48,.48),'YXZ')
+  const look=car?steer*1.06:p.look
+  head.rotation.set(-lean*.62+.06*recoil+.06*fall,clamp(look+.045*breath-.5*upperTurn+
+    (reaction?.head??0)*reactionWeight,-1.15,1.15),.025*breath-bank*.48,'YXZ')
+  for(const {side:s,suffix,arm,elbow,hand,thigh,calf,foot} of limbs) {
+    // In der Stützphase läuft der Fuss genau gleich weit zurück wie das
+    // Becken vorwärts. Der Hermite-Bogen schliesst ohne Temposprung an.
+    const cycle=(phase/tau+(s<0?.5:0))%1
+    const plant=.532-.166*run
+    const stride=p.stride??1.345
+    const moving=cycle>plant?(cycle-plant)/(1-plant):0
+    const lift=Math.sin(moving*Math.PI)
+    const z=stride*(plant*.5-cycle+moving*moving*(3-2*moving))*gait
+    const toe=.34*lift*Math.cos(moving*Math.PI)*gait
+    const first=exit && s===-exit.point.side
+    const leg=car ? 1-(first?smoothstep(t,.05,.54):smoothstep(t,.43,.95)) : 0
+    const step=Math.sin(Math.PI*leg)
+    const x=s*(.098+.096*fall+.16*step)-shift/width
+    let floor=.084-stance
+    if(exit) floor=.084+(worldY(exit.point)-mesh.position.y)/mesh.scale.y
+    else if(close && !car && !fall) {
+      const u=x*width+shift,sn=Math.sin(p.yaw),cs=Math.cos(p.yaw)
+      const px=p.x+u*cs+z*sn,pz=p.z-u*sn+z*cs
+      const support=terrain(px,pz)+floorHeight(px,pz,p.y)
+      floor+=clamp((support-worldY(p))/height,-.05,.13)
+    }
+    const sole=floor+(.128+.135*run)*lift*gait
+    target.set(x,lerp(sole+.129*flail,-.29,leg)+.185*step,lerp(z,.601,leg)+.049*step)
+    if(fall) {
+      // Beim Aufrichten zuerst die Fersen anziehen. Die Gegenbewegung
+      // entlang der Körperachse hält die hintere Sohlenkante am Boden.
+      const a=Math.PI*.5*fall
+      const bend=(.077+.038*s)*fall+.34*rising
+      const contact=smoothstep(fall,0,.15)
+      target.y+=bend*Math.sin(a)
+      target.z=lerp(target.z,.077-rig.back-bend*height*Math.cos(a),contact)
+    }
+    if(exit) target.y=Math.max(target.y,floor)
+    reach(thigh,calf,target,s*(.03+.45*leg+.31*fall),leg,1)
+    turn.copy(thigh.quaternion).multiply(calf.quaternion).invert()
+    foot.quaternion.setFromEuler(rotation.set(toe+.26*leg,s*(.078+.35*fall),0,'YXZ')).premultiply(turn)
+    if(reactionWeight) {
+      thigh.rotation.x-=clamp((reaction['hip'+suffix]??0)*reactionWeight,-.52,.61)
+      calf.rotation.x+=clamp((reaction['knee'+suffix]??0)*reactionWeight,0,.83)
+    }
+    const armSwing=s*swing*(.38+.032*(style%4)+.24*run)
+    const elbowBend=.25+1.03*run+.099*Math.max(0,-armSwing)+.08*gait
+    arm.rotation.set(.113+armSwing+.21*run-.41*guard-(.69+.47*s)*rising-.15*fall-
+      (reaction?.['shoulder'+suffix]??0)*reactionWeight,0,s*(.113+.034*roll+.59*fall+.41*flail+.15*recoil))
+    elbow.rotation.set(-clamp(elbowBend+1.47*guard+.39*flail+
+      (reaction?.['elbow'+suffix]??0)*reactionWeight,.12,2.24),-s*.22*guard,0)
+    hand.rotation.set(-.07,.13*s,0)
+    if(car) {
+      const grip=1-smoothstep(t,first?.015:.125,first?.34:.52)
+      const wheel=steer*.83
+      target.set(lerp(s*.255,s*.15*Math.cos(wheel)/width,grip)+s*.082*duck,
+        lerp(-.112,(.356+s*.15*Math.sin(wheel))/mesh.scale.y,grip),
+        lerp(.02,.367,grip)+.095*duck)
+      inverse.copy(chest.quaternion).invert()
+      target.sub(chest.position).applyQuaternion(inverse)
+      reach(arm,elbow,target,s*.5,-1,-.23)
+      turn.copy(chest.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
+      hand.quaternion.setFromEuler(rotation.set(-1.5*grip,s*.11,0)).premultiply(turn)
+    }
+  }
+  if(close && !car && (fall || reactionWeight)) {
+    if(!health.hp && fall===1 && !reaction && !impulse) {
+      // Nach dem Ausrollen die Bodenprüfung erst wiederholen, wenn
+      // ein Fahrzeug die liegende Person weitergeschoben hat.
+      if(rig.restX===p.x && rig.restZ===p.z && rig.restYaw===mesh.rotation.y)
+        mesh.position.y=rig.restY
+      else {
+        supportBody(rig,p,0)
+        rig.restX=p.x
+        rig.restZ=p.z
+        rig.restYaw=mesh.rotation.y
+        rig.restY=mesh.position.y
+      }
+    } else supportBody(rig,p,health.lift)
+  }
+}
+
+export function citizenRigs(actors,{scene},count) {
+  const styles=Array.from({length:12},(_,i)=>['nah','mittel'].map(level=>{
+    const mesh=scene.getObjectByName('Person'+String(i).padStart(2,'0')+'_'+level)
+    if(!mesh?.isSkinnedMesh || !mesh.geometry.attributes._kleidung) throw Error('Passantenmodell fehlt')
+    return mesh
+  }))
+  const material=new MeshLambertMaterial({vertexColors:true})
+  const rigs=Array.from({length:count},(_,id)=>createRig(id,styles,material))
+  const detail=PEOPLE_DETAIL
+  return {
+    profile(id) {return rigs[id]},
+    draw(person,distance,time) {
+      const rig=rigs[person.id],{mesh,near,middle}=rig
+      if(distance>detail.medium+(mesh.parent?detail.margin:0)) {
+        if(mesh.parent) mesh.removeFromParent()
+        return false
+      }
+      const close=distance<=detail.near+(mesh.parent&&mesh.geometry===near?detail.margin:0)
+      if(!mesh.parent) {
+        actors.add(mesh)
+        rig.next=0
+      }
+      mesh.geometry=close?near:middle
+      animate(rig,person,time,close)
+      return true
+    },
+    dispose() {
+      for(const {mesh,near,middle} of rigs) {
+        mesh.removeFromParent()
+        mesh.skeleton.dispose()
+        near.dispose()
+        middle.dispose()
+      }
+      material.dispose()
+      styles[0][0].material.dispose()
+    }
+  }
+}

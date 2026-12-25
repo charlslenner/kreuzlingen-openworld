@@ -104,6 +104,10 @@ export class ScooterTrip {
 
   onBike(blend,swing=0,dismounting=false) {
     const b=this.bike, p=this.rider
+    if(b.fall && !dismounting) {
+      b.fall=1-MathUtils.smoothstep(blend,0,.52)
+      if(!b.fall) b.syncFootprint()
+    }
     const yaw=b.yaw
     const side=(dismounting?-1:this.mountSide??-1)*scooterSide*(1-blend), fore=riderSeatZ*blend
     p.x=b.x+side*Math.cos(yaw)+fore*Math.sin(yaw)
@@ -192,7 +196,7 @@ export class ScooterTrip {
 
   bikeNearby(returning) {
     const {bike,rider}=this
-    if(bike.state!==PARKED || !near(bike,rider,5)) return false
+    if(bike.state!==PARKED || bike.crashing || !near(bike,rider,5)) return false
     const route=returning?this.trip.inbound:this.trip.outbound
     const original=near(bike,route.start,.06) && Math.abs(angle(bike.yaw-route.start.yaw))<.05
     if(original && near(rider,bike.point(-scooterSide),.08))
@@ -383,10 +387,11 @@ export class ScooterTrip {
 
 export function createScooterNPC(scene,world,pedestrianBlocked) {
   const trip=new ScooterTrip(world,{pedestrianBlocked}),models=createScooterModels(scene)
-  let pending=0, wasMoving=false, drawn=false
+  let pending=0, wasMoving=false, drawn=false,lastFall=0
 
   return {
     bike:trip.bike,
+    health:trip.health,
     pedestrianAt(x,z) { return near(trip.rider,{x,z},.65) },
     get target() { return trip.target },
     update(dt,session,visible,blocked,chunks) {
@@ -441,8 +446,10 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
       models.scooter.visible=visible
       models.rider.visible=riderVisible
       wasMoving=moved
-      if((visible || riderVisible) && (moved || changed || !drawn || bike.state===PLAYER_DRIVING)) {
+      if((visible || riderVisible) && (moved || changed || !drawn || bike.state===PLAYER_DRIVING ||
+        bike.fall!==lastFall || bike.collisionTime || bike.settling)) {
         models.draw(bike,rider,health)
+        lastFall=bike.fall
         drawn=true
       }
     },

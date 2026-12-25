@@ -2,6 +2,7 @@ import { MathUtils } from 'three'
 import { BUS, CAR, SCOOTER, TRAFFIC_DETAIL } from './config.js'
 import { alignVehicle, floorHeight } from './roadSurface.js'
 import { updateCoasting } from './vehicleContacts.js'
+import { transmission } from './driving.js'
 import { angleDelta, trafficRoutes } from './trafficRoutes.js'
 import { planRecovery, separation } from './trafficRecovery.js'
 
@@ -311,13 +312,23 @@ class Driver {
     const near=d<TRAFFIC_DETAIL.view**2
     car.horn=Math.max(0,car.horn-dt)
     this.hornDelay=Math.max(0,this.hornDelay-dt)
-    if(car.collisionTime>0) {
+    if(car.collisionTime>0 || this.stabilising) {
       car.state='COLLISION_RECOVERY'
-      updateCoasting(car,dt,world,chunks)
-      if(car.collisionTime<=0) {
-        car.spin=car.lateral=car.rebound=0
-        this.recover(.38+this.id*.09)
+      // Erst den Stoss auslaufen lassen. Danach bremsen, bis auch die
+      // Querbewegung abgeklungen ist. Die Spurführung bleibt ausgesetzt.
+      if(car.collisionTime>0) {
+        this.stabilising=0
+        updateCoasting(car,dt,world,chunks)
+      } else {
+        car.update(dt,{handbrake:true},world,chunks)
+        this.stabilising+=dt
       }
+      if(car.collisionTime<=0 && (Math.abs(car.speed)+Math.abs(car.lateral)+
+        Math.abs(car.spin)+Math.abs(car.rebound)<.12 || this.stabilising>3.4)) {
+        this.stabilising=0
+        car.stop()
+        this.recover(.38+this.id*.09)
+      } else if(car.collisionTime<=0) this.stabilising ||= dt
       return
     }
     car.impact=car.bump=car.scrape=0
@@ -329,7 +340,7 @@ class Driver {
     }
     const remaining=this.road.length-this.distance
     car.indicator=remaining+(this.link.node.radius?this.link.length:0)<13?this.link.indicator:0
-    const speed=car.speed+clamp(this.limit-car.speed,-5.8*dt,car.spec.acceleration*.42*dt)
+    const speed=car.speed+clamp(this.limit-car.speed,-5.8*dt,car.spec.acceleration*.42*(car.powerFactor??1)*dt)
     const step=dt*speed
     if(!this.move(this.at(step,this.sample),speed,step,dt,world,near)) {
       this.halt()
@@ -452,6 +463,7 @@ export class Traffic {
       }
       if(this.parking?.(nav,dt,this.world,chunks,visible,session)) continue
       nav.drive(dt,this.world,chunks,visible,session.subject.position)
+      if(car.state!=='COLLISION_RECOVERY') transmission(car,dt)
     }
   }
 }

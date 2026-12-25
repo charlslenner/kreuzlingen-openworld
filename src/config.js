@@ -69,6 +69,10 @@ export const CAMERA = Object.freeze({
   portraitFov: 73,
   sprintFov: 4,
   driveFov: 7,
+  driveAhead: .083,
+  driftFollow: .44,
+  speedDistance: .44,
+  impactSpring: 20,
   follow: 5.2,
   followVehicle: 6.4,
   returnRate: 5.8,
@@ -97,6 +101,10 @@ export const CAR = Object.freeze({
   lock: .531,
   cornerSpeed: 9.5,
   suspension: .09,
+  suspensionRate: 22,
+  centreHeight: .415,
+  frontWeight: .457,
+  lateralGrip: 15.8,
   exitSpeed: .45,
   parking: Object.freeze({x:-1.68,z:19.9,yaw:-2.94})
 })
@@ -108,6 +116,14 @@ export const SCOOTER = Object.freeze({
   pushDelay: .34,
   pushStride: 1.17,
   suspension: .075,
+  suspensionRate: 23,
+  forkDive: .0039,
+  crashSpeed: 13.5,
+  crashDuration: 1.8,
+  raiseDuration: 1.02,
+  fallenHalfWidth: .635,
+  fallenHeight: .8,
+  slideFriction: 7.6,
   topSpeed: 34/3.6,
   playerTopSpeed: 90/3.6,
   playerAcceleration: 8.4,
@@ -179,9 +195,16 @@ export const FLEET_SPECS=Object.freeze([
   return Object.freeze({...CAR,kind,color,mass,acceleration,plate,label,variant:i%2,
     halfWidth:width/2,halfLength:length/2,height,wheelbase,tyreRadius,halfTrack:width/2-.162,
     seatY,seatZ,seatX:-width*.209,lock,cornerSpeed,braking,topSpeed:limit/3.6,
+    suspensionRate:kind==='van'?15:kind==='suv'?16:kind==='hatch'?20:18,
+    centreHeight:height*.365,frontWeight:kind==='van'?.578:kind==='city'?.57:.535,
+    lateralGrip:braking+1.18,
     reverseSpeed:(kind==='van'?14:18)/3.6,steering:kind==='van'?9:12,handbrake:braking*.71})
 }))
-export const TRAFFIC_DETAIL=Object.freeze({near:46,medium:105,view:188,takeoverSpeed:1.35})
+export const TRAFFIC_DETAIL=Object.freeze({
+  near:46,medium:105,view:188,takeoverSpeed:1.35,
+  carModel:36,fittings:19,margin:6
+})
+export const PEOPLE_DETAIL=Object.freeze({near:15,medium:35,far:70,margin:2,mediumHz:22,farHz:10})
 
 // Gemeinsame Parameter für Sportwagen, Verkehr und Motorrad.
 export const DYNAMICS = Object.freeze({
@@ -189,19 +212,45 @@ export const DYNAMICS = Object.freeze({
   step: .068,
   wheelStep: .165,
   margin: .035,
-  headOn: .96,
-  wallFriction: .145,
-  wallBounce: .065,
+  headOn: .991,
+  wallFriction: .114,
+  wallBounce: .094,
   pairBounce: .105,
   pairFriction: .17,
   suspensionRate: 19,
   gravity: 12.5,
-  sideGrip: 5,
-  bikeSideGrip: 8,
-  spinFriction: 6,
-  recoilDecay: 14,
+  sideGrip: 4.2,
+  bikeSideGrip: 6.4,
+  spinFriction: 4.7,
+  recoilDecay: 9,
+  tyreStiffness: 204,
+  handbrakeRelease: 6.8,
+  steerDeadZone: .085,
   recovery: .35,
   easyStep: .12,
   mediumStep: .20,
   maxStep: .30
+})
+
+// Ganggrenzen in m/s am oberen Ende des nutzbaren Drehzahlbands.
+const gearbox=(idle,redline,...limits)=>Object.freeze({idle,redline,limits:Object.freeze(limits)})
+export const GEARS=Object.freeze({
+  car:gearbox(870,7100,8.7,14.6,21,26.5,32),
+  bike:gearbox(1420,11900,7.2,11.8,16.3,20.6,24.8,28.3),
+  city:gearbox(990,5830,6.6,11.4,16.2,21.3,25),
+  hatch:gearbox(860,6280,7.4,13.2,18.5,23.8,28),
+  saloon:gearbox(740,5710,7.5,13.8,19.4,25.4,31),
+  estate:gearbox(795,4680,6.8,12.3,18.1,23.8,29),
+  suv:gearbox(825,4970,6.4,12.4,17.6,22.8,28),
+  van:gearbox(680,3710,5.3,10.3,15.8,20.6,26),
+  bus:gearbox(630,2140,4.2,7.3,10.8,14)
+})
+
+export const SURFACES=Object.freeze({
+  asphalt: {grip:1,drag:1},
+  concrete:{grip:.985,drag:1.04},
+  pavement:{grip:.925,drag:1.19},
+  paving:  {grip:.87,drag:1.33},
+  gravel:  {grip:.72,drag:2.15},
+  grass:   {grip:.61,drag:3.35}
 })

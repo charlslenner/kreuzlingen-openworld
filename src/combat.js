@@ -3,6 +3,9 @@ import { worldY } from './terrain.js'
 import { COMBAT } from './config.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
+import { animateReaction, beginReaction, stopReaction } from './bodyReaction.js'
+import { fist, punches } from './strike.js'
+export { punchWeight } from './strike.js'
 
 export const NPC_STATE=Object.freeze({
   NORMAL:'NORMAL', HIT_REACTION:'HIT_REACTION', FLEEING:'FLEEING',
@@ -18,8 +21,8 @@ export class NpcHealth {
   }
 
   reset() {
+    this.resume()
     this.hp=COMBAT.health
-    this.state=NORMAL
     this.time=this.fall=this.recoil=0
     this.stand=this.seated?0:1
     this.trail=[]
@@ -29,10 +32,17 @@ export class NpcHealth {
     this.tumble=this.lift=this.flail=0
   }
 
+  // Bei einem leichten Stoss kann der Rückweg kürzer dauern als die
+  // Gelenkreaktion. Beim Wechsel in den Alltag den Platz sofort freigeben.
+  resume() {
+    stopReaction(this)
+    this.state=NORMAL
+  }
+
   get targetHeight() { return this.seated ? 1.19+.16*this.stand : 1.34 }
   get active() { return this.state!==NORMAL }
 
-  hit(player) {
+  hit(player,variant=0,offset=0) {
     if(this.hp===0 || this.impulse) return false
     if(!this.active) this.trail=[[this.pose.x,this.pose.z,this.pose.yaw]]
     this.hp=Math.max(0,this.hp-COMBAT.damage)
@@ -42,6 +52,11 @@ export class NpcHealth {
     this.escapeYaw=null
     this.threat=null
     this.away=Math.atan2(this.pose.x-player.x,this.pose.z-player.z)
+    const hook=punches[variant].hook
+    const spin=(variant%2?1:-1)*(hook?.72:.37)+offset
+    beginReaction(this,Math.sin(this.away),Math.cos(this.away),spin,hook?1.17:1,variant)
+    if(!this.hp) this.impactYaw=this.away+Math.PI
+    this.stagger=this.away+spin*(hook?.49:.23)
     return true
   }
 
@@ -66,6 +81,7 @@ export class NpcHealth {
     this.state=this.hp?STUMBLING:UNCONSCIOUS
     this.stand=1
     this.impactYaw=Math.atan2(-dx,-dz)
+    beginReaction(this,dx,dz,spin,MathUtils.clamp(speed*.22,.55,1.6),spin<0?1:2)
     this.impulse={
       dx,dz,spin,owner,down,elapsed:0,
       speed:Math.min(6.2,.94+speed*.46),
@@ -74,7 +90,7 @@ export class NpcHealth {
     return true
   }
 
-  updateImpulse(dt,world) {
+  updateImpulse(dt,world,blocked) {
     const p=this.pose,impact=this.impulse
     const {dx,dz,down,owner,spin}=impact
     // Kleine Teilschritte halten die Flugbahn auch an dünnen Zäunen frei.
@@ -101,6 +117,30 @@ export class NpcHealth {
     const t=impact.elapsed+=dt
     const recover=down?1.1:0
     const finish=down?1.89:.46
+    if(down && !impact.landed && t>.29 && !this.lift) {
+      impact.landed=true
+      this.onSound?.('ground',p,.8)
+    }
+    if(down && this.hp && t>recover && !impact.rising) {
+      if(!this.clear(world,p.x,p.z,blocked)) {
+        // Erst aufstehen, wenn der Wagen weg ist oder die Figur auf eine
+        // freie Seite rutschen kann. Keine Verschiebung durch eine Wand.
+        for(const offset of escapeAngles) {
+          const a=this.impactYaw+offset
+          const step=Math.min(.17,dt*1.8)
+          const x=p.x+step*Math.sin(a),z=p.z+step*Math.cos(a)
+          if(!world.clearBox(x,z,0,.23,.23,.5,owner,p.y??0)) continue
+          if(!this.clear(world,p.x+.65*Math.sin(a),p.z+.65*Math.cos(a),blocked)) continue
+          p.x=x
+          p.z=z
+          break
+        }
+        impact.elapsed=recover
+        return
+      }
+      this.onSound?.('rise',p,.6)
+      impact.rising=true
+    }
     const standing=this.hp?MathUtils.smoothstep(t,recover,finish):0
     this.fall=down?MathUtils.smoothstep(t,0,.39)*(1-standing):0
     this.recoil=Math.sin(Math.PI*Math.min(1,t/(down?.48:.46)))*.87
@@ -137,14 +177,16 @@ export class NpcHealth {
 
   update(dt,player,world,visible,blocked,canMove=true) {
     if(!this.active) return
+    animateReaction(this,world,dt,player,visible)
     const p=this.pose
     this.time+=dt
     p.gait=Math.max(0,p.gait-dt*5)
     if(this.impulse) {
-      this.updateImpulse(dt,world)
+      this.updateImpulse(dt,world,blocked)
       if(this.impulse || this.hp) return
     }
     if(this.state===UNCONSCIOUS) {
+      if(this.time-dt<.49 && this.time>=.49) this.onSound?.('ground',p,.65)
       this.fall=MathUtils.smoothstep(this.time,0,.62)
       this.recoil=0
       if(this.time>=COMBAT.respawn) this.state=RESPAWNING
@@ -165,7 +207,7 @@ export class NpcHealth {
       this.recoil=Math.sin(t*Math.PI)
       if(!this.seated || this.stand>.8) {
         const yaw=p.yaw
-        this.move(dt,this.away,.95*(1-t),world,blocked)
+        this.move(dt,this.stagger,1.04*(1-t),world,blocked)
         p.yaw=yaw
       }
       if(t===1) {
@@ -185,7 +227,7 @@ export class NpcHealth {
         if(this.seated) this.stand=Math.max(0,this.stand-dt*2.5)
         if(Math.abs(angle(yaw-p.yaw))<.025 && (!this.seated || !this.stand)) {
           p.yaw=yaw
-          this.state=NORMAL
+          this.resume()
         }
       } else if(gap<.055) this.trail.pop()
       else {
@@ -224,6 +266,10 @@ export class NpcHealth {
 export class Combat {
   origin=new Vector3()
   direction=new Vector3()
+  start=new Vector3()
+  end=new Vector3()
+  line=new Vector3()
+  local=new Vector3()
 
   constructor(world,targets) {
     this.world=world
@@ -234,44 +280,83 @@ export class Combat {
   reset() {
     this.age=COMBAT.cooldown
     this.side=1
+    this.variant=-1
+    this.spent=true
+    this.buffer=0
   }
 
   update(dt,player,requested,driving) {
     this.struck=this.swung=false
-    const {cooldown,impact,range}=COMBAT
+    const {cooldown,range}=COMBAT
     if(driving) {
       this.age=cooldown
+      this.buffer=0
+      this.spent=true
       player.punch=null
       return
     }
-    if(requested && this.age>=cooldown) {
+    if(requested && this.age>=cooldown-.079) this.buffer=.09
+    if(this.buffer>0 && this.age>=cooldown-1e-7) {
       this.swung=true
+      this.buffer=0
+      this.spent=false
+      this.variant=(this.variant+1)%punches.length
       this.age=0
       this.side=-this.side
     }
+    this.buffer=Math.max(0,this.buffer-dt)
     const previous=this.age
     this.age=Math.min(cooldown,this.age+dt)
-    player.punch=this.age<cooldown ? {age:this.age,side:this.side} : null
-    if(previous>=impact || this.age<impact) return
+    const id=this.variant
+    player.punch=this.age<cooldown ? {age:this.age,side:this.side,id} : null
+    if(this.spent) return
+    const peak=punches[id].peak,open=peak-.019,close=peak+.045
+    if(previous>close || this.age<open) return
+    // An den Phasengrenzen teilen, damit auch ein einzelner 200-ms-Schritt
+    // die Spitze des Hakens und den vollständigen Kontakt enthält.
+    let left=Math.max(open,previous)
+    const right=Math.min(this.age,close)
+    while(left<right && !this.spent) {
+      const end=Math.min(right,left<peak?peak:close)
+      fist(this.start,left,id)
+      fist(this.end,end,id)
+      this.line.subVectors(this.end,this.start)
+      this.testHand(player,range)
+      left=end
+    }
+    if(this.age>=close) this.spent=true
+  }
+
+  testHand(player,range) {
     const p=player.position
-    const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw)
-    this.origin.set(p.x,worldY(p)+1.32,p.z)
-    let best=null, distance=range
+    const s=Math.sin(player.yaw),c=Math.cos(player.yaw),floor=worldY(p)
+    this.origin.set(p.x,floor+1.32,p.z)
+    let best=null, distance=range,offset=0
     for(const target of this.targets) {
       const npc=target()
       if(!npc?.hp || npc.impulse) continue
-      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z,dy=worldY(npc.pose)+npc.targetHeight-this.origin.y
-      const horizontal=Math.hypot(dx,dz), length=Math.hypot(dx,dy,dz)
-      if(length>=distance || fx*dx+fz*dz<horizontal*.68 || Math.abs(dy)>.53) continue
+      const dx=npc.pose.x-p.x,dz=npc.pose.z-p.z
+      const forward=-s*dx-c*dz,across=c*dx-s*dz
+      if(forward<=0 || dx*dx+dz*dz>=distance*distance || Math.abs(across)>forward*.87) continue
+      const y=worldY(npc.pose)+npc.targetHeight-floor,dy=y-1.32
+      const length=Math.hypot(dx,dy,dz)
+      if(length>=distance || Math.abs(dy)>.53) continue
+      // Senkrechte Kapsel von Brust bis Gesicht, mit Schulterbreite.
+      const height=MathUtils.clamp(this.end.y,y-.17,y+.19)
+      const delta=this.local.set(across,height,-forward).sub(this.start)
+      const t=MathUtils.clamp(delta.dot(this.line)/(this.line.lengthSq()||1),0,1)
+      if(delta.addScaledVector(this.line,-t).lengthSq()>.405**2) continue
       this.direction.set(dx,dy,dz).multiplyScalar(1/(length||1))
       if(this.world.sight(this.origin,this.direction,length)<length-1e-5) continue
+      const handX=this.start.x+t*this.line.x,handZ=this.start.z+t*this.line.z
+      this.direction.set(c*handX+s*handZ,height-1.32,c*handZ-s*handX)
+      const reach=Math.min(this.direction.length(),length)
+      if(this.world.sight(this.origin,this.direction.normalize(),reach)<reach-1e-5) continue
       best=npc
       distance=length
+      offset=handX-across
     }
-    this.struck=best?.hit(p)??false
+    this.struck=best?.hit(p,this.variant,offset)??false
+    if(this.struck) this.spent=true
   }
-}
-
-export function punchWeight(age) {
-  return MathUtils.smoothstep(age,.07,COMBAT.impact)*(1-MathUtils.smoothstep(age,.23,.48))
 }

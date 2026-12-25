@@ -153,9 +153,12 @@ function contactShadow(root,width,length,tyres=false) {
   // Der vordere Kontaktpunkt schwenkt mit der Gabel. Nur bei
   // Lenkwinkeländerungen den letzten Teil des Puffers versetzen.
   const points=geo.attributes.position.setUsage(T.DynamicDrawUsage)
-  let last=0
-  return steer=>{
-    if(last===steer) return
+  let last=0,previousFall=0
+  return (steer,fall=0)=>{
+    if(last===steer && previousFall===fall) return
+    mesh.scale.x=1+.49*fall
+    mesh.material.opacity=1-.23*fall
+    previousFall=fall
     const dx=(axle-column)*(Math.sin(steer)-Math.sin(last))
     const dz=(axle-column)*(Math.cos(steer)-Math.cos(last))
     for(let i=2*steps*3;i<points.count;i++)
@@ -188,7 +191,7 @@ export function createScooterModels(scene) {
       scooter.rotation.set(bikePose.pitch,bikePose.yaw,bikePose.bank,'YXZ')
       if(scooter.visible) {
         drawBike(bikePose)
-        shadow(bikePose.steer)
+        shadow(bikePose.steer,bikePose.fall)
       }
       if(!rider.visible) return
       const fall=health?.fall ?? 0,recoil=health?.recoil ?? 0

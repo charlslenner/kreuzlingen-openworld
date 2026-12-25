@@ -1,10 +1,26 @@
-# Kreuzlingen Open World 0.7.0
+# Kreuzlingen Open World 0.8.0
 
 Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Die Spielwelt reicht bis zu 1’000 Meter weit und endet an der Schweizer Landesgrenze. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
-## Neu in Version 0.7.0
+## Neu in Version 0.8.0
+
+**Fahren.** Beim Anfahren schaltet das Getriebe unter Last. Mit zunehmendem Tempo nimmt der Lenkeinschlag ab. Nimm vor der Kurve Gas weg und lenke beim Ausbrechen des Hecks kurz gegen. Die Handbremse bremst die Hinterräder. Für kleine Korrekturen kannst du auf dem Touchscreen den Joystick seitlich verschieben. Die Pfeile lenken voll ein. Maus und Wischgesten haben beim Umschauen Vorrang.
+
+**Unfälle.** Ein Streifkontakt lässt das Fahrzeug an der Wand entlanggleiten. Ein schräger Treffer kann es drehen. Bei einem schweren Motorradunfall mit freiem Platz rutschen Fahrer und Maschine getrennt weiter. Geh nach dem Aufstehen zur Maschine und verwende **E** oder die Fahrzeugtaste, um sie aufzurichten und wieder aufzusteigen. Ist der Platz zum Aufrichten blockiert, bleibt die Aktion gesperrt.
+
+**Schäden.** Die elf Autos haben getrennte Bereiche für Front, Heck, Seiten, Türen, Glas, Leuchten und Motor. Von Stufe 0 bis 4 entstehen zuerst Kratzer und Dellen, später lockere und abgerissene Teile. Ein beschädigter Motor verliert bis zu 42 Prozent Antriebskraft. Das Motorrad kann seine Spiegel verlieren und Schäden an Licht und Verkleidung behalten. Der Zustand bleibt bei Wechseln von Fahrzeug und Kartenabschnitt erhalten. **Zurück zur Tankstelle** repariert alle Fahrzeuge und entfernt lose Teile und Spuren. Beim Schliessen der Seite endet die Sitzung.
+
+**Personen.** 20 Passanten und zehn Lenker verwenden zwölf selbst modellierte Grundfiguren mit unterschiedlichen Gesichtern, Kleidern und Körpergrössen. Beim Aussteigen bleibt der Lenker dieselbe Person. Personen in der Nähe reagieren unter anderem auf Aufpralle und Schläge. Beim Sturz folgen Kopf, Arme und Beine der Stossrichtung.
+
+### Wie die Fahrphysik arbeitet
+
+[Lenkung und Reifen](src/driving.js) verbinden die geometrische Lenkung beim Rangieren mit getrennten Querkräften an Vorder- und Hinterachse. Lastwechsel, Schlupf, Gang, Drehzahl und Lenkung entwickeln sich in kleinen Zeitschritten. [Bodenkontakte](src/roadSurface.js) steuern jedes Rad einzeln. Für den Reibwert zählt die Bodenart unter dem Fahrzeug. Die vorhandene Physik nutzt weiter die Höhenraster, Brücken, Fahrzeuge und Kollisionsflächen der Stadt. Dadurch entfallen eine zweite Abbildung derselben Welt und ein zusätzlicher Physik-Download. Überschläge und eine vollständige Simulation einzelner Blechteile gibt es nicht.
+
+[Kontaktpunkt und Impuls](src/vehicleContacts.js) bestimmen zusammen mit Masse und Relativbewegung den [lokalen Schaden](src/vehicleDamage.js). Die Darstellung verändert private Kopien der betroffenen Geometrien und projiziert Kratzer und Glassprünge auf deren Oberfläche. [Fahrspuren, Partikel und lose Teile](src/vehicleEffects.js) haben feste Obergrenzen. Die vereinfachten Fernmodelle zeigen die Dellen nicht. Beim Annähern erscheint wieder der gespeicherte Zustand.
+
+## Fahrzeugwechsel und Stadtverkehr
 
 **Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Ein bisheriger Lenker steigt aus, weicht zurück und flieht zu Fuss. Erst danach setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
 
@@ -23,7 +39,7 @@ Die zehn Verkehrsautos ergänzen Sportwagen, Motorrad und Postauto. Diese 13 Fah
 | Kompakt-SUV | 1 | 4,37 m | 1’710 | 5,8 | 90 |
 | Lieferwagen | 1 | 4,84 m | 2’130 | 4,1 | 78 |
 
-Die [Fahrwerte](src/config.js) sind Spielparameter. Die sechs [Karosserien](src/trafficModels.js) haben bewegliche Türen, rotierende Räder, lenkende Vorderräder, Innenräume, Lichtsignale und fiktive TG-Kontrollschilder. Gemeinsame Geometrien und vereinfachte Fernmodelle begrenzen den Aufwand. Die [Motoren](src/engineSound.js) unterscheiden sich je Klasse. Bis zu fünf laufen gleichzeitig in Hörweite. Kurze Geräusche begleiten Schritte, Türen, Bremsen, Federung, Streifen, Stösse und echte Blockierungen.
+Die [Fahrwerte](src/config.js) sind Spielparameter. Die zehn [Verkehrsautos](src/vehicleModels.js) der sechs Klassen haben bewegliche Türen, rotierende Räder, lenkende Vorderräder, Innenräume, Lichtsignale und fiktive TG-Kontrollschilder. Gemeinsame Geometrien und vereinfachte Fernmodelle begrenzen den Aufwand. Die [Motoren](src/engineSound.js) unterscheiden sich je Klasse. Bis zu fünf laufen gleichzeitig in Hörweite. Kurze Geräusche begleiten Schritte, Türen, Bremsen, Federung, Streifen, Stösse und echte Blockierungen.
 
 ### Verkehr, Personen und Kontakte
 
@@ -43,12 +59,26 @@ Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Mo
 
 | Modell | Quelle und Lizenz | Aufbereitung |
 | --- | --- | --- |
-| Schwarzes Sportcoupé | Eigenes [Karosseriemodell](src/carModel.js) ohne Markenlogo | Bewegliche Türen, animierte Spielfigur, Keilform, 4,50 m Länge, 2,58 m Radstand, ausgeschnittene Radläufe, lenkbare Vorderachse, Felgen und Bremsen, getönte Scheiben, Innenraum, Brems- und Rückfahrlichter sowie fiktives TG-Kontrollschild. Die Lackreflexion bildet Himmel und Strasse vereinfacht ab. |
-| Rotes Sportmotorrad | Eigene [Verkleidung und Mechanik](src/motorcycle.js) und [Fahrerpose](src/motorcyclePose.js) | 1,42 m Radstand, breites Hinterrad, bewegliche Gabel, Tank, Kette, Auspuff, Seitenständer und Bremslicht. Beide Fahrer lehnen sich mit dem Motorrad in die Kurve, halten den Lenker und tragen während der Fahrt einen Integralhelm. |
+| Schwarzes Sportcoupé | Eigenes [Blender-Modell](scripts/vehicles.py) ohne Markenlogo | Bewegliche Türen, animierte Spielfigur, Keilform, 4,50 m Länge, 2,58 m Radstand, ausgeschnittene Radläufe, lenkbare Vorderachse, Felgen und Bremsen, getönte Scheiben, Innenraum, Brems- und Rückfahrlichter sowie fiktives TG-Kontrollschild. Die Lackreflexion bildet Himmel und Strasse vereinfacht ab. |
+| Verkehrsautos | Eigene [Blender-Modelle](scripts/vehicles.py) | Zehn Profile mit einzelnen Türen, Innenraum, Beleuchtung, lenkenden Achsen, TG-Schildern und vereinfachten Fernmodellen. |
+| Passanten und Lenker | Eigene [Blender-Modelle](scripts/passanten.py) | Zwölf Varianten mit je 15 Knochen. Bis 15 m rund 4’300–5’100 Dreiecke pro Person, bis 35 m rund 1’300–1’600. Danach vereinfachte Instanzen bis 70 m. Etwas Spielraum beim Wechsel verhindert häufiges Umschalten. |
+| Rotes Sportmotorrad | Eigene [Verkleidung und Mechanik](src/motorcycle.js), in [Blender](scripts/vehicles.py) verfeinert, und [Fahrerpose](src/motorcyclePose.js) | 1,42 m Radstand, breites Hinterrad, bewegliche Gabel, Tank, Kette, Auspuff, Seitenständer und Bremslicht. Beide Fahrer lehnen sich mit dem Motorrad in die Kurve, halten den Lenker und tragen während der Fahrt einen Integralhelm. |
 | Spielfigur | [Ultimate Modular Men Pack von Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), bezogen als [GLB aus Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator) | 6’270 Dreiecke. Oberteil und Kopf von Casual, lange Hose von Worker, Texturen für den blauen Trainingsanzug mit weissen Streifen. Stillstehen, Gehen und Rennen stammen aus dem Paket, der Sprung wurde auf demselben Skelett ergänzt. |
 | Zwei Ahorne und eine Kiefer | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) und [Pine Trees Pack](https://sketchfab.com/3d-models/pine-trees-pack-lowpoly-game-ready-lods-e1e9c07b8e2e445c943fec660beefba2) von LOLIPOP, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bezogen über [Vestige](https://github.com/milnet01/Vestige/blob/main/THIRD_PARTY_NOTICES.md#realistic-trees--assetsmodelsnaturegamereadypinefirmaple) | Geometrie und Texturen reduziert. Nach Entfernen deckungsgleicher Dreiecke werden pro Baum 1’455–4’788 Dreiecke instanziert. |
 
-Die beiden lokalen GLB-Dateien für Figur und Bäume belegen zusammen rund 1,06 MB. Meshopt komprimiert die Geometrie. Die Webversion lädt beide parallel, die Einzeldatei enthält sie direkt. Bei einem Ladefehler bleibt das jeweilige Ersatzmodell aktiv. Das frühere Modell [Spectral GT RS von Jaron K. Bragg](https://github.com/JaronKBragg7337/spectral-gt-rs) ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) aus Version 0.5.0 bleibt als Quelldatei im Projekt und wird seit 0.6.0 nicht mehr ausgeliefert.
+Die [vier lokalen GLB-Dateien](src/models) für Fahrzeuge, Menschen und Bäume belegen zusammen 4,35 MB. Das Spiel lädt sie parallel und verwendet den lokalen Meshopt-Decoder. Die Einzeldatei enthält alle vier Modelle. Bei einem Ladefehler bleibt das jeweilige Ersatzmodell aktiv. Das frühere Modell [Spectral GT RS von Jaron K. Bragg](https://github.com/JaronKBragg7337/spectral-gt-rs) ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)) aus Version 0.5.0 bleibt als Quelldatei im Projekt und wird seit 0.6.0 nicht mehr ausgeliefert. Siehe [Quellen und Bearbeitungen](ASSET_CREDITS.md).
+
+### Fahrzeuge und Menschen mit Blender bearbeiten
+
+Für normales Spielen und Bauen genügen die mitgelieferten Modelle. Für Änderungen nach `npm ci` im Projektverzeichnis die beiden Python-Skripte mit Blender im Hintergrund ausführen. Die Befehle verwenden den hier geprüften Installationspfad von Blender 5.3.1.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+node scripts/vehicles.mjs $blender --preview
+& $blender --background --factory-startup --threads 4 --python-exit-code 1 --python scripts/passanten.py -- --preview
+```
+
+Das Fahrzeugsystem liest die Masse, Abmessungen und Achsen aus [config.js](src/config.js) sowie die bisherige Motorradgeometrie. Der Export komprimiert die Einzelteile mit Meshoptimizer. Für die Heckansicht beim ersten Befehl `--rear` ergänzen. Die Vorschauen und Zwischenstände liegen in `.tools/v080/vehicles/` und `.tools/v080/humans/`. Vor der Übernahme die Ansichten, Sitzpositionen, Scharniere und Schäden im Spiel prüfen. Nur `fahrzeuge.glb` und `passanten.glb` aus diesem Export gehören in `src/models/`.
 
 [characterModel.js](src/characterModel.js) mischt die bestehenden Bewegungen abhängig von Geschwindigkeit und Bodenkontakt. Die Schrittphase folgt der nach der Kollisionsprüfung zurückgelegten Strecke. [playerPose.js](src/playerPose.js) ergänzt Atmung, Gewichtsverlagerung, Hüft- und Schulterbewegung, Neigung, Absprung und Einfedern. Die Arme behalten ihre Nahkampfbewegung. Beim Aufsteigen können sich Kleidung und Sitz kurz überschneiden.
 
@@ -322,7 +352,7 @@ Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Der automatische Schwenk 
 
 ### Nahkampf
 
-Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Die drei individuellen NPCs, die Passanten und die Lenker starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist.
+Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Die drei individuellen NPCs, die Passanten und die Lenker starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist. Sechs [Schlagbahnen](src/strike.js) verbinden Geraden, Haken und einen kurzen Vorwärtsschritt. Während der Kontaktphase prüft das Spiel die ganze Strecke der Faust zwischen den Bildern. Pro Schlag ist ein Treffer möglich. Die [Körperreaktion](src/bodyReaction.js) verbindet die Bewegung am Boden mit gedämpften Gelenken. Höchstens vier sichtbare Personen im Umkreis von 24 m verwenden gleichzeitig die detaillierte Reaktion.
 
 Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort des Motorrads. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
@@ -335,7 +365,7 @@ Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten mö
 | Einsteigen in der Nähe des Autos | Einsteigen | E |
 | Beschleunigen bis 100 km/h | Rechtes, hohes Pedal halten | W |
 | Bremsen, danach rückwärtsfahren | Breites Pedal halten | S |
-| Links und rechts lenken | Pfeile links unten | A und D |
+| Links und rechts lenken | Joystick oder Pfeile links unten | A und D |
 | Handbremse | Taste mit Ausrufezeichen | Leertaste |
 | Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
 | Aussteigen | Aussteigen | E |
@@ -360,7 +390,7 @@ Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sic
 - [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
 - Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
 
-Alle Geräusche entstehen lokal aus Oszillatoren, einem Rauschpuffer und Filtern. Es gibt keine Musik und keine Audiodownloads.
+Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Auch die weiteren Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Das Spiel enthält keine Musik und lädt keine Aufnahmen nach.
 
 ## iPhone und Homescreen
 
@@ -377,6 +407,7 @@ Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausfü
 | Befehl | Ergebnis |
 | --- | --- |
 | `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Mausfang, Audio, Schatten, Eingabemodi, Nahkampf, Fahrzeugen, Kollisionen und Weltgrenze |
+| `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006` | Drei halbstündige Verkehrssimulationen mit unterschiedlichen Startwerten und Speicherproben |
 | `npm run build` | Statische Website in `dist/` |
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |
@@ -484,7 +515,26 @@ Die Pflasterrinne, Schachtdeckel und Markierungen liegen auf der vorhandenen Gel
 - [car.js](src/car.js) und [scooter.js](src/scooter.js) verwenden die gemeinsame [Fahrphysik](src/driving.js). Drehbare Fahrzeugflächen, kurze Teilschritte, vorab geladene Kollisionen und seitliches Gleiten an Kanten begrenzen die Bewegung. Geschwindigkeiten, Radstand, Ausmasse und Parkposition stehen in [config.js](src/config.js).
 - Das lokale Umgebungspaket bleibt für die eigenständige HTML-Datei eingebettet. Vite weist deshalb auf die Grösse der JavaScript-Datei hin. Grafikressourcen werden weiterhin abschnittsweise aufgebaut und freigegeben.
 
-## Prüfstand für Version 0.7.0
+## Prüfstand für Version 0.8.0
+
+282 Tests bestanden. Drei Verkehrsläufe mit den Startwerten 7, 923 und 2006 deckten je 1’800 simulierte Sekunden ab. Es gab keine Kontakte oder Versetzungen im unbeeinflussten Verkehr. Der längste Halt dauerte 28 Sekunden. Gezielte Unfalltests liefen separat. Das Coupé erreichte in den Fahrtests bei 30, 60 und 120 Hz nach 3,73, 3,72 und 3,71 Sekunden 100 km/h. Der Bremsweg betrug jeweils 26,54 m.
+
+| Szene | Ø FPS 0.7.0 → 0.8.0 | 1 % Low 0.7.0 → 0.8.0 | Zeit in ms, Median / P95 in 0.8.0 |
+| --- | ---: | ---: | ---: |
+| Gehen mit 12 km/h | 61,0 → 59,3 | 50,3 → 12,4 | 10,1 / 11,6 |
+| Sprint mit 30 km/h | 59,7 → 60,0 | 25,5 → 26,9 | 10,9 / 21,8 |
+| Motorrad mit 90 km/h | 54,5 → 54,9 | 20,0 → 10,7 | 14,3 / 26,5 |
+| Coupé mit 100 km/h | 52,4 → 53,1 | 16,6 → 24,2 | 15,0 / 30,3 |
+| Unterführung mit 46 km/h | 58,3 → 58,5 | 20,0 → 15,7 | 11,5 / 22,5 |
+| Bärenplatz mit 30 km/h | 61,0 → 60,9 | 38,6 → 34,4 | 11,9 / 16,2 |
+
+Lokale Vergleichsfahrten in Edge mit Intel Arc und Direct3D 11 bei 1280 × 720. Die Teststeuerung setzte Position und Tempo entlang der Strassen vor jedem Schritt. Nach 22 Bildern zum Aufwärmen folgten 100 Messbilder. Die Bildrate folgt der verstrichenen Zeit zwischen den Bildern. Das langsamste Intervall bestimmt hier allein den Wert für 1 % Low. Median und P95 messen den Spielschritt samt WebGL-Rücklesen. Die kurzen Läufe zeigen einzelne Ruckler und belegen keine durchgehend stabilen 60 FPS.
+
+Der statische Build belegt 8’587’930 Bytes, die eigenständige HTML-Datei 10’037’326 Bytes. Die Website lud alle vier GLBs unter dem lokalen Unterpfad `/kreuzlingen-openworld/`. Die Einzeldatei öffnete bei abgeschaltetem Netzwerk. Desktop mit 1920 × 1080 und 1280 × 720 sowie emulierte Touch-Ansichten mit 852 × 393 und 393 × 852 wurden in Edge geprüft. Messungen auf einem echten iPhone und in Safari stehen aus.
+
+Bei dicht gestellten Unfallbeteiligten können einzelne Gliedmassen in ein Fahrzeug ragen. Füsse und Hände folgen angenäherten Kontakten. Einzelne Oberflächen sind aus der Bodenmaske und aus Strassenbreiten geschätzt. Die Motoren verwenden eigene Synthese und klingen je nach Drehzahl hörbar synthetisch.
+
+## Historischer Prüfstand für Version 0.7.0
 
 Alle 240 automatisierten Tests bestanden. Der Webbuild lief lokal unter `/kreuzlingen-openworld/`. Die Einzeldatei `dist/Kreuzlingen.html` umfasst 5’601’862 Bytes und startete bei abgeschaltetem Netzwerk über eine lokale Datei-URL. Vite meldet die Grösse des gemeinsamen Hauptskripts. Für GitHub Pages den Webbuild mit `npm run build` verwenden. Für die anklickbare Einzeldatei anschliessend `npm run standalone` ausführen. Beide Befehle schreiben nach `dist/`.
 

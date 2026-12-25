@@ -99,12 +99,15 @@ export class PersonContacts {
         margin=.41*Math.abs(nx*cs-nz*sn)+Math.max(-.71*depth,.32*depth)+.068
       }
       if(Math.max(edgeU,0)**2+Math.max(edgeV,0)**2>margin**2) continue
-      old.contacts.set(health,this.frame)
       if(held || !health.hp || health.impulse) {
+        old.contacts.set(health,this.frame)
         // Aus einem zum Stillstand gekommenen Wagen herausgleiten. Keine
         // zweite Schadensberechnung, auch nicht beim Überfahren im Liegen.
         if(i<steps) continue
-        if(Math.max(edgeU,edgeV)<.26 && !health.impulse) {
+        // Liegt die Person vollständig unter einem stehenden Auto, reichen
+        // die kurzen Platzproben zum Aufstehen nicht bis zum Rand.
+        const waiting=health.impulse?.down && health.impulse.elapsed>=1.1 && !health.impulse.rising
+        if(Math.max(edgeU,edgeV)<.26 && (!health.impulse || waiting)) {
           const move=Math.min(.28-Math.max(edgeU,edgeV),dt*2.4)
           const tx=x+nx*move,tz=z+nz*move
           if(world.clearBox(tx,tz,0,.22,.22,1.7,vehicle.owner??vehicle,p.y??0)) {
@@ -121,9 +124,15 @@ export class PersonContacts {
       const speed=Math.min(31,Math.max(peak,towards+.13*Math.abs(nx*vz-nz*vx)))
       const kx=nx*towards*.65+vx,kz=nz*towards*.65+vz
       const length=Math.hypot(kx,kz)
-      const spin=clamp((lateral?v/l:u/w)+(nx*vz-nz*vx)*.12,-1,1)
-      if(health.vehicleHit(speed,kx/length,kz/length,spin,vehicle.owner??vehicle,vehicle.position))
+      const high=spec.height>1.7 || l>3
+      const spin=clamp((lateral?v/l:u/w)*(high?.82:1.16)+(nx*vz-nz*vx)*.12,-1,1)
+      health.onSound=onSound
+      // Eine ruhende Berührung reserviert noch keinen Treffer. Beim
+      // Anfahren muss der erste wirkliche Impuls ausgewertet werden.
+      if(health.vehicleHit(speed,kx/length,kz/length,spin,vehicle.owner??vehicle,vehicle.position)) {
+        old.contacts.set(health,this.frame)
         onSound?.('impact',p,speed)
+      }
       return
     }
   }

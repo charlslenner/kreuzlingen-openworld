@@ -1,0 +1,149 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Group, Scene, Vector3} from 'three'
+import {Car} from '../src/car.js'
+import {CollisionWorld} from '../src/collision.js'
+import {FLEET_SPECS} from '../src/config.js'
+import {Scooter} from '../src/scooter.js'
+import {Session} from '../src/session.js'
+import {loadVehicleModels,detailedCar,detailedBike} from '../src/vehicleModels.js'
+import {damageContact,resetDamage,updateDamageVisuals} from '../src/vehicleDamage.js'
+import {VehicleEffects} from '../src/vehicleEffects.js'
+import {resolveTrafficContacts} from '../src/vehicleContacts.js'
+
+const model=readFileSync(new URL('../src/models/fahrzeuge.glb',import.meta.url))
+await loadVehicleModels(model.buffer.slice(model.byteOffset,model.byteOffset+model.byteLength))
+
+function front(v,speed,x=0) {
+  damageContact(v,x,-v.spec.halfLength,speed,speed*v.spec.mass,0,'wall')
+}
+test('Ein Kontakt schädigt nur die getroffenen Zonen und lässt sich nicht durch Teilschritte vervielfachen',()=>{
+  const car=new Car()
+  car.yaw=0
+  front(car,2,-.9)
+  assert.equal(car.damage.level,1)
+  const before=car.damage.zones.frontLeft
+  for(let i=0;i<15;i++) front(car,2,-.9)
+  assert.equal(car.damage.zones.frontLeft,before)
+  assert.equal(car.damage.zones.headRight,undefined)
+  assert.equal(car.damage.zones.engine,undefined)
+  car.damage.time+=.32
+  front(car,5,-.91)
+  assert.equal(car.damage.level,2)
+  car.damage.time+=.32
+  front(car,5,-.91)
+  assert.equal(car.damage.level,4)
+  assert.equal(car.damage.zones.rearCentre,undefined)
+  const world=new CollisionWorld()
+  resetDamage(car)
+  car.speed=22
+  car.update(.04,{gas:true},world,{ready:()=>false})
+  assert.equal(car.damage,null)
+})
+
+test('GLB-Verformung bleibt lokal, übersteht Parkieren und verschwindet beim vollständigen Reset',()=>{
+  const world=new CollisionWorld(),scene=new Scene()
+  const s=new Session(world,{reset(){}},{setMode(){}})
+  const v=s.car
+  const other=new Car(FLEET_SPECS[0])
+  s.fleet=[other]
+  const a=detailedCar(scene),b=detailedCar(scene)
+  const source=b.parts.body.geometry
+  const points=source.attributes.position.array.slice()
+  v.yaw=other.yaw=0
+  front(v,11,-.81)
+  front(other,20)
+  s.park(v)
+  a.draw(v)
+  assert.equal(a.parts.headLeft.visible,false)
+  assert.equal(a.parts.headRight.visible,true)
+  assert.equal(a.parts.tailLeft.visible,true)
+  assert.notEqual(a.parts.body.geometry,source)
+  assert.deepEqual(source.attributes.position.array,points)
+  assert.ok(a.parts.body.geometry.attributes.position.array.every(Number.isFinite))
+  assert.ok(a.parts.wear.marks.length>0)
+  assert.ok(other.powerFactor<1 && other.powerFactor>.45)
+  const rev=v.damage.revision
+  a.group.visible=false
+  a.group.visible=true
+  a.draw(v)
+  assert.equal(v.damage.revision,rev)
+  s.reset()
+  assert.equal(a.parts.body.geometry,source)
+  assert.equal(a.parts.headLeft.visible,true)
+  assert.equal(other.powerFactor,1)
+  assert.equal(other.damage,null)
+})
+
+test('Massiver Aufprall, abgelöste Teile, Rauch und Bremsspuren nutzen begrenzte Puffer',()=>{
+  const scene=new Scene(),world=new CollisionWorld(),v=new Car()
+  const fx=v.effects=new VehicleEffects(scene,world)
+  const {parts}=detailedCar(scene)
+  v.position.set(0,0,0)
+  v.contact=v.yaw=0
+  v.speed=10
+  v.tyreSlip=.9
+  front(v,25)
+  for(let i=0;i<3;i++) updateDamageVisuals(v,parts)
+  assert.equal(parts.hood.visible,false)
+  assert.equal(parts.frontBumper.visible,false)
+  assert.equal(parts.rearBumper.visible,true)
+  const count=()=>fx.fragments.filter(e=>e.mesh).length
+  assert.equal(count(),2)
+  for(let i=0;i<18;i++) fx.release(v,parts.hood)
+  assert.equal(count(),8)
+  for(let i=0;i<20;i++) {
+    fx.update(.04,[v],v.position,()=>true)
+    v.position.z-=.1
+    for(const piece of fx.fragments) assert.ok(piece.mesh.position.y>=piece.floor)
+  }
+  assert.ok(fx.dots.visible && fx.marks.visible)
+  for(let i=0;i<300;i++) fx.update(.04,[],v.position,()=>true)
+  assert.equal(count(),0)
+  assert.ok(!fx.dots.visible && !fx.marks.visible)
+  resetDamage(v)
+  assert.equal(parts.hood.visible,true)
+  fx.dispose()
+})
+
+test('Ein beschädigter Motor raucht nach dem Aufprall kurz und im Stand nicht weiter',()=>{
+  const v=new Car(),fx=new VehicleEffects(new Scene(),new CollisionWorld())
+  v.yaw=0
+  v.ai=true
+  front(v,25)
+  const step=()=>{
+    v.damage.time+=.04
+    fx.update(.04,[v],v.position,()=>true)
+  }
+  step()
+  assert.ok(fx.particles.some(p=>p.life>0 && p.gravity<0))
+  for(let i=0;i<200;i++) step()
+  assert.equal(fx.dots.visible,false)
+  v.speed=5
+  for(let i=0;i<115;i++) step()
+  assert.ok(fx.dots.visible)
+  for(let i=0;i<80;i++) step()
+  assert.equal(fx.dots.visible,false)
+  fx.dispose()
+})
+
+test('Auffahrunfall setzt unterschiedliche Schadenszonen und erreicht ein Motorrad in dessen eigener Orientierung',()=>{
+  const world=new CollisionWorld(),a=new Car(),b=new Car(FLEET_SPECS[1])
+  a.yaw=b.yaw=0
+  a.position.set(0,0,0)
+  b.position.set(0,0,-4)
+  a.speed=20
+  resolveTrafficContacts([a,b],world)
+  assert.ok(a.damage.zones.frontCentre && b.damage.zones.rearCentre)
+  assert.ok(!b.damage.zones.frontCentre)
+  const bike=new Scooter(world,{x:0,z:0,yaw:0})
+  const root=new Group(),draw=detailedBike(root)
+  damageContact(bike,.4,1,12,12*bike.spec.mass,2,'vehicle')
+  draw(bike)
+  assert.ok(bike.damage.zones.frontLeft)
+  assert.equal(bike.damageView.mirrorLeft.visible,false)
+  assert.equal(bike.damageView.headLeft.visible,false)
+  resetDamage(bike)
+  assert.equal(bike.damageView.mirrorLeft.visible,true)
+})

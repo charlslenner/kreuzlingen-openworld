@@ -64,7 +64,7 @@ export function startBoarding(session,car,point,exiting) {
 export function carPose(car,point,blend,handle) {
   const {seatX,seatY,seatZ}=car.spec
   const [sx,sz]=car.point(seatX,seatZ)
-  const {side}=point
+  const side=point.side??car.doorSide??-1
   const slide=smoothstep(blend,.09,.89)
   const x=lerp(point.x,sx,slide),z=lerp(point.z,sz,slide)
   const yaw=blend===1?car.yaw:point.yaw+angle(car.yaw-point.yaw)*smoothstep(blend,.06,.87)
