@@ -13,10 +13,29 @@ export const punches=[
   {name:'Schrittgerade',peak:.197,reach:.83,height:1.37,step:.14,settle:.28,turn:.57}
 ]
 
+export const attacks=[...punches,
+  {name:'Kniestoss',leg:true,peak:.225,reach:.445,height:1.03,step:0,settle:.35,turn:.21},
+  {name:'Frontkick',leg:true,peak:.293,reach:.97,height:.94,step:0,settle:.405,turn:.32}
+]
+
 // Die Kontaktbahn ist bis zum Schliessen des Fensters für Physik und
 // Skelett gleich. Erst danach schwingt ein Fehlschlag weiter durch.
-export const opens=id=>punches[id].peak-.019
-export const closes=id=>punches[id].peak+.045
+export const opens=id=>attacks[id].peak-.019
+export const closes=id=>attacks[id].peak+.045
+
+// Nur die Pose bremst. Das Integral der weich auslaufenden Bremse
+// ergibt den Zeitversatz direkt, unabhängig von der Grösse der Zeitschritte.
+export function visualPunchAge(age,hitAge,cooldown=COMBAT.cooldown) {
+  const {slowRate,slowHold,slowRelease}=COMBAT
+  const slowSync=COMBAT.slowSync+cooldown-COMBAT.cooldown
+  if(hitAge==null || age<=hitAge || age>=slowSync) return age
+  const elapsed=age-hitAge
+  const u=MathUtils.clamp((elapsed-slowHold)/slowRelease,0,1)
+  const delay=(1-slowRate)*(Math.min(elapsed,slowHold)+slowRelease*(u-u**3+.5*u**4))
+  // Erst beim Rückzug aufholen. An beiden Enden der Überblendung
+  // läuft die Pose wieder genau mit der logischen Zeit.
+  return age-delay*(1-smoothstep(age,hitAge+slowHold+slowRelease,slowSync))
+}
 
 export function punchReach(id,distance) {
   const move=punches[id]
@@ -30,12 +49,12 @@ export function punchReach(id,distance) {
 export function punchAlignment(punch) {
   if(!punch) return 0
   const {id,age}=punch
-  const {peak,settle}=punches[id]
+  const {peak,settle}=attacks[id]
   return smoothstep(age,0,opens(id))*(1-smoothstep(age,closes(id),peak+settle))
 }
 
 export function punchWeight(age,id=0) {
-  const {peak,settle,hook}=punches[id]
+  const {peak,settle,hook}=attacks[id]
   return smoothstep(age,peak*(hook?.32:.41),peak)*(1-smoothstep(age,closes(id),peak+settle))
 }
 

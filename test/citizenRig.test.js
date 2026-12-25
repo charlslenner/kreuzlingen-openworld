@@ -192,3 +192,52 @@ test('Hupen, Unfall, Treffer und Aufstehen bewegen die Gelenke derselben Person'
   assert.equal(health.hp,60)
   people.dispose()
 })
+
+test('Alle zwölf Passanten fangen den Schlag auch ohne freien Reaktionsplatz ab',async()=>{
+  const {world,people,observer,draw,person}=await setup()
+  const group=people.people.slice(0,12)
+  for(const {pose} of group) Object.assign(pose,{x:0,y:0,z:7.1,yaw:0,gait:0,running:0,phase:.35})
+  draw()
+  const samples=group.map(({id,health})=>{
+    const mesh=person(id),bone=name=>mesh.skeleton.getBoneByName(name)
+    const head=bone('Head'),chest=bone('Chest'),knee=bone('CalfL')
+    Object.assign(health.pose,{gait:1,running:1})
+    assert.ok(health.hit(observer,id%6))
+    return {mesh,head,chest,knee,neutral:knee.quaternion.clone(),health}
+  })
+  const blocked=()=>true
+  for(let i=0;i<30;i++) {
+    for(const {health} of samples) health.update(1/30,observer,world,()=>true,blocked)
+    draw()
+    for(const {mesh,head,chest,knee,neutral,health} of samples) {
+      if(i===2) {
+        assert.ok(chest.rotation.x<-.045,mesh.name+' Brustkorb')
+        assert.ok(head.rotation.x<-.06,mesh.name+' Kopf')
+      }
+      if(i===5) assert.ok(knee.quaternion.angleTo(neutral)>.12,mesh.name+' Knie')
+      for(const joint of mesh.skeleton.bones)
+        assert.ok(joint.matrixWorld.elements.every(Number.isFinite),joint.name)
+      if(i===29) assert.equal(health.reaction,null)
+    }
+    if(i===5) assert.equal(samples.filter(({health})=>health.reaction.pool).length,4)
+  }
+  // In enger Lage dürfen auch der Rucksack oder das Haar nicht dazu
+  // führen, dass die ganze Person nach dem Absenken in der Luft hängt.
+  const q=new Vector3()
+  for(const {health} of samples) {
+    health.hp=20
+    assert.ok(health.hit(observer,3))
+  }
+  for(let i=0;i<32;i++) {
+    for(const {health} of samples) health.update(1/30,observer,world,()=>true,blocked)
+    draw()
+    if(i%4!==3) continue
+    for(const {mesh,health} of samples) {
+      let low=Infinity
+      for(let k=0;k<mesh.geometry.attributes.position.count;k++)
+        low=Math.min(low,mesh.getVertexPosition(k,q).applyMatrix4(mesh.matrixWorld).y)
+      assert.ok(Math.abs(low-worldY(health.pose))<.025,mesh.name+' Bodenabstand '+low)
+    }
+  }
+  people.dispose()
+})

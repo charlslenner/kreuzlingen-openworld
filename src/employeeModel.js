@@ -1,6 +1,7 @@
-import { CylinderGeometry, Group, SphereGeometry } from 'three'
+import { CylinderGeometry, Group, MathUtils, SphereGeometry } from 'three'
 import { terrain } from './terrain.js'
 import { Batch } from './geometry.js'
+import { impactPose, supportImpact } from './impactPose.js'
 
 const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
 const skin=0xc38f73, beard=0x766056
@@ -73,34 +74,77 @@ export function createEmployeeModel(root) {
   rounded.dispose()
   scalp.dispose()
 
-  return ({pose,fall,recoil,impactYaw,lift:rise,tumble,flail,reaction:r,notice:n,balance=0},time)=>{
-    const {x,z,yaw,gait,phase}=pose
-    const w=r?.weight??0,guard=Math.max(r?.guard??0,n?.alarm??0,balance)
+  const impact={}
+  const contacts=[[body,0,0,0,.113],[body,0,.37,0,.134],[head,0,.095,-.01,.106]]
+  for(const {shin,forearm} of limbs) {
+    contacts.push([shin,0,-.457,-.056,.021],[shin,0,-.457,.15,.021],
+      [forearm,0,0,0,.053],[forearm,0,-.29,0,.047])
+  }
+  return (health,time)=>{
+    const {pose,fall,impactYaw,lift:rise,tumble,flail,reaction:r,notice:n,balance=0}=health
+    const hit=impactPose(health,impact)
+    const {x,z,yaw,phase}=pose
+    const gait=pose.gait*(hit?.motion??1),recoil=hit?0:health.recoil
+    const w=r?.weight??0
+    let guard=Math.max(r?.guard??0,n?.alarm??0,hit?0:balance)
     const brace=Math.sin(fall*Math.PI)
     root.position.set(x,terrain(x,z)+.17*fall+rise,z)
     root.rotation.set(-1.56*fall,impactYaw??yaw,tumble,'YXZ')
     body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
-    body.rotation.set(.07*gait+.12*fall-.22*recoil,.055*gait*Math.sin(phase),.17*recoil)
+    body.rotation.set(.07*gait-.22*recoil+(hit?.lean??(.12*fall+w*(r?.lean??0)+.32*brace)),
+      .055*gait*Math.sin(phase)+w*(r?.twist??0),.17*recoil+(hit?.tilt??w*(r?.tilt??0)))
+    // Erreicht der Mitarbeiter die Scheibe erst beim Ausgleichsschritt,
+    // die engere Deckung aus der bereits angehobenen Armhaltung mischen.
+    let tight=0
+    if(hit && r?.blocked) {
+      if(impact.blockAt==null || r.age<impact.blockAt) impact.blockAt=r.age
+      tight=r.travel?MathUtils.smoothstep(r.age,impact.blockAt,impact.blockAt+.09):1
+      guard*=.75+.25*tight
+      body.rotation.y*=1-.42*tight
+      body.rotation.x-=.16*tight*w*r.lean
+    } else {
+      impact.blockAt=null
+    }
     body.position.y-=.075*brace+.045*guard
-    body.rotation.x+=w*(r?.lean??0)+.32*brace
-    body.rotation.y+=w*(r?.twist??0)
-    body.rotation.z+=w*(r?.tilt??0)
+    // In der engen Endlage klappt die Brust über die angezogenen Knie.
+    if(hit?.tuck) body.rotation.x+=.32*hit.tuck
     body.scale.y=1+.004*Math.sin(time*2)
     head.rotation.y=.17*(1-gait)*(1-fall)*Math.sin(time*.75)
-    head.rotation.x=-.05*gait+.12*recoil-.17*brace
+    head.rotation.x=-.05*gait+.12*recoil+(hit?.nod??-.17*brace)
     head.rotation.y+=w*(r?.head??0)+(n?.look??0)
     for(const {side,thigh,shin,arm,forearm} of limbs) {
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
-      thigh.rotation.x=-.38*swing-.15*lift-.13*fall
+      thigh.rotation.set(-.38*swing-.15*lift-.13*fall,0,0)
       shin.rotation.x=.42*lift+.17*fall+.59*flail
       arm.rotation.x=.28*swing+.21*recoil-.46*flail
-      const suffix=side<0?'L':'R'
+      const suffix=hit?(side>0?'L':'R'):(side<0?'L':'R')
       thigh.rotation.x-=.24*brace+.17*guard
       shin.rotation.x+=.5*brace+.32*guard
-      arm.rotation.x-=w*(r?.['shoulder'+suffix]??0)+.58*guard
+      const shoulder=w*(r?.['shoulder'+suffix]??0)
+      arm.rotation.x-=shoulder*(1-.87*tight)+(.58-.57*tight)*guard
       arm.rotation.z=side*(.1+.28*fall+.78*flail)
       forearm.rotation.x=-.12-.23*lift-.42*recoil-.51*flail-1.13*guard-.61*brace
+      if(hit) {
+        // Die Beine hängen am Oberkörper. Dessen Schlagdrehung an der
+        // Hüfte ausgleichen, sonst heben beide Schuhe gleichzeitig ab.
+        const step=r?.['step'+suffix]??0
+        const knee=hit.bend+.56*w*(r?.['knee'+suffix]??0)+5*(r?.['lift'+suffix]??0)
+        const hip=.38*w*(r?.['hip'+suffix]??0)+step*(r?.forward??0)/.84
+        thigh.quaternion.copy(body.quaternion).invert()
+        if(step) thigh.rotateZ(step*r.side/.84)
+        // Beim Zusammenklappen die Knie mit der freien Fallrichtung
+        // eindrehen, statt die Schuhe zum Spieler vorzustrecken.
+        if(hit.tuck) thigh.rotateY(.55*Math.sin(impactYaw-yaw)*Math.min(1,hit.tuck*5))
+        thigh.rotateX(-.38*swing-.15*lift-.51*knee-hip-.19*hit.tuck)
+        shin.rotation.x=.42*lift+knee+.39*hit.tuck
+        // In der Nische die Deckung aus dem Ellbogen aufbauen und
+        // die Hände am eigenen Oberkörper halten.
+        arm.rotation.z=side*(.1+.16*guard+.28*hit.spread+.38*tight*shoulder)
+        const elbow=w*(r?.['elbow'+suffix]??0)
+        forearm.rotation.x=Math.max(-2.24,forearm.rotation.x-elbow-tight*(1.25*guard+1.33*elbow))
+      }
     }
+    if(hit) supportImpact(root,health,hit,body.position.y,contacts)
   }
 }

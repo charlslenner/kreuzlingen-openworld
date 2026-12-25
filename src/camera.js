@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { terrain, worldY } from './terrain.js'
 import { soffit } from './underpass.js'
-import { CAMERA, MOVEMENT, CAR, SCOOTER } from './config.js'
+import { CAMERA, FIGHT_CAMERA, MOVEMENT, CAR, SCOOTER } from './config.js'
 
 const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
 
@@ -11,6 +11,11 @@ export class FollowCamera {
   probe = new Vector3()
   offset = new Vector3()
   fovBoost=0
+  fight=0
+  swivel=0
+  checkIn=0
+  goal=0
+  candidate=new Vector3()
 
   constructor(camera,world) {
     this.camera=camera
@@ -18,6 +23,7 @@ export class FollowCamera {
   }
 
   clearInertia() {
+    this.fight=this.swivel=this.goal=this.checkIn=0
     this.reversing=false
     this.kick=this.kickSpeed=this.lookAhead=this.reverseTime=this.brakeDive=0
     this.side=this.sideSpeed=this.sway=this.impactTime=0
@@ -60,6 +66,7 @@ export class FollowCamera {
   }
 
   beginLook() {
+    this.takeView()
     this.looking=true
     this.alignCar=false
     this.targetYaw=this.yaw
@@ -72,6 +79,7 @@ export class FollowCamera {
   }
 
   drag(x,y,sensitivity=CAMERA.drag) {
+    this.takeView()
     const delta=-x*sensitivity
     this.alignCar=false
     this.yaw=this.targetYaw+=delta
@@ -79,6 +87,47 @@ export class FollowCamera {
     this.pitch=this.targetPitch=MathUtils.clamp(this.targetPitch+y*sensitivity*.9,
       this.passenger ? .4 : CAMERA.minPitch,CAMERA.maxPitch)
     this.delay=MOVEMENT.lookDelay
+  }
+
+  // Bei manueller Übernahme genau aus dem sichtbaren Winkel schwenken.
+  takeView() {
+    if(!this.swivel) return
+    this.yaw+=this.swivel
+    this.targetYaw=this.yaw
+    this.swivel=this.goal=this.checkIn=0
+  }
+
+  // Nur im Nahkampf die freie Schulter suchen. In einer engen Nische
+  // zusätzlich fast quer zur Wand prüfen. Der endgültige Kamerastrahl
+  // und beide Ränder der Nahfläche bleiben in jedem Bild massgebend.
+  chooseShoulder(q) {
+    const {shoulder,narrow,switchGain,checkInterval}=FIGHT_CAMERA
+    const dx=q.x-this.focus.x,dz=q.z-this.focus.z
+    const relative=angle(Math.atan2(-dx,-dz)-this.yaw)
+    const lean=MathUtils.clamp(shoulder-Math.abs(relative),0,shoulder)
+    const sign=this.goal?Math.sign(this.goal):relative>0?-1:1
+    const normal=Math.abs(relative)>.7?0:sign*lean
+    let best=-Infinity,next=normal
+    for(let i=0;i<5;i++) {
+      const turn=i===0?this.goal:i===1?normal:i===2?-normal:i===3?sign*narrow:-sign*narrow
+      if(i && (turn===this.goal || i===2 && !normal)) continue
+      if(i>=3 && best>1.65) break
+      const yaw=this.yaw+turn,h=Math.cos(this.pitch)
+      this.direction.set(Math.sin(yaw)*h,Math.sin(this.pitch),Math.cos(yaw)*h)
+      const d=this.world.cameraDistance(this.focus,this.direction,3.18)
+      const offset=Math.abs(Math.sin(relative-turn))
+      let score=Math.min(2.7,d)+Math.min(.5,offset)*1.5-.29*Math.abs(turn)
+      if(turn===this.goal && this.goal) score+=switchGain
+      if(score<=best) continue
+      // Auch die zweite Sichtlinie muss frei sein, etwa am Regalende.
+      this.candidate.copy(this.focus).addScaledVector(this.direction,d)
+      this.probe.set(q.x,worldY(q)+1.26,q.z).sub(this.candidate)
+      const length=this.probe.length()
+      if(this.world.sight(this.candidate,this.probe.normalize(),length)<length-.02) score-=2
+      if(score>best) { best=score; next=turn }
+    }
+    this.goal=next
+    this.checkIn=checkInterval
   }
 
   // Die Kollisionswelt indexiert kurze Kamerastrahlen. Für die Drohne
@@ -117,7 +166,7 @@ export class FollowCamera {
     return false
   }
 
-  update(dt,subject,inside=false,driving=false,transition=null) {
+  update(dt,subject,inside=false,driving=false,transition=null,opponent=null) {
     const damp=(from,to)=>MathUtils.damp(from,to,CAMERA.focusRate,dt)
     this.delay=Math.max(0,this.delay-dt)
     const speed=Math.abs(subject.speed)
@@ -163,6 +212,10 @@ export class FollowCamera {
     }
     this.pitch=damp(this.pitch,this.targetPitch)
     const p=subject.position
+    const q=!driving && !transition && !subject.crash && opponent?.hp && !opponent.impulse?opponent.pose:null
+    const fighting=q && (q.x-p.x)**2+(q.z-p.z)**2<1.7**2
+    this.fight=MathUtils.damp(this.fight,fighting?1:0,fighting?13:8,dt)
+    if(this.fight<.001) this.fight=0
     // Bei konstanter Fahrt folgt der Blickpunkt um dt/(exp(k·dt)−1)
     // Sekunden verzögert. Diese Zeit ausgleichen, damit der sichtbare
     // Vorhalt das Heck auch bei längeren Bildern nicht abschneidet.
@@ -172,8 +225,10 @@ export class FollowCamera {
     const lead=driving ? lag+this.lookAhead*CAMERA.driveAhead : .014
     const x=transition?MathUtils.lerp(p.x,transition.point.x,.52):p.x
     const z=transition?MathUtils.lerp(p.z,transition.point.z,.52):p.z
-    this.focus.x=damp(this.focus.x,x+(subject.velocity?.x||0)*lead)
-    this.focus.z=damp(this.focus.z,z+(subject.velocity?.z||0)*lead)
+    const portrait=this.camera.aspect<.8
+    const weight=fighting?this.fight*(portrait?FIGHT_CAMERA.portraitFocus:FIGHT_CAMERA.focus):0
+    this.focus.x=damp(this.focus.x,x+(subject.velocity?.x||0)*lead+(weight?(q.x-x)*weight:0))
+    this.focus.z=damp(this.focus.z,z+(subject.velocity?.z||0)*lead+(weight?(q.z-z)*weight:0))
     this.impactTime=Math.max(0,this.impactTime-dt)
     if(driving && !this.impactTime && (subject.impact>1 || subject.landing>.7)) {
       this.impactTime=.12
@@ -190,13 +245,25 @@ export class FollowCamera {
       MathUtils.smoothstep(-subject.accel,2,13)*MathUtils.smoothstep(speed,1,8):0,8,dt)
     this.sway=MathUtils.damp(this.sway,auto && scooter?(subject.lean||0)*CAMERA.bikeLean:0,8,dt)
     const roof=Math.max(0,(subject.spec?.height??0)-1.35)
-    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+(scooter ? 1.4 : driving ? 1.12+roof*.68 : inside ? 1.28 : 1.62)+this.kick,14,dt)
-    const horizontal=Math.cos(this.pitch)
-    const orbit=this.yaw+this.sway+this.side
-    this.direction.set(Math.sin(orbit)*horizontal,Math.sin(this.pitch),Math.cos(orbit)*horizontal)
+    const height=scooter ? 1.4 : driving ? 1.12+roof*.68 : inside ? 1.28 : 1.62
+    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+this.kick,14,dt)
+    if(fighting && !this.looking && !this.delay) {
+      if((this.checkIn-=dt)<=0) this.chooseShoulder(q)
+    } else this.goal=this.checkIn=0
+    if(this.swivel || this.goal) {
+      const diff=this.goal-this.swivel
+      const rate=Math.abs(this.goal)>1?9:4
+      this.swivel+=MathUtils.clamp(diff*(1-Math.exp(-(this.goal?12:7)*dt)),-rate*dt,rate*dt)
+      if(Math.abs(this.swivel)<.001) this.swivel=0
+    }
+    const pitch=this.pitch+this.fight*FIGHT_CAMERA.lift/(inside?CAMERA.shop:CAMERA.walk)
+    const horizontal=Math.cos(pitch)
+    const orbit=this.yaw+this.sway+this.side+this.swivel
+    this.direction.set(Math.sin(orbit)*horizontal,Math.sin(pitch),Math.cos(orbit)*horizontal)
     let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-
       this.kick+this.lookAhead*CAMERA.speedDistance-this.brakeDive*CAMERA.brakeDistance
     if(transition) desired=CAMERA.walk+.54
+    if(this.fight) desired+=.18*this.fight
     // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
     // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.
     if(p.y< -3 && this.direction.y>0) {
@@ -211,9 +278,16 @@ export class FollowCamera {
       this.offset.set(Math.cos(orbit)*width*sign,0,-Math.sin(orbit)*width*sign).add(this.focus)
       limit=Math.min(limit,this.world.cameraDistance(this.offset,this.direction,limit+.18))
     }
-    this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,CAMERA.returnRate,dt))
+    // Im Hochformat braucht der Querschwenk früher etwas mehr Platz,
+    // damit die zweite Person bereits beim Kontakt im Bild bleibt.
+    const recovery=portrait && fighting && Math.abs(this.goal)>1?FIGHT_CAMERA.portraitReturn:CAMERA.returnRate
+    this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,recovery,dt))
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
     this.camera.lookAt(this.focus)
+    if(this.fight) {
+      const eye=this.probe.set(p.x,worldY(p)+1.43,p.z)
+      return this.camera.position.distanceToSquared(eye)<.53**2 || this.distance<.36
+    }
     return this.camera.position.distanceToSquared(this.probe.set(p.x,worldY(p),p.z))<2.45 || this.distance<.86
   }
 }

@@ -7,6 +7,7 @@ import { floorHeight } from './roadSurface.js'
 import { angle } from './scooterRoute.js'
 import { PEOPLE_DETAIL } from './config.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
+import { impactPose } from './impactPose.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
 const tau=Math.PI*2
@@ -71,7 +72,7 @@ function createRig(id,styles,material) {
       calf:joints['Calf'+suffix],foot:joints['Foot'+suffix]}
   })
   const back=[.14,.14,.293,.178,.14,.194,.14,.293,.14,.216,.14,.183][style]
-  return {mesh,limbs,head:joints.Head,chest:joints.Chest,style,near,middle,palette,back,motion:{},
+  return {mesh,limbs,head:joints.Head,chest:joints.Chest,style,near,middle,palette,back,motion:{},impact:{},
     height:.918+(id*7%15)*.011,width:.94+(id*11%9)*.016,next:0}
 }
 
@@ -92,7 +93,7 @@ function reach(upper,lower,end,poleX,poleY,poleZ) {
   lower.quaternion.setFromUnitVectors(down,direction).premultiply(inverse)
 }
 
-function place(rig,person,stance,shift) {
+function place(rig,person,stance,shift,hit) {
   const {car,exit,pose:p,health}=person
   const {mesh,height,width}=rig
   const {fall,lift,tumble,impactYaw}=health
@@ -124,10 +125,15 @@ function place(rig,person,stance,shift) {
     return 1-leaving
   }
   let yaw=p.yaw
-  if(impactYaw!=null) yaw+=angle(impactYaw-yaw)*fall
-  const pitch=-Math.PI*.5*fall
+  if(hit) yaw=hit.yaw
+  else if(impactYaw!=null) yaw+=angle(impactYaw-yaw)*fall
+  const pitch=hit?.pitch??-Math.PI*.5*fall
   const y=stance*height*Math.cos(pitch)-rig.back*Math.sin(pitch)
   pos.set(p.x+Math.cos(yaw)*shift,worldY(p)+y+lift,p.z-Math.sin(yaw)*shift)
+  if(hit) {
+    pos.x+=hit.dx
+    pos.z+=hit.dz
+  }
   mesh.rotation.set(pitch,yaw,tumble)
   mesh.scale.set(width,height,1)
   return 0
@@ -135,11 +141,11 @@ function place(rig,person,stance,shift) {
 
 // Nur während einer Reaktion die tiefsten Kontaktpunkte nachführen.
 // Die vom Kollisionssystem berechnete Flughöhe bleibt erhalten.
-function supportBody(rig,p,lift) {
+function supportBody(rig,p,lift,hit) {
   const {mesh,head,chest,limbs,back}=rig
   mesh.updateMatrixWorld(true)
   const base=worldY(p)
-  let offset=0
+  let offset=hit?-Infinity:0
   function sample(part,x,y,z) {
     const q=target.set(x,y,z).applyMatrix4(part.matrixWorld)
     const height=terrain(q.x,q.z)+floorHeight(q.x,q.z,p.y)
@@ -149,6 +155,7 @@ function supportBody(rig,p,lift) {
   if(back>.14) sample(head,0,.029,-Math.min(.183,back))
   if(rig.style===1) sample(head,0,.204,-.206)
   sample(chest,0,.187,-back)
+  if(hit) sample(mesh,0,0,-.1)
   for(const {side:s,foot,elbow,hand} of limbs) {
     sample(chest,s*.169,.323,-.089)
     sample(elbow,0,-.01,-.059)
@@ -165,17 +172,19 @@ function supportBody(rig,p,lift) {
 function animate(rig,person,time,close) {
   const {mesh,chest,head,limbs,width,height,style}=rig
   const {id,pose:p,car,exit,health}=person
-  const {fall,recoil,flail,impulse,reaction}=health
+  const {fall,flail,impulse,reaction}=health
+  const hit=impactPose(health,rig.impact)
+  const recoil=hit?0:health.recoil
   const rising=impulse?.elapsed>1.1 && health.hp ? Math.sin(Math.PI*fall) : 0
   const reactionWeight=reaction?.weight??0
   const alarm=p.alarm??0,guard=Math.max(alarm*.7,reaction?.guard??0)
   const t=exit?.progress??0,duck=Math.sin(t*Math.PI)
-  const gait=car?0:p.gait*(1-fall),run=p.running??0,phase=p.phase
+  const gait=car?0:p.gait*(hit?.motion??1-fall),run=(p.running??0)*(hit?.motion??1),phase=p.phase
   const swing=gait*Math.cos(phase),roll=gait*Math.sin(phase)
   const breath=(1-fall)*Math.sin(id*7.2+time*(1.52+id%4*.19))
   const shift=.018*roll+.019*Math.sin(time*.93+id*5.79)*(1-gait)*(1-fall)
-  const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm
-  const seated=place(rig,person,stance,shift)
+  const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm-(hit?.sink??0)
+  const seated=place(rig,person,stance,shift,hit)
   if(!close && time<rig.next && !exit && !health.active) return
   rig.next=time+1/PEOPLE_DETAIL.mediumHz
   const motion=car?occupantMotion(rig.motion,car,time+id):null
@@ -185,10 +194,10 @@ function animate(rig,person,time,close) {
   const guardTurn=car ? (exit?.point.side??0)*duck*.28+.17*glance+.16*motion.look*seated : 0
   const upperTurn=.112*swing+guardTurn+(reaction?.twist??0)*reactionWeight
   const bank=.064*recoil+.037*roll+.15*rising+(p.turn??0)*.09+(car?-motion.rollBody*seated:0)
-  chest.rotation.set(clamp(lean+(reaction?.lean??0)*reactionWeight,-.48,1),
+  chest.rotation.set(clamp(lean+(hit?.lean??(reaction?.lean??0)*reactionWeight),-.48,1),
     clamp(upperTurn,-.63,.63),clamp(bank+(reaction?.tilt??0)*reactionWeight,-.48,.48),'YXZ')
   const look=car?(motion.look-.13*motion.pitchBody)*seated+.94*glance:p.look
-  head.rotation.set(-lean*.62+.06*recoil+.06*fall,clamp(look+.045*breath-.5*upperTurn+
+  head.rotation.set(-lean*.62+.06*recoil+(hit?.nod??.06*fall),clamp(look+.045*breath-(hit?.12:.5)*upperTurn+
     (reaction?.head??0)*reactionWeight,-1.15,1.15),.025*breath-bank*.48,'YXZ')
   for(const {side:s,suffix,arm,elbow,hand,thigh,calf,foot} of limbs) {
     // In der Stützphase läuft der Fuss genau gleich weit zurück wie das
@@ -216,6 +225,14 @@ function animate(rig,person,time,close) {
     const footY=car?((car.spec.seatY>.63?.383:.298)-car.spec.seatY+
       Math.max(0,height-.96)*.66)/height:0
     target.set(x,lerp(sole+.129*flail,footY,leg)+.185*step,lerp(z,.647,leg)+.049*step)
+    if(hit) {
+      // Ausgleichsschritt vor der Bein-IK, sonst verdreht die nachträgliche
+      // Beugung das bereits auf den Boden ausgerichtete Sprunggelenk.
+      const support=reaction?.['step'+suffix]??0
+      target.x+=support*(reaction?.side??0)/width
+      target.z+=support*(reaction?.forward??0)+.27*reactionWeight*(reaction?.['hip'+suffix]??0)
+      target.y+=(reaction?.['lift'+suffix]??0)+.115*reactionWeight*(reaction?.['knee'+suffix]??0)
+    }
     if(exit) {
       // Der erste Fuss stützt am Schweller. Beim Fahrerwechsel folgt
       // ein eigener Schritt nach aussen, damit der Sitzweg frei wird.
@@ -236,12 +253,16 @@ function animate(rig,person,time,close) {
       const contact=smoothstep(fall,0,.15)
       target.y+=bend*Math.sin(a)
       target.z=lerp(target.z,.077-rig.back-bend*height*Math.cos(a),contact)
+      if(hit?.tuck) {
+        target.y=lerp(target.y,-.43,hit.tuck)
+        target.z=lerp(target.z,.08,hit.tuck)
+      }
     }
     if(exit) target.y=Math.max(target.y,floor)
     reach(thigh,calf,target,s*(.03+.45*leg+.31*fall),leg,1)
     turn.copy(thigh.quaternion).multiply(calf.quaternion).invert()
     foot.quaternion.setFromEuler(rotation.set(toe+.26*leg,s*(.078+.35*fall),0,'YXZ')).premultiply(turn)
-    if(reactionWeight) {
+    if(reactionWeight && !hit) {
       thigh.rotation.x-=clamp((reaction['hip'+suffix]??0)*reactionWeight,-.52,.61)
       calf.rotation.x+=clamp((reaction['knee'+suffix]??0)*reactionWeight,0,.83)
     }
@@ -249,7 +270,7 @@ function animate(rig,person,time,close) {
     const armSwing=s*swing*(.38+.032*(style%4)+.24*run)-gesture*1.01
     const elbowBend=.25+1.03*run+.099*Math.max(0,-armSwing)+.08*gait
     arm.rotation.set(.113+armSwing+.21*run-.41*guard-(.69+.47*s)*rising-.15*fall-
-      (reaction?.['shoulder'+suffix]??0)*reactionWeight,0,s*(.113+.034*roll+.59*fall+.41*flail+.15*recoil))
+      (reaction?.['shoulder'+suffix]??0)*reactionWeight,0,s*(.113+.034*roll+.59*(hit?.spread??fall)+.41*flail+.15*recoil))
     elbow.rotation.set(-clamp(elbowBend+1.47*guard+.39*flail+
       (reaction?.['elbow'+suffix]??0)*reactionWeight,.12,2.24),-s*.22*guard,0)
     hand.rotation.set(-.07,.13*s,0)
@@ -273,13 +294,13 @@ function animate(rig,person,time,close) {
       if(rig.restX===p.x && rig.restZ===p.z && rig.restYaw===mesh.rotation.y)
         mesh.position.y=rig.restY
       else {
-        supportBody(rig,p,0)
+        supportBody(rig,p,0,hit)
         rig.restX=p.x
         rig.restZ=p.z
         rig.restYaw=mesh.rotation.y
         rig.restY=mesh.position.y
       }
-    } else supportBody(rig,p,health.lift)
+    } else supportBody(rig,p,health.lift,hit)
   }
 }
 

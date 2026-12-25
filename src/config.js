@@ -90,6 +90,18 @@ export const CAMERA = Object.freeze({
   maxTurn: 4.1
 })
 
+export const FIGHT_CAMERA=Object.freeze({
+  focus: .36,
+  portraitFocus: .47,
+  portraitReturn: 9.2,
+  height: 1.12,
+  lift: .23,
+  shoulder: .54,
+  narrow: 1.47,
+  switchGain: .42,
+  checkInterval: .12
+})
+
 export const CAR = Object.freeze({
   mass: 1410,
   topSpeed: 100/3.6,
@@ -183,15 +195,55 @@ export const COMBAT = Object.freeze({
   health: 100,
   damage: 20,
   cooldown: .6,
+  bufferWindow: .079,
   impact: .18,
   range: 1.25,
+  stanceDistance: 1.015,
+  cushion: .75,
+  shortStep: .095,
+  step: .18,
+  longStep: .235,
+  stepStart: .025,
+  kickCooldown: .74,
+  legClearance: .34,
+  kneeRadius: .229,
+  footRadius: .224,
   assist: 20*Math.PI/180,
   assistFade: 35*Math.PI/180,
   respawn: 180,
   guardHold: .92,
   guardFade: .42,
   orient: .71,
-  breakAway: 1.08
+  breakAway: 1.08,
+  slowRate: .62,
+  slowHold: .07,
+  slowRelease: .08,
+  slowSync: .56
+})
+
+// Nur Nahkampf. Weg in m, Zeiten in s, seitlicher Anteil des Impulses.
+// Reihenfolge wie attacks in strike.js.
+export const IMPACT = Object.freeze({
+  profiles: [
+    {power:1,    distance:.166, duration:.32, lateral:.035}, // links
+    {power:1.04, distance:.188, duration:.34, lateral:.04},  // rechts
+    {power:1.10, distance:.236, duration:.39, lateral:.61},  // Haken links
+    {power:1.12, distance:.244, duration:.40, lateral:.63},  // Haken rechts
+    {power:.86,  distance:.112, duration:.26, lateral:.025}, // kurz
+    {power:1.16, distance:.27,  duration:.42, lateral:.035}, // Schritt
+    {power:1.09, distance:.124, duration:.29, lateral:.02},  // Knie
+    {power:1.27, distance:.31,  duration:.46, lateral:.015}  // Frontkick
+  ],
+  series: 1.38,
+  carry: .46,
+  maxDistance: .36,
+  takeLoad: .04,
+  supportDelay: .055,
+  recover: .43,
+  release: .82,
+  fallStart: .105,
+  ground: .59,
+  settle: .78
 })
 
 export const EMPLOYEE = Object.freeze({

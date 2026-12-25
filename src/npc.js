@@ -4,6 +4,7 @@ import * as T from 'three'
 import { Batch,canvasTexture,panel } from './geometry.js'
 import { STATION, WORLD } from './config.js'
 import { NpcHealth } from './combat.js'
+import { impactPose, supportImpact } from './impactPose.js'
 
 export const seat=Object.freeze({x:STATION.pylon.x-.95,z:STATION.pylon.z-1.94,yaw:-1.52})
 export const inRange=({x,z},origin=seat)=>(x-origin.x)**2+(z-origin.z)**2<WORLD.npcRange**2
@@ -136,18 +137,26 @@ function lady(root) {
     torso.add(cloud)
     return cloud
   })
+  const impact={}
+  const contacts=[[torso,0,.035,0,.14],[torso,0,.25,.025,.182],[head,0,.13,-.15,.1],
+    [head,0,.07,-.024,.156],[hand,0,0,0,.058]]
+  for(const {s,shin,thigh} of legs)
+    contacts.push([shin,.08*s,-.56,-.033,.024],[shin,.08*s,-.56,.178,.024],
+      [shin,.008*s,-.505,.08,.087],[thigh,0,0,.144,.14],[torso,s*.218,.304,.072,.091])
   return (time,active,health)=>{
-    const stand=health?.stand ?? 0,fall=health?.fall ?? 0,recoil=health?.recoil ?? 0
-    const gait=health?.pose.gait ?? 0, phaseWalk=health?.pose.phase ?? 0
+    const hit=impactPose(health,impact)
+    const fall=health?.fall ?? 0,recoil=hit?0:health?.recoil ?? 0
+    const stand=hit?.fromSeat?T.MathUtils.smoothstep(fall,0,.86):health?.stand??0
+    const gait=(health?.pose.gait??0)*(hit?.motion??1), phaseWalk=health?.pose.phase ?? 0
     const phase=time%11
     const lift=(health?.active?0:1)*T.MathUtils.smoothstep(phase,3.2,4.35)*
       (1-T.MathUtils.smoothstep(phase,5.85,7))
     const r=health?.reaction,n=health?.notice,w=r?.weight??0
     const guard=Math.max(r?.guard??0,n?.alarm??0)
-    const brace=Math.sin(stand*Math.PI)
-    const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait
+    const brace=hit?.fromSeat?0:Math.sin(stand*Math.PI)
+    const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait-(hit?.sink??0)*stand
     torso.position.y=.6+rise
-    torso.rotation.x=.13*gait-.23*recoil+w*(r?.lean??0)*.72+.24*brace
+    torso.rotation.x=.13*gait-.23*recoil+(hit?.lean??w*(r?.lean??0)*.72)+.24*brace
     torso.rotation.y=w*(r?.twist??0)*.69
     torso.rotation.z=-.14*recoil+w*(r?.tilt??0)
     skirtFront.position.y=rise-.17*stand
@@ -157,19 +166,35 @@ function lady(root) {
       thigh.position.y=.636+rise
       thigh.rotation.x=1.42*stand+.43*stride-.32*(health?.flail??0)
       shin.rotation.x=-1.42*stand+.53*Math.max(0,-stride)+.61*(health?.flail??0)
+      if(hit) {
+        // Die Oberschenkel liegen anfangs auf dem Sitz. Die Knie tragen
+        // das Gewicht erst beim Aufstehen, der Rollator bleibt separat.
+        const suffix=s>0?'L':'R'
+        const step=r?.['step'+suffix]??0
+        const knee=hit.bend*stand+(.12+.38*stand)*w*(r?.['knee'+suffix]??0)+4*(r?.['lift'+suffix]??0)
+        thigh.rotation.x-=.58*knee+.31*w*(r?.['hip'+suffix]??0)+step*(r?.forward??0)
+        shin.rotation.x+=knee
+      }
     }
     torso.scale.y=1+.009*Math.sin(time*2.05)
     head.rotation.y=(1-lift)*(.27*Math.sin(time*.7)+.1*Math.sin(time*1.2))
     head.rotation.y+=(n?.look??0)+w*(r?.head??0)
-    head.rotation.x=.035*Math.sin(time*1.5)-lift*.03
+    head.rotation.x=.035*Math.sin(time*1.5)-lift*.03+(hit?.nod??0)
     const swing=Math.sin(phaseWalk)*gait
     hand.position.set(.209-.195*lift,.182+.397*lift-.20*stand,.386-.123*lift-.16*stand+.18*swing)
     hand.position.x+=.25*(health?.flail??0)
     hand.position.y+=.49*(health?.flail??0)+.25*guard
     hand.position.z+=.093*guard
     elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift-.1*stand+.10*swing)
+    if(hit) {
+      elbow.y+=.12*w*(r?.shoulderL??0)
+      elbow.z+=.1*w*(r?.shoulderL??0)
+      hand.position.y+=.13*w*(r?.elbowL??0)
+      hand.position.z-=.12*w*(r?.elbowL??0)
+    }
     upper(shoulder,elbow)
     lower(elbow,hand.position)
+    if(hit && (health.punchFall || stand>=.85)) supportImpact(root,health,hit,torso.position.y,contacts)
     smoke.forEach((cloud,i)=>{
       const t=(phase-5.65-i*.32)/1.88
       cloud.visible=active && !health?.active && !fall && t>0 && t<1

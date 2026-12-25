@@ -3,7 +3,7 @@ import { contains } from './collision.js'
 import { shop } from './area.js'
 import { surfaceType } from './surfaceType.js'
 import { MOVEMENT,WORLD } from './config.js'
-import { punches } from './strike.js'
+import { attacks } from './strike.js'
 import { EngineSound } from './engineSound.js'
 
 const {clamp,smoothstep}=MathUtils
@@ -192,7 +192,7 @@ export class GameAudio {
     }
     const colour=.87+.26*Math.random()
     if(combat.swung) {
-      const move=punches[combat.variant]
+      const move=attacks[combat.variant]
       this.shot(this.effects,move.peak+.028,.186*combat.power,480*colour,move.hook?1470:1880,
         move.peak*.48,.034,false,combat.side*.23)
       this.shot(this.effects,.23,.074,2800*colour,770,.024,0,false,-combat.side*.13)

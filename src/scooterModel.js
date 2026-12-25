@@ -3,6 +3,7 @@ import * as T from 'three'
 import { Batch } from './geometry.js'
 import { SCOOTER } from './config.js'
 import { motorcycle } from './motorcycle.js'
+import { impactPose, supportImpact } from './impactPose.js'
 import { column, helmetShell, seatY, riderSeatZ, footPoint, gripPoint } from './motorcyclePose.js'
 export { riderSeatZ, scooterGrip } from './motorcyclePose.js'
 
@@ -70,19 +71,27 @@ function man(root,b,oval,cylinder) {
     return {side,thigh,shin,upperArm,forearm,shoe,palm}
   })
   const mix=T.MathUtils.lerp
+  const impact={}
+  const contacts=[[torso,0,0,0,.125],[torso,0,.38,0,.13],[head,0,.04,0,.098]]
+  for(const {shoe,palm} of limbs) {
+    contacts.push([shoe,0,-.037,-.056,.024],[shoe,0,-.037,.136,.024],[palm,0,0,0,.044])
+  }
 
   return ({phase,gait,blend,swing,steer=0,idle,side:mountSide=-1,surprised=0},speed,health,lean=0)=>{
     const {flail=0,reaction:r,notice:n}=health??{}
+    const hit=!blend && impactPose(health,impact)
+    if(hit) gait*=hit.motion
     const w=(r?.weight??0)*(1-blend)
     surprised=Math.max(surprised,(1-blend)*Math.max(r?.guard??0,n?.alarm??0))
     const curve=lean*blend
     torso.position.set(-curve*.085,mix(.95+.026*gait*Math.cos(phase*2),seatY+.101,blend),0)
     torso.rotation.set(mix(.02*gait,.622+.1*Math.abs(steer)+.12*Math.abs(curve),blend),
       .17*steer*blend-.22*curve,.14*curve,'YXZ')
-    torso.rotation.x+=w*(r?.lean??0)
+    torso.rotation.x+=hit?.lean??w*(r?.lean??0)
     torso.rotation.y+=w*(r?.twist??0)
     torso.rotation.z+=w*(r?.tilt??0)
-    head.rotation.x=-torso.rotation.x*.81
+    if(hit) torso.position.y-=hit.sink
+    head.rotation.x=hit?hit.nod:-torso.rotation.x*.81
     head.rotation.y=idle*.21*(1-blend)+steer*.65*blend-.53*curve
     head.rotation.y+=w*(r?.head??0)+(1-blend)*(n?.look??0)
     head.rotation.z=-.52*curve
@@ -97,6 +106,13 @@ function man(root,b,oval,cylinder) {
       ankle.set(mix(side*.113,local.x,reach),mix(.069+.105*lift,local.y,reach),mix(stride*.295,local.z,reach))
       ankle.x+=side*.15*flail
       ankle.y+=.23*flail
+      const suffix=side>0?'L':'R'
+      if(hit) {
+        const support=r?.['step'+suffix]??0
+        ankle.x+=side*.065*health.fall+support*(r?.side??0)
+        ankle.y+=.105*w*(r?.['knee'+suffix]??0)+.29*hit.tuck+(r?.['lift'+suffix]??0)
+        ankle.z+=.21*w*(r?.['hip'+suffix]??0)-.043*health.fall+support*(r?.forward??0)
+      }
       knee.lerpVectors(hip,ankle,.5)
       // Das Knie zeigt seitlich am Tank vorbei. Beim Aufsteigen öffnet es
       // sich nach aussen, während der gegenüberliegende Fuss den Boden hält.
@@ -110,6 +126,12 @@ function man(root,b,oval,cylinder) {
       gripPoint(local,side,steer)
       hand.set(mix(side*.247,local.x,blend),mix(.818+.05*Math.abs(stride),local.y,blend),
         mix(-stride*.24,local.z,blend))
+      if(hit) {
+        const raise=w*(r?.['shoulder'+suffix]??0),flex=w*(r?.['elbow'+suffix]??0)
+        hand.y+=.14*raise+.16*flex-hit.sink
+        hand.z+=.24*raise+.08*flex+.3*hit.lean
+        hand.x+=side*.13*hit.spread
+      }
       elbow.lerpVectors(shoulder,hand,.51)
       const flex=Math.sqrt(Math.max(.002,.26**2-shoulder.distanceToSquared(hand)/4))
       local.set(side*.59,-blend,-.6)
@@ -128,6 +150,7 @@ function man(root,b,oval,cylinder) {
       forearm(elbow,hand)
       palm.position.copy(hand)
     }
+    if(hit) supportImpact(root,health,hit,torso.position.y,contacts)
   }
 }
 

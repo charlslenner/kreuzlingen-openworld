@@ -1,6 +1,7 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
-import { fist, punches, punchWeight } from './strike.js'
-import { MOVEMENT } from './config.js'
+import { attacks, closes, fist, opens, punchWeight } from './strike.js'
+import { legExtension,legHip,legLift,legLoad,legPoint } from './legStrike.js'
+import { COMBAT, MOVEMENT } from './config.js'
 import { motorcyclePose } from './motorcyclePose.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 
@@ -59,6 +60,75 @@ export function playerPose(root,model) {
     joint.parent.getWorldQuaternion(parent).invert()
     rotation.setFromEuler(euler.set(x,y,0,'YXZ')).premultiply(root.quaternion).premultiply(parent)
     joint.quaternion.slerp(rotation,weight)
+  }
+
+  // Das GLB führt die Schuhe unabhängig vom Bein. Beim Vorschub bleibt
+  // der rechte Fuss auf dem Ballen stehen, bis der linke wieder trägt.
+  // Mit dem tatsächlich zurückgelegten Weg klappt das auch bei Abbruch.
+  function supportFoot(punch,player,thigh,stance,held,catchUp,yaw,pivot) {
+    const delta=held*(punch.startGuard**2-stance**2)
+    const travel=punch.travel*held
+    const s=Math.sin(player.yaw),c=Math.cos(player.yaw)
+    target.x+=.067*delta-travel*(c*punch.dx-s*punch.dz)
+    target.z+=.213*delta-travel*(s*punch.dx+c*punch.dz)
+    target.y+=.055*(Math.sin(catchUp*Math.PI)*stance+Math.sin(punch.startGuard*Math.PI)*held*(1-stance))
+    // Ab etwa 81 cm Abstand zwischen Hüfte und Knöchel die Ferse
+    // anheben. Dabei die Schuhspitze um den Bodenkontakt drehen.
+    root.worldToLocal(thigh.getWorldPosition(current))
+    current.y-=.097
+    current.z+=.015
+    const roll=MathUtils.clamp((target.distanceTo(current)-.81)*4,0,.72)*stance
+    const toe=.22*Math.cos(roll)-.024*Math.sin(roll)
+    target.x+=.22*Math.sin(yaw)-toe*Math.sin(pivot)
+    target.z+=toe*Math.cos(pivot)-.22*Math.cos(yaw)
+    target.y+=.22*Math.sin(roll)+.024*(Math.cos(roll)-1)
+    return roll
+  }
+
+  // Beide Oberschenkel sind direkt am Becken befestigt. Die Verlagerung
+  // des Beckens trägt das Gewicht über das andere, ausgestellte Bein.
+  function loadLeg(punch,yaw,weight) {
+    const {id,side,reach}=punch
+    const thigh=limbs[side>0?1:0].thigh
+    legHip(target,id,side,reach).applyAxisAngle(up,yaw)
+    body.parent.worldToLocal(root.localToWorld(target))
+    body.parent.worldToLocal(thigh.getWorldPosition(current))
+    body.position.addScaledVector(target.sub(current),weight)
+  }
+
+  function strikeLeg(limb,punch,yaw,weight) {
+    const {thigh,knee,foot}=limb
+    const {age,id,side}=punch,lift=legLift(age,id)
+    legPoint(target,age,id,side,punch.reach)
+    let pitch,bendOut
+    if(id===6) {
+      // Unterschenkel unter dem Knie einfalten.
+      pitch=.72*lift
+      bendOut=.25*(1-weight)
+      direction.set(0,-1,.82-.24*lift).normalize()
+      target.addScaledVector(direction,.41)
+    } else {
+      const push=legExtension(age,id)
+      pitch=.42*lift-1.58*push
+      bendOut=.18
+      // Vom Ballen (.168/.007) zur Fusswurzel (.015/–.097)
+      // zurückrechnen und das Knie oberhalb dieser Linie führen.
+      target.y+=.153*Math.sin(pitch)+.104*Math.cos(pitch)
+      target.z+=.153*Math.cos(pitch)-.104*Math.sin(pitch)
+    }
+    target.applyAxisAngle(up,yaw)
+    knee.localToWorld(current.set(0,.41,0))
+    target.lerp(root.worldToLocal(current),1-weight)
+    const s=Math.sin(yaw),c=Math.cos(yaw)
+    reach(thigh,knee,.433,.41,side*bendOut*c-s,.77*lift,-c-side*bendOut*s,1)
+    orient(foot,Math.PI/2+pitch,Math.PI+yaw,weight)
+    // Der Schuh ist separat geriggt. Die Fusswurzel folgt dem wirklichen
+    // Ende des Schienbeins auch beim Einklappen und beim Wiederaufsetzen.
+    knee.localToWorld(target.set(0,.41,0))
+    foot.localToWorld(current.set(0,.015,-.097))
+    foot.parent.worldToLocal(target)
+    foot.parent.worldToLocal(current)
+    foot.position.add(target.sub(current))
   }
 
   const inertia={},palm=new Vector3(),wrist=new Vector3(),gripAxis=new Vector3()
@@ -217,17 +287,28 @@ export function playerPose(root,model) {
       const pitch=.13*sprint*gait-.096*player.brace+.225*load+.105*player.pivot
       const guard=Math.max(player.guard||0,punch?smoothstep(punch.age,0,.105):0)
       const age=punch?.age??0,side=punch?.side??-1,id=punch?.id??0
-      const move=punches[id],strike=punchWeight(age,id)
+      const move=attacks[id],strike=punchWeight(age,id)
+      const loaded=move.leg && player.grounded?legLoad(age,id):0
       const wind=smoothstep(age,0,move.peak*.46)*(1-smoothstep(age,move.peak*.46,move.peak))
       const drive=smoothstep(age,.045,move.peak)*(1-smoothstep(age,move.peak+.06,.51))
       const follow=smoothstep(age,move.peak+.01,move.peak+.095)*(1-smoothstep(age,move.peak+.095,.48))
-      const kick=punch?.hit?follow:0,miss=punch?.hit?0:follow
-      const turn=side*(move.turn*strike-(move.hook?.37:.23)*wind+.25*miss-.18*kick)
+      // Auch bei spätem Kontakt aus der aktuellen Schulterdrehung
+      // abfangen. Die Faust gibt etwas mehr nach als die Schulter,
+      // damit die Arm-IK den Ellbogen beugt und nicht durchstreckt.
+      const since=age-(punch?.hitAge??move.peak)
+      const caught=punch?.hit?smoothstep(since,.009,.04):0
+      const kick=.7*follow*caught,miss=follow*(1-caught)
+      const turn=side*(move.leg?move.turn*loaded:move.turn*strike-(move.hook?.37:.23)*wind+.25*miss-.18*kick)
       const aim=(punch?.aim??0)*align
+      const advancing=punch?.travel>0 || punch?.step>0
+      const plantFoot=advancing?smoothstep(age,COMBAT.stepStart,punch.stepEnd):0
+      const catchUp=advancing?smoothstep(age,move.peak+.065,move.peak+.275):0
       const length=punch?.reach??move.reach
       const extension=Math.max(0,length-move.reach)
       // Bei kurzer Distanz Platz zum Anwinkeln des Ellbogens lassen.
-      const shift=drive*lerp(-.10*sprint*gait,move.step*(1-.31*sprint*gait),smoothstep(length,.45,.65))
+      const room=smoothstep(length,.45,.65)
+      const give=punch?.hitAge==null?0:lerp(.009,.034,room)*caught*(1-smoothstep(since,.05,.13))
+      const shift=drive*lerp(-.10*sprint*gait,move.step*(1-.31*sprint*gait),room)
       // Nur das Becken verlagern. Die beiden Fussknochen sind am Root
       // befestigt und bleiben vom Vorschub des Oberkörpers unabhängig.
       body.position.z+=shift+.025*guard+.024*miss-.038*kick
@@ -235,8 +316,10 @@ export function playerPose(root,model) {
       body.position.y-=.115*load+.046*player.pivot+.042*stop+.088*player.takeoff
         +.036*wind+(.056+.008*sway)*guard+.026*drive
       if(aim) body.position.applyAxisAngle(up,aim)
-      tilt(body,0,.065*twist+aim,-lean)
-      tilt(hips,pitch+.018*breath+(.024+1.74*extension)*drive,turn*.43+.1*player.turnLean,.035*sway+.038*side*wind)
+      tilt(body,0,.065*twist+aim+.14*side*loaded,-lean)
+      if(loaded) loadLeg(punch,aim,loaded)
+      tilt(hips,pitch+.018*breath+(.024+1.74*extension)*drive-(id===7?.23:.09)*loaded,
+        turn*.43+.1*player.turnLean,.035*sway+.038*side*wind)
       tilt(chest,.012*breath-.168*strike+.12*kick,-.124*twist+turn*.74+.23*player.shoulder*(1-drive),
         .024*sway-side*.083*strike+.44*player.contact)
       const glance=(1-guard)*(player.glance+.155*Math.sin(clock*.87)*smoothstep(Math.sin(clock*.64),.49,.93)*(1-gait))
@@ -244,7 +327,6 @@ export function playerPose(root,model) {
         .049*twist+.31*player.turnLean-turn*.72+glance,.45*lean+side*.04*strike)
       for(const limb of limbs) {
         const {side:s,thigh,knee,foot,arm,elbow,hand}=limb
-        const active=s===side
         if(!player.grounded && flight>.001) {
           const spring=player.takeoff,run=player.jumpRun||0
           tilt(thigh,s*(.31*run-.16)*flight-.18*spring,0,0)
@@ -264,7 +346,7 @@ export function playerPose(root,model) {
             (1-player.pivot)*(1-player.stopStep)
           const stance=guard*(1-gait)
           const step=s>0?stance:0
-          const land=Math.max(stance,plant,stop,load,player.pivot)
+          const land=Math.max(stance,plant,stop,load,player.pivot,s===side?loaded:0)
           if(land>.001) {
             root.worldToLocal(foot.getWorldPosition(target))
             const stride=lerp(MOVEMENT.walkStride,MOVEMENT.runStride,sprint)
@@ -272,8 +354,29 @@ export function playerPose(root,model) {
             target.y=lerp(target.y,.023,plant)
             target.z=lerp(target.z,(phase-duration*.5)*stride-.074,plant)
             target.x=lerp(target.x,s*(.121+.067*step),stance)
-            target.y=lerp(target.y,.023,stance)+.055*Math.sin(step*Math.PI)
+            target.y=lerp(target.y,.027,stance)+(advancing?0:.055*Math.sin(step*Math.PI))
             target.z=lerp(target.z,-.062+.213*step,stance)
+            let roll=0,turnFoot=step*(.28+.19*drive)
+            if(move.leg && s!==side) {
+              // Erst nach der Landung aus dem Stand in die Deckung treten.
+              const rear=s>0?lerp(punch.startGuard??1,1,
+                smoothstep(age,move.peak+move.settle-.13,move.peak+move.settle)):0
+              const lock=1-gait
+              target.x=lerp(target.x,s*(.121+.067*rear*rear),lock)
+              target.y=lerp(target.y,.027+.055*Math.sin(Math.PI*rear),lock)
+              target.z=lerp(target.z,-.062+.213*rear*rear,lock)
+              turnFoot=(.28*rear+.16*s*loaded)*lock
+            } else if(advancing && stance>0) {
+              if(s<0) {
+                const lift=Math.min(1,punch.travel*50)
+                target.y+=.046*stance*lift*Math.sin(Math.PI*plantFoot)
+              } else {
+                const held=(1-catchUp)*(1-gait)*(1-player.pivot)*(1-player.stopStep)
+                const yaw=.28*lerp(stance,punch.startGuard,held)
+                turnFoot=yaw+.19*drive*stance
+                roll=supportFoot(punch,player,thigh,stance,held,catchUp,yaw,turnFoot)
+              }
+            }
             if(s===player.stopSide) {
               target.y+=.075*stop
               target.z-=.105*stop
@@ -281,33 +384,53 @@ export function playerPose(root,model) {
             root.localToWorld(target)
             foot.position.copy(foot.parent.worldToLocal(target))
             root.worldToLocal(foot.getWorldPosition(target))
-            target.y+=.097
-            target.z-=.015
-            reach(thigh,knee,.433,.41,s*.25,0,-1,Math.min(1,land*2))
-            if(step) foot.rotateZ(.28*step+.19*drive)
+            const ankle=.097*Math.sin(roll)+.015*Math.cos(roll)
+            target.y+=.097*Math.cos(roll)-.015*Math.sin(roll)
+            target.x+=ankle*Math.sin(turnFoot)
+            target.z-=ankle*Math.cos(turnFoot)
+            const plantWeight=advancing || move.leg?Math.max(1-gait,land*2):land*2
+            reach(thigh,knee,.433,.41,s*.25,0,-1,Math.min(1,plantWeight))
+            if(turnFoot) foot.rotateZ(turnFoot)
+            if(roll) foot.rotateX(roll)
+            if(loaded && s===side) strikeLeg(limb,punch,aim,loaded)
           }
           tilt(arm,.18*player.brace+.14*stop,.14*player.shoulder,s*player.pivot*.22)
         }
         if(!guard) continue
         for(const digit of limb.digits) digit.rotateX(-1.08*guard)
         limb.thumb.rotateX(-.59*guard)
-        if(active && punch) {
-          fist(target,age,id,punch.hit,punch.reach)
+        // Ziel und Beugerichtung an beiden Enden mit der Deckung
+        // abgleichen. Im ganzen Kontaktfenster gilt die volle Faustbahn.
+        const active=s===side && !!punch && !move.leg
+        const arc=active?smoothstep(age,0,move.peak*.46)*(1-smoothstep(age,move.peak+.09,move.peak+move.settle)):0
+        const pitch=-.59-.98*strike*arc,yaw=move.hook?side*.54*strike*arc:0
+        target.set(s*.196,1.335+.074*strike+.018*sway,-.243)
+        if(loaded) {
+          target.x+=s*loaded*.077
+          target.y-=loaded*(s===side?.205:.045)
+          target.z+=loaded*(s===side?.15:-.088)
+        }
+        if(arc) {
+          fist(current,age,id,punch.hit,punch.reach)
+          current.z+=give
           // fist() liefert den Knöchel. Die Arm-IK braucht das Handgelenk
           // hinter diesem Punkt in der jeweiligen Drehung der Faust.
-          const pitch=-.59-.98*strike,yaw=move.hook?side*.54*strike:0
           direction.copy(limb.knuckle).applyEuler(euler.set(pitch,yaw,0,'YXZ'))
           end.set(0,0,-.139-.074*wind)
-          target.sub(end.lerp(direction,smoothstep(strike,.35,.82)))
-          if(aim) target.applyAxisAngle(up,aim)
-          reach(arm,elbow,.182,.235,side,move.hook?-.18:-.73,.17,guard)
-          orient(hand,pitch,yaw+aim,guard)
-        } else {
-          target.set(s*.196,1.335+.074*strike+.018*sway,-.243)
-          if(aim) target.applyAxisAngle(up,aim)
-          reach(arm,elbow,.182,.235,s*.47,-1,.05,guard)
-          orient(hand,-.59,aim,guard)
+          target.lerp(current.sub(end.lerp(direction,smoothstep(strike,.35,.82))),arc)
         }
+        // Beim Zurückziehen ist die Schulter noch weit vorn. Liegt das
+        // Handgelenk zu nahe daran, kippt die Beugerichtung der IK um.
+        const gap=active?Math.max(opens(id)-age,age-closes(id)):0
+        if(gap>0 && (arc || drive)) {
+          const tuck=Math.max(arc,smoothstep(drive,0,.21))*smoothstep(gap,0,.045)
+          root.worldToLocal(arm.getWorldPosition(current))
+          if(aim) current.applyAxisAngle(up,-aim)
+          target.z=lerp(target.z,Math.min(target.z,current.z-.13),tuck)
+        }
+        if(aim) target.applyAxisAngle(up,aim)
+        reach(arm,elbow,.182,.235,s*lerp(.47,1,arc),lerp(-1,move.hook?-.18:-.73,arc),lerp(.05,.17,arc),guard)
+        orient(hand,pitch,yaw+aim,guard)
       }
     }
   }

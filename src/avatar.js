@@ -2,7 +2,7 @@ import { MOVEMENT } from './config.js'
 import { worldY } from './terrain.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { punchAlignment,punchWeight,punches } from './strike.js'
+import { attacks,punchAlignment,punchWeight } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
 
 // Each joint has one vertex-coloured mesh, including its clothing.
@@ -131,22 +131,27 @@ export function createAvatar(scene) {
     drawRide(player.ride)
     if(!player.ride && (player.guard || player.punch)) {
       const {age=0,side=-1,id=0,hit=false}=player.punch??{}
-      const weight=punchWeight(age,id),move=punches[id]
+      const weight=punchWeight(age,id),move=attacks[id]
       const guard=Math.max(player.guard||0,T.MathUtils.smoothstep(age,0,.1))
       const turn=side*move.turn*weight*(hit?.84:1)
       hips.rotation.y-=turn*.35
       torso.rotation.y-=turn*.65
-      torso.rotation.x-=.16*weight
+      torso.rotation.x+=(move.leg?.21:-.16)*weight
       hips.position.y-=.042*guard
       for(const limb of limbs) {
         const active=limb.side===side
         const {arm,wrist,thigh,shin}=limb
-        const drive=active?weight:0
+        const drive=active && !move.leg?weight:0
         arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,.59+drive*.95,guard)
         arm.rotation.z=limb.side*(.11+.17*guard+(move.hook?.64:0)*drive)
         wrist.rotation.x=T.MathUtils.lerp(wrist.rotation.x,1.85-1.76*drive,guard)
         thigh.rotation.x+=.29*guard*(1-gait)
         shin.rotation.x-=.58*guard*(1-gait)
+        if(move.leg && active) {
+          const chamber=punchAlignment(player.punch)
+          thigh.rotation.x+=1.49*chamber
+          shin.rotation.x+=-.85*chamber+(id===7?1.24:.17)*weight
+        }
       }
     }
   }

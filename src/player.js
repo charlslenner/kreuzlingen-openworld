@@ -4,7 +4,8 @@ import { floorHeight } from './roadSurface.js'
 import { deckOffset } from './bridges.js'
 import { terrain, worldY } from './terrain.js'
 import { country } from './area.js'
-import { MOVEMENT, WORLD } from './config.js'
+import { COMBAT, MOVEMENT, WORLD } from './config.js'
+import { punchReach } from './strike.js'
 
 export const RADIUS = WORLD.radius
 export const BODY = 0.31
@@ -28,6 +29,7 @@ export class Player {
     this.glance=this.glanceGoal=this.observeIn=this.shoulder=this.contact=0
     this.stopSide=1
     this.jumped=false
+    this.moveIntent=false
     this.speed = 0
     this.punch = this.ride = null
   }
@@ -64,13 +66,19 @@ export class Player {
     this.shoulder=MathUtils.damp(this.shoulder,lean,14,dt)
   }
 
-  update(dt, input, yaw, world, pedestrian, crowd) {
+  update(dt, input, yaw, world, pedestrian, crowd, chunks) {
     const pos = this.position, v = this.velocity
     const { right, forward, running } = input.axes()
     const speed = (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * speed
     const dz = (-forward * Math.cos(yaw) - right * Math.sin(yaw)) * speed
     const moving=!!(dx || dz)
+    this.moveIntent=moving
+    const strike=this.punch
+    const npc=strike?.target?.()
+    const opponent=npc?.hp && !npc.impulse && !this.crash && !this.ride && !this.righting ? npc.pose:null
+    if(strike?.step && (!opponent || moving || input.jump || !this.grounded ||
+        strike.age>=strike.stepEnd || chunks && !chunks.ready(pos.x,pos.z,1))) strike.step=0
     let turn=0
     if (moving) {
       const angle = Math.atan2(-dx, -dz) - this.yaw
@@ -93,12 +101,37 @@ export class Player {
     // Small steps keep the body on the correct side of even thin panes.
     const steps = Math.max(1,Math.ceil(dt * 120))
     const h=dt/steps, response=1-Math.exp(-accel*h)
+    const beforeStep=strike?.travel||0
     for (let i = 0; i < steps; i++) {
       v.x+=(dx-v.x)*response
       v.z+=(dz-v.z)*response
       v.y -= MOVEMENT.gravity*h
       const {x,z,y:oldY}=pos
+      let advance=0
+      if(opponent && this.grounded && !this.jumped && strike.age<strike.stepEnd+.045) {
+        const u=opponent.x-x,w=opponent.z-z,d=Math.hypot(u,w)
+        const front=u*strike.dx+w*strike.dz
+        const closing=v.x*u+v.z*w
+        // Nur den Anteil zum Körper abfedern. Seitliches Ausweichen
+        // und Zurücklaufen bleiben frei, auch falls das Ziel steht.
+        if(front>.7*d && closing>0 && d<COMBAT.cushion+.36) {
+          const loss=closing/(d*d)*(1-MathUtils.smoothstep(d,COMBAT.cushion,COMBAT.cushion+.36))
+          v.x-=u*loss
+          v.z-=w*loss
+        }
+        if(strike.step) {
+          const t=strike.age+(i+1)*h
+          const goal=strike.step*MathUtils.smoothstep(t,COMBAT.stepStart,strike.stepEnd)
+          advance=Math.max(0,Math.min(goal-strike.travel,d-COMBAT.cushion))
+          if(front<.91*d || d+strike.travel>strike.initialDistance+.16 ||
+              Math.abs(worldY(opponent)-worldY(pos))>.26) strike.step=advance=0
+        }
+      }
       pos.addScaledVector(v, h)
+      if(advance) {
+        pos.x+=advance*strike.dx
+        pos.z+=advance*strike.dz
+      }
       pedestrian?.separate(pos)
       crowd?.separatePlayer(pos)
       // Im Flug bleibt die Höhe im Raum unabhängig vom Boden darunter.
@@ -113,13 +146,31 @@ export class Player {
       this.grounded = world.resolve(pos, oldY, v, this.grounded)
       // Wenn ein Regal den Spieler zurück in die Person drückt, bleibt
       // der letzte freie Teilschritt erhalten.
-      if(pedestrian?.blocksPlayer(pos) || !country.containsDisc(pos.x,pos.z,BODY)) {
+      if(pedestrian?.blocksPlayer(pos) || !country.containsDisc(pos.x,pos.z,BODY) ||
+         advance && (!this.grounded || Math.abs(pos.y-oldY)>.24 || crowd?.occupies(pos.x,pos.z,BODY))) {
         if(airborne) pos.y+=terrain(pos.x,pos.z)-terrain(x,z)
         pos.x=x
         pos.z=z
+        if(advance) {
+          pos.y=oldY
+          v.y=0
+          this.grounded=true
+        }
+      }
+      if(advance) {
+        const actual=MathUtils.clamp((pos.x-x-v.x*h)*strike.dx+(pos.z-z-v.z*h)*strike.dz,0,advance)
+        strike.travel+=actual
+        if(actual<advance-1e-5) strike.step=0
       }
     }
-    const distance=Math.hypot(pos.x-prevX,pos.z-prevZ)
+    if(opponent && !strike.leg && strike.age<strike.stepEnd && (moving || strike.travel)) {
+      const gap=Math.hypot(opponent.x-pos.x,opponent.z-pos.z)
+      strike.reach=Math.min(strike.reach,punchReach(strike.id,gap))
+    }
+    // Der gezielte Schritt hat eine eigene Standbeinphase. Nur der
+    // restliche Weg treibt Laufclip, Laufgeräusch und Geschwindigkeit.
+    const step=(strike?.travel||0)-beforeStep
+    const distance=Math.hypot(pos.x-prevX-(step?strike.dx*step:0),pos.z-prevZ-(step?strike.dz*step:0))
     this.speed=dt>0?distance/dt:0
     this.turnLean=MathUtils.damp(this.turnLean,MathUtils.clamp(turn,-1,1)*Math.min(1,this.speed/5),12,dt)
     this.brace=MathUtils.damp(this.brace,MathUtils.clamp((previous-this.speed)/Math.max(.01,dt*50),-1,1),13,dt)

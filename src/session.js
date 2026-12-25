@@ -324,7 +324,7 @@ export class Session {
       this.vehicle.update(dt,this.input.drive(),this.world,chunks)
       this.syncRider()
     }
-    else this.player.update(dt,this.input,this.follow.movementYaw(this.input.axes()),this.world,this.employee,this.people)
+    else this.player.update(dt,this.input,this.follow.movementYaw(this.input.axes()),this.world,this.employee,this.people,chunks)
   }
 
   syncRider() {

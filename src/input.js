@@ -144,8 +144,11 @@ export function setupInput(canvas, camera, reset, sound) {
     }
     element.onpointermove = e => { if (e.pointerId === id) move(e) }
     element.onpointerup = e => { if(e.pointerId===id) { release(e); stop() } }
-    element.onpointercancel = element.onlostpointercapture =
-      e => { if (e.pointerId === id) stop() }
+    element.onpointercancel = element.onlostpointercapture = e => {
+      if(e.pointerId!==id) return
+      if(element===get('punch')) clearPunch()
+      stop()
+    }
   }
 
   const steering={},pedals={},gas=get('gas'),left=get('left'),right=get('right')
@@ -242,13 +245,17 @@ export function setupInput(canvas, camera, reset, sound) {
       !capture() && !driving) input.punch=true
   })
 
+  function clearPunch() {
+    input.punch=false
+    input.cancelPunch?.()
+  }
   function clear() {
     cancel.forEach(fn => fn())
     keys.clear()
     buttons.clear()
     input.interact=false
     input.jump = false
-    input.punch=false
+    clearPunch()
   }
   function pause() {
     clear()

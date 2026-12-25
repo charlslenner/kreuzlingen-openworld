@@ -3,6 +3,7 @@ import { worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
 import { TRAFFIC_DETAIL, WORLD, PEOPLE_DETAIL } from './config.js'
 import { citizenRigs } from './citizenRig.js'
+import { impactPose } from './impactPose.js'
 
 const {lerp,smoothstep}=T.MathUtils
 const tops=[0x9d4336,0x32546b,0xe5b350,0x737682,0x52877d,0x961f42,0x333c46,0xe4e1cc,0x546647,0x8b7099,0xd27950]
@@ -40,6 +41,7 @@ export function citizenModel(actors,count) {
   const hip=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3()
   const shoulder=new T.Vector3(),hand=new T.Vector3(),elbow=new T.Vector3()
   const pivot=new T.Vector3(),bounds=new T.Sphere()
+  const impact={}
 
   function put(mesh,parent,tint) {
     part.premultiply(parent)
@@ -72,12 +74,14 @@ export function citizenModel(actors,count) {
     const height=profile?.height??(.925+((id*7)%13)*.012)
     const broad=style%2===0, width=profile?.width??((broad?1.03:.87)+(id%5)*.04)
     const long=profile?style!==4&&style!==7&&style!==10:id%4!==1,jacket=id%4===0, blouse=id%4===2
-    const {fall,recoil,lift}=health
+    const {fall,lift,reaction:r}=health
+    const hit=impactPose(health,impact)
+    const recoil=hit?0:health.recoil
     const t=exit?.progress??0, leaving=smoothstep(t,.08,.91)
     const seated=car?1-leaving:0
-    const gait=p.gait,phase=p.phase+(profile?Math.PI/2:0),breath=Math.sin(id*7.2+time*(1.52+id%4*.19))
+    const gait=p.gait*(hit?.motion??1),phase=p.phase+(profile?Math.PI/2:0),breath=Math.sin(id*7.2+time*(1.52+id%4*.19))
     const weightShift=Math.cos(phase)*gait
-    const stance=.913-.018*gait+.025*gait*Math.abs(Math.sin(phase))+.004*breath
+    const stance=.913-.018*gait+.025*gait*Math.abs(Math.sin(phase))+.004*breath-(hit?.sink??0)
     let yaw=p.yaw, bank=0,pitch=0,ground=0
     if(car) {
       const {seatX,seatY,seatZ}=car.spec
@@ -105,8 +109,14 @@ export function citizenModel(actors,count) {
       const away=health.impactYaw
       const offset=.022*weightShift
       pivot.set(p.x+Math.cos(yaw)*offset,worldY(p)+lerp(stance*height,.192,fall)+lift,p.z-Math.sin(yaw)*offset)
-      if(away!==null) yaw+=angle(away-yaw)*fall
-      pitch=-1.525*fall
+      if(hit) yaw=hit.yaw
+      else if(away!==null) yaw+=angle(away-yaw)*fall
+      pitch=hit?.pitch??-1.525*fall
+      if(hit) {
+        pivot.x+=hit.dx
+        pivot.z+=hit.dz
+        pivot.y+=.12*hit.tuck
+      }
       bank=health.tumble
     }
     bounds.expandByPoint(pivot)
@@ -114,8 +124,8 @@ export function citizenModel(actors,count) {
     root.makeRotationFromEuler(euler.set(pitch,yaw,bank))
       .scale(scale.set(width,stature,1)).setPosition(pivot)
     const rise=health.impulse?.elapsed>1.1 && health.hp ? Math.sin(Math.PI*fall) : 0
-    const bend=.085*gait-.27*recoil+.43*Math.sin(t*Math.PI)-.11*seated+.58*rise
-    const twist=.11*gait*Math.sin(phase),sway=.1*recoil+.038*weightShift+.16*rise
+    const bend=.085*gait-.27*recoil+.43*Math.sin(t*Math.PI)-.11*seated+.58*rise+(hit?.lean??0)
+    const twist=.11*gait*Math.sin(phase)+(hit?.twist??0),sway=.1*recoil+.038*weightShift+.16*rise+(hit?.tilt??0)
     euler.set(bend,twist,sway)
     body.makeRotationFromEuler(euler).premultiply(root)
     shape(cloth,body,tint,0,.257,0,.198,.44,.128,Math.PI)
@@ -125,8 +135,8 @@ export function citizenModel(actors,count) {
     if(near&&!jacket&&broad) shape(cloth,body,0x393138,0,.074,0,.174,.035,.125)
     shape(cloth,body,skin,0,.535,0,.064,.116,.063)
     const look=car?.steer??p.look
-    face.makeRotationFromEuler(euler.set(-.04*gait+.08*recoil,
-      (car?1.1:1)*look+.055*breath,.04*breath)).setPosition(0,.652,.014).premultiply(body)
+    face.makeRotationFromEuler(euler.set(-.04*gait+.08*recoil+(hit?.nod??0),
+      (car?1.1:1)*look+.055*breath+(hit && r?r.head*r.weight:0),.04*breath)).setPosition(0,.652,.014).premultiply(body)
     shape(round,face,skin,0,0,0,.099,.14,.114)
     shape(round,face,locks,0,.065,-.026,.109,.099,.114)
     if(!broad) {
@@ -167,6 +177,7 @@ export function citizenModel(actors,count) {
       ankle.set(s*(.109+.104*fall+.17*Math.sin(leg*Math.PI)),
         lerp(sole+.12*step+(.16+.082*s)*fall+.13*shake+.18*rise,-.286,leg),
         lerp(.267*swing-.15*fall+.19*rise,.64,leg))
+      if(hit?.tuck) ankle.z+=.19*hit.tuck
       if(exit) {
         ankle.y=Math.max(ankle.y,sole)
         ankle.z+=.24*Math.sin(leg*Math.PI)
@@ -186,6 +197,12 @@ export function citizenModel(actors,count) {
         lerp(-.148+.095*step+.23*recoil+.47*fall+.28*shake-.14*rise,.33+s*look*.092,seated),
         lerp(.041-.231*swing+.158*shake-.12*fall+.28*rise,.419,seated))
       elbow.lerpVectors(shoulder,hand,.5)
+      if(hit && r) {
+        const suffix=s>0?'L':'R'
+        elbow.z+=.13*r['shoulder'+suffix]*r.weight
+        hand.y+=.34*r.guard+.17*r['elbow'+suffix]*r.weight
+        hand.z+=.25*r.guard
+      }
       elbow.x+=s*(.018+.085*seated+.044*recoil)
       elbow.y-=.207*seated
       elbow.z-=.087+.018*step

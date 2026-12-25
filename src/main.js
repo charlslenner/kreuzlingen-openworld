@@ -156,6 +156,7 @@ async function start() {
     shadows.invalidate()
     idleSeconds=0
   },sound)
+  input.cancelPunch=()=>combat.cancelBuffer()
   const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
   const vehicles=[session.car,session.bike,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
@@ -299,7 +300,7 @@ async function start() {
     employee.draw(subject.position)
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
-    closeView=follow.update(dt,subject,inside,driving,session.transition)
+    closeView=follow.update(dt,subject,inside,driving,session.transition,combat.opponent?.())
     sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
     sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,session.passenger || closeView)
