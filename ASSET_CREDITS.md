@@ -1,5 +1,9 @@
 # Herkunft der Spielressourcen
 
+## Intro
+
+[src/intro.mp4](src/intro.mp4) ist der für Kreuzlingen Open World bereitgestellte Higgsfield-Export `hf_20261225_213819_c668e0df-fa16-4603-bbd5-56d053dc948d.mp4`. Bild und Ton wurden unverändert übernommen (15 Sekunden, 1280 × 720, 24 Bilder pro Sekunde). [src/intro.jpg](src/intro.jpg) zeigt ein Standbild aus dem Film bei 0,12 Sekunden. Eine separate Lizenz für die Weiterverwendung des Videos wurde nicht mitgeliefert.
+
 ## Strecke von der Pizzeria Mamma Mia bis zum Bahnhof
 
 Die 81 Strassenaufnahmen vom 25. Dezember 2026 und die eingezeichnete Routenkarte in `mamamia-bhf_references/` dienten ausschliesslich als lokale Ansichtsvorlagen. Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Das Spiel verwendet keine Bildausschnitte oder Texturen daraus.

@@ -4,6 +4,12 @@ Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an 
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
+## Spielstart
+
+Beim Öffnen der Seite läuft das 15-sekündige Intro einmal. Es startet stumm. Mit **Ton einschalten** hörst du die Tonspur des Videos. Falls der Browser den automatischen Start sperrt, tippe auf **Intro abspielen**. Mit **Überspringen** oder **Esc** kommst du direkt ins Spiel. Die Leertaste und die Eingabetaste funktionieren ebenfalls, solange keine Schaltfläche ausgewählt ist.
+
+Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet die Figur an der Tamoil. **Zurück zur Tankstelle** wiederholt den Film nicht. Bei einem Videofehler startet das Spiel auch ohne Intro. Der Webbuild liefert [das Video](src/intro.mp4) separat aus, die lokale Einzeldatei enthält es bereits.
+
 ## Alltag, Hupe und Gegenwehr
 
 **Unterwegs.** Einzelne Passanten schauen sich um. Wer wartet, blickt gelegentlich aufs Handgelenk. Beim Paar wechseln sich Gesten und Nicken ab. Vor dem Queren hat der Blick auf den Verkehr Vorrang. Leichter Wind bewegt die Baumkronen und Sträucher. Beim Pausieren bleiben auch die Blätter stehen.
@@ -408,7 +414,7 @@ Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sic
 - [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Beim Übernehmen behält der laufende Motor seine Audioquelle. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
 - Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
 
-Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Auch die weiteren Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Das Spiel enthält keine Musik und lädt keine Aufnahmen nach.
+Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Auch die weiteren Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Während des Spiels läuft keine Musik. Die optionale Tonspur des Intros endet vor dem Spielstart.
 
 ## iPhone und Homescreen
 

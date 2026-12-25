@@ -23,6 +23,25 @@ button svg { width:52%; height:52% }
   box-shadow:0 4px 14px #08162422, inset 0 0 0 1px #ffffff36;
   background:#102239c9; backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px);
 }
+#intro {
+  position:fixed; inset:0; display:grid; place-items:center; background:#05080d;
+  color:white; font-size:15px; font-weight:600;
+}
+#introVideo { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+#intro button {
+  position:absolute; display:flex; align-items:center; gap:8px; min-height:44px;
+  padding:0 16px; font-size:clamp(13px,2vmin,16px); border-radius:24px;
+}
+#intro button:active { background:#235899 }
+#intro button:focus-visible { outline:2px solid white; outline-offset:3px }
+#intro button svg { width:20px; height:20px; fill:currentColor }
+#introSound { left:var(--left); bottom:var(--bottom) }
+#introSkip { right:var(--right); bottom:var(--bottom) }
+#introSound :is(.on,.off) { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round }
+#introSound[aria-pressed="false"] .on, #introSound[aria-pressed="true"] .off { display:none }
+@media(max-width:360px) {
+  #intro button { padding:0 10px; gap:5px }
+}
 .address, .tools { position:absolute; top:max(var(--pad), env(safe-area-inset-top)); display:flex; align-items:center; gap:12px }
 .address { left:var(--left); border-radius:17px; padding:12px 19px 12px 13px; line-height:1.2 }
 .address strong { font-size:17px; letter-spacing:-.35px }

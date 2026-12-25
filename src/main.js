@@ -1,5 +1,5 @@
 import * as T from 'three'
-import './style.css'
+import { playIntro } from './intro.js'
 import { Session } from './session.js'
 import { sportsCar } from './sportsCar.js'
 import { setupViewport, ResolutionControl } from './viewport.js'
@@ -75,7 +75,7 @@ function lightScene(scene) {
   return {updateLight}
 }
 
-async function start() {
+async function start(intro) {
   const vehicleReady=loadVehicleModels()
   const assets=loadModelAssets()
   const canvas=document.getElementById('game')
@@ -148,6 +148,9 @@ async function start() {
     return Math.abs(npcScreen.x)<1.23 && Math.abs(npcScreen.y)<1.35 && Math.abs(npcScreen.z)<1
   }
   let idleSeconds=0,idleAnimation=0,closeView=false
+  // Modelle und Welt parallel zum Film vorbereiten. Keine Eingaben aus
+  // dem Intro übernehmen und den Verkehr erst beim Spielstart bewegen.
+  const [trees]=await Promise.all([assets.trees,intro.done])
   const sound=new GameAudio()
   const input=setupInput(canvas,follow,()=>{
     session.reset()
@@ -210,7 +213,6 @@ async function start() {
   // Modelle können parallel und unabhängig fertig laden.
   assets.citizens.then(asset=>{ if(asset) people.model.install(asset); idleSeconds=0 })
   assets.player.then(asset=>{ if(asset) avatar.install(asset); idleSeconds=0 })
-  const trees=await assets.trees
   if(trees) chunks.useTreeModels(treeModels(trees.scene),session.subject)
   chunks.warmStart(player.position)
   const dial=document.getElementById('dial'), edge=document.getElementById('edge')
@@ -236,6 +238,8 @@ async function start() {
   }
   const quality=new ResolutionControl()
   let resolution=1, redraw=false
+  document.getElementById('intro').remove()
+  document.getElementById('stage').hidden=false
   const resize=setupViewport(canvas,renderer,camera,()=>{ idleSeconds=0; redraw=true })
   // Alte WebGL-Objekte gehören ausschliesslich zum verlorenen Kontext.
   // Vor dem Wiederaufbau freigeben und bis dahin keine Kacheln erzeugen.
@@ -357,7 +361,10 @@ async function start() {
   })
 }
 
-start().catch(error=>{
+const intro=playIntro()
+start(intro).catch(error=>{
+  intro.finish()
+  document.getElementById('intro')?.remove()
   document.getElementById('error').hidden=false
   console.error(error)
 })
