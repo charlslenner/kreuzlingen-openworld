@@ -119,11 +119,12 @@ function passage(name,line,from,to,w,level,kind='minor',inset=0,outset=0) {
         grid.get(id).push(span)
       }
   }
+  return route
 }
 
 passage('Strassentunnel Hauptstrasse',tunnel(501.97),[425.28,-138.32],[749.52,-133.04],4.28,402.85,'secondary',12,-1)
-passage('Nordgleis Hauptstrasse',tunnel(620.01),[497.19,-131.87],[712.81,-152.72],1.84,403.07,'rail')
-passage('Südgleis Hauptstrasse',tunnel(620.5),[496.07,-127.43],[713.97,-136.67],1.84,403.12,'rail')
+const north=passage('Nordgleis Hauptstrasse',tunnel(620.01),[497.19,-131.87],[712.81,-152.72],1.84,403.07,'rail')
+const south=passage('Südgleis Hauptstrasse',tunnel(620.5),[496.07,-127.43],[713.97,-136.67],1.84,403.12,'rail')
 passage('Bahnhof',join(tunnel(288.67),tunnel(292.24,295.84),tunnel(295.84,298.08),tunnel(298.08)),
   [271.5,-256.71],[316.92,-116.24],2.08,400.49,'minor',-1,.15)
 passage('Gleisquerung West',tunnel(117.72),[134.85,-219.53],[151.61,-300.28],2.18,400.2,'minor',5,10)
@@ -139,10 +140,97 @@ for(const [first,other,from,reverse] of [
 
 connections.clear()
 
+// Nur die zwei Gleise an der Hauptstrasse teilen sich einen Einschnitt.
+// Die ursprünglichen Querschnitte bleiben bis über die Schienen eben.
+// Dazwischen benutzen Schotter und Bodenabfrage dieselben Dreiecke.
+export const railBed={shoulder:1.25,cuts:[],triangles:[],portals:[]}
+function connectTracks(first,second) {
+  const a=first.sections,b=second.sections.slice()
+  if(gap(a[0].point(),b[0].point())>gap(a[0].point(),b.at(-1).point())) b.reverse()
+  const inward=(f,g)=>Math.sign(f.dx*(g.z-f.z)-f.dz*(g.x-f.x))
+  first.inner=inward(a[0],b[0])
+  second.inner=inward(b[0],a[0])
+  const breaks=(track,list)=>list.filter(f=>f.s===0||f.s===track.entry||f.s===track.exit||f.s===track.length)
+  const left=breaks(first,a),right=breaks(second,b)
+  function edge(track,list,start,end) {
+    const d=track.inner*railBed.shoulder
+    return list.slice(list.indexOf(start),list.indexOf(end)+1).map(f=>{
+      const [x,z]=f.point(d)
+      return {x,z,y:f.height(d),outer:f.point(-track.inner*(track.w+.045)),
+        t:(f.s-start.s)/(end.s-start.s),f,w:track.w}
+    })
+  }
+  function triangle(p,q,r,covered) {
+    const det=(q.z-p.z)*(r.x-p.x)-(q.x-p.x)*(r.z-p.z)
+    if(Math.abs(det)<1e-9) return // Deckungsgleiche Schnitte an einem Rasterknoten
+    const face=det>0?{p,q,r,det,covered}:{p:q,q:p,r,det:-det,covered}
+    railBed.triangles.push(face)
+    for(let i=Math.floor(Math.min(p.x,q.x,r.x)/12);i<=Math.floor(Math.max(p.x,q.x,r.x)/12);i++)
+      for(let j=Math.floor(Math.min(p.z,q.z,r.z)/12);j<=Math.floor(Math.max(p.z,q.z,r.z)/12);j++) {
+        const id=i*1024+j
+        if(!grid.has(id)) grid.set(id,[])
+        grid.get(id).unshift(face)
+      }
+  }
+  // Die Gleise laufen am östlichen Ende auseinander. Die breite Naht
+  // an jeder Kante des 2-m-Höhennetzes teilen (inklusive Diagonalen).
+  function endStrip(p,q,a,b) {
+    const stops=[1]
+    for(const [u,v] of [[p.x,q.x],[p.z,q.z],[p.x+p.z,q.x+q.z]]) {
+      for(let h=2*Math.floor(Math.min(u,v)/2)+2;h<Math.max(u,v);h+=2) stops.push((h-u)/(v-u))
+    }
+    let outer=p,inner=a
+    for(const t of stops.sort((x,y)=>x-y)) {
+      const x=p.x+(q.x-p.x)*t,z=p.z+(q.z-p.z)*t
+      const edge={x,z,y:terrain(x,z)}
+      const back={x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:a.y+(b.y-a.y)*t}
+      triangle(outer,edge,back,false)
+      triangle(outer,back,inner,false)
+      outer=edge
+      inner=back
+    }
+  }
+  // Die Überdeckung zuletzt eintragen, damit genau auf der gemeinsamen
+  // Portalkante die obere Ebene für einen Stand auf dem Deck Vorrang hat.
+  for(const k of [0,2,1]) {
+    const l=edge(first,a,left[k],left[k+1]),r=edge(second,b,right[k],right[k+1])
+    const covered=k===1
+    if(covered) {
+      railBed.portals.push([l[0],r[0]],[l.at(-1),r.at(-1)])
+    } else {
+      const point=({x,z})=>[x,z]
+      railBed.cuts.push([...l.map(v=>v.outer),point(l.at(-1)),point(r.at(-1)),
+        ...r.map(v=>v.outer).reverse(),point(r[0]),point(l[0])])
+      if(k===0) endStrip(l[0],r[0],l[1],r[1])
+      else endStrip(l.at(-1),r.at(-1),l.at(-2),r.at(-2))
+    }
+    // Bogenlängen je Rampe und Überdeckung getrennt normieren. Immer
+    // nur die nächste Station einer Seite vorrücken, ohne neue Nähte.
+    const start=k===0?1:0,trim=k===2?2:1
+    const lastL=l.length-trim,lastR=r.length-trim
+    let i=start,j=start
+    while(i<lastL||j<lastR) {
+      const p=l[i],q=r[j]
+      const advanceLeft=j===lastR||i<lastL&&l[i+1].t<=r[j+1].t
+      triangle(p,q,advanceLeft?l[++i]:r[++j],covered)
+    }
+  }
+}
+connectTracks(north,south)
+
 export function passageOffset(x,z,y) {
   const list=grid.get(key(x,z))
   if(!list) return 0
-  for(const {a,b,covered,w,portal} of list) {
+  for(const span of list) {
+    if(span.det!==undefined) {
+      const {p,q,r,det,covered}=span
+      const u=((z-p.z)*(r.x-p.x)-(x-p.x)*(r.z-p.z))/det
+      const v=((q.z-p.z)*(x-p.x)-(q.x-p.x)*(z-p.z))/det
+      if(u< -1e-7||v< -1e-7||u+v>1+1e-7) continue
+      if(covered&&y>=-.38) return 0
+      return p.y+(q.y-p.y)*u+(r.y-p.y)*v-terrain(x,z)
+    }
+    const {a,b,covered,w,portal}=span
     const u=(x-a.x)*a.dx+(z-a.z)*a.dz,v=(b.x-x)*b.dx+(b.z-z)*b.dz
     if(u< -1e-7||v< -1e-7) continue
     const t=u/(u+v)

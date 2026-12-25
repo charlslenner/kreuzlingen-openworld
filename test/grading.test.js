@@ -5,7 +5,7 @@ import arcades from '../src/arcades.json' with {type:'json'}
 import { widths } from '../src/markings.js'
 import { CAR, WORLD } from '../src/config.js'
 import { terrain, foundation, worldY } from '../src/terrain.js'
-import { approachRoads, passages } from '../src/passages.js'
+import { approachRoads, passages, railBed } from '../src/passages.js'
 import { replacedRoads } from '../src/underpass.js'
 import { floorHeight } from '../src/roadSurface.js'
 import { bridgeRoads, spans, deckOffset } from '../src/bridges.js'
@@ -172,6 +172,53 @@ test('Hauptstrasse führt beidseitig über zwei Gleise und einen unabhängigen S
   }
 })
 
+const tracks=['Nordgleis','Südgleis'].map(name=>passages.find(r=>r.name===name+' Hauptstrasse'))
+function railSection(part,t) {
+  return tracks.map(r=>{
+    const s=[0,r.entry,r.exit,r.length]
+    return r.frame(s[part]+(s[part+1]-s[part])*t)
+  })
+}
+
+test('Hauptstrasse hat ein quer begehbares Gleisbett mit zwei Aussenwänden und gemeinsamer Decke',()=>{
+  for(const part of [0,1,2]) for(let i=1;i<60;i++) {
+    const [a,b]=railSection(part,i/60)
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz)
+    for(let j=0;j<=24;j++) {
+      const t=j/24,x=a.x+dx*t,z=a.z+dz*t
+      const y=floorHeight(x,z,-7),h=terrain(x,z)+y
+      assert.ok(Math.abs(h-a.height()*(1-t)-b.height()*t)<.14,'Gleisbett bei '+[x,z])
+      assert.ok(world.clearBox(x,z,0,.31,.31,1.82,null,y),'Querung bei '+[x,z])
+      if(part===1) {
+        assert.equal(floorHeight(x,z,0),0)
+        assert.ok(world.clearBox(x,z,0,.05,.05,4.79,null,y))
+        assert.ok(!world.clearBox(x,z,0,.05,.05,4.95,null,y))
+      } else assert.equal(floorHeight(x,z,0),y)
+    }
+    for(const [j,f] of [a,b].entries()) {
+      const r=tracks[j]
+      if(f.s<6||f.s>r.length-6) continue
+      const side=Math.sign(f.dx*dz-f.dz*dx)*(j===0?-1:1)
+      const [x,z]=f.point(side*r.w)
+      assert.ok(!world.clearBox(x,z,0,.1,.1,1.82,null,f.height()-terrain(x,z)),'Aussenwand '+r.name)
+    }
+    const eye={x:a.x,y:a.height()+1.6,z:a.z}
+    assert.equal(world.sight(eye,{x:dx/length,y:0,z:dz/length},length),length)
+  }
+  // Auch an der breiten östlichen Naht dem Geländeraster folgen.
+  for(const end of [0,1]) {
+    const [a,b]=railSection(end*2,end)
+    const [x,z]=a.point(tracks[0].inner*railBed.shoulder),[u,v]=b.point(tracks[1].inner*railBed.shoulder)
+    for(let i=0;i<=80;i++) assert.ok(Math.abs(floorHeight(x+(u-x)*i/80,z+(v-z)*i/80,-7))<.001)
+  }
+  for(const [a,b] of railBed.portals) {
+    const x=(a.x+b.x)/2,z=(a.z+b.z)/2
+    assert.equal(floorHeight(x,z,0),0)
+    assert.ok(floorHeight(x,z,-7)<-6)
+    assert.ok(!world.clearBox(x,z,0,.12,.12,1.82),'Brückengeländer')
+  }
+})
+
 test('Sichtnetz an Rampen und Portalen stimmt mit der gewählten Ebene überein',()=>{
   const meshes=new Map()
   function hasGround(x,z) {
@@ -183,6 +230,10 @@ test('Sichtnetz an Rampen und Portalen stimmt mit der gewählten Ebene überein'
       if(contains(p.map(k=>[c.left+n/2+v.getX(k),c.top+n/2-v.getY(k)]),x,z)) return true
     }
     return false
+  }
+  for(const part of [0,1,2]) for(const t of [.05,.25,.5,.75,.95]) {
+    const [a,b]=railSection(part,t)
+    assert.equal(hasGround((a.x+b.x)/2,(a.z+b.z)/2),part===1,'Gelände zwischen den Gleisen bei '+a.s)
   }
   assert.equal(passages.length,8)
   for(const {name,frame,entry,exit,length,w,sections,spans} of passages) {
