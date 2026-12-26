@@ -159,6 +159,7 @@ export function setupSunShadows(scene,chunks,landmark,outline,actors) {
     const clear=layer.centre(shadowCentre)
     layer.add(roots,landmark)
     layer.add(roots,outline)
+    layer.add(roots,chunks.train?.shadow)
     for(const entry of chunks.active.values()) layer.add(roots,entry.mesh)
     if(layer!==layers.Near)
       for(const mesh of chunks.skylineGroup.children) layer.add(roots,mesh)

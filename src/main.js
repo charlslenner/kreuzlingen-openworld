@@ -114,6 +114,11 @@ async function start(intro) {
   // Detail kann schon vor dem ersten Zeichnen wieder entladen sein.
   let prepared=new WeakSet()
   const chunks=new ChunkManager(scene,world,{
+    loadTrain:async()=>{
+      const train=await assets.train()
+      idleSeconds=0
+      return train
+    },
     multiDraw:renderer.extensions.has('WEBGL_multi_draw'),
     makeLabels:labelsFor,
     prepareInstances(mesh) {
@@ -325,7 +330,8 @@ async function start(intro) {
     employee.draw(subject.position)
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
-    closeView=follow.update(dt,subject,inside,driving,session.transition,combat.opponent?.())
+    const aboard=!driving && chunks.train.inside(subject.position)
+    closeView=follow.update(dt,subject,inside || aboard,driving,session.transition,combat.opponent?.())
     sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
     sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,session.passenger || closeView)
@@ -352,7 +358,7 @@ async function start(intro) {
     const edgeLabel=atBorder?'Landesgrenze Schweiz':radialLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
-    const name=inside?'avec. · Shop':kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
+    const name=aboard?'Thurbo · Gleis 3':inside?'avec. · Shop':kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
       (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)

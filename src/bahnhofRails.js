@@ -11,6 +11,7 @@ export const bahnhofRails=roads.filter(road=>{
 })
 
 const {point,frame}=bahnhof
+export const railHead=.144
 const head=.072,centre=(1.435+head)/2,pitch=.625
 // Am Ostende der Insel bleiben 1,44 m bis zur nördlichen Gleisachse.
 export const shoulder=1.42
@@ -205,7 +206,7 @@ function surface({a,b,set},batch,lod) {
       const f=edge.fade(s)
       const width=.5*Math.min(head,head*Math.max(.1,(gap(s)-.05)/.13),Math.abs(gap(s)-crossing))
       const rail=edge.offset(s,k*mix(.72,centre,f)),w=mix(.068,width,f)
-      const y=mix(.012,.144,f)
+      const y=mix(.012,railHead,f)
       return [corner(s,rail-w,y),corner(s,rail+w,y),corner(s,rail-w*.66,.048*f),corner(s,rail+w*.66,.048*f)]
     }
     const [l,r,m,n]=profile(a),[u,v,p,q]=profile(b)

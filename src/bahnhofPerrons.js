@@ -3,7 +3,8 @@ import { openings } from './bahnhofAccess.js'
 
 const steel=0x394148,aluminium=0x9ca5a9,white=0xf6f5ed
 const paving=0xb2ada3,concrete=0xd4d1c8,timber=0x866246
-const west=-48,east=168,south=35.15,north=42.5,axis=38.82
+export const islandEdge=42.5
+const west=-48,east=168,south=35.15,north=islandEdge,axis=38.82
 const cuts=openings.filter(q=>q.id.startsWith('insel')).sort((a,b)=>a.west-b.west)
 const level=cuts[0].height
 const quad=[0,1,2,0,2,3]

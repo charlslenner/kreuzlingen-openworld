@@ -3,6 +3,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import playerUrl from './models/spielfigur.glb?url'
 import treesUrl from './models/baeume.glb?url'
 import citizensUrl from './models/passanten.glb?url'
+import trainUrl from './models/thurbo.glb?url'
 
 export function loadModelAssets() {
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -12,6 +13,7 @@ export function loadModelAssets() {
     })
   }
   return {
+    train:()=>loader.loadAsync(trainUrl),
     trees:load(treesUrl,'Bäume'),
     player:load(playerUrl,'Spielfigur'),
     citizens:load(citizensUrl,'Passanten')

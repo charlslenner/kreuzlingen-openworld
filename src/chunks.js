@@ -8,6 +8,7 @@ import { conform, placeDetails } from './conform.js'
 import { foundation } from './terrain.js'
 import { skyline, SkylineLayer } from './skyline.js'
 import { TreeLayer, plantBatches, treeRecords } from './vegetation.js'
+import { ThurboStop } from './thurbo.js'
 
 export function detailLevel(metres,previous) {
   const {near,medium,hysteresis}=WORLD
@@ -45,8 +46,9 @@ export class ChunkManager {
   lastX=Infinity
   lastZ=Infinity
 
-  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels,prepareInstances,multiDraw=false}={}) {
+  constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels,prepareInstances,multiDraw=false,loadTrain}={}) {
     this.scene=scene
+    this.train=new ThurboStop(scene,world,loadTrain)
     this.skylineGroup=new SkylineLayer(multiDraw)
     this.world=world
     this.index=index
@@ -91,6 +93,7 @@ export class ChunkManager {
     this.vz=velocity.z
     this.lastX=x
     this.lastZ=z
+    this.train.plan(x,z)
     const {chunk,view,preload,hysteresis}=WORLD
     const radius=view+preload
     // Add a forward corridor at driving speed without loading a larger
@@ -313,6 +316,7 @@ export class ChunkManager {
   }
 
   dispose() {
+    this.train.dispose()
     for(const entry of this.active.values()) this.unload(entry)
     this.treeLayer?.dispose()
     this.treeLayer=null

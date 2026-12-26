@@ -38,7 +38,17 @@ Die 25 Linien in `bahnhof.rails` bilden einen Teil des Gleisfelds ab. [Der Gleis
 
 [Die Insel](../src/bahnhofPerrons.js) reicht im Modell von s = −48 bis 168 m. Davon liegen je rund 12 m ausserhalb des vorhandenen Dachs. Neben der Rampe bleiben auf beiden Seiten rund 2 m, an den seitlichen Stützen rund 1,73 m bis zur Kante. Hausperron und Insel liegen 28 cm über Gelände. Die Länge der offenen Enden, die Platzierung von Stützen, Mobiliar und Schildern, das Pflaster und die teilweise offenen, opaken Glasfelder sind nach den Bildern angenähert. Der Bahnhof-avec bleibt eine Fassade.
 
+## Stehender Thurbo auf Gleis 3
+
+Der [Standort](../src/thurboSite.js) beginnt bei s = 40 m. Die 54,447 m lange Zugachse folgt dem dritten Gleis. Die Längspositionen der perronseitigen Türen liegen 8,28 m, 31,65 m und 46,167 m hinter der Westkupplung. Je zwei Tritte überbrücken den Abstand zwischen dem Perron und dem Niederflurboden, der 58,5 cm über der Schienenoberkante liegt. [Kollisionskörper](../src/thurboPhysics.js) begrenzen die Sitzreihen, Führerstände und Übergänge. Der Zug gehört zur ortsfesten Bahnhofsausstattung. Die Strassenfahrzeuge, Haltestellen, Personen und ihre Abläufe bleiben unabhängig davon.
+
+Beim Annähern wird [ein Modell](../src/thurbo.js) unabhängig von der Zahl der berührten Abschnitte geladen. Die Distanz zählt bis zur Aussenkante des Zugs. Unter 32 m erscheinen Wagenkasten, Scheiben, drei getrennt sichtbare Fahrgasträume und die Tritte in höchstens sechs Zeichenaufrufen im Hauptbild. Jenseits davon ersetzt ein einziges Modell die Nahgeometrie. Ab 94 m bleibt die einfachste Silhouette, die auch den statischen Schatten wirft. Die Wechsel nutzen den Abstandspuffer aus [config.js](../src/config.js). Beim Verlassen des Ladebereichs werden Geometrien, Materialien und Kollisionsreferenzen freigegeben.
+
+Für einen neuen Export mit dem lokal vorhandenen, freigegebenen Blender-Modell nach `npm ci` den Befehl `node scripts/thurbo.mjs "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"` ausführen. Optional kann der Pfad zur Blend-Datei als zweites Argument folgen. Ein normaler Spielbuild liest nur die mitgelieferte GLB.
+
 ## Prüfungen
+
+- Die [Modelltests](../test/thurbo.test.js) prüfen Ausrichtung, freie Einstiege, geschlossene Gegenseite, Detailstufen und Freigabe bei einem Ortswechsel während des Ladens. Die [Wegtests im Zug](../test/thurboPhysics.test.js) prüfen Ein- und Aussteigen, Gehen und Rennen im Gang, Sprünge und Kamera.
 
 - [Wegtests](../test/bahnhofAccess.test.js) bewegen die Spielfigur mit Geh- und Renntempo vom avec und vom Hausperron über die östliche Querung und die Insel zum Westausgang und zurück. Sie prüfen beide Querungen längs, mittige und seitliche Linien, Schwenks, Sprünge, die Ebenenwahl sowie den erneuten Aufbau nach Ortswechseln.
 - [Perrontests](../test/bahnhofPerrons.test.js) prüfen die Platten, Stützen, Tafeln und beide Gehstreifen. [Gleistests](../test/bahnhofRails.test.js) prüfen Spurweite, Schwellen, Verzweigungen, Fahrleitung, Detailwechsel und die Übergänge zwischen Abschnitten. Die bestehenden [Durchfahrten](../test/grading.test.js) bleiben Teil der Tests.

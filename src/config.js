@@ -9,6 +9,8 @@ export const WORLD = Object.freeze({
   treeView: 184,
   treeDetail: 68,
   treeShadow: 234,
+  trainNear: 32,
+  trainMedium: 94,
   near: 60,
   medium: 110,
   buildingMedium: 180,
