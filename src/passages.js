@@ -1,8 +1,9 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
 import tunnels from './tunnels.json' with {type:'json'}
 import { WORLD } from './config.js'
-import { project, roads, rotation } from './area.js'
+import { bahnhof, project, roads, rotation } from './area.js'
 import { terrain, datum } from './terrain.js'
+import { joinStation, stationOffset } from './bahnhofProfile.js'
 
 // Achsen aus der transportation-Schicht. Die Portale können gegenüber
 // der Kartensignatur verschoben sein, damit auch der ganze Strassen- oder
@@ -48,8 +49,7 @@ function approach(a,b,kind) {
   return path
 }
 const gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-function ramp(t) {
-  const k=.12
+function ramp(t,k=.12) {
   if(t>=1) return 1
   return (t<k?t*t/(2*k):t>1-k?1-k-(1-t)**2/(2*k):t-k/2)/(1-k)
 }
@@ -67,6 +67,7 @@ function passage(name,line,from,to,w,level,kind='minor',inset=0,outset=0) {
     const [x,z]=q.point??project(q)
     return new Vector3(x,0,z)
   })
+  let first=west.length-1
   // Die generalisierte Achse streift die Querparkfelder. Die offene
   // Ausfahrt am Perron um eine Trottoirbreite von den Parkfeldern abrücken.
   if(line[0][0]===117.72) {
@@ -77,20 +78,29 @@ function passage(name,line,from,to,w,level,kind='minor',inset=0,outset=0) {
       p.x+=gap*Math.cos(rotation)
       p.z+=gap*Math.sin(rotation)
     }
+    // Die in der Karte gerade Verbindung zum Kreisel folgt im Foto
+    // erst dem Baumsaum und schwenkt dann in die enge Gegenkurve.
+    const [u,v]=bahnhof.point(-16.7,20.94)
+    const [a,b]=bahnhof.point(-22.28,19.22)
+    points[1].set(a,0,b)
+    points.splice(1,0,new Vector3(u,0,v))
+    first++
   }
   const axis=new CatmullRomCurve3(points)
   axis.arcLengthDivisions=(points.length-1)*40
   const distances=axis.getLengths(),length=axis.getLength()
   const station=i=>distances[Math.round(i*axis.arcLengthDivisions/(points.length-1))]
-  const entry=station(west.length-1)+inset
-  const exit=to?station(west.length+line.length-2)+outset:length
+  const entry=station(first)+inset
+  const exit=to?station(first+line.length-1)+outset:length
   const start=terrain(points[0].x,points[0].z),end=to?terrain(...project(to)):0
   const rail=kind==='rail'
   function frame(s) {
     const t=s/length,{x,z}=axis.getPointAt(t),{x:dx,z:dz}=axis.getTangentAt(t)
     const point=(d=0)=>[x-d*dz,z+d*dx]
     const y=level-datum+(to?0:.022*(s-entry))
-    const blend=ramp(Math.min(s/entry,to?(length-s)/(length-exit):1))
+    // Die kürzere Ausrundung am Westportal hält die Steigung unter 14 %.
+    const blend=ramp(Math.min(s/entry,to?(length-s)/(length-exit):1),
+      name==='Gleisquerung West'&&s<entry?.075:.12)
     const height=(d=0)=>{
       const base=to?start+(end-start)*s/length:start
       // Nur direkt am Anschluss die Restquerneigung des Rasters übernehmen.
@@ -106,20 +116,40 @@ function passage(name,line,from,to,w,level,kind='minor',inset=0,outset=0) {
     for(let i=1;i<=n;i++) sections.push(frame(i===n?stop:first+(stop-first)*i/n))
   }
   const route={name,frame,length,entry,exit,sections,w,kind,rail,spans:[]}
+  joinStation(route,approachRoads)
   passages.push(route)
   for(let i=1;i<sections.length;i++) {
     const a=sections[i-1],b=sections[i]
     const covered=a.s>=entry&&b.s<=exit
-    const span={a,b,covered,w,portal:b.s===entry}
+    const opening=route.branches?.find(q=>a.s>=q.start&&b.s<=q.stop)
+    const span={a,b,covered,w,portal:b.s===entry,openSide:opening?.side}
     route.spans.push(span)
+    // In der engen Kehre ist der Trog kein ebenes Viereck. Die beiden
+    // Dreiecke der sichtbaren Fläche auch für den Standpunkt verwenden.
+    const faces=route.station?stationFloor(span):[span]
     for(let u=Math.floor((a.x-8)/12);u<=Math.floor((a.x+8)/12);u++)
       for(let v=Math.floor((a.z-8)/12);v<=Math.floor((a.z+8)/12);v++) {
         const id=u*1024+v
         if(!grid.has(id)) grid.set(id,[])
-        grid.get(id).push(span)
+        // Die gemeinsame Kante von Trog und Deck gehört oben zur Brücke.
+        if(route.station&&covered&&a.s===entry) grid.get(id).unshift(...faces)
+        else grid.get(id).push(...faces)
       }
   }
   return route
+}
+
+function stationFloor({a,b,w,covered}) {
+  const edge=(f,d)=>{
+    const [x,z]=f.point(d)
+    return {x,z,y:f.height(d)}
+  }
+  const l=edge(a,-w),r=edge(a,w),u=edge(b,w),v=edge(b,-w)
+  return [[l,r,u],[l,u,v]].map(([p,q,r])=>{
+    const det=(q.z-p.z)*(r.x-p.x)-(q.x-p.x)*(r.z-p.z)
+    if(det<=0) throw Error('Umgeschlagener Trogquerschnitt bei '+a.s)
+    return {p,q,r,det,covered}
+  })
 }
 
 passage('Strassentunnel Hauptstrasse',tunnel(501.97),[425.28,-138.32],[749.52,-133.04],4.28,402.85,'secondary',12,-1)
@@ -127,7 +157,7 @@ const north=passage('Nordgleis Hauptstrasse',tunnel(620.01),[497.19,-131.87],[71
 const south=passage('Südgleis Hauptstrasse',tunnel(620.5),[496.07,-127.43],[713.97,-136.67],1.84,403.12,'rail')
 passage('Bahnhof',join(tunnel(288.67),tunnel(292.24,295.84),tunnel(295.84,298.08),tunnel(298.08)),
   [271.5,-256.71],[316.92,-116.24],2.08,400.49,'minor',-1,.15)
-passage('Gleisquerung West',tunnel(117.72),[134.85,-219.53],[151.61,-300.28],2.18,400.2,'minor',5,10)
+passage('Gleisquerung West',tunnel(117.72),[134.85,-219.53],[151.61,-300.28],2.18,400.2,'minor',3.5,10)
 passage('Unterführung Nordwest',tunnel(-390.91),[-415,-842.81],[-339.85,-816.73],1.7,396.25,'minor',0,1)
 for(const [first,other,from,reverse] of [
   [-884.24,-889.21,[-856.42,-15.3],false],[-888.24,-1437.18,[-850.09,-2.58],true]
@@ -219,6 +249,8 @@ function connectTracks(first,second) {
 connectTracks(north,south)
 
 export function passageOffset(x,z,y) {
+  const branch=stationOffset(x,z,y)
+  if(branch!==undefined) return branch
   const list=grid.get(key(x,z))
   if(!list) return 0
   for(const span of list) {

@@ -1,5 +1,7 @@
 ﻿import { ShapeUtils, Vector2 } from 'three'
 import { elevation, stairway } from './landmarks.js'
+import { openings } from './bahnhofAccess.js'
+import { clock, machine, bench, threshold, railSign, pavement } from './bahnhofPerrons.js'
 
 const trim=0xf8f6ea,iron=0x394248,glass=0x74939c,grey=0x96958e,stone=0xcac7bd
 const ochre=0xf2d494,tile=0x504b48,wood=0x704332,green=0x283e36
@@ -14,7 +16,7 @@ const plots=[
   [248.28,-194.3,4,5,'hausperron',stone,4.48],
   [284.99,-175.02,5,5,'zugang',stone,4.48],
   [221.58,-198.53,4,6,'gleisbau',ochre,5.7],
-  [258.63,-182.07,6,6,'avec',ochre,5.7],
+  [258.63,-182.07,6,6,'avec',ochre,3.85],
   [347.34,-126.56,14,21,'lang',0xeac6ac,20.6],
   [330.73,-130.21,25,30,'aroma',0xe6e9ef,29.6],
   [275.97,-145.48,4,18,'fensterhalle',0xf2ece7,9.8],
@@ -33,6 +35,18 @@ export function board(e,u,v,y,w,h,name,bg='#faf8ec',fg='#272c33',style='bold 73p
   sign.labels[0].paint=c=>{
     c.fillStyle=bg
     c.fillRect(0,0,512,96)
+    if(name==='avec') {
+      c.fillStyle='#af3075'
+      c.fillRect(75,9,156,78)
+      c.fillStyle='#6eac45'
+      c.fillRect(231,9,206,78)
+      c.font='italic bold 76px Arial'
+      c.textAlign='center'
+      c.scale(1.6,1)
+      c.fillStyle='white'
+      c.fillText('avec',159,73,196)
+      return
+    }
     const offset=name==='Kreuzlingen'?134:0
     if(offset) {
       c.fillStyle='#e51f2c'
@@ -67,7 +81,7 @@ function pane(f,x,y,w,h,lod,shutters=0,d=.04) {
 }
 
 // Traufe, Stirndreiecke und zwei Dachflächen im System der Fassadenkante.
-function roof(f,w,d,y,h,wall,hip=0) {
+function roof(f,w,d,y,h,wall,hip=0,cover=tile) {
   const l=-.51,r=w+.51
   const vertices=[[l,.63,y],[r,.63,y],[r,-d-.63,y],[l,-d-.63,y],
     [l+hip,-d/2,h],[r-hip,-d/2,h]]
@@ -77,10 +91,10 @@ function roof(f,w,d,y,h,wall,hip=0) {
     const pts=[[x,.63,y],[x,-d-.63,y],[x,-d/2,h]]
     f.surface(pts,[0,1,2],wall,x===w)
   }
-  for(const reverse of [false,true]) f.surface(vertices,indices,tile,reverse)
+  for(const reverse of [false,true]) f.surface(vertices,indices,cover,reverse)
   f.box(w/2,-d/2,y-.025,w+1,d+1.23,.077,0x6d6258)
   for(const v of [.59,-d-.59]) f.box(w/2,v,y,w+1.08,.15,.19,iron)
-  f.box(w/2,-d/2,h,w+1.11-2*hip,.19,.14,tile)
+  f.box(w/2,-d/2,h,w+1.11-2*hip,.19,.14,cover)
 }
 
 function arch(f,u,base,width,colour) {
@@ -95,97 +109,116 @@ function arch(f,u,base,width,colour) {
   f.face(u,.15,base-.83,.08,1.73,trim)
 }
 
-function clock(f,u,v,y) {
-  f.box(u,v,y+.66,.07,.1,.62,iron)
-  for(const [r,d,c] of [[.59,.1,iron],[.53,.12,trim]]) {
-    const pt=i=>[u+r*Math.cos(i*Math.PI/12),v+d,y+r*Math.sin(i*Math.PI/12)]
-    for(let i=0;i<24;i++) f.surface([[u,v+d,y],pt(i+1),pt(i)],[0,1,2],c)
-  }
-  for(let i=0;i<12;i++) {
-    const t=i*Math.PI/6
-    f.box(u+.44*Math.sin(t),v+.14,y+.44*Math.cos(t),.039,.025,.11,iron,-t)
-  }
-  f.box(u+.09,v+.17,y+.1,.06,.04,.34,iron,-.72)
-  f.box(u-.16,v+.19,y+.1,.046,.04,.45,iron,1.03)
-  f.box(u,v+.22,y-.17,.023,.025,.47,0xd52e27)
-}
-
 function canopy(site,p,frame) {
-  const {id,solids}=site
-  // Der Standardgrundriss hat nur Wände und Oberseite. Die Untersicht
-  // folgt auch dem schrägen äusseren Dachrand und dem Versatz am Zugang.
+  const {id,solids,labels}=site
   const underside=p.map(([x,z])=>[x,4.48,z])
   const triangles=ShapeUtils.triangulateShape(p.map(([x,z])=>new Vector2(x,z)),[]).flat()
   site.base=4.48
-  const posts=[]
-  const access=id==='zugang'
-  const from=id==='hausperron'?109:146
-  const end=id==='hausperron'?142:id==='busdach'?240:0
+  const bus=id==='busdach',access=id==='zugang',home=id==='hausperron'
+  const opening=openings.find(q=>q.id===(access?'platz':'haus'))
+  const posts=[],seats=[],lights=[]
   const block=(s,v,w,d,h)=>solids.push({p:frame.rect(s,v,w,d),top:h,local:h<2})
-  for(let s=from;s<end;s+=9) {
-    posts.push(s)
-    block(s,22.4,.34,.34,4.5)
-    if(s%18===2) block(s,21,3,.62,.89)
+  const sign=(s,v,text,w=1.18)=>{
+    railSign(labels,elevation(frame.point(s,v),frame.point(s,v+1)),3.18,w,.54,text)
+    solids.push({p:frame.rect(s,v,.1,w),base:2.91,top:3.45})
+    lights.push([s,v])
   }
   if(access) {
-    for(const s of [147,152,157,162,167]) block(s,13.4,.35,1,4.5)
-    block(157,16.4,19,3.8,1.12)
+    block(156.85,13.53,20.82,1.16,4.48)
+    sign(opening.top+.41,15.33,'↓  2 / 3',1.82)
   }
-  return function* (b,house,lod) {
-    b.prism(p,4.48,5,0xbfc7c8,0x8c9496)
-    b.triangles(underside,triangles,0xf4dfbc)
-    const f=frame.draw(b)
-    for(const s of posts) {
-      f.box(s,22.4,2.27,.32,.32,4.54,iron)
-      f.box(s,22.4,4.38,.22,end===240?8.35:5.8,.24,grey)
-      if(s%18===2) {
-        const start=b.positions.length
-        f.box(s,21,.44,3,.62,.13,wood)
-        f.box(s,21.26,.69,3,.12,.44,wood)
-        for(const a of [-1,1]) f.box(s+a,21,.23,.12,.5,.46,iron)
-        b.groundFrom(start)
+  if(home||bus) {
+    for(let s=home?109:146;s<(home?142:240);s+=9) {
+      for(const v of bus&&s<=173?[18.79,23.84]:[22.4]) {
+        posts.push([s,v])
+        block(s,v,.34,.34,4.5)
       }
-      if(lod<2) {
-        for(const v of [20.2,24.4]) {
-          f.box(s+2.9,v,4.36,3.2,.19,.19,grey)
-          f.box(s+2.9,v,4.24,3.1,.17,.07,0xfff7ce)
-        }
-        if(s===173||s===218) {
-          const e=elevation(frame.point(s,20),frame.point(s,21))
-          clock(e.draw(b),0,0,3.53)
-          clock(elevation(e.point(0,0),e.point(-1,0)).draw(b),0,0,3.53)
-        }
+      if(s%18===2&&s>173) {
+        seats.push(s)
+        block(s,21,2.84,.58,.94)
       }
-      yield
     }
-    if(id==='busdach'||id==='hausperron') {
-      const start=end===240?141.7:105.6
-      const depth=end===240?8:5.7
-      f.box((start+end)/2,22.5-depth/2,4.69,end-start,.24,.47,trim)
+    if(bus) {
+      sign(opening.top-1,22,'↓  2 / 3',1.93)
+      sign(186,25.4,'C 1')
+      sign(148,25.4,'C 1')
+    } else sign(125,25.4,'B 1')
+  }
+  const ticket=bus?machine(site,elevation(frame.point(172.1,23.25),frame.point(171.1,23.25)),0):null
+  return function* (b,house,lod) {
+    b.prism(p,4.48,access?4.69:5,access?iron:0xbfc7c8,access?0xa8cfce:0x8c9496)
+    b.triangles(underside,triangles,access?0xd7f0ed:bus?0xd3a66b:0xbcbcb4)
+    const f=frame.draw(b)
+    if(home||bus) {
+      const start=home?105.6:141.7,end=home?141.6:240
+      f.box((start+end)/2,home?20.71:18.48,4.74,end-start,.15,.39,trim)
+      if(!lod&&bus) for(let i=1;i<38;i++)
+        f.box(190.85,18.86+i*.198,4.474,98.3,.014,.018,0xa47d53)
+      for(const [s,v] of posts) {
+        f.pole(s,v,2.24,.157,4.48,iron)
+        if(!lod) f.pole(s,v,.109,.177,.218,grey)
+      }
+      if(lod<2) for(const [s,v] of lights)
+        f.box(s,v,3.96,.063,.076,1.04,iron)
+      for(let s=home?109:146;s<end;s+=9) {
+        if(!bus) f.box(s,23.8,4.38,.22,6.12,.24,grey)
+        if(lod<2) {
+          for(const v of [home?21.56:20.31,25.4]) {
+            f.box(s+2.9,v,4.28,2.83,.16,.13,grey)
+            f.box(s+2.9,v,4.196,2.77,.137,.048,0xfff7db)
+            if(!lod) for(const i of [-1,1]) f.box(s+2.9+i,v,4.38,.04,.04,.221,iron)
+          }
+          if(s===173||s===218) for(const d of [-1,1])
+            clock(elevation(frame.point(s,20.74),frame.point(s,20.74+d)).draw(b),0,0,3.51)
+        }
+        yield
+      }
+      const floor=b.positions.length
+      for(const s of seats) bench(f,s,21,0,lod)
+      if(bus) {
+        const {west,east,v,w}=opening
+        for(const bounds of [[138.95,west,18.48,24.2],[west,east,18.48,v-w],
+          [west,east,v+w,24.2],[east,222,18.48,24.2]])
+          pavement(b,frame,bounds,.016,26.9)
+        f.surface([[138.95,19.36,.029],[222,19.36,.029],[222,19.64,.029],[138.95,19.64,.029]],
+          [0,1,2,0,2,3],trim)
+      }
+      b.groundFrom(floor)
+      if(ticket) {
+        threshold(b,frame,opening)
+        ticket(b,lod)
+      }
     }
     if(!access) return
-    f.box(157,15.7,4.44,21,6,.19,iron)
-    const slab=b.positions.length
-    f.box(157,16.4,.012,19,3.8,.04,iron)
-    b.groundFrom(slab)
-    for(const s of [147,152,157,162,167]) {
-      f.box(s,13.4,2.22,.35,1,4.44,iron)
-      if(s<167) {
-        f.box(s+1.82,13.43,2.17,3.3,.13,4.27,0x7fbcb8)
-        f.box(s+1.82,13.43,.2,3.3,.35,.4,stone)
-        if(!lod) f.box(s+3.4,13.43,2.24,.09,.23,4.4,iron)
+    // Die Glasfelder stehen in sechs offenen, quer geteilten Rahmen.
+    // Über den beiden Treppenläufen reichen nur die Hängelampen hinab.
+    const pitch=20.64/6
+    for(let i=0;i<=6;i++) {
+      const s=146.48+i*pitch
+      f.box(s,13.55,2.24,.156,1.32,4.48,iron)
+      f.box(s,15.85,4.37,.167,5.99,.227,iron)
+      f.box(s,15.79,4.704,.138,5.99,.067,iron)
+      if(i===6) continue
+      f.box(s+.96,13.43,2.36,1.75,.084,3.91,0xb2ded9)
+      f.box(s+1.85,13.43,2.38,.09,.152,4.12,iron)
+      if(lod<2) {
+        f.box(s+pitch/2,15.85,4.415,.087,5.97,.129,iron)
+        if(!lod) for(const sign of [-1,1])
+          f.box(s+2.61,13.42,2.36,.015,.022,4.12,grey,sign*.337)
+        if(i<4) {
+          f.pole(s+pitch/2,16.15,4.082,.019,.72,iron)
+          f.oval(s+pitch/2,16.15,3.756,.22,.16,.22,grey)
+          f.pole(s+pitch/2,16.15,3.633,.201,.066,0xfff8df)
+        }
       }
     }
-    const fence=b.positions.length
-    for(const v of [14.5,18.3]) {
-      f.box(157,v,1.05,19,.08,.09,iron)
-      if(lod<2) for(let u=147.5;u<=166.5;u+=.36) f.box(u,v,.53,.045,.05,1.06,iron)
-    }
-    for(const s of [147.5,166.5]) {
-      f.box(s,16.4,1.05,.08,3.8,.09,iron)
-      if(!lod) for(let i=0;i<=15;i++) f.box(s,14.5+.25*i,.53,.05,.04,1.06,iron)
-    }
-    b.groundFrom(fence)
+    for(const v of [12.96,18.67]) f.box(156.8,v,4.34,20.79,.14,.29,iron)
+    if(lod<2) for(const [s,v] of lights) f.box(s,v,3.94,.07,.07,1.04,iron)
+    const start=b.positions.length
+    f.box(156.83,13.53,.19,20.9,1.16,.38,stone)
+    f.box(156.83,13.53,.409,20.9,1.19,.063,iron)
+    b.groundFrom(start)
+    threshold(b,frame,opening)
   }
 }
 
@@ -204,7 +237,7 @@ function station(site,edges,annex) {
   }
   return function* (b,house,lod) {
     const f=e.draw(b)
-    roof(f,w,depth,y,site.top,ochre)
+    roof(f,w,depth,y,site.top,ochre,0,annex?0x935845:0xab5845)
     for(const edge of [e,...(annex?[edges[0]]:[elevation(edges[1].point(edges[1].length,0),edges[0].point(0,0))])]) {
       const front=edge.draw(b)
       front.box(w/2,.02,.24,w,.12,.48,grey)
@@ -222,6 +255,19 @@ function station(site,edges,annex) {
       yield
     }
     if(annex) return
+    // Die vier Schleppgauben öffnen sich zur Bahnhofstrasse.
+    for(const u of [4.6,9.55,14.5,19.45]) {
+      f.box(u,-2.72,9.94,1.93,2.81,1.38,0x864435)
+      pane(f,u,9.97,1.24,.85,lod,0,-1.29)
+      const cap=[[u-1.11,-1.09,10.63],[u+1.11,-1.09,10.63],
+        [u+1.11,-5.31,11.37],[u-1.11,-5.31,11.37]]
+      for(const reverse of [false,true]) f.surface(cap,[0,1,2,0,2,3],0x984f40,reverse)
+      f.box(u,-1.09,10.64,2.26,.12,.091,wood)
+    }
+    for(const u of [1.3,21.76]) {
+      f.box(u,-5.72,11.69,.64,.79,1.81,0xba8f73)
+      f.box(u,-5.72,12.57,.74,.91,.13,iron)
+    }
     f.box(w/2,.56,4.14,10.8,1.35,.22,stone)
     for(const u of [6.9,w/2,w-6.9]) f.box(u,1.09,6.18,.15,.16,4.15,wood)
     f.box(w/2,.87,8.28,10.95,.95,.19,wood)
@@ -385,6 +431,12 @@ function porthole(f,x,d,y,r) {
 
 function rows(site,edges,y) {
   const {id}=site,e=edges[0],w=e.length
+  if(id==='avec') {
+    site.solids.push({p:edges[1].rect(5.1,.19,2.56,.46),top:3.06},
+      {p:edges[1].rect(5.1,.04,10.13,.28),top:3.85})
+    for(const x of [1.29,8.86]) site.labels.push(board(edges[1],x,.352,3.48,2.03,.61,'avec'))
+    site.labels.push(board(edges[1],5.1,.41,2.62,1.37,.41,'avec'))
+  }
   const stair=id==='treppenhaus'?stairway(site.solids,edges[3],4,
     j=>[5.24,.31+j*.37,3.68+.81*j,j?.38:.63,.16*(4-j)]):null
   if(stair) site.solids.push({p:edges[3].rect(5.24,.81,4.92,1.71),base:4,top:4.19})
@@ -453,13 +505,23 @@ function rows(site,edges,y) {
     }
     if(id==='avec') {
       const f=edges[1].draw(b)
-      f.box(5.1,.06,1.85,10.11,.17,3.73,iron)
-      for(let i=0;i<4;i++) pane(f,1.31+i*2.54,1.74,2.26,3.26,lod,0,.16)
-      f.box(5.1,.43,3.78,10.28,1.04,.21,stone)
-      f.box(5.1,.26,1.59,2.32,.18,3.17,iron)
-      for(const x of [4.55,5.65]) {
-        f.face(x,.37,1.77,1,2.48,glass,true)
-        f.box(x,.412,1.17,.41,.073,.058,trim)
+      f.box(5.1,.06,1.86,10.11,.17,3.72,iron)
+      f.box(5.1,.16,3.51,10.26,.31,.762,0xc2c2be)
+      for(let i=0;i<4;i++) {
+        const x=1.31+i*2.54
+        pane(f,x,1.612,2.33,2.87,lod,0,.16)
+        f.face(x,.218,2.91,2.27,.143,0xffe8ad)
+        f.face(x,.222,.567,2.3,.67,i<2?0x85b349:0xb03780)
+        if(!lod) for(let j=-3;j<=3;j++) for(let k=0;k<3;k++) {
+          const color=[0xdaba68,0xb66c5f,0xabb679,trim][(i+j+k+4)%4]
+          f.face(x+j*.318,.212,1.16+k*.415,.238,.307,color)
+        }
+      }
+      f.box(5.1,.267,1.53,2.56,.18,3.06,iron)
+      for(const x of [4.5,5.7]) {
+        f.face(x,.37,1.536,1.13,2.87,0xc2b796,true)
+        f.face(x,.383,.564,1.12,.68,x<5?0x85b349:0xb03780)
+        f.box(x,.412,1.17,.61,.073,.058,trim)
       }
     }
     if(id==='altbau') roof(e.draw(b),w,13.4,y,18,0xb99776,5.6)

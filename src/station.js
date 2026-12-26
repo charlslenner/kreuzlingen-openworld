@@ -1,10 +1,11 @@
 import { plantBatches } from './vegetation.js'
 import * as T from 'three'
-import { Batch, canvasTexture, panel, randomSequence } from './geometry.js'
+import { Batch, canvasTexture, panel } from './geometry.js'
 import { canopy, shop } from './area.js'
 import { terrain } from './terrain.js'
 import { pumps, roadside } from './forecourt.js'
 import { shopfront } from './shopfront.js'
+import { shopInterior } from './shopInterior.js'
 
 const blue=0x0056b5, steel=0x566273, white=0xf5f6f7, ink=0x152739
 const signs = new Map()
@@ -50,13 +51,8 @@ function brand() {
 export function station(scene,world) {
   const b=new Batch()
   const logo=brand()
-  const random=randomSequence(100)
   const box=b.box.bind(b)
   const sign=(x,y,z,w,h,map,a=0)=>panel(scene,x,y,z,w,h,map,a)
-  function solid(x,z,w,d,h,color) {
-    box(x,h/2,z,w,h,d,color)
-    world.box(x,z,w,d,h)
-  }
 
   // Preserve the surveyed outlines and the open circulation below.
   b.slab(canopy.p,4.18,.14,white)
@@ -120,30 +116,7 @@ export function station(scene,world) {
     world.add([[a[0]+nx,a[1]+nz],[c[0]+nx,c[1]+nz],[c[0]-nx,c[1]-nz],[a[0]-nx,a[1]-nz]],3.6)
   }
   shopfront(scene,b,world,sign,label)
-  // Aisles are open on both ends. Packaged goods share one static batch.
-  const goods=[0xea453b,0xf6ad2a,0x179483,0x2363bc,0xf1d975,0x962a60,0xe7e1cb]
-  function shelf(x,z,w,rows) {
-    const h=rows*.37+.22
-    solid(x,z,w,.82,h,0x424e5d)
-    for(let r=0;r<rows;r++) {
-      const y=.2+.37*r
-      box(x,y,z,w+.05,.075,1.07,white)
-      for(let j=0;j<w/.24-1;j++) {
-        const color=goods[Math.floor(random()*goods.length)]
-        const height=.17+random()*.14
-        for(const d of [-1,1]) box(x-w/2+.18+j*.24,y+.04+height/2,z+d*.452,.202,height,.143,color)
-      }
-    }
-  }
-  for(const x of [-4.2,3.85]) for(const z of [-4.2,-7.64]) shelf(x,z,4,4)
-  for(const x of [-3.8,.3,4.4]) shelf(x,-11.35,3.88,6)
-  solid(5.17,-1.77,3.91,1.03,1.04,0xb52548)
-  box(5.17,1.07,-1.77,4,.11,1.12,white)
-  box(4.16,1.39,-1.75,.65,.55,.14,ink)
-  box(4.16,1.44,-1.675,.55,.32,.02,0x7fc3da)
-  sign(5.3,2.49,-1.76,2,.51,label('KASSE','#bb2151'))
-  for(const z of [-2,-5.6,-9.1]) for(const x of [-5,0,5])
-    box(x,3.51,z,2.75,.065,.42,0xffffff)
+  shopInterior(scene,world)
   b.flush(scene)
   plantBatches(scene,b.plants,0)
 }

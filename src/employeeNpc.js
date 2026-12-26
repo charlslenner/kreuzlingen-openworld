@@ -6,20 +6,27 @@ import { createEmployeeModel } from './employeeModel.js'
 import { inRange } from './npc.js'
 import { BODY, HEIGHT } from './player.js'
 import { angle } from './scooterRoute.js'
+import { layout } from './shopLayout.js'
 
 const {radius,walkSpeed,wait}=EMPLOYEE
 const playerClearance=BODY+radius
 const overlaps=(player,x,z)=>player?.y<1.65 && player.y> -HEIGHT &&
   (player.x-x)**2+(player.z-z)**2<playerClearance**2-1e-9
-export const employeeHome=Object.freeze({x:2.48,z:-2.86,yaw:1.15})
+const {counter,tobacco}=layout
+export const employeeHome=Object.freeze({
+  x:(tobacco.right+counter.left)/2,z:counter.z,yaw:Math.PI/2
+})
 
-// Cross the central aisle beyond the rider's indoor stop. Use the west side
-// of the open doorway and pause only beside the entrance, away from the sill.
-const aisle=[1,-2.86], east=[1,-6.6], west=[-.88,-6.6]
-const shop=[-2.08,-2.95,-2.4], entrance=[-1.8,-1.08,1.45]
-const threshold=[-.88,-.54], apron=[-.88,2.29]
-const stops=[aisle,east,west,shop,entrance,threshold,apron,[-3.35,2.29,.6],
-  apron,threshold,entrance,west,east,aisle,[employeeHome.x,employeeHome.z,employeeHome.yaw]]
+// Hinter der Kasse seitlich heraus, zwischen Theke und Rollwagen hindurch.
+// Die Halte liegen an der Kühlwand und bei der Früchteauslage, abseits
+// der Querung und des durchgehenden Fusswegs des Fahrers auf x=0.
+const outward=[
+  [employeeHome.x,-4.24],[-5.25,-4.24],[-4.86,-4.95],
+  [-2.04,-5.1,Math.PI],[-.67,-4.43],[-.67,-1.76],
+  [-1.82,-1.27,.98],[-.89,-1.28],[-.88,-.54],[-.88,2.29]
+]
+const stops=[...outward,[-3.35,2.29,.6],...outward.slice().reverse(),
+  [employeeHome.x,employeeHome.z,employeeHome.yaw]]
 
 export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
   const root=new Group()

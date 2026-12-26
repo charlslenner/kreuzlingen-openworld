@@ -1,5 +1,7 @@
 import { elevation } from './landmarks.js'
 import { historic } from './emmishofenHouses.js'
+import { bahnhofFrame } from './bahnhofAxis.js'
+import { islandPlatform } from './bahnhofPerrons.js'
 
 const white=0xf6f5ef, metal=0x83898a, graphite=0x3a4147, glass=0x75919a
 const concrete=0xcac9c1, slate=0x625f5d, clay=0xad593e, smoke=0x414d53
@@ -68,19 +70,15 @@ function sign(e,u,v,y,w,h,name,background='#eeefeb',ink='#222a2f') {
 function canopy(site,p,at) {
   const {id,solids,labels}=site
   const e=elevation(p[0],p[1])
-  const platform=id==='perron',lining=id==='untersicht',zoll=id==='zollDach'
-  const base=lining?4.65:platform?4.38:4.82
+  const lining=id==='untersicht',zoll=id==='zollDach'
+  const base=lining?4.65:4.82
   const width=zoll?6.52:e.length
   const roof=zoll?e.rect(width/2,-6.12,width,12.24):p
   site.footprint=roof
   site.base=base
-  site.top=lining?4.81:platform?5.06:5.47
+  site.top=lining?4.81:5.47
   const posts=[]
   const cross=zoll?elevation(at(610,8.3),at(610,-7.8)):null
-  if(platform) {
-    for(let u=4;u<e.length;u+=10) posts.push([e,u,-4])
-    solids.push({p,top:.28,local:true})
-  }
   if(zoll) {
     posts.push([cross,1.43,0],[cross,14.9,0],[e,1.24,-10.6])
     labels.push(sign(cross,4.84,.49,5.07,5.72,.92,'ZOLL'))
@@ -88,18 +86,8 @@ function canopy(site,p,at) {
   }
   for(const [wall,u,v] of posts) solids.push({p:wall.rect(u,v,.32,.38),top:base})
   return function* (b,house,lod) {
-    b.prism(roof,base,site.top,platform?graphite:concrete,metal)
+    b.prism(roof,base,site.top,concrete,metal)
     const f=e.draw(b)
-    if(platform) {
-      f.box(e.length/2,-4,base,e.length,8,.14,0x605d56)
-      const start=b.positions.length
-      const count=Math.ceil(e.length/2),n=e.length/count
-      for(let i=0;i<count;i++) {
-        f.box((i+.5)*n,-4,.13,n,7.9,.3,concrete)
-        f.box((i+.5)*n,-.7,.289,n,.19,.032,white)
-      }
-      b.groundFrom(start)
-    }
     if(zoll) {
       const truss=cross.draw(b)
       truss.box(8,0,5.08,16.1,.92,1.06,white)
@@ -115,11 +103,8 @@ function canopy(site,p,at) {
     }
     for(const [wall,u,v] of posts) {
       const g=wall.draw(b)
-      g.box(u,v,base/2,.32,.38,base,platform?graphite:metal)
-      if(lod<2) {
-        g.box(u,v,base-.16,.26,platform?7.9:1.6,.34,metal)
-        if(platform) g.box(u,v,2.39,1.94,.29,.5,0x1f446f)
-      }
+      g.box(u,v,base/2,.32,.38,base,metal)
+      if(lod<2) g.box(u,v,base-.16,.26,1.6,.34,metal)
     }
     yield
   }
@@ -374,7 +359,8 @@ export function emmishofenFacades(buildings,project,{at}) {
     const [id,color,tile]=spec
     const top=({garden:8.68,linde:15.9,buero:12.8,kontrolle:3.84,sockel:4.1})[id]??h
     const site={street:'Emmishofen',id,solids:[],labels:[],top}
-    site.draw=!color?canopy(site,p,at):tile?historic(site,p,color,tile,top):modern(site,p,color,at)
+    site.draw=id==='perron'?islandPlatform(site,p,bahnhofFrame(project)):
+      !color?canopy(site,p,at):tile?historic(site,p,color,tile,top):modern(site,p,color,at)
     house.frontage=site
   }
 }

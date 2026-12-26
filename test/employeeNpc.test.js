@@ -10,6 +10,7 @@ import { BODY, Player } from '../src/player.js'
 import { createEmployeeNPC, employeeHome } from '../src/employeeNpc.js'
 import { ScooterTrip } from '../src/scooterNpc.js'
 import { station } from '../src/station.js'
+import { layout } from '../src/shopLayout.js'
 
 function setup() {
   const scene=new Scene(),world=new CollisionWorld()
@@ -25,10 +26,10 @@ function setup() {
   return {world,scene,employee,chunks}
 }
 
-test('Am linken Regal halten beide Figuren Abstand, seitlich bleibt der Weg frei',()=>{
+test('Am ersten Mittelregal halten beide Figuren Abstand, seitlich bleibt der Weg frei',()=>{
   const {world,employee,chunks}=setup()
   const {health}=employee, {pose}=health
-  Object.assign(pose,{x:-2.08,z:-2.95})
+  Object.assign(pose,{x:-2.08,z:-4.03})
   const player=new Player()
   player.reset({x:0,z:pose.z,yaw:Math.PI/2})
   function walk(right,forward,steps) {
@@ -54,6 +55,8 @@ test('Rundgang des Mitarbeiters hält Tür und Motorradroute frei',()=>{
   const rider=new ScooterTrip(world,{random:()=>.5,pedestrianBlocked:employee.occupies})
   const {pose}=employee.health
   const observer={x:0,y:0,z:0}, seen=new Set(), riderStates=new Set()
+  const {counter,tobacco}=layout
+  let returns=0,away=false
   for(let i=0;i<6500;i++) {
     const before={...pose}
     rider.update(.04,null,null,observer,()=>false,(x,z)=>employee.occupies(x,z,.29),chunks)
@@ -63,13 +66,18 @@ test('Rundgang des Mitarbeiters hält Tür und Motorradroute frei',()=>{
     assert.ok(Math.hypot(pose.x-rider.rider.x,pose.z-rider.rider.z)>=.5)
     assert.ok(Math.hypot(pose.x-before.x,pose.z-before.z)<.045)
     if(Math.abs(pose.z)<.2) assert.ok(pose.x<-.75)
-    if(pose.z>2 && pose.x<-3) seen.add('forecourt')
-    if(pose.x<-1.7 && pose.z> -1.3 && pose.z<-.9) seen.add('entrance')
-    if(pose.x<-2 && pose.z<-2.8) seen.add('shop')
-    if(pose.x>2.4 && pose.z<-2.8) seen.add('checkout')
+    if(pose.z>2 && pose.x<-3) { seen.add('forecourt'); away=true }
+    if(pose.x<-1.7 && pose.z> -1.35 && pose.z<-.9) seen.add('entrance')
+    if(pose.x<-2 && pose.x>-3 && pose.z<-5) seen.add('shop')
+    if(pose.x>tobacco.right+EMPLOYEE.radius && pose.x<counter.left-EMPLOYEE.radius &&
+      Math.abs(pose.z-counter.z)<.05 && Math.sin(pose.yaw)>.99) {
+      seen.add('checkout')
+      if(away) { returns++; away=false }
+    }
     riderStates.add(rider.state)
   }
   assert.equal(seen.size,4)
+  assert.ok(returns>=2)
   assert.ok(riderStates.has('INSIDE_SHOP') && riderStates.has('WALK_HOME'))
   chunks.dispose()
 })
@@ -91,7 +99,8 @@ test('The employee stays a single actor across chunk changes and uses the shared
   }
   const combat=new Combat(world,[()=>health])
   const player=new Player()
-  player.reset({x:employeeHome.x-1,y:0,z:employeeHome.z,yaw:-Math.PI/2})
+  player.reset({x:employeeHome.x,y:0,z:employeeHome.z+1,yaw:0})
+  assert.ok(world.clearBox(player.position.x,player.position.z,0,BODY,BODY,1.82))
   const punch=()=>{
     combat.update(COMBAT.impact,player,true,false)
     combat.update(COMBAT.cooldown,player,false,false)
@@ -104,8 +113,8 @@ test('The employee stays a single actor across chunk changes and uses the shared
   assert.equal(health.state,NPC_STATE.FLEEING)
   assert.ok(Math.hypot(health.pose.x-employeeHome.x,health.pose.z-employeeHome.z)>.4)
   assert.ok(world.clearBox(health.pose.x,health.pose.z,0,.249,.249,1.74))
-  player.position.x=health.pose.x-.7
-  player.position.z=health.pose.z
+  player.position.x=health.pose.x
+  player.position.z=health.pose.z+.7
   for(let i=0;i<4;i++) punch()
   assert.equal(health.state,NPC_STATE.UNCONSCIOUS)
   for(let i=0;i<20;i++) employee.update(.04,spawn,null,()=>false,null,chunks)

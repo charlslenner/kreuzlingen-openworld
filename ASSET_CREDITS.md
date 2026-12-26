@@ -4,6 +4,10 @@
 
 [src/intro.mp4](src/intro.mp4) ist der für Kreuzlingen Open World bereitgestellte Higgsfield-Export `hf_20261225_213819_c668e0df-fa16-4603-bbd5-56d053dc948d.mp4`. Bild und Ton wurden unverändert übernommen (15 Sekunden, 1280 × 720, 24 Bilder pro Sekunde). [src/intro.jpg](src/intro.jpg) zeigt ein Standbild aus dem Film bei 0,12 Sekunden. Eine separate Lizenz für die Weiterverwendung des Videos wurde nicht mitgeliefert.
 
+## Bahnhof Kreuzlingen
+
+Die Grundrisse, Gleis- und Tunnelachsen sowie das Höhenraster stammen aus den im Projekt vorhandenen Daten von swisstopo. Die 38 lokalen Vorlagen aus `HB.zip` sind unter `.tools/hb-analyse/bilder.json` ihren Originalnamen zugeordnet. Die Bildrechte bleiben bei den jeweiligen Rechteinhabern. Weder Fotos noch Kartenausschnitte oder Werbemotive werden mitgeliefert. Die [Zugänge, Gleise und Ausstattung](docs/Bahnhof.md) bestehen aus eigener Geometrie. Die zwei abstrakten Plakate, Velosymbole, Texttafeln sowie die Muster für Pflaster und Schotter werden im Projekt erzeugt.
+
 ## Strecke von der Pizzeria Mamma Mia bis zum Bahnhof
 
 Die 81 Strassenaufnahmen vom 25. Dezember 2026 und die eingezeichnete Routenkarte in `mamamia-bhf_references/` dienten ausschliesslich als lokale Ansichtsvorlagen. Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Das Spiel verwendet keine Bildausschnitte oder Texturen daraus.

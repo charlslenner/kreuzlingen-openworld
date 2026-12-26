@@ -39,7 +39,38 @@ material.onBeforeCompile=shader=>{
     `)
     .replace('#include <color_fragment>',`
       #include <color_fragment>
-      if (vSurface.z > 3.5) {
+      if (vSurface.z > 5.5) {
+        // Gebrochener Schotter, fest in Weltkoordinaten. Die Kanten der
+        // kleinen Steine verschwinden, sobald sie unter zwei Pixel fallen.
+        vec2 p = vSurface.xy * vec2(19., 23.);
+        float detail = 1.-smoothstep(.23,.65,max(fwidth(p.x),fwidth(p.y)));
+        p.x += .37*mod(floor(p.y),3.);
+        vec2 cell = floor(p);
+        cell.x += .5*step(1.,fract(p.x)+fract(p.y));
+        vec3 r = fract(cell.xyx*vec3(.1331,.1273,.1013));
+        r += dot(r,r.yzx+33.33);
+        float stone = fract((r.x+r.y)*r.z)-.5;
+        float grain = texture2D(plaster, vSurface.xy*.162).r;
+        diffuseColor.rgb *= clamp(1.+(grain-.93)*3.8+stone*detail*1.36,.29,1.95);
+      } else if (vSurface.z > 4.5) {
+        // Perron in Metern. Fugen und die Längsrippen der weissen
+        // Sicherheitslinie verschwinden vor dem Flimmern in der Ferne.
+        vec2 q = vSurface.xy;
+        float edge = abs(q.y);
+        vec2 brick = q * (edge < 1.0 ? vec2(1.65, 3.) : vec2(3., 6.));
+        brick.x += .5 * mod(floor(brick.y), 2.);
+        vec2 joint = abs(fract(brick+.5)-.5);
+        float pixel = max(fwidth(q.x), fwidth(q.y));
+        float detail = 1.-smoothstep(.02,.13,pixel);
+        float seam = 1.-smoothstep(.008,.04+pixel,min(joint.x,joint.y));
+        float tone = texture2D(plaster,q*.32).r;
+        diffuseColor.rgb *= (edge < 1.0 ? .76 : 1.) * (tone-.19*detail*seam);
+        if (edge < .12) diffuseColor.rgb = vec3(.64,.63,.58);
+        float stripe = 1.-smoothstep(.15,.15+max(.003,pixel),abs(edge-.53));
+        float ribs = smoothstep(.11,.3,abs(fract(edge*24.)-.5));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.96,.95,.9)*(1.-.28*(1.-ribs)*
+          (1.-smoothstep(.003,.022,pixel))),stripe);
+      } else if (vSurface.z > 3.5) {
         float grain = texture2D(plaster, vSurface.xy).r;
         float groove = texture2D(plaster, vSurface.xy * vec2(3.8, 1.2)).r;
         diffuseColor.rgb *= clamp(1.05 + (grain + groove - 1.84) * 3.4, 0.38, 1.47);
@@ -83,6 +114,14 @@ export class NeighbourhoodBatch extends Batch {
     this.finishes.push({start,end:this.positions.length,kind:1})
   }
 
+  ballastFrom(start) {
+    this.finishes.push({start,end:this.positions.length,kind:6})
+  }
+
+  pavingFrom(start,frame,edge) {
+    this.finishes.push({start,end:this.positions.length,kind:5,frame,edge})
+  }
+
   glass(x,y,z,w,h,color,angle) {
     const start=this.positions.length
     this.face(x,y,z,w,h,color,angle)
@@ -92,9 +131,16 @@ export class NeighbourhoodBatch extends Batch {
   flush(scene,cast=true) {
     if(!this.finishes.length) return super.flush(scene,cast)
     const surface=new Float32Array(this.positions.length)
-    for(const {start,end,kind,sill,height} of this.finishes) {
+    for(const {start,end,kind,sill,height,frame,edge} of this.finishes) {
       for(let i=start;i<end;i+=3) {
-        if(kind===4) {
+        if(kind===6) {
+          surface[i]=this.positions[i]
+          surface[i+1]=this.positions[i+2]
+        } else if(kind===5) {
+          const [s,v]=frame.local([this.positions[i],0,this.positions[i+2]])
+          surface[i]=s
+          surface[i+1]=v-edge
+        } else if(kind===4) {
           const x=this.positions[i],z=this.positions[i+2]
           surface[i]=(x*this.normals[i+2]-z*this.normals[i])*1.75
           surface[i+1]=this.positions[i+1]*.57

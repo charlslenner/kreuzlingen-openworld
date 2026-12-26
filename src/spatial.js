@@ -15,6 +15,7 @@ import { hauptStreet } from './hauptStreet.js'
 import { kreiselStreet } from './kreiselStreet.js'
 import { loewenStreet } from './loewenStreet.js'
 import { bahnhofPlatz } from './bahnhofPlatz.js'
+import { bahnhofRails } from './bahnhofRails.js'
 import { bahnhof, loewen, mamma, national, schuetzen } from './area.js'
 import { mammaStreet } from './mammaStreet.js'
 import { nationalStreet } from './nationalStreet.js'
@@ -108,7 +109,7 @@ export function createIndex(size=WORLD.chunk) {
   const east=rebstockAxis(roads)
   const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments,...haupt.segments])
   const plot=surface=>distribute(bounds(surface.p),4,'emmishofenPlots',surface)
-  emmishofenStreet(emmishofen,owner,addStrip,project,plot)
+  emmishofenStreet(emmishofen,owner,addStrip,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
   hauptStreet(haupt,owner,addStrip,plot,legend)
   for(const segment of kreisel.segments) local.add(segment)
@@ -123,6 +124,7 @@ export function createIndex(size=WORLD.chunk) {
   for(const segment of schuetzen.segments) local.add(segment)
   schuetzenStreet(schuetzen,owner,addStrip,plot,legend,project)
   for(const segment of bahnhof.segments) local.add(segment)
+  for(const segment of bahnhofRails) local.add(segment)
   bahnhofPlatz(bahnhof,owner,addStrip,plot)
   unterseeStreet(untersee,owner,addStrip,trees,size,legend)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)

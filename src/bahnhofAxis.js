@@ -2,8 +2,12 @@ import { elevation } from './landmarks.js'
 
 // Längsachse ab der bestehenden Apollo-Zufahrt, positive Querabstände zur Bahn.
 // Die leichte Verschwenkung vor dem Empfangsgebäude lässt Platz fürs Trottoir.
+export function bahnhofFrame(project) {
+  return elevation(project([139.36,-197.93]),project([372.26,-129.52]))
+}
+
 export function bahnhofAxis(roads,project,trees) {
-  const frame=elevation(project([139.36,-197.93]),project([372.26,-129.52]))
+  const frame=bahnhofFrame(project)
   const local=([x,z])=>frame.local([x,0,z])
   const point=frame.point
   const shift=s=>-1.9*Math.max(0,Math.min(1,(s-82)/28,(163-s)/26))

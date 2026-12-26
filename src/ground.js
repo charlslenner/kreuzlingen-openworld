@@ -1,5 +1,99 @@
-import { randomSequence } from './geometry.js'
-import { STATION } from './config.js'
+import { canvasTexture, randomSequence } from './geometry.js'
+import { layout } from './shopLayout.js'
+import { STATION, WORLD } from './config.js'
+
+// Ein gemeinsamer Ausschnitt für beide Abschnitte, x = −10…4, z = −8…0.
+// Die 7 Pixel pro Meter der Stadtkarte allein würden die Schrift verlieren.
+let floorMap
+function tiles(ctx,shop) {
+  ctx.scale(64,64)
+  ctx.translate(10,8)
+  ctx.beginPath()
+  for(const p of shop.p) ctx.lineTo(...p)
+  ctx.clip()
+  const tone=randomSequence(321)
+  ctx.fillStyle='#544e45'
+  ctx.fillRect(-10,-8,14,8)
+  for(let i=-25;i<=10;i++) for(let j=1;j<=20;j++) {
+    const gray=210+Math.floor(tone()*9)
+    ctx.fillStyle=`rgb(${gray},${gray-4},${gray-15})`
+    ctx.fillRect(.4*i-.19,-.4*j+.005,.39,.39)
+  }
+  // Weiche Kontaktkanten unter den Sockeln, unabhängig vom Sonnenstand.
+  for(const item of [layout.counter,layout.window,layout.sweets,layout.coolers,layout.ice,
+    layout.fruit,...layout.islands,layout.showcase,layout.press,layout.stand,layout.trolley]) {
+    ctx.fillStyle='#2a21161c'
+    for(const r of [.16,.08,.04]) ctx.fillRect(item.left-r,item.back-r,item.w+2*r,item.d+2*r)
+  }
+  const near=-.06,far=layout.stand.front+.12
+  ctx.fillStyle='#343339'
+  ctx.fillRect(-1.2,far,2.4,near-far)
+  ctx.fillStyle='#615e66'
+  ctx.fillRect(-1.14,far+.06,2.28,near-far-.12)
+  for(const side of [-1,1]) {
+    ctx.save()
+    ctx.translate(.865*side,(near+far)/2)
+    ctx.rotate(side*Math.PI/2)
+    ctx.fillStyle='#b4b1b2'
+    ctx.fillRect(-1.62,-.26,3.24,.52)
+    ctx.scale(.01,.01)
+    ctx.fillStyle='#38373d'
+    ctx.textAlign='center'
+    ctx.font='italic 1000 54px Arial Black, Arial'
+    ctx.fillText('TAMOIL',0,19,292)
+    ctx.restore()
+  }
+  ctx.save()
+  ctx.translate(layout.counter.right+1,layout.counter.z+.18)
+  ctx.rotate(-Math.PI/2)
+  ctx.scale(.01,.01)
+  ctx.beginPath()
+  ctx.arc(0,0,30,0,2*Math.PI)
+  ctx.fillStyle='#fcf9ed'
+  ctx.fill()
+  ctx.clip()
+  ctx.beginPath()
+  ctx.arc(0,0,28,0,2*Math.PI)
+  ctx.fillStyle='#174592'
+  ctx.fill()
+  ctx.fillStyle='#ffffff'
+  ctx.fillRect(-30,-5,60,10)
+  ctx.textAlign='center'
+  ctx.font='bold 7px Arial'
+  ctx.fillText('Tanken',0,-11)
+  ctx.fillText('Vorteile',0,16)
+  ctx.fillStyle='#d13331'
+  for(const x of [-26,-13,0,13,26]) ctx.fillRect(x-5,-3,10,6)
+  ctx.restore()
+}
+
+// In das vorhandene Geländematerial einbetten. Die UVs bleiben beim
+// Detailwechsel und am gemeinsamen Rand x=0 an dieselben Meter gebunden.
+export function shopFloor(material,{left,top}) {
+  if(top!==-WORLD.chunk || (left!==-WORLD.chunk && left!==0)) return
+  const draw=material.onBeforeCompile
+  const key=material.customProgramCacheKey()+'-shop'
+  material.customProgramCacheKey=()=>key
+  material.onBeforeCompile=(shader,renderer)=>{
+    draw.call(material,shader,renderer)
+    shader.uniforms.shopTiles={value:floorMap}
+    shader.vertexShader='varying vec2 floorUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vec3 floorPosition=(modelMatrix*vec4(transformed,1.0)).xyz;
+      floorUV=vec2((floorPosition.x+10.0)/14.0,-floorPosition.z/8.0);
+    `)
+    shader.fragmentShader='varying vec2 floorUV; uniform sampler2D shopTiles;\n'+
+      shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec2 du=dFdx(floorUV), dv=dFdy(floorUV);
+        if(all(greaterThanEqual(floorUV,vec2(0.0))) && all(lessThanEqual(floorUV,vec2(1.0)))) {
+          vec4 tile=textureGrad(shopTiles,floorUV,du,dv);
+          diffuseColor.rgb=mix(diffuseColor.rgb,tile.rgb,tile.a);
+          totalEmissiveRadiance+=0.39*tile.rgb*tile.a;
+        }
+      `)
+  }
+}
 
 // Alle Details in Szenenmetern auf die vorhandene Geländetextur malen.
 // Auch am Kachelrand x=0 müssen Zufallsfolge und Strichanfänge übereinstimmen.
@@ -23,8 +117,8 @@ export function paintForecourt(ctx,shop,concrete) {
   for(const p of shop.p) ctx.lineTo(...p)
   ctx.fillStyle='#e1dfd5'
   ctx.fill()
-  ctx.fillStyle='#394354'
-  ctx.fillRect(-1.16,-1.735,2.32,1.65)
+  floorMap??=canvasTexture(896,512,c=>tiles(c,shop))
+  ctx.drawImage(floorMap.image,-10,-8,14,8)
 
   // Bündiger Anschluss an die bestehenden Randsteine beidseits der Zufahrt.
   const edge=x=>30.422+.015765*x

@@ -1,3 +1,5 @@
+import { railway } from './bahnhofRails.js'
+import { housePlatform } from './bahnhofPerrons.js'
 import { tyreEdge } from './kerbProfile.js'
 import { elevation } from './landmarks.js'
 import { board } from './bahnhofFacades.js'
@@ -135,13 +137,13 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
     for(let t=a;t<=b;t+=2.56) line(point(t,d),point(t,d+(d>11?-4.8:4.8)),.1)
     line(point(a,d),point(b,d),.12)
   }
-  for(const s of [153,173,193,213,233]) {
+  for(const s of [193,213,233]) {
     line(point(s-8.5,16.39),point(s+8.5,16.39),.14,yellow)
     line(point(s+8.5,16.39),point(s+8.5,12),.15,yellow)
   }
   for(const [u,v] of [[70,6],[18,6],[153,6],[289,17]]) parkingSign(u,v)
   for(const [a,b] of [[18,41],[44,68]]) hedge(point(a,5.96),point(b,5.96))
-  fence(point(17,25.5),point(74,25.5))
+  fence(point(17,24.1),point(74,24.1))
   fence(point(173.5,-10.8),point(186,-10.8))
   for(const u of [126,137]) {
     for(const v of [-7.5,-9.9]) post(point(u,v),.91,.092)
@@ -271,30 +273,7 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
   bicycles(elevation(point(139,-10),point(140,-10)),6)
   solid(point(138.7,-10),point(143.5,-10),1.94,1.1,(f,w)=>f.box(w/2,0,.15,w,.17,.19,iron))
 
-  // Bestehende Portalreihe endet bei s=53.4. Die Schienenköpfe sitzen
-  // genau über den importierten Gleisstreifen, auch in den Weichen.
-  for(const [[a,d],[b,h]] of axis.rails) {
-    const t=Math.max(53.4,Math.min(a,b)),end=Math.min(315,Math.max(a,b))
-    if(end-t<.01) continue
-    const at=s=>point(s,d+(h-d)*(s-a)/(b-a))
-    for(let start=t;start<end;start+=24) {
-      const p=at(start),q=at(Math.min(start+24,end)),e=elevation(p,q)
-      bar(p,6.45,q,6.45,.041,iron)
-      bar(p,7.04,q,7.04,.029,iron,0)
-      for(const side of [-.72,.72]) bar(e.point(0,side),.074,e.point(e.length,side),.074,.105,metal,1,.11)
-      for(let i=.35;i<e.length;i+=.81) bar(e.point(i,-1.27),.007,e.point(i,1.27),.007,.21,0x524c44,0,.046)
-    }
-  }
-  for(let s=82.4;s<316;s+=29) {
-    const foot=s>250?30:26.3
-    for(const d of [foot,51.5]) post(point(s,d),8.24,.13,metal)
-    for(const y of [7.57,8.07]) bar(point(s,foot),y,point(s,51.5),y,.155,iron,2)
-    for(let d=foot;d<51;d+=1.37) bar(point(s,d),7.55,point(s,d+.78),8.08,.094,iron)
-    for(const [[a,d],[b,h]] of axis.rails) if(s>=Math.min(a,b)&&s<Math.max(a,b)) {
-      const p=point(s,d+(h-d)*(s-a)/(b-a))
-      bar(p,6.45,p,7.57,.073,iron)
-    }
-  }
+  railway(owner,bar,plot)
   // Niedrige Sträucher und lockere Baumgruppen hinter dem Gleisfeld.
   for(let s=180;s<315;s+=5.9) {
     const d=54.5+Math.sin(s)*1.34
@@ -307,14 +286,15 @@ export function bahnhofPlatz(axis,owner,emit,plot) {
       f.foliage(s+1.83,d-.74,5.56,2.08,2.78,2.18,0x73964a)
     },[{p:frame.rect(s,d,3.9,2.5),top:2.51}])
   }
-  solid(point(243,27.25),point(307,30),.31,1.04,(f,w)=>{
+  solid(point(243,26.18),point(307,30),.31,1.04,(f,w)=>{
     f.box(w/2,0,.52,w,.31,1.04,stone)
     f.box(w/2,0,1.03,w,.36,.084,grey)
   })
-  solid(point(289,30),point(317,30.92),.24,3.23,(f,w)=>{
+  solid(point(289,30),point(317,30.54),.24,3.23,(f,w)=>{
     f.box(w/2,0,1.58,w,.19,3.21,0xd7d9d6)
     for(let s=0;s<w;s+=3.5) f.box(s,0,1.62,.14,.26,3.3,metal)
   })
+  housePlatform(axis,owner,bar)
   finish()
 }
 

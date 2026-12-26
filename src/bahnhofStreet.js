@@ -225,28 +225,8 @@ export function bahnhofStreet(owner,emit,plot) {
     const p=frame(s).point(6.84)
     add(p,b=>b.plant(p[0],1.06,p[1],1.87,1.38+(s%1),1.93,0x517138))
   }
-  // Bestehende Schienen bleiben auf Geländeniveau. Portalmasten der Fahrleitung.
+  // Die Fahrleitung wird zusammen mit dem Gleisfeld in bahnhofRails gezeichnet.
   const track=elevation(project([87.56,-243.41]),project([-19.57,-275.21]))
-  for(let i=-1;i<=4;i++) {
-    const s=i*29
-    const p=track.point(s,3.1),q=track.point(s,-21.8)
-    add(track.point(s,-9),(b,lod)=>{
-      for(const [x,z] of [p,q]) b.pole(x,4.1,z,.108,8.2,grey)
-      b.wall(p,q,8,.14,.19,steel)
-      if(lod===2) return
-      b.wall(p,q,7.57,.095,.12,steel)
-      for(let j=-21;j<=3;j+=1.5) {
-        const [x,z]=track.point(s,j)
-        b.pole(x,7.78,z,.043,.42,steel)
-      }
-      for(const offset of [0,-5,-11,-17]) {
-        const t=track.point(s,offset),[x,z]=t
-        b.pole(x,7.03,z,.04,1.19,steel)
-        if(i<4) b.wall(t,track.point(s+29,offset),6.45,.037,.037,dark)
-      }
-    },[post(p,8.2),post(q,8.2)])
-  }
-
   const railFence=elevation(track.point(-21,3.67),track.point(22,3.67))
   add(railFence.point(22,0),(b,lod)=>{
     const f=railFence.draw(b)

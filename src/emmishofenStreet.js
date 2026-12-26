@@ -40,7 +40,7 @@ export function emmishofenTrees({at},trees) {
     if(rowPoints.some(([x,z])=>Math.abs(p[0]-x)<1.5&&Math.hypot(p[0]-x,p[1]-z)<1.5)) p.height=8.2
 }
 
-export function emmishofenStreet({at,frame,length},owner,emit,project,plot) {
+export function emmishofenStreet({at,frame,length},owner,emit,plot) {
   function add([x,z],draw,solids=[]) {
     const cell=owner(x,z)
     cell.streetObjects??=[]
@@ -163,11 +163,11 @@ export function emmishofenStreet({at,frame,length},owner,emit,project,plot) {
       },[post([u,v],2.95)])
     }
   }
-  railway(at,project,add,post)
+  trackside(at,add,post)
   furnishings(at,frame,add,post)
 }
 
-function railway(at,project,add,post) {
+function trackside(at,add,post) {
   for(const [start,end,d] of [[21,277,-4.65],[51,118,4.65],[147,259,4.65],[281,301,5.45]]) {
     for(let t=start;t<end;t+=3) {
       const a=at(t,d),b=at(Math.min(end,t+3),d),e=elevation(a,b)
@@ -206,23 +206,6 @@ function railway(at,project,add,post) {
         }
       },[post([x,z],1.52,1.05)])
     }
-  }
-  // Bestehende Portale am westlichen Ende der drei Schienenstränge fortsetzen.
-  const track=elevation(project([87.56,-243.41]),project([-19.57,-275.21]))
-  for(const s of [-58,-87,-116]) {
-    const a=track.point(s,3.1),b=track.point(s,-21.8)
-    add(a,(batch,lod)=>{
-      for(const [x,z] of [a,b]) batch.pole(x,4.1,z,.108,8.2,iron)
-      batch.wall(a,b,8,.16,.19,iron)
-      if(lod===2) return
-      const f=track.draw(batch)
-      f.box(s,-9.35,7.53,.14,24.9,.1,iron)
-      for(let j=-21;j<=3;j+=1.5) f.box(s,j,7.76,.1,.083,.48,iron)
-      for(const d of [0,-5,-11,-17]) {
-        f.box(s,d,7.06,.07,.07,1.23,iron)
-        f.box(s+14.5,d,6.45,29,.035,.035,iron)
-      }
-    },[post(a,8.2),post(b,8.2)])
   }
 }
 

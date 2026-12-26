@@ -2,7 +2,7 @@ import { approachRoads } from './passages.js'
 import * as T from 'three'
 import { roadInk } from './roadInk.js'
 import { groundGeometry } from './terrainMesh.js'
-import { paintForecourt } from './ground.js'
+import { paintForecourt, shopFloor } from './ground.js'
 import { bridgeRoads, lowBridges } from './bridges.js'
 import { replacedRoads } from './underpass.js'
 import { canvasTexture, randomSequence } from './geometry.js'
@@ -223,6 +223,7 @@ export function groundTile(cell,lod=0) {
   const geometry=groundGeometry(cell,lod)
   const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({map}))
   roadInk(mesh.material,cell)
+  shopFloor(mesh.material,cell)
   mesh.rotation.x=-Math.PI/2
   mesh.position.set(cell.left+span/2,0,cell.top+span/2)
   mesh.receiveShadow=true

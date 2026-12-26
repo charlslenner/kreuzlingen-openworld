@@ -1,7 +1,12 @@
+import { Color } from 'three'
 import { passages, railBed } from './passages.js'
 import { terrain } from './terrain.js'
+import { addAccess } from './bahnhofStairs.js'
+import { addWest, markLine } from './bahnhofWest.js'
 
 const concrete=0xb7b3aa,steel=0x485258,ballast=0x80766b
+// Helle Leuchtflächen ohne zusätzliche Lichtquellen oder Materialwechsel.
+const lamp=new Color(3.7,3.6,2.9)
 const indices=[0,1,2,0,2,3]
 const rect=(a,b,l,r)=>[a.point(l),a.point(r),b.point(r),b.point(l)]
 const rim=(f,d)=>terrain(...f.point(d))
@@ -63,7 +68,10 @@ function addRailBed(owner,distribute) {
 // Zufahrten ausschneiden. Der Abschluss ragt unter den Belag am Portal.
 export function addPassages(owner,distribute) {
   addRailBed(owner,distribute)
-  for(const {sections,spans,w,entry,exit,kind,rail,inner} of passages) {
+  for(const route of passages) {
+    const {sections,spans,w,entry,exit,kind,rail,inner,station}=route
+    if(route.name==='Gleisquerung West') addWest(owner,route)
+    for(const branch of route.branches??[]) addAccess(owner,distribute,branch,route,ceiling)
     const left=inner===-1?-railBed.shoulder:-w,right=inner===1?railBed.shoulder:w
     // Je Rampe nur den Aussenrand schneiden. Innere Querschnitte
     // dürfen weder die Anzahl der Geländevertices noch die LOD erhöhen.
@@ -71,7 +79,9 @@ export function addPassages(owner,distribute) {
       if(ramp.length<2) continue
       distribute(ramp.map(f=>f.point(-w-.045)).concat(ramp.reverse().map(f=>f.point(w+.045))))
     }
-    for(const {a,b,covered} of spans) {
+    const railingEnd=station?spans.findLast(span=>span.b.s<=route.length-3):null
+    for(const span of spans) {
+      const {a,b,covered,openSide}=span
       const cell=owner(a.x,a.z)
 
       const solids=[]
@@ -89,7 +99,7 @@ export function addPassages(owner,distribute) {
           base:ceiling(portal,w),top:Math.max(rim(portal,w),rim(portal,-w))+1.03,absolute:true})
       }
       for(const side of [-1,1]) {
-        if(side===inner) continue
+        if(side===inner||side===openSide) continue
         const d=side*w
         const top=covered?Math.max(ya,yb):Math.max(rim(a,d),rim(b,d))+(railings?1.04:.085)
         if(railings||covered) solids.push({p:rect(a,b,d,d+.13*side),base:Math.min(a.height(d),b.height(d))-.12,top,absolute:true})
@@ -107,10 +117,28 @@ export function addPassages(owner,distribute) {
           quad([point(a,l),point(a,r),point(b,r),point(b,l)],color)
         }
         const wall=(d,l,m,h,k,color)=>quad([vertex(a,d,l),vertex(b,d,m),vertex(b,d,k),vertex(a,d,h)],color,d>0)
-        surface(left,right,0,rail?ballast:covered?0x4d4e50:0x666668)
+        const nearPortal=Math.min(Math.abs(a.s-entry),Math.abs(a.s-exit))<5
+        const paving=covered?(nearPortal?0x79797a:0x707172):0x858482
+        surface(left,right,0,station?paving:rail?ballast:covered?0x4d4e50:0x666668)
+        if(station) {
+          const d=route.name==='Bahnhof'?.47:-.58
+          markLine(batch,span,d-.055,d+.055,.009,covered?0xd6d4cc:0xf3efe1)
+          if(!lod) {
+            for(const side of [-1,1]) {
+              if(side===openSide) continue
+              const edge=side*(w-.09)
+              markLine(batch,span,edge-.066,edge+.066,.006,0x535555)
+            }
+          }
+        }
         if(covered) {
-          band(left,right,ya,yb,0x666563,true)
-          if(lod<2&&Math.floor(a.s/1.7)%4===0) band(-.12,.12,ya-.04,yb-.04,0xffe8b0,true)
+          band(left,right,ya,yb,station?0x989994:0x666563,true)
+          if(lod<2&&Math.floor(a.s/1.7)%4===0) {
+            if(station) {
+              band(-.15,.15,ya-.04,yb-.04,steel,true)
+              band(-.103,.103,ya-.05,yb-.05,lamp,true)
+            } else band(-.12,.12,ya-.04,yb-.04,0xffe8b0,true)
+          }
           if(portal) {
             const f=portal,y=ceiling(f,w)
             quad([vertex(f,-w,y),vertex(f,w,y),vertex(f,w,rim(f,w)+.18),vertex(f,-w,rim(f,-w)+.18)],concrete,f===b)
@@ -131,9 +159,30 @@ export function addPassages(owner,distribute) {
           const d=side*w
           if(rail) surface(side*.72-.067,side*.72+.067,.013,steel)
           else if(kind!=='minor') surface(side*(w-.52)-.07,side*(w-.52)+.07,.006,0xeeeada)
-          if(side===inner) continue
+          if(side===inner||side===openSide) continue
           const u=covered?ya:rim(a,d)+.085,v=covered?yb:rim(b,d)+.085
-          wall(d,a.height(d)-.04,b.height(d)-.04,u,v,covered?0x85827f:concrete)
+          const finish=nearPortal?0xcac6bd:0xb0b2b1
+          wall(d,a.height(d)-.04,b.height(d)-.04,u,v,covered?(station?finish:0x85827f):concrete)
+          if(station&&lod<2) {
+            const inset=d-side*.012
+            wall(inset,a.height(d),b.height(d),a.height(d)+.17,b.height(d)+.17,0x767773)
+            if(covered) {
+              wall(inset,u-.16,v-.16,u,v,0x797c7c)
+              if(route.name==='Bahnhof'&&side===1&&a.s<entry+10) {
+                const d=w-.12
+                const hand=(f,rise)=>vertex(f,d,f.height(d)+rise)
+                const [x,z]=a.point(d)
+                batch.pole(x,a.height()+.48,z,.032,.96,steel)
+                for(const h of [.49,.94]) batch.limb(hand(a,h),hand(b,h),.062,0xbabdbb)
+              }
+              if(!lod) {
+                const [x,z]=a.point(inset)
+                batch.box(x,(a.height()+u)/2,z,.016,u-a.height(),.016,0x93928c)
+                const y=a.height()+1.14
+                wall(inset,y,y,y+.012,y+.012,0x959797)
+              }
+            }
+          }
           if(covered) continue
           const outside=d+side*.15
           band(Math.min(d,outside),Math.max(d,outside),u,v,concrete)
@@ -141,6 +190,10 @@ export function addPassages(owner,distribute) {
           if(lod===2||!railings) continue
           const [x,z]=a.point(d)
           batch.pole(x,u+.48,z,.042,1,steel)
+          if(station&&(b.s===entry||span===railingEnd)) {
+            const [x,z]=b.point(d)
+            batch.pole(x,v+.48,z,.042,1,steel)
+          }
           for(const rise of [.45,.94]) {
             wall(d,u+rise,v+rise,u+rise+.06,v+rise+.06,steel)
             band(d-.036,d+.036,u+rise+.06,v+rise+.06,steel)
