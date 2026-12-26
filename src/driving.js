@@ -41,6 +41,17 @@ export function transmission(v,dt) {
   v.rpm=damp(v.rpm,Math.min(redline,Math.max(free,coupled)),v.shiftTime?19:load?16:9,dt)
 }
 
+function driveTorque({spec,rpm,gear,speed},top) {
+  if(!spec.rearDrive) return 1.146-.162*(speed/top)**2-.017*(gear-1)
+  // Breites Drehmomentmaximum des 5.0. Die Kraft am Rad sinkt mit
+  // jedem Gang, nach dem Hochschalten liegt wieder mehr Drehmoment an.
+  const {peakRpm,idleDrop,redlineDrop,pull}=spec.rearDrive
+  const {idle,redline}=GEARS.car
+  const drop=rpm<peakRpm ? idleDrop*((rpm-peakRpm)/(peakRpm-idle))**2
+    : redlineDrop*((rpm-peakRpm)/(redline-peakRpm))**2
+  return (1-drop)*pull[gear-1]
+}
+
 export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   const {spec,speed}=v,bike=!!spec.riderHeight
   const top=spec.playerTopSpeed??spec.topSpeed
@@ -74,7 +85,7 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
     v.reverseDelay=0
     if(gas) {
       target=top
-      const torque=1.146-.162*(speed/top)**2-.017*(v.gear-1)
+      const torque=driveTorque(v,top)
       const drive=(spec.playerAcceleration??spec.acceleration)*torque*(v.powerFactor??1)*v.throttlePressure
       rate=Math.min(drive,(bike?10:11.8)*road.grip)*(v.shiftTime?.1:1)-drag
       // Stark beschädigte Fahrzeuge bleiben auch im Gras rangierbar.

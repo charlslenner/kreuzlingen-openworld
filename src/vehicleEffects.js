@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { vehicleGround } from './roadSurface.js'
+import { CAR } from './config.js'
 
 const capacity=144,tracks=256
 const jitter=()=>Math.random()-.5
@@ -100,7 +101,15 @@ export class VehicleEffects {
     part.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)
     mesh.position.copy(centre.applyMatrix4(part.matrixWorld))
     piece.velocity.copy(v.velocity).multiplyScalar(.46)
-    piece.velocity.x+=jitter()*2
+    if(v.spec===CAR) {
+      // Bei einem harten Stopp ist die Wagenbewegung schon abgeklungen.
+      // Haube und Schürzen rutschen trotzdem vom jeweiligen Ende weg.
+      const rear=part.position.z>0
+      const kick=rear?2.1:part.position.y>.7?-3.4:-2.3
+      const side=jitter()*1.6,c=Math.cos(v.yaw),s=Math.sin(v.yaw)
+      piece.velocity.x+=side*c+kick*s
+      piece.velocity.z+=kick*c-side*s
+    } else piece.velocity.x+=jitter()*2
     piece.velocity.y=1.6+Math.random()
     piece.speed=jitter()*5
     piece.floor=v.contact
@@ -155,20 +164,24 @@ export class VehicleEffects {
     if(d && state.revision!==d.revision) {
       state.revision=d.revision
       const {last}=d
-      const a=last.x*spec.halfWidth,b=dir*last.z*spec.halfLength
-      const x=p.x+c*a+s*b,z=p.z-s*a+c*b
+      const x=p.x+c*last.px+s*last.pz,z=p.z-s*last.px+c*last.pz
       if(d.time-last.time<.13 && last.severity>5.7) {
-        for(let i=0;i<8;i++) this.spawn(x,v.contact+.44,z,1,.52,.06,.12+Math.random()*.19,.047,10,4)
-        if(!state.glass && d.zones.windshield>=1.4) {
-          for(let i=0;i<9;i++) this.spawn(x,v.contact+1,z,.71,.91,1,.36,.055,12,3)
+        const y=v.contact+(last.arch?.71:.44)
+        for(let i=0;i<8;i++) this.spawn(x,y,z,1,.52,.06,.12+Math.random()*.19,.047,10,4)
+        const q=d.crack
+        if(!state.glass && d.zones.windshield>=1.4 && (!q || d.time-q.time<.13)) {
+          // Am offenen Wagen fällt Glas nur an der Windschutzscheibe an.
+          const gx=q?p.x+c*q.x+s*q.z:x,gz=q?p.z-s*q.x+c*q.z:z
+          for(let i=0;i<9;i++) this.spawn(gx,v.contact+(q?.y??1),gz,.71,.91,1,.36,.055,12,3)
           state.glass=true
         }
       }
     }
     // Direkt nach dem Treffer kurz ausdampfen. Danach gibt es nur einzelne
     // Stösse unter Last, auch wenn die KI lange an einem Vortritt wartet.
-    if(d?.zones.engine>=3 && (d.time-d.last.time<2.5 ||
-       (v.throttle || Math.abs(v.speed)>1) && (d.time-d.last.time)%6<.9) &&
+    const engineAge=d && d.time-(d.engineTime??d.last.time)
+    if(d?.zones.engine>=3 && (engineAge<2.5 ||
+       (v.throttle || Math.abs(v.speed)>1) && engineAge%6<.9) &&
        (state.smoke-=dt)<=0) {
       const offset=dir*spec.halfLength*.66
       this.spawn(p.x+s*offset,v.contact+.87,p.z+c*offset,.105,.114,.13,1.05,.55,-.42,.8)

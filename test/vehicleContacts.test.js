@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Car } from '../src/car.js'
-import { FLEET_SPECS } from '../src/config.js'
+import { CAR, FLEET_SPECS } from '../src/config.js'
 import { CollisionWorld } from '../src/collision.js'
 import { Scooter } from '../src/scooter.js'
 import { PostBus } from '../src/postBus.js'
@@ -45,7 +45,8 @@ test('Seitentreffer mit Hebel, Streifen und übereinanderliegende Strassen',()=>
   assert.equal(resolveTrafficContacts([a,b],world),1)
   assert.ok(b.velocity.x>1 && Math.abs(b.spin)>.15 && Math.abs(b.spin)<=1.25)
   assert.ok(a.velocity.x<14 && b.position.x>0)
-  const c=at(-2.4,0,15,-.16),d=at(0,0,11)
+  // Parallel wären 25 cm frei. Beim Einlenken streift die vordere Ecke.
+  const c=at(-2*CAR.halfWidth-.25,0,15,-.16),d=at(0,0,11)
   d.position.y=4
   assert.equal(resolveTrafficContacts([c,d],world),0)
   d.position.y=0
@@ -74,34 +75,38 @@ test('Das Postauto bleibt auf der Route, das Motorrad wird begrenzt abgelenkt',(
 test('Drei Fahrzeuge vor Mauer und veränderlicher Umriss ohne zusätzliche Registrierungen',()=>{
   const world=new CollisionWorld()
   world.dynamicVehicles=true
-  const cars=[at(0,0,19),at(0,-4.21),at(0,-8.45)]
-  world.box(0,-10.79,12,.1,4)
+  // Beim Auffahren 29 und 26 cm Überdeckung, 4 cm vor der Mauer frei.
+  const length=2*CAR.halfLength,middle=-length+.29,front=middle-length+.26
+  const wall=front-CAR.halfLength-.04
+  const cars=[at(0,0,19),at(0,middle),at(0,front)]
+  world.box(0,wall-.05,12,.1,4)
   for(const c of cars) c.syncFootprint(world)
-  assert.ok(world.clearBox(0,-4.21,0,1,2,1,null,0,true))
-  assert.ok(!world.clearBox(0,-4.21,0,1,2,1))
+  assert.ok(world.clearBox(0,middle,0,1,2,1,null,0,true))
+  assert.ok(!world.clearBox(0,middle,0,1,2,1))
   for(let i=0;i<90;i++) {
     resolveTrafficContacts(cars,world)
     for(const c of cars) {
       updateCoasting(c,1/60,world)
       c.syncFootprint(world)
       assert.equal(world.nearby(c.position).filter(item=>item.owner===c).length,1)
-      assert.ok(c.position.z>=-10.74+c.spec.halfLength-.001)
+      assert.ok(c.position.z>=wall+c.spec.halfLength-.001)
       assert.ok(Number.isFinite(c.yaw) && Number.isFinite(c.speed))
     }
   }
-  assert.ok(cars[0].position.z-cars[1].position.z>4.48)
-  assert.ok(cars[1].position.z-cars[2].position.z>4.48)
+  assert.ok(cars[0].position.z-cars[1].position.z>length-.02)
+  assert.ok(cars[1].position.z-cars[2].position.z>length-.02)
   for(const c of cars) c.removeFootprint()
   assert.ok(!world.nearby(cars[1].position).some(item=>item.owner))
 })
 
 test('Eine schnelle Eckberührung zwischen zwei getrennten Endlagen überträgt einen Impuls',()=>{
   const world=new CollisionWorld()
-  const a=at(-2.24,-4.05,27),b=at(0,0,0)
+  // Anfangs 9 cm seitlicher Abstand, hinten noch 45 cm auf gleicher Höhe.
+  const a=at(-2*CAR.halfWidth-.09,-2*CAR.halfLength+.45,27),b=at(0,0,0)
   a.lateral=9
   assert.equal(resolveTrafficContacts([a,b],world),0)
   a.update(.06,{},world)
-  assert.ok(a.position.z< -4.5)
+  assert.ok(a.position.z< -2*CAR.halfLength)
   assert.equal(resolveTrafficContacts([a,b],world),1)
   assert.ok(b.velocity.x>0 && a.speed>20)
   assert.equal(resolveTrafficContacts([a,b],world),0)

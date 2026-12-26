@@ -179,7 +179,8 @@ async function start(intro) {
   function drawCity(position) {
     trafficVisible=drawFleet(position,cityTime)
     people.draw(position)
-    carModel.draw(session.car,session.car.position.distanceToSquared(position)<WORLD.view**2,false)
+    const distanceSq=session.car.position.distanceToSquared(position)
+    carModel.draw(session.car,distanceSq<WORLD.view**2,distanceSq,cityTime)
   }
   const blocksPedestrian=(x,z)=>session.blocksPedestrian(x,z)
   const blocksRider=(x,z)=>blocksPedestrian(x,z) || employee.occupies(x,z,.29)

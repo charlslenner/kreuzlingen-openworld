@@ -85,7 +85,8 @@ test('Aufprall auf die Autoseite löst den Fahrer nur zur freien Seite',()=>{
   world.dynamicVehicles=true
   world.box(-1.75,0,.25,2,2)
   const car=new Car()
-  car.position.set(0,0,2.08)
+  // Das Vorderrad überschneidet die quer stehende Autoseite um 5 cm.
+  car.position.set(0,0,bike.spec.halfLength+car.spec.halfWidth-.05)
   car.yaw=-Math.PI/2
   assert.ok(resolveTrafficContacts([car,bike],world)>0)
   car.syncFootprint(world)

@@ -7,7 +7,7 @@ import { createCarModel } from '../src/carModel.js'
 
 const corners=['FrontLeft','FrontRight','RearLeft','RearRight']
 
-test('Das Coupé passt in die Kollisionsfläche und die Kotflügel lassen vier echte Radausschnitte frei',()=>{
+test('Das Cabrio passt in die Kollisionsfläche und die Kotflügel lassen vier echte Radausschnitte frei',()=>{
   const scene=new Scene()
   createCarModel(scene)
   const bounds=new Box3().setFromObject(scene,true)
@@ -42,7 +42,7 @@ test('Beide Vorderräder lenken, vier Räder federn einzeln und die Bremsen dreh
   car.steer=.35
   car.bodyPitch=-.027
   car.bodyRoll=.015
-  draw(car,true,true)
+  draw(car,true)
   const body=scene.getObjectByName('Karosserie')
   assert.equal(body.rotation.x,car.bodyPitch)
   assert.equal(body.rotation.z,car.bodyRoll)
@@ -56,25 +56,25 @@ test('Beide Vorderräder lenken, vier Räder federn einzeln und die Bremsen dreh
   }
 })
 
-test('Sitzpose, Bremslicht und Rückfahrlicht folgen dem Fahrzustand auch nach dem Ausblenden',()=>{
+test('Fernmodell ohne zweite Spielfigur zeigt Bremslicht und Rückfahrlicht auch nach dem Ausblenden',()=>{
   const scene=new Scene(),car=new Car()
   const draw=createCarModel(scene)
   const driver=scene.getObjectByName('Spielfigur am Lenkrad')
   const red=scene.getObjectByName('Bremsleuchten').material.color
   const white=scene.getObjectByName('Rückfahrleuchten').material.color
-  draw(car,true,false)
-  assert.ok(!driver.visible)
+  draw(car,true)
+  assert.equal(driver,undefined)
   const tail=red.r,off=white.r
   car.braking=true
-  draw(car,true,true)
-  assert.ok(driver.visible && red.r>tail && white.r===off)
+  draw(car,true)
+  assert.ok(red.r>tail && white.r===off)
   draw(car,false)
   assert.ok(!scene.getObjectByName('Sportwagen').visible)
   car.braking=false
   car.speed=-1
-  draw(car,true,true)
+  draw(car,true)
   assert.ok(red.r===tail && white.r>off && white.r===white.g && white.g===white.b)
   car.stop()
-  draw(car,true,false)
-  assert.ok(!driver.visible && red.r===tail && white.r===off)
+  draw(car,true)
+  assert.ok(red.r===tail && white.r===off)
 })

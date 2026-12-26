@@ -1,6 +1,11 @@
 import { MathUtils } from 'three'
 import { GEARS } from './config.js'
 
+// 5.0 H.O. mit Kreuzkurbelwelle. Pro 720° zünden vier Zylinder je Bank.
+// Aus den beiden Endrohren hört man ungleiche Abstände von 90°, 180° und
+// 270°. Die näher klingende Bank (1–4) erhält etwas mehr Direktschall.
+const firingOrder=[1,3,7,2,6,5,4,8]
+
 // Zündstärken, Resonanzen von Endtopf und Ansaugtrakt in Hz, Ventilgeräusch
 // und Laufzeit der ersten Reflexion im Auspuff. Eigenständige Klangentwürfe.
 const engines={
@@ -10,7 +15,7 @@ const engines={
   estate:{pulses:[.76,.95,.69,.9],body:87,port:292,tick:.22,pipe:.013},
   suv:   {pulses:[.93,.77,.73,1,.83],body:78,port:230,tick:.48,pipe:.0135},
   van:   {pulses:[1,.53,.87,.6],body:75,port:210,tick:.64,pipe:.016},
-  car:   {pulses:[1,.34,.43,1,.38,.96,.88,.32],body:101,port:381,tick:.31,pipe:.0072},
+  car:   {pulses:firingOrder.map(c=>c<=4?1:.49),body:81,port:267,tick:.13,pipe:.0098},
   bike:  {pulses:[1,.82,.92,.7],body:206,port:795,tick:.39,pipe:.0042},
   bus:   {pulses:[1,.63,.8,.71,.95,.68],body:61,port:162,tick:.57,pipe:.022}
 }
@@ -19,6 +24,22 @@ const tau=2*Math.PI,cycle=1536,cycles=8,sampleRate=24000
 const baseRpm=120*sampleRate/cycle
 export const bandCount=4
 const bandRpm=({idle,redline},i)=>idle*(redline/idle)**(i/(bandCount-1))
+
+// Die beiden Abgaswege schwingen unterschiedlich aus. Die kurze Druckfront
+// trägt auch auf kleinen Lautsprechern, der längere Nachlauf liefert den Bass.
+function v8Impulse(hz,level,left) {
+  const {body,port}=engines.car
+  const pulse=new Float32Array(Math.ceil(hz*.057))
+  for(let j=0;j<pulse.length;j++) {
+    const t=j/hz
+    const pressure=(1-Math.exp(-3100*t))*Math.exp(-t*(430+130*level))
+    const bass=Math.sin(tau*(body+(left?9:0))*t)*Math.exp(-t*98)
+    const growl=Math.sin(tau*(left?174:153)*t)*Math.exp(-t*135)
+    const inlet=Math.sin(tau*(port+(left?23:0))*t)*Math.exp(-t*218)
+    pulse[j]=.72*pressure+.62*bass+.35*growl+(.18+.26*level)*inlet
+  }
+  return pulse
+}
 
 // Druckimpulse und abklingende Rohrresonanzen im Winkelraster der
 // Kurbelwelle. Jeder Puffer enthält acht ganze Viertaktzyklen. Auch das
@@ -29,26 +50,31 @@ export function combustion(kind,band) {
   const rpm=bandRpm(GEARS[kind],band)
   const hz=cycle*rpm/120,level=band/(bandCount-1)
   const wave=new Float32Array(cycle*cycles)
-  const impulse=new Float32Array(Math.ceil(hz*.036))
+  const v8=kind==='car'
+  const primary=v8?v8Impulse(hz,level,false):new Float32Array(Math.ceil(hz*.036))
+  const secondary=v8?v8Impulse(hz,level,true):primary
   let seed=body*3571
   const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5)
-  for(let i=0;i<impulse.length;i++) {
+  if(!v8) for(let i=0;i<primary.length;i++) {
     const t=i/hz
     const pressure=(1-Math.exp(-3600*t))*Math.exp(-t*(408+90*level))
     const exhaust=Math.sin(tau*body*t)*Math.exp(-t*119)
     const inlet=Math.sin(tau*port*t)*Math.exp(-t*232)
     const valves=(Math.sin(tau*(1450+port)*t)*.56+noise())*Math.exp(-t*860)
-    impulse[i]=pressure*.84+exhaust*.53+inlet*(.21+level*.39)+tick*valves
+    primary[i]=pressure*.84+exhaust*.53+inlet*(.21+level*.39)+tick*valves
   }
   // Winzige Zündversätze und Druckschwankungen unterscheiden die Zylinder.
   const spacing=cycle/pulses.length
   const turbulence=Math.min(1,tau*port*2.4/hz)
   for(let i=0;i<pulses.length*cycles;i++) {
     const cylinder=pulses[i%pulses.length]
-    // Die zweite Bank des Coupés hat einen etwas längeren Abgasweg.
-    const offset=kind==='car' && cylinder<.6?.16:0
-    const start=Math.round((i+.11+offset+noise()*(.104-.058*level))*spacing)
-    const peak=cylinder*(1+noise()*.33)
+    const left=v8 && firingOrder[i%pulses.length]>4
+    const impulse=left?secondary:primary
+    // Die Zündstreuung des V8 bleibt über alle Drehzahlbereiche korreliert.
+    // Der Rauschgenerator für die Strömung läuft davon unabhängig weiter.
+    const timing=v8?Math.sin(i*93.41+5.8)*.5:noise()
+    const start=Math.round((i+.11+(left?.18:0)+timing*(.104-.058*level))*spacing)
+    const peak=cylinder*(1+noise()*(v8?.54-.22*level:.33))
     let k=start,air=0
     for(let j=0;j<impulse.length;j++) {
       air+=turbulence*(noise()-air)
@@ -138,14 +164,25 @@ export class EngineSound {
     })
     const at=ctx.currentTime
     for(const source of this.sources) source.start(at)
-    this.exhaust=ctx.createOscillator()
-    this.exhaust.setPeriodicWave(audio.wave[kind]??=motorWave(ctx,kind))
-    this.exhaust.frequency.value=this.rpm/120
+    if(kind==='car') {
+      // Die Resonanz des V8 folgt direkt den vier Zündspuren, ohne zweiten
+      // Taktgeber. Damit bleibt auch bei Lastwechseln die Phase erhalten.
+      this.exhaust=ctx.createBiquadFilter()
+      this.exhaust.type='bandpass'
+      this.exhaust.Q.value=.83
+      this.exhaust.frequency.value=92
+      for(const {level} of this.bands) level.connect(this.exhaust)
+    } else {
+      this.exhaust=ctx.createOscillator()
+      this.exhaust.setPeriodicWave(audio.wave[kind]??=motorWave(ctx,kind))
+      this.exhaust.frequency.value=this.rpm/120
+      this.exhaust.start()
+      this.sources.push(this.exhaust)
+    }
     this.overrun=ctx.createGain()
     this.overrun.gain.value=0
     this.exhaust.connect(this.overrun).connect(cutoff)
-    this.exhaust.start()
-    this.intake=audio.loop(cutoff,engines[kind].port*2.7,'bandpass')
+    this.intake=audio.loop(cutoff,engines[kind].port*(kind==='car'?1.8:2.7),'bandpass')
     this.road=audio.loop(this.gain,670,'bandpass')
     this.brakes=audio.loop(this.gain,2650,'bandpass')
     this.squeal=ctx.createOscillator()
@@ -154,7 +191,7 @@ export class EngineSound {
     this.skid.gain.value=0
     this.squeal.connect(this.skid).connect(this.gain)
     this.squeal.start()
-    this.sources.push(this.exhaust,this.squeal,this.road.source,this.brakes.source,this.intake.source)
+    this.sources.push(this.squeal,this.road.source,this.brakes.source,this.intake.source)
     this.start=starting ? t : -10
     this.shift=-10
 
@@ -200,8 +237,13 @@ export class EngineSound {
       source.playbackRate.setTargetAtTime(pitch/baseRpm,t,.016)
       level.gain.setTargetAtTime(Math.sin(Math.PI*.5*weight),t,.03)
     }
-    this.exhaust.frequency.setTargetAtTime(pitch/120,t,.018)
-    this.overrun.gain.setTargetAtTime(.045+(1-load)*.22*ratio,t,.038)
+    if(kind==='car') {
+      this.exhaust.frequency.setTargetAtTime(72+pitch*.021,t,.029)
+      this.overrun.gain.setTargetAtTime(.19+.25*load+.13*(1-ratio),t,.038)
+    } else {
+      this.exhaust.frequency.setTargetAtTime(pitch/120,t,.018)
+      this.overrun.gain.setTargetAtTime(.045+(1-load)*.22*ratio,t,.038)
+    }
     this.cutoff.setTargetAtTime(610+engines[kind].port*(1.5+load*4+ratio*2.4),t,.05)
     this.gain.gain.setTargetAtTime(volume*(.25+.32*load+.15*ratio)*(age<.25?.52:1),t,.035)
     this.pan.pan.setTargetAtTime(pan,t,.045)
@@ -238,8 +280,9 @@ export class EngineSound {
     const end=t+.025,level=this.gain.gain
     level.setValueAtTime(level.value,t)
     level.linearRampToValueAtTime(0,end)
-    this.exhaust.onended=()=>{
+    this.sources[0].onended=()=>{
       for(const node of this.sources) node.disconnect()
+      if(this.kind==='car') this.exhaust.disconnect()
       for(const {level} of this.bands) level.disconnect()
       for(const node of [this.gain,this.pan,this.filter,this.skid,this.overrun]) node.disconnect()
     }

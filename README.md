@@ -1,6 +1,6 @@
 # Kreuzlingen Open World 0.9.0
 
-Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Du kannst dich im Schweizer Teil des 1’000-m-Kreises frei bewegen. Hinter den geschlossenen Zollschranken sind Strassen und Häuser von Konstanz sichtbar. Links vom Startpunkt steht ein schwarzer Sportwagen. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
+Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Du kannst dich im Schweizer Teil des 1’000-m-Kreises frei bewegen. Hinter den geschlossenen Zollschranken sind Strassen und Häuser von Konstanz sichtbar. Links vom Startpunkt steht der silbergraue Ford Mustang Foxbody 5.0 V8 von 1989 mit geöffnetem Verdeck. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
@@ -22,7 +22,7 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 ## Neu in Version 0.9.0
 
-**Fahren.** Für eine kleine Spurkorrektur kurz lenken. Hältst du länger, schlagen die Vorderräder stärker ein. Das Coupé fährt sanfter an, beim Bremsen baut sich der Druck auf. Für einen Drift lenkst du ein und hältst kurz die Handbremse. Beim Loslassen greift die Hinterachse wieder. Die Kamera lässt den Wagen in die Kurve eindrehen und folgt mit etwas Abstand. Der [Fahrbericht](docs/Fahrphysik.md) vergleicht die Fahrten mit 0.8.0.
+**Fahren.** Für eine kleine Spurkorrektur kurz lenken. Hältst du länger, schlagen die Vorderräder stärker ein. Der Mustang hat Hinterradantrieb und fünf automatisch geschaltete Gänge. Unter Last kann das Heck in der Kurve ausbrechen. Beim Bremsen baut sich der Druck auf. Für einen Drift lenkst du ein und hältst kurz die Handbremse. Beim Loslassen greift die Hinterachse wieder. Die Kamera lässt den Wagen in die Kurve eindrehen und folgt mit etwas Abstand. Der [Fahrbericht](docs/Fahrphysik.md) vergleicht die Fahrten mit 0.8.0.
 
 **Mit dem Daumen lenken.** Links unten zeigt der helle Knopf die Stärke deiner Eingabe an. Die Mitte ist neutral. Du kannst von einem Pfeil zum anderen und vom Gas zur Bremse gleiten, ohne abzusetzen. Mit weiteren Fingern kannst du die Handbremse halten und gleichzeitig die Kamera schwenken.
 
@@ -48,7 +48,7 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 **Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Ein bisheriger Lenker steigt aus, weicht zurück und flieht zu Fuss. Erst danach setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
 
-**Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Das Motorrad erreicht weiterhin 90 km/h, das schwarze Coupé 100 km/h. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
+**Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Das Motorrad erreicht weiterhin 90 km/h, der Mustang 100 km/h. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
 
 ### Fahrzeugbestand
 
@@ -83,7 +83,7 @@ Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Mo
 
 | Modell | Quelle und Lizenz | Aufbereitung |
 | --- | --- | --- |
-| Schwarzes Sportcoupé | Eigenes [Blender-Modell](scripts/vehicles.py) ohne Markenlogo | Bewegliche Türen, animierte Spielfigur, Keilform, 4,50 m Länge, 2,58 m Radstand, ausgeschnittene Radläufe, lenkbare Vorderachse, Felgen und Bremsen, getönte Scheiben, Innenraum, Brems- und Rückfahrlichter sowie fiktives TG-Kontrollschild. Die Lackreflexion bildet Himmel und Strasse vereinfacht ab. |
+| Mustang Foxbody 5.0 V8 | Eigenes [Blender-Modell](scripts/foxbody/README.md) ohne Markenlogo | Offenes Cabriolet, 4,57 m Länge, 2,554 m Radstand, silbergrauer Lack, Fünfspeichenräder, bewegliche Türen und Spiegel, Innenraum mit Spielfigur am Lenkrad, vereinfachter Motorraum und TG 060606. |
 | Verkehrsautos | Eigene [Blender-Modelle](scripts/vehicles.py) | Zehn Profile mit einzelnen Türen, Innenraum, Beleuchtung, lenkenden Achsen, TG-Schildern und vereinfachten Fernmodellen. |
 | Passanten und Lenker | Eigene [Blender-Modelle](scripts/passanten.py) | Zwölf Varianten mit je 15 Knochen. Bis 15 m rund 4’300–5’100 Dreiecke pro Person, bis 35 m rund 1’300–1’600. Danach vereinfachte Instanzen bis 70 m. Etwas Spielraum beim Wechsel verhindert häufiges Umschalten. |
 | Rotes Sportmotorrad | Eigene [Verkleidung und Mechanik](src/motorcycle.js), in [Blender](scripts/vehicles.py) verfeinert, und [Fahrerpose](src/motorcyclePose.js) | 1,42 m Radstand, breites Hinterrad, bewegliche Gabel, Tank, Kette, Auspuff, Seitenständer und Bremslicht. Beide Fahrer lehnen sich mit dem Motorrad in die Kurve, halten den Lenker und tragen während der Fahrt einen Integralhelm. |
@@ -388,6 +388,10 @@ Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten mö
 
 ## Steuerung im Sportwagen
 
+Der Mustang ersetzt das bisherige Coupé am selben Parkplatz. Die [Fahrphysik](docs/Fahrphysik.md) verbindet kräftigen Durchzug bei mittleren Drehzahlen mit einer weicheren Federung. Das Spiel behält das Limit von 100 km/h und eine für die Stadt beschleunigte Gangfolge bei. Den [V8-Klang](src/engineSound.js) erzeugt Web Audio lokal aus den unterschiedlich getakteten Auspuffimpulsen der beiden Zylinderbänke.
+
+Ein [Unfall](src/vehicleDamage.js) hinterlässt lokale Schäden an Blech, Leuchten, Spiegeln und Windschutzscheibe. Je nach Stärke des Frontaufpralls kann die Haube aufklappen oder abreissen und der Motor Leistung verlieren. Heckschäden allein mindern die Motorleistung nicht. Der Zustand bleibt nach dem Aussteigen erhalten. «Zurück zur Tankstelle» stellt das Fahrzeug wieder her.
+
 ![Frühere Ansicht des Fahrmodus mit Lenkung links und Pedalen rechts](docs/fahrmodus.png)
 
 | Aktion | Touch | Computer |
@@ -645,4 +649,3 @@ Die 31 lokalen Vorlagen in `loewenstrasse_baerenplatz_bis_shell_references/` und
 [loewenAxis.js](src/loewenAxis.js) verknüpft die Kartenknoten. Das Längsmass beginnt im Löwenkreisel und endet nach rund 463 m im Nationalstrassenkreisel. Positive Querabstände liegen in dieser Richtung links. [loewenStreet.js](src/loewenStreet.js) zeichnet Fahrbahnen, Trottoirs und Parkfelder auf das bestehende Geländenetz. [loewenFacades.js](src/loewenFacades.js) ordnet die Häuser anhand des ersten Kartenpunkts, der Eckenzahl und der Höhe zu. Für das Shell-Dach gilt eine offene Durchfahrt mit separaten Kollisionskörpern für die Pumpen. Das Gebäude der Tamoil bleibt unabhängig davon.
 
 Nach Kartenänderungen mit `node --test test/loewen.test.js test/kreisel.test.js test/untersee.test.js test/grading.test.js` die Anschlüsse, beide Fahrtrichtungen, die Radauflage, die Fusswege und die freie Zufahrt zu den Tankinseln prüfen. Die Rundfahrt im Test verwendet die Fahrzeugphysik mit automatischer Lenkung. Eine Prüfung auf einem echten iPhone bleibt erforderlich, um die Bildrate zu beurteilen.
-

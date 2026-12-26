@@ -17,6 +17,42 @@ function makeCar(speed=0,spec=CAR) {
   return car
 }
 
+test('Der 5.0 V8 zieht im mittleren Drehzahlbereich am stärksten und belastet die Hinterreifen',()=>{
+  const {limits,redline}=GEARS.car
+  assert.equal(limits.length,5)
+  assert.equal(CAR.rearDrive.pull.length,limits.length)
+  assert.ok(FLEET_SPECS.every(spec=>!spec.rearDrive))
+  const world=new CollisionWorld()
+  for(const hz of fps) {
+    // Vergleich im selben Gang mit bereits voll getretenem Gaspedal.
+    const pull=rpm=>{
+      const speed=limits[0]*rpm/redline,car=makeCar(speed)
+      car.rpm=rpm
+      car.throttleTime=car.load=1
+      car.update(1/hz,{gas:true},world)
+      assert.equal(car.gear,1)
+      return (car.speed-speed)*hz
+    }
+    const peak=pull(3200)
+    assert.ok(peak>pull(1800)+.5 && peak>pull(5000)+1)
+
+    // Dieselbe Kurve, einmal mit der gesamten Seitenhaftung zur Kontrolle.
+    const corner=spec=>{
+      const car=makeCar(14,spec)
+      let slip=0
+      for(let i=0;i<hz*.9;i++) {
+        car.update(1/hz,{gas:true,steer:1},world)
+        slip=Math.max(slip,Math.abs(car.slip))
+      }
+      for(let i=0;i<hz;i++) car.update(1/hz,{},world)
+      assert.ok(Math.abs(car.spin)<.001 && Math.abs(car.lateral)<.01)
+      return slip
+    }
+    const reference=corner({...CAR,rearDrive:{...CAR.rearDrive,gripUse:0}})
+    assert.ok(corner(CAR)>reference+.02)
+  }
+})
+
 test('Vorwärtsgänge schalten unter Last, Drehzahl fällt, Höchsttempo und Rückwärtsgang je Klasse',()=>{
   for(const spec of [CAR,...FLEET_SPECS,SCOOTER]) {
     const world=new CollisionWorld(),bike=spec===SCOOTER

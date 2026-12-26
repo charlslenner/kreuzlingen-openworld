@@ -1,5 +1,15 @@
 # Herkunft der Spielressourcen
 
+## Ford Mustang Foxbody 5.0 V8 Cabriolet (1989)
+
+Das [Blender-Modell](scripts/foxbody/build.py) ersetzt das schwarze Coupé am bisherigen Standort. Als Vorlage diente das bereitgestellte Frontfoto. Die Proportionen orientieren sich an den [Abmessungen des LX 5.0 Cabriolets](https://www.automobile-catalog.com/make/ford_usa/mustang_3gen/mustang_3gen_lx_convertible/1989.html). Eine [Heckansicht](https://classiccardb.com/ford/212500-989-ford-mustang-lx.html) diente als Anhaltspunkt für Gepäckträger und Endrohre. Innenraum, Heck, Unterboden, Scharniere und verdeckte Details sind Annäherungen. Die Fünfspeichenfelgen folgen dem Foto.
+
+[Karosserie](scripts/foxbody/body.py), [Leuchten und Stossfänger](scripts/foxbody/fascia.py), [Hauben und Verdeck](scripts/foxbody/deck.py), [Innenraum](scripts/foxbody/interior.py), [Räder](scripts/foxbody/wheels.py) sowie [Geometrie und Materialien](scripts/foxbody/geometry.py) wurden für diese Studie erstellt. Die Bildrechte bleiben bei den jeweiligen Rechteinhabern. Keine Fotos, fremden 3D-Modelle, Markenlogos oder externen Texturen sind eingebettet. Die [Kompression und Prüfung](scripts/foxbody/compress.mjs) verwendet die bestehenden Pakete Meshoptimizer und Three.js (beide MIT).
+
+[Spielaufbereitung](scripts/foxbody/game.py) und [Fahrzeugexport](scripts/vehicles.py) erzeugen den Eintrag `Auto0` in [fahrzeuge.glb](src/models/fahrzeuge.glb) mit Vertexfarben, zerlegbaren Karosserieteilen und einem vereinfachten Motorraum. [carModel.js](src/carModel.js) erzeugt die Fernansicht. Die lokale Arbeitsdatei `.tools/Foxbody/Foxbody.blend`, die beiden Studioexporte und die Kontrollaufnahmen bleiben ausserhalb des Spiels und von Git. Die [Hinweise zum Modell](scripts/foxbody/README.md) beschreiben den Aufbau und die Drehpunkte.
+
+Für den [V8-Klang](src/engineSound.js) werden Zündimpulse, zwei Auspuffwege und Ansauggeräusche im Spiel synthetisiert. Als technische Referenz diente die [Zündfolge des 5.0 H.O.](https://msprodimages.com/BrandResources/COM/COM_Master_Referance_Guide_2016.pdf#page=43). Alle Klangparameter sind eigene Annäherungen. Es werden keine fremden Aufnahmen verwendet.
+
 ## avec-Shop an der Konstanzerstrasse 35
 
 Die 18 bereitgestellten Fotos `IMG_0320.HEIC` bis `IMG_0337.HEIC`, ihre JPG-Ansichten und die Grundrissskizze im Bildatlas dienten als private Zeichenvorlagen. Die Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Keine Bildausschnitte, Personen aus den Aufnahmen, internen Aushänge, Belege oder Codes wurden übernommen. Die Vorlagen und Vergleichsbilder bleiben lokal ausserhalb von Git und Spielausgabe.

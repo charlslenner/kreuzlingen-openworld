@@ -22,19 +22,22 @@ import { randomSequence } from '../src/geometry.js'
 const seconds=Number(process.argv[2]||600)
 const seeds=process.argv.length>3?process.argv.slice(3).map(Number):[7,923,2006]
 const dt=1/30
-const realRandom=Math.random
 const hidden=()=>false
 const canvas=new Proxy({},{get:()=>()=>canvas})
 for(const seed of seeds) {
-  Math.random=randomSequence(seed)
   const scene=new Scene(),world=new CollisionWorld()
   world.dynamicVehicles=true
   globalThis.document={createElement:()=>({getContext:()=>canvas})}
   station(scene,world)
   const lady=createNPC(scene,world)
   delete globalThis.document
-  const staff=createEmployeeNPC(scene,world)
+  // Three.js zieht je nach bereits aufgebauten Stationsmaterialien
+  // unterschiedlich viele Zufallszahlen für Objekt-IDs. Die Wartezeiten
+  // von Mitarbeiter und Motorradfahrer brauchen eine eigene Folge.
+  const random=randomSequence(seed)
+  const staff=createEmployeeNPC(scene,world,{random})
   const npc=createScooterNPC(scene,world,staff.occupies)
+  npc.bike.owner.random=random
   const index=createIndex()
   for(const cell of index.cells.values()) registerObstacles(cell,world)
   const buses=[new PostBus(world),...baerenBuses(world,kreisel)]
@@ -117,4 +120,3 @@ for(const seed of seeds) {
   }
   people.dispose()
 }
-Math.random=realRandom

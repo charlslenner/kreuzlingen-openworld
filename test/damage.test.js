@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group, Scene, Vector3} from 'three'
+import {Group, Raycaster, Scene, Vector3} from 'three'
 import {Car} from '../src/car.js'
 import {CollisionWorld} from '../src/collision.js'
 import {FLEET_SPECS} from '../src/config.js'
@@ -120,12 +120,130 @@ test('Ein beschädigter Motor raucht nach dem Aufprall kurz und im Stand nicht w
   assert.ok(fx.particles.some(p=>p.life>0 && p.gravity<0))
   for(let i=0;i<200;i++) step()
   assert.equal(fx.dots.visible,false)
+  damageContact(v,0,v.spec.halfLength,2,2*v.spec.mass,0,'vehicle')
+  step()
+  assert.equal(fx.dots.visible,false,'Ein Heckkontakt startet den Motorrauch nicht erneut')
   v.speed=5
   for(let i=0;i<115;i++) step()
   assert.ok(fx.dots.visible)
   for(let i=0;i<80;i++) step()
   assert.equal(fx.dots.visible,false)
   fx.dispose()
+})
+
+test('Foxbody – Radlauf, Tür und Scheibe reagieren am jeweiligen Kontakt und bleiben getrennt',()=>{
+  const v=new Car(),scene=new Scene(),{parts,draw}=detailedCar(scene)
+  const fx=new VehicleEffects(scene,new CollisionWorld())
+  const {doorLeft,doorRight,windshield,body}=parts
+  const originals=[doorLeft,doorRight,windshield,body].map(m=>m.geometry)
+  const hit=(z,speed)=>damageContact(v,-v.spec.halfWidth,z,speed,speed*v.spec.mass,0,'wall')
+  v.yaw=0
+  hit(v.spec.wheelbase/2,8)
+  draw(v)
+  assert.ok(v.damage.zones.rearFenderLeft)
+  assert.equal(v.damage.zones.doorLeft,undefined)
+  assert.equal(v.damage.zones.windshield,undefined)
+  assert.equal(doorLeft.geometry,originals[0])
+  assert.ok(parts.wear.marks.some(mark=>{
+    const p=mark.geometry.attributes.position
+    return mark.parent===body && p.getY(0)>.65 && p.getZ(0)>1
+  }),'Die Spur liegt über dem hinteren Rad')
+  hit(-.415,14)
+  draw(v)
+  assert.equal(parts.mirrorLeft.visible,false)
+  assert.equal(parts.mirrorRight.visible,true)
+  assert.notEqual(doorLeft.geometry,originals[0])
+  assert.equal(doorRight.geometry,originals[1])
+  assert.equal(windshield.geometry,originals[2])
+  const crack=()=>windshield.getObjectByName('Glasbruch').geometry.attributes.position.array
+  const initial=crack().slice()
+  assert.ok(initial[0]<-.3)
+  fx.emit(v,.02)
+  const glass=fx.particles.filter(p=>p.gravity===12)
+  assert.equal(glass.length,9)
+  assert.ok(glass.every(p=>p.x-v.position.x<-.3 && Math.abs(p.z-v.position.z)<.6))
+  v.damage.time+=.4
+  damageContact(v,.72,v.spec.halfLength,9,9*v.spec.mass,0,'vehicle')
+  draw(v)
+  assert.deepEqual(crack(),initial)
+  v.doorAngle=1
+  v.doorSide=-1
+  draw(v)
+  assert.equal(doorLeft.rotation.y,-1)
+  resetDamage(v)
+  for(const [i,m] of [doorLeft,doorRight,windshield,body].entries()) assert.equal(m.geometry,originals[i])
+  assert.equal(parts.mirrorLeft.visible,true)
+  assert.equal(windshield.getObjectByName('Glasbruch'),undefined)
+  fx.dispose()
+})
+
+test('Foxbody – alle vier Schadensstufen, mittlere Bremsleuchte und einseitiger Lichtausfall',()=>{
+  const v=new Car(),scene=new Scene(),{parts,draw}=detailedCar(scene)
+  const other=detailedCar(scene).parts
+  const {tailLeft,tailRight,tailCentre,reverse,signalRight}=parts
+  v.yaw=0
+  draw(v)
+  assert.equal(v.damage?.level??0,0)
+  for(const [n,speed] of [2,3,5,6].entries()) {
+    damageContact(v,.64,v.spec.halfLength,speed,speed*v.spec.mass,0,'wall')
+    draw(v)
+    assert.equal(v.damage.level,n+1)
+    assert.equal(tailRight.visible,n<2)
+    assert.equal(tailLeft.visible,true)
+    assert.equal(tailCentre.visible,true)
+    assert.equal(parts.frontBumper.visible,true)
+    assert.equal(parts.rearBumper.visible,n<3)
+    if(n===0) {
+      assert.notDeepEqual(tailRight.geometry.attributes.position.array,other.tailRight.geometry.attributes.position.array)
+    }
+    v.damage.time+=.3
+  }
+  const only=(mesh,axis,sign)=>mesh.geometry.index.array.every(i=>
+    sign*mesh.geometry.attributes.position.getComponent(i,axis)>0)
+  assert.ok(only(reverse,0,-1) && only(signalRight,2,-1))
+  assert.equal(other.tailRight.visible,true)
+  assert.notEqual(reverse.geometry,other.reverse.geometry)
+  let disposed=false
+  reverse.geometry.addEventListener('dispose',()=>{disposed=true})
+  damageContact(v,0,v.spec.halfLength,20,20*v.spec.mass,0,'vehicle')
+  draw(v)
+  assert.ok(disposed)
+  assert.equal(tailCentre.visible,false)
+  assert.equal(reverse.visible,false)
+  resetDamage(v)
+  draw(v)
+  assert.equal(tailCentre.visible,true)
+  assert.equal(reverse.geometry,other.reverse.geometry)
+  assert.equal(signalRight.geometry,other.signalRight.geometry)
+})
+
+test('Die TG-Schilder folgen der eingedrückten Aufnahme und bleiben vor dem Blech',()=>{
+  const v=new Car(),scene=new Scene(),{parts,draw}=detailedCar(scene)
+  v.yaw=0
+  for(const sign of [-1,1]) {
+    const plate=sign<0?parts.frontPlate:parts.rearPlate
+    const original=plate.geometry
+    const speed=sign<0?13:25
+    damageContact(v,0,sign*v.spec.halfLength,speed,speed*v.spec.mass,0,'wall')
+    draw(v)
+    scene.updateMatrixWorld()
+    assert.notDeepEqual(plate.geometry.attributes.position.array,original.attributes.position.array)
+    assert.equal(plate.parent.visible,true)
+    const ray=new Raycaster(new Vector3(),new Vector3(0,0,-sign))
+    const pos=plate.geometry.attributes.position
+    for(let i=0;i<pos.count;i++) {
+      const p=new Vector3().fromBufferAttribute(pos,i).applyMatrix4(plate.matrixWorld)
+      ray.ray.origin.copy(p).z=sign*3
+      const hit=ray.intersectObject(plate.parent,false)[0]
+      const gap=sign*(p.z-hit.point.z)
+      assert.ok(gap>0 && gap<.02)
+    }
+    draw(v,0,100**2)
+    assert.equal(plate.visible,false)
+    resetDamage(v)
+    assert.equal(plate.geometry,original)
+    assert.equal(plate.visible,false)
+  }
 })
 
 test('Auffahrunfall setzt unterschiedliche Schadenszonen und erreicht ein Motorrad in dessen eigener Orientierung',()=>{

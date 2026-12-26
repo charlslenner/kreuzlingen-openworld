@@ -1,4 +1,5 @@
 import { MathUtils, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3, Raycaster, Mesh } from 'three'
+import { CAR } from './config.js'
 
 // Nur der erste Stoss pro Zone zählt. Der Zeitbezug ist die Simulationszeit,
 // auch wenn ein Wagen ausser Sicht weiterfährt oder der Tab pausiert wird.
@@ -19,7 +20,11 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
   const end=z>0?'front':'rear'
   const edge=Math.abs(z)>.79
   const centre=Math.abs(x)<.38
-  const zone=edge?end+(centre?'Centre':side):'side'+side
+  // Das Cabrio hat eine lange Tür zwischen den beiden Radläufen. Ein Treffer
+  // am Kotflügel darf eine ältere Delle im Türblatt nicht verschieben.
+  const forward=z*spec.halfLength
+  const fender=spec===CAR && (forward>.535 || forward<-.79)
+  const zone=edge?end+(centre?'Centre':side):fender?end+'Fender'+side:'side'+side
   const dv=impulse/spec.mass
   const severity=Math.sqrt(dv*closing)*(material==='post'?1.17:1)+Math.min(1.4,Math.abs(along)*.11)
   if(severity<1.35) return
@@ -41,11 +46,22 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
     else if(centre) {
       add(lamp+'Left',.54)
       add(lamp+'Right',.54)
+      if(spec===CAR && z<0) add('tailCentre')
     } else add(lamp+side)
     if(z>0) {
       add('hood',centre?1:.78)
-      if(severity>6) add('engine',centre?1:.63)
+      if(severity>6) {
+        add('engine',centre?1:.63)
+        if(spec===CAR) d.engineTime=d.time
+      }
       if(severity>7) add('windshield',centre?.82:.52)
+    }
+  } else if(spec===CAR) {
+    if(!fender) add('door'+side)
+    // Spiegelsockel und A-Säule am vorderen Ende der Tür.
+    if(forward>.12 && forward<.69) {
+      add('mirror'+side,1.2)
+      if(severity>7) add('windshield',.56)
     }
   } else {
     add('door'+side)
@@ -55,7 +71,17 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
   }
   if(bike && !centre && z>-.2) add('mirror'+side)
   d.level=Math.min(4,Math.ceil(Math.max(...Object.values(d.zones))))
-  d.last=d.dents[zone]={x,z,zone,material,severity,time:d.time,depth:d.zones[zone]}
+  // Die Kontaktfläche schliesst die Spiegel ein und reicht vorne bis zum
+  // längeren Überhang des Hecks. Delle und Funken direkt aufs Blech legen.
+  const px=spec===CAR?MathUtils.clamp(x*spec.halfWidth,-.86,.86):x*spec.halfWidth
+  const pz=spec===CAR?Math.max(-2.235,-forward):bike?forward:-forward
+  const arch=spec===CAR && !edge && Math.abs(Math.abs(pz)-spec.wheelbase/2)<.38
+  d.last=d.dents[zone]={x,z,px,pz,arch,zone,material,severity,time:d.time,depth:d.zones[zone]}
+  if(spec===CAR && !d.crack && d.zones.windshield>=1.4) {
+    // Mitte der geneigten, leicht gewölbten Scheibe in lokalen Metern.
+    // Sprung und Splitter bleiben am ersten Bruch, auch bei Folgetreffern.
+    d.crack={x:.46*x,y:spec.height*.78,z:-.433+.066*x*x,time:d.time}
+  }
   d.revision++
   for(const key of ['frontBumper','rearBumper','hood']) {
     if(!bike && d.zones[key]>=3.96 && !(key in d.detached)) d.detached[key]=d.time
@@ -68,7 +94,19 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
 const steel=new LineBasicMaterial({color:0xbeb7ab})
 const crack=new LineBasicMaterial({color:0xd7eef0,transparent:true,opacity:.76})
 const panels=['body','hood','frontBumper','rearBumper','doorLeft','doorRight']
-const lamps=['headLeft','headRight','tailLeft','tailRight','mirrorLeft','mirrorRight']
+const lamps=['headLeft','headRight','tailLeft','tailRight','tailCentre','mirrorLeft','mirrorRight']
+const sharedLights=[
+  ['reverse',0,'tailLeft','tailRight'],
+  ['signalLeft',2,'headLeft','tailLeft'],
+  ['signalRight',2,'headRight','tailRight']
+]
+function remember(view,mesh,saveVisibility=true) {
+  const saved={geometry:mesh.geometry,position:mesh.position.clone(),rotation:mesh.rotation.clone()}
+  if(saveVisibility) saved.visible=mesh.visible
+  view.base.set(mesh,saved)
+  return saved
+}
+
 function restore(parts) {
   const view=parts.wear
   if(!view) return
@@ -77,11 +115,7 @@ function restore(parts) {
     mesh.geometry=saved.geometry
     mesh.position.copy(saved.position)
     mesh.rotation.copy(saved.rotation)
-    mesh.visible=saved.visible
-  }
-  for(const [mesh,geometry] of view.filtered) {
-    mesh.geometry.dispose()
-    mesh.geometry=geometry
+    if(saved.visible!==undefined) mesh.visible=saved.visible
   }
   for(const mark of view.marks) {
     mark.removeFromParent()
@@ -92,7 +126,15 @@ function restore(parts) {
 
 // Die GLB fasst beide Rückfahrlichter und pro Seite beide Blinker zusammen.
 // Nur bei einseitigem Ausfall die Dreiecke der intakten Lampe beibehalten.
-function filterLights(view,mesh,axis,negative,positive) {
+function filterLights(parts,v,dents,[key,axis,left,right]) {
+  const mesh=parts[key]
+  const negative=parts[left].visible,positive=parts[right].visible
+  const {spec}=v,{zones}=v.damage
+  const follow=spec===CAR && (negative && zones[left] || positive && zones[right])
+  if(negative===positive && !follow) return
+  const saved=remember(parts.wear,mesh,false)
+  // Auch der intakte Teil einer geteilten Leuchte folgt dem eingedrückten Blech.
+  if(follow) crease(mesh,saved,dents,spec)
   if(negative===positive) return
   const {geometry}=mesh
   const {index,attributes}=geometry
@@ -102,11 +144,11 @@ function filterLights(view,mesh,axis,negative,positive) {
     if((attributes.position.getComponent(a,axis)<0)===negative)
       keep.push(a,index.getX(i+1),index.getX(i+2))
   }
-  view.filtered.set(mesh,geometry)
-  mesh.geometry=geometry.clone().setIndex(keep)
+  if(mesh.geometry===saved.geometry) mesh.geometry=geometry.clone()
+  mesh.geometry.setIndex(keep)
 }
 
-function crease(mesh,base,dents,spec) {
+function crease(mesh,base,dents,spec,parent) {
   const pristine=base.geometry.attributes.position
   const g=mesh.geometry===base.geometry ? mesh.geometry=base.geometry.clone() : mesh.geometry
   const pos=g.attributes.position
@@ -114,24 +156,42 @@ function crease(mesh,base,dents,spec) {
   if(!(pos.array instanceof Float32Array) || pos.isInterleavedBufferAttribute)
     g.setAttribute('position',new Float32BufferAttribute(new Float32Array(pos.count*3),3))
   const p=new Vector3(),a=new Vector3(),dir=spec.riderHeight?1:-1
+  const cabrio=spec===CAR
   mesh.updateMatrix()
-  const inverse=mesh.matrix.clone().invert()
+  const matrix=parent?parent.matrix.clone().multiply(mesh.matrix):mesh.matrix
+  const inverse=matrix.clone().invert()
   for(let i=0;i<pristine.count;i++) {
-    a.fromBufferAttribute(pristine,i).applyMatrix4(mesh.matrix)
+    a.fromBufferAttribute(pristine,i).applyMatrix4(matrix)
     p.copy(a)
+    // Das Schild und die dahinterliegende Aufnahme haben unterschiedliche
+    // Dreiecksnetze. Im steifen Mittelteil verschieben sie sich gemeinsam,
+    // ohne sich gegenseitig oder das Abschlussblech zu durchdringen.
+    const front=a.z<0
+    const mount=cabrio && Math.abs(a.z)>2 ? 1-MathUtils.smoothstep(
+      Math.max(Math.abs(a.x)/.21,Math.abs(a.y-(front?.443:.685))/.122),1,1.85) : 0
+    const contactX=a.x*(1-mount)
+    const contactY=MathUtils.lerp(a.y,front?.443:.685,mount)
+    const contactZ=MathUtils.lerp(a.z,front?-2.23:2.225,mount)
     for(const dent of dents) {
-      const {x,z,depth}=dent
-      const u=a.x-x*spec.halfWidth,v=a.z-dir*z*spec.halfLength
-      const y=a.y-(spec.riderHeight?.72:.51)
-      const r=(spec.riderHeight?.33:.55)+.21*depth
-      const weight=1-MathUtils.smoothstep(Math.sqrt(u*u+v*v+y*y*.92),0,r)
+      const {x,z,px,pz,depth}=dent
+      const flank=cabrio && Math.abs(z)<=.79
+      const u=contactX-px,v=contactZ-pz
+      const y=contactY-(spec.riderHeight?.72:.51)
+      const r=cabrio?.46+.15*depth:(spec.riderHeight?.33:.55)+.21*depth
+      let weight=1-MathUtils.smoothstep(Math.sqrt(u*u+v*v+y*y*.92),0,r)
       if(weight===0) continue
-      const fold=Math.sin(28*a.x+18*a.z+11*a.y)*.23
-      const push=weight*(.048+depth*.062)*(1+fold)
+      // Türinnenverkleidung, Griffe und oberer Abschluss bleiben am Scharnier.
+      if(flank) weight*=MathUtils.smoothstep(Math.abs(a.x),.72,.835)*
+        (1-MathUtils.smoothstep(a.y,.63,.85))
+      const fold=(cabrio?.15*Math.sin(15*a.x+13*a.z+8*a.y):
+        .23*Math.sin(28*a.x+18*a.z+11*a.y))*(1-mount)
+      const travel=flank?.021+depth*.024:.048+depth*.062
+      const push=weight*MathUtils.lerp(travel,.011+depth*.014,mount)*(1+fold)
       p.x-=x*push*(Math.abs(z)>.79?.37:.91)
-      p.z-=dir*z*push
+      if(!flank) p.z-=dir*z*push
       p.y+=push*(fold+(y>.04?.39:-.14))
     }
+    if(mount===1) p.z=front?Math.min(p.z,a.z+.081):Math.max(p.z,a.z-.058)
     p.applyMatrix4(inverse)
     g.attributes.position.setXYZ(i,p.x,p.y,p.z)
   }
@@ -144,10 +204,10 @@ function crease(mesh,base,dents,spec) {
 // Die 40 bis 110 Strahlen einer Spur teilen sich ein schmales Suchfenster.
 // Pro Ecke markieren, auf welchen Seiten sie ausserhalb liegt. Dreiecke
 // überspringen, wenn alle drei Ecken dieselbe Grenze überschreiten.
-function patch(mesh,side,centre,glass,spec,normal) {
+function patch(mesh,side,centre,glass,spec,normal,arch) {
   const {index,attributes:{position}}=mesh.geometry
   const flags=new Uint8Array(position.count),p=new Vector3(),faces=[]
-  const minY=glass?spec.height*.78-.14:.39,maxY=glass?spec.height*.78+.14:.60
+  const minY=glass?spec.height*.78-.14:arch?.67:.39,maxY=glass?spec.height*.78+.14:arch?.82:.60
   const minDepth=glass?-.45:(side?spec.halfWidth:spec.halfLength)-.57
   for(let i=0;i<position.count;i++) {
     p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrix)
@@ -171,15 +231,16 @@ function patch(mesh,side,centre,glass,spec,normal) {
 
 // Kratzer und Sprünge liegen direkt auf den bereits eingedrückten
 // Dreiecken. Die Strahlen laufen nur bei einer neuen Schadensstufe.
-function scratches(parts,spec,dent,glass) {
+function scratches(parts,spec,dent,glass,crackPoint) {
   const {frame,wear}=parts
-  const {x,z,depth}=dent,dir=spec.riderHeight?1:-1
+  const {x,z,px,pz,depth}=dent,dir=spec.riderHeight?1:-1
   const side=!glass && Math.abs(z)<=.79
   const targets=glass?[parts.windshield]:panels.map(k=>parts[k])
   frame.updateWorldMatrix(true,true)
   const normal=side?new Vector3(Math.sign(x),0,0):new Vector3(0,0,glass?dir:dir*Math.sign(z))
-  const centre=glass?x*.21:MathUtils.clamp(side?dir*z*spec.halfLength:x*spec.halfWidth,-.73,.73)
-  const meshes=targets.filter(m=>m?.visible).map(m=>patch(m,side,centre,glass,spec,normal)).filter(Boolean)
+  const centre=glass?(crackPoint?.x??x*.21):side && spec===CAR ? pz : MathUtils.clamp(side?pz:px,-.73,.73)
+  const arch=side && dent.arch
+  const meshes=targets.filter(m=>m?.visible).map(m=>patch(m,side,centre,glass,spec,normal,arch)).filter(Boolean)
   if(!meshes.length) return
   const ray=new Raycaster(),point=new Vector3(),coords=new Map()
   ray.ray.direction.copy(normal).negate().transformDirection(frame.matrixWorld)
@@ -192,7 +253,7 @@ function scratches(parts,spec,dent,glass) {
       const u=centre+(glass?delta*Math.sin(phi)+.009*Math.sin(j*5+i):
         (j-4.5)*(.024+.007*depth)+Math.sin(i*5)*.057)
       const h=glass?spec.height*.78+delta*Math.cos(phi)*.53+.008*Math.sin(j*4+i):
-        .41+i*.043+.017*Math.sin(i+j*.27)+.004*j
+        (arch?.701+i*.021:.41+i*.043)+.017*Math.sin(i+j*.27)+.004*j
       point.set(side?normal.x*(spec.halfWidth+.55):u,h,side?u:normal.z*(spec.halfLength+.55))
       ray.ray.origin.copy(point).applyMatrix4(frame.matrixWorld)
       const hit=ray.intersectObjects(meshes,false)[0]
@@ -222,29 +283,33 @@ export function updateDamageVisuals(v,parts) {
   v.damageView=parts
   if(parts.wear?.revision!==d.revision) {
     restore(parts)
-    const view=parts.wear={base:new Map(),filtered:new Map(),marks:[],revision:d.revision}
+    const view=parts.wear={base:new Map(),marks:[],revision:d.revision}
     const dents=Object.values(d.dents)
     for(const key of [...panels,...lamps]) {
       const m=parts[key]
       if(!m) continue
-      const saved={geometry:m.geometry,position:m.position.clone(),rotation:m.rotation.clone(),visible:m.visible}
-      view.base.set(m,saved)
+      const saved=remember(view,m)
       if(key.startsWith('door')) saved.rotation.y=m.rotation.y=0
-      if(lamps.includes(key)) m.visible=(d.zones[key]??0)<1.65
-      else if(key==='body' || d.zones[key]) crease(m,saved,dents,v.spec)
+      if(lamps.includes(key)) {
+        m.visible=(d.zones[key]??0)<1.65
+        if(v.spec===CAR && m.visible && d.zones[key] && !key.startsWith('mirror')) crease(m,saved,dents,v.spec)
+      } else if(key==='body' || d.zones[key]) crease(m,saved,dents,v.spec)
       if(key in d.detached) {
         if(d.time-d.detached[key]<.12 && !d['released'+key]) v.effects?.release(v,m)
         d['released'+key]=true
         m.visible=false
       }
     }
-    if(parts.reverse) {
-      filterLights(view,parts.reverse,0,parts.tailLeft.visible,parts.tailRight.visible)
-      filterLights(view,parts.signalLeft,2,parts.headLeft.visible,parts.tailLeft.visible)
-      filterLights(view,parts.signalRight,2,parts.headRight.visible,parts.tailRight.visible)
+    if(parts.reverse) for(const pair of sharedLights) filterLights(parts,v,dents,pair)
+    // Die Kontrollschilder sitzen vorn am Stossfänger, hinten am Heckblech.
+    // Ihre Sichtbarkeit bleibt auch nach dem Zurücksetzen distanzabhängig.
+    if(v.spec===CAR) for(const end of ['front','rear']) {
+      const plate=parts[end+'Plate']
+      if(plate?.parent.visible && d.zones[end+'Bumper'])
+        crease(plate,remember(view,plate,false),dents,v.spec,plate.parent)
     }
     for(const dent of dents) scratches(parts,v.spec,dent,false)
-    if(d.zones.windshield>=1.4) scratches(parts,v.spec,d.dents.frontCentre??d.last,true)
+    if(d.zones.windshield>=1.4) scratches(parts,v.spec,d.dents.frontCentre??d.last,true,d.crack)
   }
   for(const key of ['doorLeft','doorRight','frontBumper','rearBumper','hood']) {
     const mesh=parts[key],level=d.zones[key]

@@ -912,12 +912,17 @@ def build(parts,name):
         obj.parent=group
     return group
 
-vehicles=[build(Car(i,car).m,'Auto'+str(i)) for i,car in enumerate(source['cars'])]
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from foxbody.game import build_parts
+mustang,mustang_wheel=build_parts(Mesh,source['cars'][0])
+vehicles=[build(mustang,'Auto0')]
+vehicles.extend(build(Car(i,car).m,'Auto'+str(i)) for i,car in enumerate(source['cars']) if i)
 vehicles.append(build(motorcycle(),'Moto'))
 brake=Mesh()
 brake.box(0xe13317,.074,.011,.128,.021,.108,.044,.01)
 brake.box(0x912115,.069,.011,.149,.026,.083,.017,.01)
-parts=build({'wheel'+str(i):road_wheel(i) for i in range(3)}|{'brake':brake},'Teile')
+parts=build({'wheel0':mustang_wheel,'wheel1':road_wheel(1),'wheel2':road_wheel(2),
+             'brake':brake},'Teile')
 bpy.ops.export_scene.gltf(filepath=str(out/'vehicles.glb'),export_format='GLB',export_animations=False,
                           export_vertex_color='ACTIVE',export_materials='EXPORT',
                           export_texcoords=False,export_normals=True)
@@ -942,7 +947,7 @@ for i,obj in enumerate(vehicles):
                 wheel=bpy.data.objects[name].copy()
                 wheel.parent=obj
                 wheel.location=xyz((side*car['halfTrack'],car['tyreRadius'],end*car['wheelbase']/2))
-                wheel.scale=(side*(1.23 if i==0 else 1),car['tyreRadius']/.315,car['tyreRadius']/.315)
+                wheel.scale=(side,1,1) if not i else (side,car['tyreRadius']/.315,car['tyreRadius']/.315)
                 bpy.context.collection.objects.link(wheel)
     obj.location=((i%4-1.5)*5.59,(1-i//4)*7.76,0)
     obj.rotation_euler.z+=-.89+pi if '--rear' not in sys.argv else .89

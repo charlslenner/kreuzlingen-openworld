@@ -156,11 +156,11 @@ export function playerPose(root,model) {
     const transit=Math.sin(cross*Math.PI)
     const {pitchBody,rollBody,look,brace}=occupantMotion(inertia,car,clock)
     const high=smoothstep(seatY,.55,.81)
-    const seat=seatY-(low?.137:.077)
+    const seat=seatY-.077
     const crouch=weight*(.163-.088*high)
     body.position.y=lerp(body.position.y,seat,settle)-crouch-(.143-.09*high)*duck
-    body.position.z+=b*(low?.19:.033)
-    const back=low?-.68:-.17
+    body.position.z+=b*.033
+    const back=low?-.22:-.17
     const bend=(.76-.43*high)*weight+.62*duck+(back-pitchBody*(low?.48:1))*drive
     const sway=rollBody*drive+.48*door*reachDoor-.22*transit
     tilt(hips,bend,.22*door*duck+.12*look*drive,sway)
@@ -168,7 +168,7 @@ export function playerPose(root,model) {
     tilt(neck,-.85*bend-.21*pitchBody*drive,.78*look*drive-.58*door*reachDoor,-.55*sway)
     if(active) {
       // Bei der B-Säule zuerst den Kopf einziehen. Die Dachkante ist
-      // schmaler als die Karosserie, der Coupé-Rahmen liegt besonders tief.
+      // schmaler als die Karosserie. Beim Cabrio begrenzt der Scheibenrahmen die Höhe.
       neck.localToWorld(current.set(0,.341,0))
       const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
       const dx=current.x-car.position.x,dz=current.z-car.position.z

@@ -29,6 +29,32 @@ test('Neun eigene Klangfarben mit vier nahtlosen und pegelbegrenzten Drehzahlber
   assert.equal(unique.size,9*bandCount)
 })
 
+test('Der 5.0 V8 behält Zündfrequenz und tiefe Bankimpulse beim Überblenden',()=>{
+  // Je acht Viertaktzyklen pro Puffer, mit acht Zündungen pro Zyklus.
+  const amplitude=(wave,order)=>{
+    let real=0,imag=0
+    for(let i=0;i<wave.length;i++) {
+      const phase=2*Math.PI*8*order*i/wave.length
+      real+=Math.cos(phase)*wave[i]
+      imag+=Math.sin(phase)*wave[i]
+    }
+    return 2*Math.hypot(real,imag)/wave.length
+  }
+  let previous
+  for(let band=0;band<bandCount;band++) {
+    const wave=combustion('car',band)
+    assert.ok(amplitude(wave,8)>.065)
+    assert.ok(amplitude(wave,3)+amplitude(wave,5)>(band===0?.06:.17))
+    if(previous) {
+      const blend=wave.map((sample,i)=>(sample+previous[i])/Math.SQRT2)
+      const rms=Math.sqrt(blend.reduce((sum,x)=>sum+x*x,0)/blend.length)
+      assert.ok(rms>.17 && rms<.31)
+      assert.ok(Math.max(...blend.map(Math.abs))<1)
+    }
+    previous=wave
+  }
+})
+
 function graph() {
   const sources=[]
   const param=()=>({
@@ -41,7 +67,7 @@ function graph() {
     connect(other){return other},
     disconnect(){this.disconnected=true},
     setPeriodicWave(){},
-    start(){sources.push(this)},
+    start(t){this.startTime=t;sources.push(this)},
     stop(){assert.ok(!this.stopped);this.stopped=true}
   })
   const ctx={
@@ -66,7 +92,7 @@ test('Motoren verwenden die echte Drehzahl, teilen Audiopuffer und geben alle Qu
     const buffer=motor.bands[0].source.buffer
     first??=buffer
     assert.equal(buffer,first)
-    for(const rpm of [900,2500,6500]) {
+    for(const rpm of [900,2500,GEARS.car.redline-300]) {
       car.rpm=rpm
       car.load=.9
       for(let n=0;n<24;n++) {
@@ -75,11 +101,16 @@ test('Motoren verwenden die echte Drehzahl, teilen Audiopuffer und geben alle Qu
       }
       assert.ok(Math.abs(motor.rpm-rpm)<30)
       const levels=motor.bands.map(b=>b.level.gain.value)
+      for(const {source} of motor.bands) {
+        assert.equal(source.startTime,motor.bands[0].source.startTime)
+        assert.equal(source.playbackRate.value,motor.bands[0].source.playbackRate.value)
+      }
       assert.equal(levels.filter(x=>x>1e-6).length,2)
       assert.ok(Math.abs(levels.reduce((a,b)=>a+b*b,0)-1)<.0001)
     }
     motor.stop()
-    motor.exhaust.onended()
+    motor.sources[0].onended()
+    assert.ok(motor.exhaust.disconnected)
     assert.ok(sources.every(s=>s.stopped && s.disconnected))
   }
 })

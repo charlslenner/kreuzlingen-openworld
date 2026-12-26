@@ -1,10 +1,40 @@
-# Fahrzeugsteuerung und Kamera in Version 0.9.0
+# Fahrzeugsteuerung und Kamera
 
 Für eine kleine Spurkorrektur kurz antippen oder den Daumen wenig aus der Mitte bewegen. In einer engen Kurve halten, bis die Vorderräder weiter einschlagen. Beim Parkieren steht der volle Lenkwinkel schon bei niedriger Geschwindigkeit zur Verfügung. Kurz bremsen korrigiert das Tempo, länger bremsen bringt das Fahrzeug zum Stillstand. Bleibt die Bremse gedrückt, setzt das Auto nach einer kurzen Pause zurück. Auf dem Motorrad schiebt die Figur mit den Füssen.
 
 Im Auto zum Driften einlenken und die Handbremse kurz halten. Beim Loslassen gewinnen die Hinterräder wieder Haftung. Wer das Heck rascher abfangen will, lenkt kurz gegen. Das Motorrad hat keine Handbremse.
 
-## Vergleich auf freiem Asphalt
+## Mustang Foxbody 5.0 V8
+
+Der offene Mustang ersetzt das Keilcoupé. Wer in einer engen Kurve kräftig Gas gibt, lässt das Heck etwas nach aussen rutschen. Beim Gaswegnehmen gewinnen die Hinterreifen wieder Seitenhaftung. Die Handbremse bleibt für stärkere Drifts verfügbar. Beim Rangieren mit 6 km/h beschreibt der Fahrzeugmittelpunkt bei vollem Lenkeinschlag einen Kreis mit 9,48 m Durchmesser (Messung bei 60 Hz).
+
+Das Drehmoment erreicht sein Maximum bei 3’200 U/min, angelehnt an den [Ford-Prospekt von 1989](https://xr793.com/wp-content/uploads/2020/06/1989-Ford-Mustang-CN.pdf#page=6). Für Masse, Hinterradantrieb und fünf Gänge diente das [LX 5.0 Sport Convertible](https://www.automobile-catalog.com/make/ford_usa/mustang_3gen/mustang_3gen_lx_convertible/1989.html) als Vorlage. Die Simulation verwendet 1’477 kg, 2,554 m Radstand und einen Kollisionsumriss von 4,67 × 2,00 m einschliesslich der Spiegel.
+
+Die Beschleunigung, die Vorderachslast von 56,1 %, die Federung und die Übersetzungen sind Spielwerte. Die Automatik des Spiels schaltet bei rund 31, 51, 72 und 91 km/h hoch. Damit sind alle fünf Gänge bis zum Tempolimit von 100 km/h nutzbar. Die Drehzahl reicht von 740 bis 6’000 U/min. In [config.js](../src/config.js) steuert `CAR.rearDrive` die Zugkraft pro Gang und die Aufteilung der Hinterradhaftung zwischen Antrieb und Seitenführung. Die zehn Verkehrsautos behalten ihre bisherigen Werte.
+
+Die folgenden Messungen stammen aus [drivingCheck.mjs](../scripts/drivingCheck.mjs) mit dem Mustang auf freiem Asphalt. Ablauf und Vergleichswerte des früheren Coupés stehen weiter unten.
+
+| Versuch | 30 Hz | 60 Hz | 120 Hz |
+| --- | ---: | ---: | ---: |
+| Beschleunigung von 0 auf 100 km/h | 3,93 s | 3,92 s | 3,91 s |
+| Bremsweg ab 100 km/h | 27,09 m | 27,09 m | 27,09 m |
+| Seitlicher Versatz nach 0,1 s Lenken ab 60 km/h, gemessen nach 1 s | 25,36 cm | 25,32 cm | 25,25 cm |
+| Zusätzliche Drehung in 0,2 s Gegenlenken nach 0,6 s rechts ab 60 km/h | −0,12° | −0,12° | −0,11° |
+| Drift ab 60 km/h nach 1,6 s | 13,63° | 13,59° | 13,52° |
+| Derselbe Drift mit 0,2 s Gegenlenken | 8,50° | 8,50° | 8,44° |
+| Drift ab 90 km/h nach 1,6 s | 9,90° | 9,88° | 9,84° |
+| Standzeit vor Rückwärtsfahrt nach Bremsung aus 60 km/h | 0,37 s | 0,35 s | 0,35 s |
+| Rückwärtstempo nach 1 s | 14,50 km/h | 14,23 km/h | 14,23 km/h |
+| Kamerarückstand beim Einlenken | 6,24° | 6,62° | 6,79° |
+| Kamerarückstand nach einer weiteren Sekunde | 0,03° | 0,03° | 0,03° |
+
+### Verkehrstest mit dem Mustang an der Station
+
+Bei `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006` blieb der Mustang an der Tamoil parkiert. In den drei Läufen zu je 30 simulierten Minuten gab es keine registrierten Kontakte und keine Umplatzierungen. Der längste Halt je Lauf dauerte 19, 33 und 18 Sekunden.
+
+Der [Prüflauf](../scripts/trafficCheck.mjs) zieht die Wartezeiten des Mitarbeiters und des Motorradfahrers aus einer eigenen Zufallsfolge. Zuvor beeinflussten die von Three.js erzeugten Objekt-IDs diese Zeiten. Damit hing der Ablauf eines Tests auch davon ab, welcher andere Test zuvor gelaufen war. Mit der früheren Folge kam es bei Startwert 923 nach dem Lauf mit Startwert 7 sowohl mit dem Coupé als auch mit dem Mustang zu einem Stau. Die Verkehrslogik im Spiel blieb unverändert. Staus bei anderen zeitlichen Abläufen bleiben möglich.
+
+## Vergleich auf freiem Asphalt vor dem Fahrzeugwechsel
 
 [drivingCheck.mjs](../scripts/drivingCheck.mjs) wurde zuerst mit den unveränderten Fahrmodulen aus 0.8.0 und anschliessend mit 0.9.0 ausgeführt. Für einen erneuten Vergleich dasselbe Skript in beiden Arbeitsständen unter `scripts/` ablegen. Der Dateiname für die Ausgabe ist optional. Das Zielverzeichnis muss existieren.
 

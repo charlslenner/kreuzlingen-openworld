@@ -101,7 +101,7 @@ test('Echte Türangeln und Griffe, Standfuss, Dachfreiheit und Hände an elf Len
               assert.ok(r.handle>.999)
               draw(car)
               const handle=new Vector3(side*(r.inside?q.innerX:q.outerX),r.inside?q.innerY:q.outerY,
-                r.inside?q.hingeZ+.331:q.outerZ)
+                r.inside?q.innerZ:q.outerZ)
               door.localToWorld(handle.sub(door.position))
               const error=point('Wrist'+suffix,.126).distanceTo(handle)
               assert.ok(error<.025,[spec.label,side,i,error])

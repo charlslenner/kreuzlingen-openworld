@@ -104,38 +104,50 @@ export const FIGHT_CAMERA=Object.freeze({
   checkInterval: .12
 })
 
-export const CAR = Object.freeze({
-  mass: 1410,
-  topSpeed: 100/3.6,
-  reverseSpeed: 22/3.6,
-  halfWidth: 1.075,
-  halfLength: 2.25,
-  height: 1.205,
-  wheelbase: 2.58,
-  halfTrack: .834,
-  tyreRadius: .331,
-  seatX: -.373,
-  seatY: .427,
-  seatZ: .19,
-  acceleration: 9.1,
-  braking: 14.5,
+// Gemeinsame Ausgangswerte. Die Verkehrsautos übernehmen weder den
+// Hinterradantrieb noch die Abstimmung des Cabriolets.
+const carDefaults = Object.freeze({
   reverseAcceleration: 5,
-  handbrake: 10.7,
-  steering: 24,
   returnRate: 31,
   initialLock: .35,
-  progression: .37,
-  driftGrip: .095,
-  bodyDamping: .69,
-  lock: .531,
-  cornerSpeed: 9.5,
   suspension: .09,
-  suspensionRate: 22,
-  centreHeight: .415,
-  frontWeight: .457,
-  lateralGrip: 15.8,
   exitSpeed: .45,
   parking: Object.freeze({x:-1.68,z:19.9,yaw:-2.94})
+})
+
+export const CAR = Object.freeze({
+  ...carDefaults,
+  mass: 1477,
+  topSpeed: 100/3.6,
+  reverseSpeed: 22/3.6,
+  halfWidth: 1,
+  halfLength: 2.335,
+  height: 1.385,
+  wheelbase: 2.554,
+  halfTrack: .735,
+  tyreRadius: .318,
+  seatX: -.371,
+  seatY: .424,
+  seatZ: .215,
+  rearDrive: Object.freeze({
+    peakRpm: 3200, idleDrop: .26, redlineDrop: .38, gripUse: .98,
+    pull: Object.freeze([1,.965,.93,.895,.86])
+  }),
+  acceleration: 11.3,
+  braking: 14,
+  handbrake: 10.2,
+  steering: 21,
+  returnRate: 29,
+  initialLock: .37,
+  progression: .39,
+  driftGrip: .12,
+  bodyDamping: .63,
+  lock: .507,
+  cornerSpeed: 9.65,
+  suspensionRate: 18,
+  centreHeight: .474,
+  frontWeight: .561,
+  lateralGrip: 14.8
 })
 
 export const SCOOTER = Object.freeze({
@@ -278,7 +290,7 @@ export const FLEET_SPECS=Object.freeze([
   ['suv',0x38516a,1710,5.8,90,190638], ['van',0xecece7,2130,4.1,78,268349]
 ].map(([kind,color,mass,acceleration,limit,plate],i)=>{
   const [width,length,height,wheelbase,tyreRadius,seatY,seatZ,lock,cornerSpeed,braking,label]=classes[kind]
-  return Object.freeze({...CAR,kind,color,mass,acceleration,plate,label,variant:i%2,
+  return Object.freeze({...carDefaults,kind,color,mass,acceleration,plate,label,variant:i%2,
     halfWidth:width/2,halfLength:length/2,height,wheelbase,tyreRadius,halfTrack:width/2-.162,
     seatY,seatZ,seatX:-width*.209,lock,cornerSpeed,braking,topSpeed:limit/3.6,
     suspensionRate:kind==='van'?15:kind==='suv'?16:kind==='hatch'?20:18,
@@ -342,7 +354,7 @@ export const DYNAMICS = Object.freeze({
 // Ganggrenzen in m/s am oberen Ende des nutzbaren Drehzahlbands.
 const gearbox=(idle,redline,...limits)=>Object.freeze({idle,redline,limits:Object.freeze(limits)})
 export const GEARS=Object.freeze({
-  car:gearbox(870,7100,8.7,14.6,21,26.5,32),
+  car:gearbox(740,6000,9.3,15.4,21.55,27.4,37.1),
   bike:gearbox(1420,11900,7.2,11.8,16.3,20.6,24.8,28.3),
   city:gearbox(990,5830,6.6,11.4,16.2,21.3,25),
   hatch:gearbox(860,6280,7.4,13.2,18.5,23.8,28),

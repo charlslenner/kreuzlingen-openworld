@@ -7,6 +7,7 @@ import { Car } from '../src/car.js'
 import { detailedBike,detailedCar,loadVehicleModels } from '../src/vehicleModels.js'
 import { damageContact,resetDamage } from '../src/vehicleDamage.js'
 import { trafficModels } from '../src/trafficModels.js'
+import { createCarModel } from '../src/carModel.js'
 
 const bytes=await readFile(new URL('../src/models/fahrzeuge.glb',import.meta.url))
 const scene=await loadVehicleModels(Uint8Array.from(bytes).buffer)
@@ -21,7 +22,7 @@ function checkBounds(group,spec) {
   assert.ok(Math.abs(min.y)<epsilon && max.y<=spec.height+epsilon,'Höhe '+spec.plate)
 }
 
-test('Lokale GLB-Flotte hat elf unterschiedliche Dachprofile und vollständige Bauteile',()=>{
+test('Lokale GLB-Flotte hat elf unterschiedliche Scheibenprofile und vollständige Bauteile',()=>{
   assert.equal(scene.children.length,13)
   const profiles=new Set()
   for(const spec of specs) {
@@ -52,6 +53,31 @@ test('Lokale GLB-Flotte hat elf unterschiedliche Dachprofile und vollständige B
     assert.ok(!parts.signalRight.visible && parts.tailLeft.material.color.r>idle)
   }
   assert.equal(profiles.size,11)
+})
+
+test('Das offene Cabrio behält beim Detailwechsel dieselben Radachsen und alle Unfallteile',()=>{
+  const stage=new Group(),car=new Car()
+  const draw=createCarModel(stage)
+  draw(car,true,0)
+  const [root]=stage.children,[near,far]=root.children
+  assert.ok(near.visible && !far.visible)
+  assert.ok(near.getObjectByName('engine') && !near.getObjectByName('windowLeft'))
+  const headroom=new Raycaster(new Vector3(CAR.seatX,1.5,CAR.seatZ),new Vector3(0,-1,0),0,.34)
+  assert.equal(headroom.intersectObject(scene.getObjectByName('Auto0')).length,0)
+  draw(car,true,70**2)
+  assert.ok(!near.visible && far.visible)
+  for(const id of ['FrontLeft','FrontRight','RearLeft','RearRight'])
+    assert.ok(near.getObjectByName(id).position.equals(far.getObjectByName(id).position))
+  const count=far.children.length
+  car.yaw=0
+  damageContact(car,0,-CAR.halfLength,24,24*CAR.mass,0,'wall')
+  draw(car,true,70**2)
+  assert.ok(near.visible && !far.visible && !near.getObjectByName('Motorhaube').visible)
+  resetDamage(car)
+  draw(car,true,70**2)
+  assert.ok(!near.visible && far.visible)
+  assert.equal(far.children.length,count)
+  assert.ok(near.getObjectByName('Motorhaube').visible)
 })
 
 test('Kleine Fahrzeugdetails werden getrennt von Rädern und Innenraum ausgeblendet',()=>{

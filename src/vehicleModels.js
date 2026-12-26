@@ -45,7 +45,8 @@ function surface(glass=false) {
   }
   return material
 }
-const paint=surface(),glass=surface(true)
+const paint=surface(),glass=surface(true),cabrioGlass=surface(true)
+cabrioGlass.opacity=.23
 const trim=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x24262c,shininess:26})
 const lights=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
 const sides=[-1,1]
@@ -61,7 +62,8 @@ function install(frame,key) {
     parts[id]=mesh
     mesh.name=id
     const type=source.material.name
-    mesh.material=type==='Glas'?glass:type==='Technik'?trim:
+    mesh.material=type==='Glas'?(key==='Auto0'?cabrioGlass:glass):type==='Technik'?trim:
+      id==='interior'||id==='engine'||id==='frameGlass'?trim:
       /^(tail|signal|head|reverse)/.test(id)?lights:paint
     frame.add(mesh)
   }
@@ -85,8 +87,7 @@ export function distantCar(group,spec) {
 
 // Ein Texturatlas für beide Formate. Alle elf TG-Nummern sind fiktiv.
 function plate(parent,index,sign) {
-  if(typeof document==='undefined') return
-  if(!plates) {
+  if(!plates && typeof document!=='undefined') {
     const map=canvasTexture(320,11*72,ctx=>{
       ctx.textAlign='center'
       ctx.font='bold 52px Arial'
@@ -110,10 +111,12 @@ function plate(parent,index,sign) {
     })
     plates=new T.MeshBasicMaterial({map})
   }
-  const geo=new T.PlaneGeometry(sign===1?.477:.329,.103)
+  const geo=new T.PlaneGeometry(sign===1?(index?.477:.311):.329,.103)
   const uv=geo.attributes.uv
-  for(let j=0;j<4;j++) uv.setY(j,1-(index+.97-.94*uv.getY(j))/11)
+  for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.97-.94*uv.getY(j))/11)
   const mesh=new T.Mesh(geo,plates)
+  // Die Mulde sitzt am Heckblech des Cabriolets oberhalb des Stossfängers.
+  if(!index && sign===1) mesh.position.set(0,.685,2.24)
   mesh.rotation.y=sign<0?Math.PI:0
   parent.add(mesh)
   return mesh
@@ -128,11 +131,12 @@ function wheels(group,spec,id) {
     const pivot=new T.Group()
     pivot.name=(end<0?'Front':'Rear')+(side<0?'Left':'Right')
     pivot.position.set(side*spec.halfTrack,spec.tyreRadius,end*spec.wheelbase/2)
-    const scale=spec.tyreRadius/.315
-    pivot.scale.set(side*(id?1:end>0?1.36:1.21),scale,scale)
+    const scale=id?spec.tyreRadius/.315:1
+    pivot.scale.set(side,scale,scale)
     const wheel=new T.Mesh(hub,trim)
     wheel.name=pivot.name+'_Roll'
     const caliper=new T.Mesh(brake,trim)
+    if(!id) caliper.position.x=-.041
     pivot.add(wheel,caliper)
     group.add(pivot)
     result.push({pivot,wheel,caliper,front:end<0})
@@ -153,9 +157,11 @@ export function detailedCar(group,spec=CAR) {
   parts.frontBumper.name='Stossstange vorne'
   parts.rearBumper.name='Stossstange hinten'
   parts.windshield.name='Windschutzscheibe'
-  const fittings=[plate(parts.frontBumper,id,-1),plate(parts.rearBumper,id,1),
-    parts.steering,...axles.map(a=>a.caliper)].filter(Boolean)
+  parts.frontPlate=plate(parts.frontBumper,id,-1)
+  parts.rearPlate=plate(id?parts.rearBumper:parts.body,id,1)
+  const fittings=[parts.frontPlate,parts.rearPlate,parts.steering,...axles.map(a=>a.caliper)]
   const tail=lights.clone()
+  if(parts.tailCentre) parts.tailCentre.material=tail
   const reverse=parts.reverse
   reverse.material=lights.clone()
   reverse.name='Rückfahrleuchten'
@@ -170,6 +176,7 @@ export function detailedCar(group,spec=CAR) {
     light.material=tail
     light.name=i?'Bremsleuchte rechts':'Bremsleuchten'
     for(const child of [parts['mirror'+label],parts['window'+label]]) {
+      if(!child) continue
       child.position.sub(door.position)
       door.add(child)
     }

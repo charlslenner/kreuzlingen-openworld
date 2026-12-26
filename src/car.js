@@ -21,7 +21,13 @@ function tyreStep(car,grip,h) {
   const transfer=clamp(Math.abs(speed*car.spin)*centreHeight/(halfTrack*36),0,.38)
   const corner=capacity*(1-.33*transfer**2)
   const frontLimit=corner*load
-  const rearLimit=corner*(1-load)*(1-(1-spec.driftGrip)*lockup)
+  let rearLimit=corner*(1-load)*(1-(1-spec.driftGrip)*lockup)
+  // Beim V8 teilen sich Antrieb und Seitenführung die Haftung hinten.
+  // Unter Last sinkt die seitliche Reserve nach dem Reibkreis.
+  if(spec.rearDrive && speed>0 && car.accel>0) {
+    const use=spec.rearDrive.gripUse*Math.min(1,car.accel/(spec.acceleration*grip))
+    rearLimit*=Math.sqrt(1-use*use)
+  }
   const steering=Math.tan(steer)
   const slipF=front*car.spin-car.lateral-speed*steering
   const slipR=-rear*car.spin-car.lateral

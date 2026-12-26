@@ -2,7 +2,7 @@
 
 ## Einstieg und Ausstieg
 
-Die Figur geht zum äusseren Griff. Die [Anker der elf Karosserien](../src/cabin.js) folgen den Scharnieren aus [vehicles.py](../scripts/vehicles.py). Aussen liegt der Griff 15,1 cm vor dem hinteren Türrand. Innen liegt er 33,1 cm hinter der Türangel. Die grösste Öffnung variiert von 1,04 rad beim Coupé bis 1,18 rad beim Lieferwagen. Beim Ändern von Profil, Türgrösse oder Innenverkleidung die Koordinaten in `cabin.js` mit den GLBs abgleichen.
+Die Figur geht zum äusseren Griff. Die [Anker der elf Karosserien](../src/cabin.js) folgen den Scharnieren aus [vehicles.py](../scripts/vehicles.py). Beim Mustang liegt der Aussengriff 1,199 m und der Innengriff 41,6 cm hinter der virtuellen Scharnierachse. Die Tür öffnet um 1,06 rad. Bei den zehn Verkehrsautos liegen die Innengriffe 33,1 cm hinter der Angel. Beim Ändern von Profil, Türgrösse oder Innenverkleidung die Koordinaten in `cabin.js` mit den GLBs abgleichen.
 
 Beim [Einsteigen](../src/boarding.js) zieht die nähere Hand die Tür auf. Die Füsse behalten bis zum jeweiligen Schritt ihre Standpunkte in der Welt. Bei der Übernahme setzt die Figur mit zwei versetzten Schritten zurück und lässt den Lenker aussteigen. Dann führt sie den inneren Fuss über den Schweller, dreht die Hüfte und senkt sich unter die Dachkante. Den äusseren Fuss zieht sie nach. Sie greift innen zu und schliesst die Tür.
 
@@ -24,13 +24,13 @@ Der Türraum wird vor Beginn und während des Vorgangs auf belegte Flächen gepr
 
 ## Sitz und Gelenke
 
-Die [Spielfigur](../src/playerPose.js) sitzt im Coupé mit vorgestreckten Beinen und zurückgelehntem Oberkörper. Die Skalierung des Modells bleibt auf allen drei Achsen bei 1. Die relative Höhe der Türöffnung begrenzt die Kopfbewegung beim Wechsel. Arme und Beine behalten ihre Segmentlängen. Jede Handfläche hat einen Abstand von 12,6 cm zum Handgelenk. Die beidarmige Lenkbewegung der Spielfigur und der [zehn Lenker](../src/citizenRig.js) orientiert sich am gemeinsamen Lenkradwinkel, an der Neigung und am Radius von 15,7 cm. Längs- und Querbeschleunigung, Rückwärtsfahrt sowie gerichtete Kontaktimpulse beeinflussen Schultern, Kopf und Blick.
+Die [Spielfigur](../src/playerPose.js) sitzt im offenen Mustang mit vorgestreckten Beinen und leicht zurückgelehntem Oberkörper. Die Skalierung des Modells bleibt auf allen drei Achsen bei 1. Die relative Höhe der Türöffnung begrenzt die Kopfbewegung beim Wechsel. Arme und Beine behalten ihre Segmentlängen. Jede Handfläche hat einen Abstand von 12,6 cm zum Handgelenk. Die beidarmige Lenkbewegung der Spielfigur und der [zehn Lenker](../src/citizenRig.js) orientiert sich am gemeinsamen Lenkradwinkel, an der Neigung und am Radius von 15,7 cm. Längs- und Querbeschleunigung, Rückwärtsfahrt sowie gerichtete Kontaktimpulse beeinflussen Schultern, Kopf und Blick.
 
 Auf dem [Motorrad](../src/motorcyclePose.js) folgt die Hüfte der Schräglage. Schulterdrehung und Blick folgen Lenker und Kurve, der Helm richtet sich teilweise zum Horizont auf. Die Hände und Füsse beziehen ihre Ziele weiterhin von den Griffen und Rasten. Der [selbstständige Fahrer](../src/scooterModel.js) verwendet dieselben Bezugspunkte.
 
 ## Prüfung und Grenzen
 
-Beim Einstieg links ins waagrecht stehende Coupé wurde die Animation mit 120 Schritten pro Sekunde abgetastet. Ausgangspunkt der Figur war im Fahrzeugbezugssystem X = −1,85 m und Z = 0,15 m. Die Vergleichswerte gelten für das Skelett des GLB-Modells.
+Beim Einstieg links ins frühere waagrecht stehende Coupé wurde die Animation mit 120 Schritten pro Sekunde abgetastet. Ausgangspunkt der Figur war im Fahrzeugbezugssystem X = −1,85 m und Z = 0,15 m. Die Vergleichswerte gelten für das Skelett des GLB-Modells.
 
 | Messgrösse | 0.8.0 | 0.9.0 |
 | --- | ---: | ---: |

@@ -219,12 +219,14 @@ test('Tamoil – alle drei Zapfsäulen von der Konstanzerstrasse aus anfahren',(
     const car=new Car()
     car.position.set(x,0,35)
     car.yaw=0
-    // Links erst nach dem Waschtor versetzen und vor der Insel gegenlenken.
+    // Links erst nach dem Waschtor versetzen, ab der freien Fahrgasse
+    // bei x = −5,75 m mit dem jeweiligen Wendekreis gegenlenken.
     for(let step=0;car.position.z>STATION.row;step++) {
       const z=car.position.z
-      const steer=i!==0 || z>18.5 ? 0 : z>13.95 ? -1 : car.yaw>.044 ? 1 : 0
+      const steer=i!==0 || z>18.5 ? 0 : car.position.x> -5.75 ? -1 : car.yaw>.044 ? 1 : 0
       car.update(1/60,{gas:car.speed<3,brake:false,steer},world,chunks)
       assert.ok(step<800 && car.speed>0,[i,car.position.x,z].join())
+      assert.equal(car.impact,0)
     }
     assert.ok(Math.abs(car.position.x-STATION.pumps[i])<2.5 && Math.abs(car.yaw)<.05)
   }
