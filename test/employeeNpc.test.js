@@ -74,6 +74,16 @@ test('Rundgang des Mitarbeiters hält Tür und Motorradroute frei',()=>{
       seen.add('checkout')
       if(away) { returns++; away=false }
     }
+    if(rider.state==='INSIDE_SHOP' && !riderStates.has(rider.state)) {
+      assert.ok(Math.hypot(rider.rider.x,rider.rider.z+5.6)<.05)
+      assert.ok(rider.wait>=15 && rider.wait<=30)
+      // Auch am engeren Abzweig zum Kühlgang kann man vor dem Fahrer
+      // nach links, ohne den Wartepunkt oder die Nudelpackungen zu streifen.
+      for(let x=0;x>=-5.25;x-=.125) {
+        assert.ok(world.clearBox(x,-4.26,0,BODY,BODY,1.82))
+        assert.ok(Math.hypot(x-rider.rider.x,-4.26-rider.rider.z)>BODY+.29)
+      }
+    }
     riderStates.add(rider.state)
   }
   assert.equal(seen.size,4)

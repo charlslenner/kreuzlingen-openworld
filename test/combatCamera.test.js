@@ -18,24 +18,27 @@ function scene() {
 test('Am Fenster und zwischen Regalen findet die Kamera auf beiden Formaten eine freie Seite',()=>{
   const world=scene(),player=new Player()
   for(const aspect of [852/393,393/852,16/9]) for(const steps of [[1/30],[1/60],[1/120],[.012,.055,.019,.009]]) {
-    for(const [x,z,yaw] of [[-4,-2.8,Math.PI],[-8.8,-.6,0],[-8.8,-1.302,Math.PI]]) {
+    // Querung, Fensterregal, freies Glas hinter der Kasse und Aussenseite.
+    for(const [x,z,yaw,inside] of [[-3.14,-2.8,Math.PI,true],[-3.14,-1.15,0,true],
+      [-8.1,-1.302,Math.PI,true],[1.94,.6,Math.PI,false]]) {
       const camera=new PerspectiveCamera(58,aspect,.1,500),follow=new FollowCamera(camera,world)
       player.reset({x,z,yaw})
       follow.reset(player)
       const q={x,z:z-.95*Math.cos(yaw)}
+      for(const p of [player.position,q]) assert.ok(world.clearBox(p.x,p.z,0,.25,.25,1.74))
       let side=0
       for(let i=0,t=0;t<.8;i++) {
         const dt=steps[i%steps.length],before=follow.swivel
-        const hidden=follow.update(dt,player,true,false,null,{hp:100,pose:q})
+        const hidden=follow.update(dt,player,inside,false,null,{hp:100,pose:q})
         assert.ok(Math.abs(follow.swivel-before)<=dt*9+1e-6)
         assert.ok(world.sight(follow.focus,follow.direction,follow.distance)>=follow.distance-.001)
         t+=dt
         if(t<.18) continue
-        assert.ok(!hidden,[x,z,t,aspect])
+        assert.ok(!hidden,[x,z,t,aspect].join())
         camera.updateMatrixWorld()
         for(const p of [player.position,q]) {
           const screen=new Vector3(p.x,worldY(p)+1.22,p.z).project(camera)
-          assert.ok(Math.abs(screen.x)<.82 && Math.abs(screen.y)<1 && screen.z<1,[x,z,t,aspect,screen.x])
+          assert.ok(Math.abs(screen.x)<.82 && Math.abs(screen.y)<1 && screen.z<1,[x,z,t,aspect,screen.x].join())
         }
         if(!side) side=Math.sign(follow.swivel)
         assert.equal(Math.sign(follow.swivel),side)

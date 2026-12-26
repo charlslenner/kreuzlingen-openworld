@@ -19,6 +19,15 @@ function tiles(ctx,shop) {
     ctx.fillStyle=`rgb(${gray},${gray-4},${gray-15})`
     ctx.fillRect(.4*i-.19,-.4*j+.005,.39,.39)
   }
+  // Sanfte Lichtinseln der Holzpendel und der kalten Vitrinen.
+  for(const [x,z,color] of [[-6.84,-1.99,'#ffe29766'],[.06,-5.69,'#ffde895e'],
+    [-2.27,-5.22,'#fffcee8c'],[-4.26,-5.22,'#f0ffff77']]) {
+    const glow=ctx.createRadialGradient(x,z,.18,x,z,1.54)
+    glow.addColorStop(0,color)
+    glow.addColorStop(1,'#fff7d500')
+    ctx.fillStyle=glow
+    ctx.fillRect(x-1.54,z-1.54,3.08,3.08)
+  }
   // Weiche Kontaktkanten unter den Sockeln, unabhängig vom Sonnenstand.
   for(const item of [layout.counter,layout.window,layout.sweets,layout.coolers,layout.ice,
     layout.fruit,...layout.islands,layout.showcase,layout.press,layout.stand,layout.trolley]) {
@@ -39,9 +48,14 @@ function tiles(ctx,shop) {
     ctx.scale(.01,.01)
     ctx.fillStyle='#38373d'
     ctx.textAlign='center'
-    ctx.font='italic 1000 54px Arial Black, Arial'
+    ctx.font='italic 1000 47px Arial Black, Arial'
     ctx.fillText('TAMOIL',0,19,292)
     ctx.restore()
+  }
+  // Kurzer, gesprenkelter Flor auf den beiden hellen Streifen und der Mitte.
+  for(let i=0;i<4300;i++) {
+    ctx.fillStyle=i%2?'#ededeb27':'#211d2833'
+    ctx.fillRect(tone()*2.34-1.17,far+.03+tone()*3.29,.018,.016)
   }
   ctx.save()
   ctx.translate(layout.counter.right+1,layout.counter.z+.18)

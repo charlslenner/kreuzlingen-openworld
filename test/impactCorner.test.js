@@ -14,7 +14,8 @@ test('Auch bei 56 cm Abstand bleiben die Arme des Mitarbeiters beim Haken und St
   const employee=createEmployeeNPC(scene,world)
   const root=scene.getObjectByName('Tamoil-Mitarbeiter')
   const {health}=employee
-  const point=new Vector3(),player=new Vector3(-8.8,0,-.912)
+  // Freies Fensterstück zwischen der Tabakwand und der Theke.
+  const point=new Vector3(),player=new Vector3(-8.1,0,-.912)
   // Gemessene Kontakte bei minimalem Körperabstand. Die Nachbarn
   // blockieren das Ausweichen, für den Sturz zählt der reale Platz.
   const contacts=[[4,-.098,-.089],[3,.054,.009],[0,-.101,.018],[1,.099,.078],[2,-.048,.048]]

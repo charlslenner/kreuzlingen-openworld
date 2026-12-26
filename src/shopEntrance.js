@@ -6,7 +6,6 @@ const side=-Math.PI/2
 const ring=new T.TorusGeometry(1,.029,3,12).toNonIndexed().rotateX(Math.PI/2)
 const disc=new T.CylinderGeometry(.5,.5,1,20).toNonIndexed()
 const tub=new T.CylinderGeometry(.5,.35,1,8).toNonIndexed()
-const cover=new T.PlaneGeometry().toNonIndexed().rotateY(side)
 const tin=new T.CylinderGeometry(.5,.5,1,6,1,true).toNonIndexed()
 function cable(points,segments,radius) {
   const line=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
@@ -57,13 +56,17 @@ function coffee({b,art,layout:{coffee:c}}) {
   for(let i=-8;i<=8;i++) b.face(x+i*.068,.47,f-.008,.006,.9,0x936b4a)
   b.box(x,.92,z,w,.06,d,0x6e6b66)
   b.box(x,1.68,back+.06,w,1.5,.12,0x4a3d37)
+  b.box(c.left+.018,1.735,z,.036,1.57,d,dark)
+  b.box(x,2.176,z+.037,w-.046,.321,.093,0x4a3d37)
+  b.box(x,2.437,z,w,.112,d,dark)
   b.face(x,1.5,back+.123,w-.17,1.04,0xe4d6be)
-  art('entryNescafe',x,2.17,back+.124,w-.17,.29,0,ctx=>{
+  function nescafe(ctx) {
     print(ctx,'NESCAFÉ','#4a3d37','white')
     ctx.fillRect(16,11,187,5)
     ctx.fillStyle='#d94239'
     ctx.fillRect(223,6,19,10)
-  })
+  }
+  art('entryNescafe',x-.062,2.17,z+.086,w-.245,.29,0,nescafe)
   b.box(x,2.8,f-.055,.95,.62,.07,oak)
   art('entryCoffee',x,2.8,f-.018,.91,.58,0,
     ctx=>print(ctx,'Coffee','#202128','white','italic 45px Georgia'))
@@ -89,6 +92,7 @@ function coffee({b,art,layout:{coffee:c}}) {
   for(let j=-4;j<=4;j++) b.box(u+j*.04,1.024,f-.095,.014,.009,.16,steel)
   b.box(x+.25,1.12,z-.17,.44,.35,.15,dark)
   for(const y of [.98,1.29]) b.box(x+.25,y,z,.45,.05,.41,dark)
+  art('entryNescafe',x+.25,1.29,z+.207,.177,.043,0,nescafe)
   for(let i=0;i<4;i++) {
     b.box(x+.085+i*.11,1.055,z+.087,.09,.1,.15,[0xd74637,paper,0x4586a6,0xbd906a][i])
     for(const j of [0,1]) {
@@ -102,18 +106,18 @@ function coffee({b,art,layout:{coffee:c}}) {
 function bakery({b,art,layout:{bakery:c}}) {
   const {x,z,w,d,front:f,back}=c
   const span=w-.14
-  for(const edge of [c.left,c.right]) b.box(edge,1.26,z,.079,2.52,d,dark)
+  for(const edge of [c.left+.032,c.right-.032]) b.box(edge,1.26,z,.064,2.52,d,dark)
   b.box(x,2.8,f-.04,w-.22,.62,.064,oak)
   art('entryStamp',x,2.8,f-.006,w-.26,.58,0,bakeryStamp)
   b.box(x,2.17,z-.14,span,.3,.12,oak)
-  art('entryBakery',x,2.17,z-.078,span-.02,.28,0,ctx=>print(ctx,'BAKERY','#ebc993','#352c29'))
+  art('entryBakery',x,2.17,z-.078,span-.37,.28,0,ctx=>print(ctx,'BAKERY','#ebc993','#352c29','bold 110px Arial'))
   // Zwei bernsteinfarbene Pendel vor der Holzblende, ohne eigene Lichtquellen.
   for(const s of [-1,1]) {
-    const a=x+s*span*.43
-    b.pole(a,2.37,f-.04,.009,.25,oak)
-    b.pole(a,2.21,f-.04,.036,.08,iron)
-    b.oval(a,2.105,f-.04,.085,.096,.085,0xffbc4d)
-    b.oval(a,2.1,f+.018,.037,.054,.036,0xfffbd6)
+    const a=x+s*span*.446
+    b.pole(a,2.37,f-.104,.009,.25,oak)
+    b.pole(a,2.21,f-.104,.036,.08,iron)
+    b.oval(a,2.105,f-.104,.085,.096,.085,0xffbc4d)
+    b.oval(a,2.1,f-.046,.037,.054,.036,0xfffbd6)
   }
   b.box(x,.485,z-.035,span,.96,d-.09,0x724a35)
   b.box(x,.085,z,span,.15,d,oak)
@@ -133,9 +137,11 @@ function bakery({b,art,layout:{bakery:c}}) {
         if(i%2===0) b.box(a+.06,y+.055,f-.13,.27,.044,.24,0xefcd94,.09*(i%3))
         continue
       }
-      b.box(a,y+.09,f-.105,span*.09,.13,.16,[paper,0x904631,0xf9ddae][j])
+      const h=.116+.013*((i+j)%3)
+      b.box(a,y+.026+h/2,f-.105,span*.09,h,.16,[paper,0x904631,0xf9ddae][j])
       b.face(a,y+.09,f-.023,.094,.088,[i<5?0x28497d:0xc53939,paper,0x674133][j])
       b.face(a,y+.09,f-.021,.074,.016,j===1?0x703326:paper)
+      b.face(a,y+.065,f-.021,.043,.011,j===1?0xa56e4a:0xe0783b)
     }
   }
   // Geneigte Brotborde mit warmer Unterkante, Fanggitter und Preisschildern.
@@ -148,7 +154,10 @@ function bakery({b,art,layout:{bakery:c}}) {
     for(let i=-2;i<=2;i++) b.face(x+i*.34,y,f+.001,.103,.03,paper)
     if(!j) {
       b.box(x,y+.062,z+.14,.53,.017,span-.04,iron,Math.PI/2,.175)
-      for(const s of [-1,1]) b.box(x-.31,y+.108,z+.142+s*.032,.32,.027,.026,steel,s*.19,.01)
+      for(const s of [-1,1]) {
+        b.box(x-.31,y+.106+.033*s,z+.142+s*.021,.32,.021,.026,steel,-s*.127,.18*s)
+        b.box(x-.15,y+.106+.062*s,z+.142+s*.04,.072,.034,.057,dark)
+      }
       continue
     }
     for(let i=0;i<7;i++) {
@@ -160,7 +169,10 @@ function bakery({b,art,layout:{bakery:c}}) {
       b.oval(a,y+.126,z+.213,.119,.073,.145,crust,.09)
       if(j===1) {
         for(const s of [-1,1]) b.oval(a+.078*s,y+.106,z+.267,.05,.047,.096,0xf6ab50,-s*.26)
-      } else b.face(a,y+.109,z+.344,.073,.016,paper)
+      } else {
+        b.box(a,y+.116,z+.351,.099,.014,.008,0xffcf82,0,.31)
+        b.box(a,y+.144,z+.344,.083,.012,.008,0xffda99,0,.31)
+      }
     }
   }
 }
@@ -207,11 +219,11 @@ function sandwichCase({b,glass,layout:{showcase:c,baskets}}) {
   }
 }
 
-function standAndTable({b,art,layout:{stand:s,table:t}}) {
+function standAndTable({b,art,layout:{stand:s,table:t,showcase}}) {
   const v=s.front-.22,blue=0x16549d
   b.shape(disc,s.x,.409,v,.43,.818,.43,blue)
   b.box(s.x,.969,v-.182,.404,.48,.031,0x162b5b)
-  art('entryStand',s.x,.409,v+.208,.23,.806,0,ctx=>{
+  art('entryStand',s.x,.409,v+.219,.201,.806,0,ctx=>{
     const sky=ctx.createLinearGradient(0,0,0,128)
     sky.addColorStop(0,'#154e9a')
     sky.addColorStop(1,'#809ed1')
@@ -239,12 +251,16 @@ function standAndTable({b,art,layout:{stand:s,table:t}}) {
   b.pole(t.x,.546,t.z,.05,1,dark)
   b.shape(disc,t.x,1.043,t.z,t.w,.062,t.d,oak)
   b.box(t.x,1.085,t.z,.578,.022,.38,dark)
-  for(const s of [-1,1]) {
-    b.box(t.x+s*.282,1.125,t.z,.018,.098,.38,dark)
-    b.box(t.x,1.125,t.z+s*.18,.55,.096,.018,dark)
+  for(let j=0;j<5;j++) for(const edge of [-1,1]) {
+    const y=1.099+j*.017,w=.574+j*.009,d=.36+j*.009,c=j%2?iron:dark
+    b.box(t.x+edge*w/2,y,t.z,.015,.017,d,c)
+    b.box(t.x,y,t.z+edge*d/2,w+.015,.017,.015,c)
   }
   for(let i=-8;i<=8;i++) b.box(t.x+i*.03,1.098,t.z,.011,.006,.34,iron)
-  b.shape(spring,t.x-.14,1.11,t.z+.07,1,1,1,dark)
+  for(let i=-5;i<=5;i++) b.box(t.x,1.101,t.z+i*.03,.56,.005,.009,0x26262a)
+  const u=showcase.left+.022,p=showcase.back+.021
+  b.box(u,showcase.h,p,.049,.052,.046,iron)
+  b.shape(spring,u,showcase.h,p,1,1.01,1,dark)
 }
 
 function cardRow(ctx,offset) {
@@ -256,15 +272,54 @@ function cardRow(ctx,offset) {
     ctx.fillStyle=j%2?'#fff8e5':'#e1eaf2'
     ctx.fillRect(u-24,2,48,124)
     ctx.fillStyle=tones[j]
-    for(let k=-1;k<=1;k++) {
-      ctx.beginPath()
-      ctx.arc(u+10*k,36+Math.abs(k)*18,11,0,Math.PI*2)
-      ctx.fill()
+    if(j%2===0) {
+      for(let k=-1;k<=1;k++) {
+        ctx.beginPath()
+        ctx.arc(u+10*k,36+Math.abs(k)*18,11,0,Math.PI*2)
+        ctx.fill()
+      }
+    } else {
+      for(let k=0;k<3;k++) {
+        ctx.strokeStyle=tones[(j+k)%tones.length]
+        ctx.lineWidth=4
+        ctx.beginPath()
+        ctx.arc(u,56,18-5*k,Math.PI,Math.PI*2)
+        ctx.stroke()
+      }
     }
     ctx.fillStyle='#544045'
     ctx.fillRect(u-15,85,30,4)
     ctx.fillRect(u-12,93,24,2)
   }
+}
+
+// Eigene Titelbilder mit Bergsilhouette, Sonne und kurzen Satzspiegeln.
+function issue(ctx,style) {
+  ctx.scale(2,.5)
+  const ink=['#af2139','#205a79','#d27134'][style]
+  ctx.fillStyle='#fff4e2'
+  ctx.fillRect(0,0,128,256)
+  ctx.fillStyle=ink
+  ctx.fillRect(0,0,128,50)
+  ctx.fillStyle='white'
+  ctx.font='italic bold 34px Georgia'
+  ctx.fillText(['Tour','Fokus','Leben'][style],6,39,115)
+  ctx.fillStyle=['#a6d6ec','#bbcdc7','#afccb1'][style]
+  ctx.fillRect(5,55,116,111)
+  ctx.fillStyle='#ffda73'
+  ctx.beginPath()
+  ctx.arc(27+style*29,88,21,0,7)
+  ctx.fill()
+  ctx.fillStyle=ink
+  ctx.beginPath()
+  ctx.moveTo(5,166)
+  ctx.lineTo(39,100)
+  ctx.lineTo(65,141)
+  ctx.lineTo(94,110)
+  ctx.lineTo(121,166)
+  ctx.fill()
+  for(let i=0;i<4;i++) ctx.fillRect(7,176+15*i,i%2?64:85,7)
+  ctx.fillRect(95,180,25,51)
 }
 
 function magazines({b,art,layout:{press:p,bakery}}) {
@@ -300,22 +355,15 @@ function magazines({b,art,layout:{press:p,bakery}}) {
     })
   }
   // Die Zeitschriften lehnen mit der oberen Kante an der Rückwand.
-  const covers=[0xa51b29,0x635270,0xe89830,0xcc395f,0x488d9e]
   for(let j=0;j<4;j++) {
     const y=.238+.479*j
     b.box(p.x,y,news,p.w,.061,1.13,iron)
     b.box(x+.017,y+.052,news,.034,.058,1.13,steel)
     for(let i=0;i<5;i++) {
-      const v=news+(i-2)*.217,c=covers[(i+2*j)%5]
+      const v=news+(i-2)*.217,style=(i+2*j)%3
       b.box(x+.191,y+.224,v,.094,.398,.205,paper,0,-.52)
-      const band=(dy,dz,h,w,color,offset=.05)=>{
-        const u=x+.191+(dy-.224)*Math.tan(.52)-offset/Math.cos(.52)
-        b.shape(cover,u,y+dy,v+dz,1,h,w,color,0,-.52)
-      }
-      band(.297,0,.09,.204,c)
-      band(.304,0,.022,.168,paper,.053)
-      band(.168,-.025,.146,.102,c)
-      for(const dy of [.115,.161,.207]) band(dy,.06,.014,.059,iron)
+      art('entryIssue'+style,x+.191-.05*Math.cos(.52),y+.224+.05*Math.sin(.52),
+        v,.202,.393,side,ctx=>issue(ctx,style),-.52)
     }
   }
   for(let j=0;j<5;j++) {
@@ -352,18 +400,18 @@ function magazines({b,art,layout:{press:p,bakery}}) {
 }
 
 // Im Durchgang bleiben nur das vorderste Lagerregal und einige Kisten sichtbar.
-function stockroom({b,layout:{flowers,press}}) {
-  const x=flowers.right,a=press.front,d=flowers.back-a,z=a+d/2
+function stockroom({b,layout:{flowers,stock}}) {
+  const x=flowers.right,{z,back:a,d,left,right,h}=stock
   b.box(x-.01,1.25,flowers.z,.02,2.5,flowers.d,0xeee4d8)
   b.box(x-.015,2.46,z,.03,.23,d+.15,0xebe2d3)
   for(const v of [a,flowers.back]) b.box(x+.212,1.17,v,.51,2.34,.038,0xeae8da)
   b.box(x+.224,2.34,z,.45,.029,d,0xe7e4d6)
   b.box(x+.289,2.309,z,.091,.031,d-.34,0xf2fff7)
-  b.face(x+1.086,1.166,z,d,2.34,0x838d85,side)
-  for(const v of [a+.08,a+.774]) b.box(x+.48,.95,v,.035,1.9,.039,0x454e50)
+  b.face(right-.014,h/2,z,d,h,0x838d85,side)
+  for(const v of [a+.08,a+.774]) b.box(left+.018,.95,v,.035,1.9,.039,0x454e50)
   for(let j=0;j<5;j++) {
     const y=.239+j*.398
-    b.box(x+.74,y,a+.423,.552,.039,.73,0x5b6667)
+    b.box(left+.276,y,a+.423,.552,.039,.73,0x5b6667)
     for(let i=0;i<5;i++) {
       const v=a+.149+i*.134
       b.shape(tin,x+.586,y+.149,v,.112,.256,.112,[0x73584c,0x395042,0xa4aeae,0x944a32,0xa78644][j])
@@ -374,6 +422,7 @@ function stockroom({b,layout:{flowers,press}}) {
     b.box(x+.73,.155+j*.31,z+.38,.474,.298,.434,j?0xa02c28:0x797b73)
     for(let i=-1;i<=1;i++) b.face(x+.49,.15+j*.31,z+.38+i*.136,.084,.182,0x242327,side)
   }
+  b.box(x+.84,1.748,z+.383,.45,.037,.438,0x5b6667)
   b.box(x+.84,1.923,z+.383,.422,.32,.409,0xc69d6c)
 }
 
@@ -417,6 +466,8 @@ function florists({b,layout:{buckets,plants,tallPlants}}) {
     const {x,z,w,d,h}=c
     const rows=c===plants?2:3
     b.box(x,.109,z,w,.212,d,0x68696a)
+    for(const u of [c.left+.035,c.right-.035]) for(const v of [c.back+.05,c.front-.05])
+      b.box(u,(h-.49)/2,v,.027,h-.49,.027,0x6c7280)
     for(let j=0;j<rows;j++) {
       const y=h-.492-(rows-1-j)*.451
       b.box(x,y,z,w,.044,d,steel)

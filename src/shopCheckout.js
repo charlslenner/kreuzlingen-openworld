@@ -1,6 +1,6 @@
 // Die Kasse blickt nach +X. Fensterregal und Backstation stehen quer dazu.
 const east=Math.PI/2, black=0x17181c, chalk=0xfffbef, oak=0xe7c397
-const steel=0xc5c7c5, edge=0x85868a, shadow=0x353639
+const steel=0xbec2c7, edge=0x85868a, shadow=0x353639
 
 // Ganze Packungsreihen belegen jeweils nur einen Ausschnitt des Ladenatlasses.
 const packs=[
@@ -30,6 +30,30 @@ function wrappers(type) {
       ctx.fillRect(x,y+4,40,3)
       ctx.fillRect(x,115,40,3)
       ctx.fillRect(x+3,y,2,121-y)
+      if(type===4) {
+        ctx.fillStyle='#fdf8e8'
+        ctx.fillRect(x+2,y+3,36,26)
+        ctx.fillRect(x+7,88,27,9)
+        ctx.fillStyle='#44729c'
+        ctx.fillRect(x+7,y+8,21,4)
+        ctx.fillRect(x+7,y+17,15,3)
+        ctx.fillStyle='#ffedb6'
+        ctx.fillRect(x+10,57,20,6)
+        ctx.fillRect(x+17,50,6,20)
+        continue
+      }
+      if(type===2) {
+        ctx.save()
+        ctx.translate(x+20,68)
+        ctx.rotate(-east)
+        ctx.fillStyle='#ebca92'
+        ctx.fillRect(-44,-16,87,32)
+        ctx.fillStyle='#492625'
+        ctx.font='italic bold 23px Georgia'
+        ctx.fillText(i<3?'Choc':'Nuss',-33,7,62)
+        ctx.restore()
+        continue
+      }
       ctx.fillStyle='#fff7df'
       ctx.beginPath()
       ctx.ellipse(x+20,50,16,23,.24,0,7)
@@ -41,6 +65,26 @@ function wrappers(type) {
       ctx.fillRect(x+7,91,26,4)
       ctx.fillRect(x+7,99,18,3)
     }
+  }
+}
+
+function toiletries(ctx) {
+  ctx.fillStyle='#22212a'
+  ctx.fillRect(0,0,256,128)
+  for(let i=0;i<5;i++) {
+    const x=i*51+4,y=15+(i%3)*8
+    ctx.fillStyle=['#f5edcc','#c7e3f4','#1b8fc9','#f6c45f','#e87a54'][i]
+    ctx.fillRect(x,y,42,108-y)
+    ctx.fillRect(x+5,y-7,32,9)
+    ctx.fillStyle='#3275b2'
+    ctx.fillRect(x,y+18,42,23)
+    ctx.fillStyle='#fff'
+    ctx.font='bold 14px Arial'
+    ctx.fillText('care',x+6,y+35,30)
+    ctx.fillRect(x+8,101,25,4)
+    ctx.fillStyle='#828494'
+    ctx.fillRect(x+8,84,29,3)
+    ctx.fillRect(x+8,90,23,3)
   }
 }
 
@@ -82,6 +126,18 @@ function tobaccoRows(style) {
         const x=3+25*i
         if(j===2 && i===4+style) continue
         ctx.fillStyle=colors[(Math.floor(i/4)+j*2+style*3)%7]
+        if(style===2 && j===1) {
+          ctx.fillStyle=['#334a65','#673856','#308368'][Math.floor(i/4)]
+          ctx.beginPath()
+          ctx.ellipse(x+11,y+16,11,12,.16,0,7)
+          ctx.fill()
+          ctx.strokeStyle='#fff'
+          ctx.lineWidth=2
+          ctx.stroke()
+          ctx.fillStyle='#fff'
+          ctx.fillRect(x+4,y+14,14,4)
+          continue
+        }
         ctx.fillRect(x,y,23,34)
         ctx.fillStyle='#ffffffee'
         ctx.fillRect(x+3,y+6,17,4)
@@ -136,12 +192,19 @@ function tobaccoWall({b,art},wall) {
     b.box(right-.045,2.44,u,.09,.46,.78,black)
     art('cashTV',right+.002,2.44,u,.73,.414,east,monitor)
   }
+  const lit=wall.back+.43
+  for(const side of [-1,1]) {
+    b.box(right-.016,1.51,lit+side*.338,.03,.55,.022,0xccaeff)
+    b.box(right-.016,1.51+side*.272,lit,.03,.02,.68,0xd9baff)
+  }
+  b.box(right-.031,1.51,lit,.026,.524,.655,0x493c87)
+  art('cashWrap4',right-.014,1.51,lit,.604,.296,east,wrappers(4))
 }
 
 // Die untere Öffnung bleibt frei. Zwei warme Farbtöne unterscheiden die
 // beiden Seiten der radialen Holzlamellen auch im Schatten des Dachs.
 function pendant(b,{x,z,h,base}) {
-  const count=20
+  const count=18
   const point=(a,r,y)=>[x+Math.cos(a)*r,base+y,z+Math.sin(a)*r]
   const profile=[[.13,0],[.222,.102],[.28,.28],[.256,.412],[.18,.515],[.059,h-base]]
   const face=[0,1,2,0,2,3]
@@ -149,16 +212,22 @@ function pendant(b,{x,z,h,base}) {
     const a=(i+.5)*2*Math.PI/count, next=a+2*Math.PI/count
     const vane=profile.map(([r,y])=>point(a,r,y))
     // Die Innenkante verläuft zum Sockel der Birne.
-    vane.push(point(a,.056,.37),point(a,.092,.085))
+    vane.push(point(a,.107,.37),point(a,.101,.085))
     const triangles=[0,1,7,1,2,7,2,6,7,2,3,6,3,4,6,4,5,6]
-    b.triangles(vane,triangles,0xe1ad76)
-    b.triangles(vane,triangles,0xaf7950,true)
+    b.triangles(vane,triangles,0xc59364)
+    b.triangles(vane,triangles,0x926646,true)
+    // Schmale Stirnseiten trennen die Lamellen auch bei flachem Blick.
+    for(let j=1;j<profile.length;j++) {
+      const [r,y]=profile[j-1],[s,t]=profile[j]
+      b.triangles([point(a-.025,r,y),point(a-.025,s,t),
+        point(a+.025,s,t),point(a+.025,r,y)],face,0x583b2a)
+    }
     b.triangles([point(a,.112,0),point(a,.139,0),point(next,.139,0),point(next,.112,0)],face,chalk)
     b.triangles([point(a,.139,0),point(a,.139,.01),point(next,.139,.01),point(next,.139,0)],face,oak)
   }
   b.pole(x,(3.54+h)/2,z,.008,3.54-h,black)
   b.pole(x,h-.089,z,.03,.18,shadow)
-  b.oval(x,h-.239,z,.045,.073,.045,0xfffbe6)
+  b.oval(x,h-.239,z,.051,.073,.051,0xfffbe6)
 }
 
 // Schrägborde aus der Vorderkante herleiten. Die Waren liegen tatsächlich
@@ -167,7 +236,6 @@ function candy({b,art},unit,windowSide) {
   const yaw=windowSide?Math.PI:east
   const length=windowSide?unit.w-.06:unit.d-.23
   const rows=windowSide?7:4, cols=windowSide?3:7
-  const span=length/cols
   const point=(u,y,inset)=>windowSide?[unit.x-u,y,unit.back+inset]:[unit.right-inset,y,unit.z-u]
   const shelf=(u,y,inset,w,h,d,c,tilt=0)=>b.box(...point(u,y,inset),d,h,w,c,yaw-east,tilt)
   if(windowSide) {
@@ -175,10 +243,13 @@ function candy({b,art},unit,windowSide) {
     shelf(0,.79,.494,unit.w,1.45,.17,shadow)
     for(const side of [-1,1]) shelf(side*(unit.w/2-.017),.76,.282,.034,1.52,.56,black)
   } else {
-    b.box(unit.left+.245,.5,unit.z,.49,1,unit.d,shadow)
-    b.box(unit.left+.03,.533,unit.z,.06,.915,unit.d-.11,chalk)
+    b.box(unit.left+.267,.5,unit.z,.445,1,unit.d-.228,shadow)
+    b.box(unit.left+.03,.533,unit.z,.06,.915,unit.d-.224,chalk)
     b.box(unit.x,unit.h-.034,unit.z,unit.w,.068,unit.d,oak)
-    for(const side of [-1,1]) shelf(side*(unit.d/2-.056),.533,unit.w/2,.112,.916,unit.w,chalk)
+    for(const side of [-1,1]) {
+      shelf(side*(unit.d/2-.056),.53,unit.w/2,.112,.91,unit.w,chalk)
+      shelf(side*(unit.d/2-.056),.04,unit.w/2,.11,.08,unit.w-.044,black)
+    }
   }
   for(let j=0;j<rows;j++) {
     const y=windowSide ? .15+j*.19 : .108+j*.216
@@ -186,14 +257,28 @@ function candy({b,art},unit,windowSide) {
     const s=Math.sin(a),c=Math.cos(a)
     shelf(0,y+.19*s,.197,length,.023,.38,j===0?chalk:edge,-a)
     shelf(0,y+.015,.018,length,.04,.028,steel)
-    for(let i=0;i<cols;i++) {
-      const u=span*(i+.5-cols/2)
+    const bins=j===0&&!windowSide
+    const n=bins?4:cols, span=length/n
+    for(let i=0;i<n;i++) {
+      const u=span*(i+.5-n/2)
       const type=windowSide?(i===0?j%2:(i+j)%4):counterRows[j][i]
-      const height=.058+.008*((3*i+j)%4),depth=(j+i)%5===0?.209:.28
+      if(bins) {
+        const sweets=[0xdbc595,0xe23531,0xffe994,0x245284]
+        for(let k=0;k<7;k++) {
+          const pos=u+(k-3)*span/7
+          shelf(pos,y+.089,.207,span/7-.01,.078,.237,sweets[(i+Math.floor(k/4))%4],-.32)
+          shelf(pos,y+.124,.186,span/7-.028,.015,.046,chalk,-.32)
+        }
+        shelf(u,y+.089,.025,span,.01,.017,steel)
+        for(let k=-6;k<=6;k++) b.face(...point(u+span*k/13,y+.048,.019),.006,.083,steel,yaw)
+        continue
+      }
+      const height=.044+.009*((3*i+j)%4),depth=(j+i)%5===0?.209:.28
       const inset=.055+.5*depth*c,level=y+.012+inset*s/c
       shelf(u,level+height*c/2,inset-height*s/2,span-.012,height,depth,packs[type][i%6],-a)
       art('cashWrap'+type,...point(u,level+height*c+.002,inset-height*s),span-.016,depth-.002,yaw,wrappers(type),a-east)
       art('cashRail',...point(u,y+.015,.002),span,.033,yaw,priceRail)
+      for(let k=-2;k<=2;k++) b.face(...point(u+span*k/6,y+.05,.035),.006,.036,shadow,yaw)
     }
   }
   if(!windowSide) for(let j=0;j<=4;j++) shelf(length*(j/4-.5),.19,.194,.024,.158,.36,chalk,-.32)
@@ -275,30 +360,34 @@ function washStand({b,art},{left,right,front,back,h,w,x}) {
   for(let i=0;i<2;i++) {
     b.pole(basin-.337,.995-i*.032,front-.19-i*.116,.049,.148-i*.064,chalk)
     b.pole(basin-.337,1.071-i*.064,front-.19-i*.116,.044,.004,edge)
+    b.pole(basin-.337,.976,front-.19-i*.116,.05,.021,i?0x1b5072:0xae3138)
     b.box(basin+.13*i,1.289,back+.182,.106,.227,.105,0xe8e4d8)
+    b.face(basin+.13*i,1.264,back+.236,.084,.04,i?0xbfc3d3:0xb62b31,0)
     b.pole(basin+.13*i,1.16,back+.182,.029,.04,chalk)
   }
   b.box(right-.102,1.39,front-.217,.12,.3,.27,chalk)
   b.box(right-.162,1.261,front-.217,.008,.022,.225,shadow)
   b.box(right-.138,1.215,front-.216,.012,.064,.186,chalk)
+  b.box(basin+.306,1.045,front-.474,.19,.243,.139,black)
+  b.box(basin+.306,1.051,front-.401,.165,.198,.01,chalk)
   // Von oben durchgehende Hygieneartikel, links neben dem Becken bis zum Boden.
   for(let i=0;i<9;i++) {
     const y=.138+i*.224
     const width=i<6?w-1.094:w-.068,center=left+width/2
     b.box(center,y,back+.226,width,.034,.36,0x363745)
-    art('cashRail',center,y,back+.408,width,.028,0,priceRail)
     const count=i<6?2:5
+    for(let n=0;n<count;n++) art('cashRail',left+(n+.5)*width/count,y,back+.408,width/count,.028,0,priceRail)
     for(let k=0;k<count;k++) {
       if(i===7 && k===2) continue
       const u=left+(k+.5)*width/count, ht=.128+.025*((i+k)%3)
       b.box(u,y+.017+ht/2,back+.281,width/count-.015,ht,.154,chalk)
-      const type=(i+k)%2?4:3
-      art('cashWrap'+type,u,y+.017+ht/2,back+.36,width/count-.02,ht,0,wrappers(type))
+      if((i+k)%3) art('cashTravel',u,y+.017+ht/2,back+.36,width/count-.02,ht,0,toiletries)
+      else art('cashWrap4',u,y+.017+ht/2,back+.36,width/count-.02,ht,0,wrappers(4))
     }
   }
 }
 
-function backOven({b,glass},{x,z,w,d,front,left,right,back,h}) {
+function backOven({b,art,glass},{x,z,w,d,front,left,right,back,h}) {
   b.box(x,1.08,back+.088,w-.044,2.02,.156,shadow)
   b.box(x,h-.111,back+.141,w-.03,.22,.25,black)
   for(const side of [-1,1]) {
@@ -322,10 +411,17 @@ function backOven({b,glass},{x,z,w,d,front,left,right,back,h}) {
   b.face(x-.239,1.626,front-.005,.09,.063,0x4576a8,0)
   b.oval(x-.126,1.626,front-.019,.041,.041,.019,steel)
   b.box(x,1.145,front-.061,w-.123,.036,.066,steel)
-  glass(x,1.35,front-.059,w-.113,.388,0)
+  for(const side of [-1,1]) {
+    b.box(x+side*.311,1.349,front-.052,.024,.395,.036,shadow)
+    b.box(x,1.349+side*.181,front-.051,.616,.024,.037,shadow)
+  }
+  glass(x,1.35,front-.059,w-.181,.344,0)
   b.box(left+.083,1.351,front-.023,.029,.317,.046,black)
   b.box(x,1.521,front-.1,w-.158,.025,.071,0xffedbd)
   b.box(right-.221,1.798,z,.336,.177,.245,black)
+  art('cashWrap4',right-.221,1.798,z+.125,.313,.149,0,wrappers(4))
+  for(let i=0;i<4;i++) b.pole(left+.119+i*.053,1.771,z+.013,.022,.126,i%2?edge:shadow)
+  b.box(left+.2,1.763,z+.023,.228,.048,.103,0x6b4724)
 }
 
 function rack(b,{x,z,w,h,d}) {

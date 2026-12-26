@@ -1,5 +1,13 @@
 # Herkunft der Spielressourcen
 
+## avec-Shop an der Konstanzerstrasse 35
+
+Die 18 bereitgestellten Fotos `IMG_0320.HEIC` bis `IMG_0337.HEIC`, ihre JPG-Ansichten und die Grundrissskizze im Bildatlas dienten als private Zeichenvorlagen. Die Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Keine Bildausschnitte, Personen aus den Aufnahmen, internen Aushänge, Belege oder Codes wurden übernommen. Die Vorlagen und Vergleichsbilder bleiben lokal ausserhalb von Git und Spielausgabe.
+
+Die Modelle für [Eingang, Kaffee und Bakery](src/shopEntrance.js), [Kühlwand](src/shopCooling.js), [Regale, Früchte und Glacétruhe](src/shopShelves.js) sowie [Kasse, Spüle und Ofen](src/shopCheckout.js) sind eigene Low-Poly-Arbeiten. [Decke und Ladenatlas](src/shopInterior.js) sowie [Bodenplatten, Matte und Aufkleber](src/ground.js) entstehen im Spiel aus Geometrie und selbst gezeichneten Motiven. Die Schriftzüge dienen der Ortsdarstellung. Verpackungen, Etiketten und Bildschirminhalte sind vereinfacht und frei gestaltet. Es kamen keine externen Modelle, Texturen oder Lizenzabhängigkeiten hinzu.
+
+Die [Masse](src/shopLayout.js) beziehen sich auf die bestehende Gebäudehülle und die offene Tür. Platten, Fensterteilungen und wiederkehrende Regalfelder geben Anhaltspunkte für die Proportionen. Die Verkaufstiefe, die hinteren Wandversätze und das kurze Stück Lager sind Schätzungen. Verdeckte Nebenräume sind nicht ausgebaut. Die Vitrine, der blaue Aufsteller und die Schirme sind gegen die Presseseite versetzt, damit die Türmitte bis zum Wartepunkt bei z = −5,6 m frei bleibt.
+
 ## Intro
 
 [src/intro.mp4](src/intro.mp4) ist der für Kreuzlingen Open World bereitgestellte Higgsfield-Export `hf_20261225_213819_c668e0df-fa16-4603-bbd5-56d053dc948d.mp4`. Bild und Ton wurden unverändert übernommen (15 Sekunden, 1280 × 720, 24 Bilder pro Sekunde). [src/intro.jpg](src/intro.jpg) zeigt ein Standbild aus dem Film bei 0,12 Sekunden. Eine separate Lizenz für die Weiterverwendung des Videos wurde nicht mitgeliefert.

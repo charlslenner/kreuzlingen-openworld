@@ -47,7 +47,7 @@ test('Der Mitarbeiter bleibt vor der Glasscheibe, fängt sich und sinkt auf den 
   const [head,thigh,arm]=torso.children.filter(o=>o.isGroup)
   const shin=thigh.children.find(o=>o.isGroup),elbow=arm.children.find(o=>o.isGroup)
   const {health}=employee,p=health.pose
-  const player=new Vector3(-8.8,0,-1.252)
+  const player=new Vector3(-8.1,0,-1.252)
   Object.assign(p,{x:player.x,z:-.352,yaw:Math.PI})
   assert.ok(world.clearBox(p.x,p.z,0,.25,.25,1.74))
   assert.ok(!world.clearBox(p.x,p.z+.01,0,.25,.25,1.74))

@@ -170,7 +170,9 @@ Nach Kartenänderungen mit `node --test test/tamoil.test.js` die drei Detailstuf
 
 ### Tamoil-Mitarbeiter
 
-Der Mitarbeiter beginnt bei der Kasse. Er geht in ruhigem Tempo durch den Shop, hält seitlich neben dem Eingang und schaut kurz vor dem Shop nach draussen. Er benutzt die westliche Seite der offenen Tür und weicht dem Motorradfahrer aus. Die Spielfigur und der stehende oder gehende Mitarbeiter halten gegenseitig 56 cm Abstand zwischen ihren Mittelpunkten. Du kannst seitlich vorbeigehen und ihn im Nahkampf weiterhin erreichen. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
+Beim Betreten des **avec-Shops** siehst du vor dir die Bakery und links davon die Kaffeemaschine. Zur Kasse geht es nach links an den Fenstern oder an der Kühlwand entlang. Zwischen den beiden Regalinseln kannst du die Seite wechseln. Die drei Holzleuchten markieren den Kassenplatz. Hinter der Theke stehen die Tabakwaren, rechts davon befinden sich Spüle und Backofen.
+
+Der Mitarbeiter beginnt hinter der Theke. Er geht am Rollwagen vorbei, hält an der Kühlwand und bei den Früchten und tritt durch die westliche Türhälfte auf den Vorplatz. Die Türmitte bleibt für den Motorradfahrer frei. Die Spielfigur und der stehende oder gehende Mitarbeiter halten gegenseitig 56 cm Abstand zwischen ihren Mittelpunkten. Du kannst seitlich vorbeigehen und ihn im Nahkampf weiterhin erreichen. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
 
 ### Weitere Landmarken
 
@@ -518,7 +520,9 @@ Für einen neuen Datenstand die entsprechenden Dateien `.cache/14-*.pbf` und `.c
 
 Im Testgebiet folgen die importierten Dächer und Fassaden dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Die übrigen Häuser behalten die vereinfachten Höhen und Dachformen der Basiskarte.
 
-Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Kasse und Regale im Shop, die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
+Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
+
+Der [Ladengrundriss](src/shopLayout.js) und die [Einrichtung](src/shopInterior.js) folgen 18 lokalen Innen- und Eingangsaufnahmen. Türöffnung (2,50 × 2,75 m) und Deckenunterkante (3,55 m) stammen aus dem Spiel. Tiefe, Trennwände, Plattenraster und Möbelmasse sind aus den Bildern geschätzt. Das Lager ist nur als Einblick dargestellt. Vitrine und Schirme stehen etwas weiter rechts, damit der Motorradfahrer seinen Wartepunkt erreicht. [Modellierung und Quellen](ASSET_CREDITS.md#avec-shop-an-der-konstanzerstrasse-35)
 
 An der Tamoil dienten die drei Bilder und die README in `tamoil_avec_eingang_drei_zapfsaeulen_preistafel_references/` als lokale Zeichenvorlagen. [Die Shopfront](src/shopfront.js) folgt dem Blick von den Zapfsäulen auf den Eingang. [Die drei Tankinseln](src/forecourt.js) stehen quer zur Zufahrt. Der einzelne beidseitig beschriftete Preispylon steht am Rand vor Haus 37. Die Masse und Abstände in `STATION` in [config.js](src/config.js) sind angenähert. Auslagen, Werbung und Beschriftungen sind vereinfacht nachgebildet. Fotos und ZIP bleiben ausserhalb von Git und Build.
 

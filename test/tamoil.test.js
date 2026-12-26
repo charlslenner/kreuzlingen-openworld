@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Mesh, Raycaster, Scene, Vector3 } from 'three'
-import { buildings, canopy, spawn } from '../src/area.js'
+import { Mesh, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three'
+import { buildings, canopy, shop, spawn } from '../src/area.js'
+import { FollowCamera } from '../src/camera.js'
 import { Car } from '../src/car.js'
 import { ChunkManager } from '../src/chunks.js'
 import { CollisionWorld, contains } from '../src/collision.js'
 import { CAR, STATION, WORLD } from '../src/config.js'
 import { seat } from '../src/npc.js'
-import { Player, HEIGHT } from '../src/player.js'
+import { Player, BODY, HEIGHT } from '../src/player.js'
+import { layout } from '../src/shopLayout.js'
+import { scooterTrip } from '../src/scooterRoute.js'
 import { floorHeight, wheelHeight } from '../src/roadSurface.js'
 import { station } from '../src/station.js'
 import { terrain } from '../src/terrain.js'
@@ -55,10 +58,85 @@ test('Tamoil – genau ein Boden unter Zufahrt, Waschtor, Tankfeld, Schwelle und
     const meshes=tiles.concat(scene.children)
     for(const [x,z] of [[-3.1,26.9],[-4.35,24.32],[-4.3,18.55],[-11.24,8.17],
       [3.3,14.84],[6.4,15.2],[8.4,21.2],[11.22,19.68],[6.7,24.9],[1.65,22.8],
-      [-.001,9.25],[0,9.25],[.001,9.25],[0,0],[.13,-.79],[-.28,-3.13],[.19,28.01],[2.12,30.41]]) {
+      [-.001,9.25],[0,9.25],[.001,9.25],[0,0],[.13,-.79],[-.28,-3.13],[.19,28.01],[2.12,30.41],
+      [-.001,-2],[0,-2],[.001,-2],[-5.67,-2],[-3.14,-2.93],[-4,-4.4]]) {
       assert.ok(Math.abs(surface(meshes,x,z)-terrain(x,z)-floorHeight(x,z))<1e-5)
     }
     for(const t of tiles) t.geometry.dispose()
+  }
+  chunks.dispose()
+})
+
+test('avec – Weg vom Start, beide Gänge, Querung und Rückweg zu Fuss und im Lauf',()=>{
+  const {world,chunks}=setup()
+  const player=new Player(),p=player.position
+  for(const running of [false,true]) {
+    player.reset(spawn)
+    for(const [x,z] of [[0,0],[0,-1.59],[-5.87,-1.59],[-5.87,-4.13],
+      [-3.14,-4.3],[-3.14,-1.56],[-3.14,-4.3],[-.48,-4.35],[0,-1.3],[0,2]]) {
+      const dir=Math.atan2(p.x-x,p.z-z)
+      const input={axes:()=>({forward:1,right:0,running})}
+      for(let i=0;i<600 && Math.hypot(p.x-x,p.z-z)>(running?.31:.13);i++)
+        player.update(1/60,input,dir,world)
+      for(let i=0;i<20;i++) player.update(1/60,{axes:()=>({forward:0,right:0})},dir,world)
+      assert.ok(Math.hypot(p.x-x,p.z-z)<.16 && player.grounded,JSON.stringify({running,x,z,p}))
+    }
+  }
+  const [x,z]=scooterTrip.shopWalk.at(-1)
+  assert.deepEqual([x,z],[0,-5.6])
+  for(let v=1.8;v>=z-.001;v-=.05) assert.ok(world.clearBox(x,v,0,BODY,BODY,HEIGHT))
+  assert.ok(world.clearBox(0,0,0,1.249,.05,2.749))
+  assert.ok(!world.clearBox(0,0,0,1.251,.05,2.749))
+  assert.ok(!world.clearBox(0,0,0,1.249,.05,2.751))
+  chunks.dispose()
+})
+
+test('avec – Möbel, Trefferlinien und freier Kassenplatz',()=>{
+  const {world,chunks,scene}=setup()
+  for(const part of Object.values(layout).flat()) {
+    if(part===layout.flowers) continue
+    const {x,z,h,base}=part
+    assert.ok(contains(shop.p,x,z))
+    assert.ok(!world.clearBox(x,z,0,.01,.01,(h-base)/2,null,base+.001),[x,z].join())
+  }
+  assert.equal(layout.lamps.length,3)
+  assert.ok(world.clearBox(-5.85,-2.22,0,.73,1.04,HEIGHT))
+  assert.ok(world.clearBox(-8.1,-2.18,0,.45,1.7,HEIGHT))
+  const ray=(x,z,dx,dz)=>world.sight({x,y:terrain(x,z)+1.36,z},{x:dx,y:0,z:dz},3)
+  assert.ok(ray(-1.82,-1.89,0,-1)<.6)
+  assert.ok(ray(-6.28,-3.27,-1,0)<.55)
+  assert.ok(ray(-3.14,-1.59,0,-1)>2.93)
+  assert.ok(ray(-5.85,-1.6,0,-1)>2.8)
+  const mesh=scene.getObjectByName('avec – Ladeneinrichtung')
+  assert.ok(mesh && mesh.geometry.attributes.position.count<150000)
+  chunks.dispose()
+})
+
+test('avec – Drehung und Sprung an Regal, Kühlschrank, Glas und Theke',()=>{
+  const {world,chunks}=setup(),player=new Player()
+  for(const aspect of [852/393,393/852]) {
+    const camera=new PerspectiveCamera(58,aspect,.1,400)
+    const follow=new FollowCamera(camera,world)
+    const still={axes:()=>({forward:0,right:0})}
+    for(const [x,z] of [[0,-.47],[-.85,-3],[-3.13,-3.25],[-4.24,-5.17],
+      [-6.34,-2.54],[-7.99,-4.45],[.04,-5.6]]) {
+      player.reset({x,z,yaw:0})
+      follow.reset(player)
+      follow.looking=true
+      for(let i=0;i<120;i++) {
+        follow.targetYaw=i*.06
+        follow.targetPitch=.4+.45*Math.cos(i*.11)
+        still.jump=i===16
+        player.update(1/60,still,0,world)
+        follow.update(1/60,player,true)
+        const p=camera.position
+        assert.ok(p.y<(contains(shop.p,p.x,p.z)?3.55:4.18) && player.position.y+HEIGHT<3.55,
+          JSON.stringify({x,z,i,p}))
+        assert.ok(world.clearBox(p.x,p.z,0,.015,.015,.03,null,p.y-terrain(p.x,p.z)-.015),
+          JSON.stringify({x,z,i,p}))
+      }
+      assert.ok(player.grounded && player.position.y===0)
+    }
   }
   chunks.dispose()
 })
