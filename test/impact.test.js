@@ -4,13 +4,14 @@ import { Combat, NpcHealth, NPC_STATE } from '../src/combat.js'
 import { CollisionWorld } from '../src/collision.js'
 import { COMBAT, IMPACT } from '../src/config.js'
 import { Player } from '../src/player.js'
+import { personalities } from '../src/personality.js'
 
 const visible=()=>true
 const frames=[[1/30],[1/60],[1/120],[.013,.028,.007,.043,.017],[.05,.23,1/60]]
 const viewer={x:0,y:0,z:0}
-function target(x=0,z=-.9,yaw=0) {
+function target(x=0,z=-.9,yaw=0,personality) {
   const pose={x,z,yaw,y:0,gait:0,phase:0}
-  return new NpcHealth(pose,{...pose})
+  return new NpcHealth(pose,{...pose},{personality})
 }
 function corner(w) {
   w.box(0,-1.17,1,.04,2)
@@ -19,7 +20,7 @@ function corner(w) {
 
 test('Alle fünf Kontakte in der Nische sind sichtbar, auch mit bereits freigegebener Flucht',()=>{
   for(const steps of frames) {
-    const world=new CollisionWorld(),player=new Player(),npc=target()
+    const world=new CollisionWorld(),player=new Player(),npc=target(0,-.9,0,personalities.citizens[1])
     player.reset({x:0,z:0,yaw:0})
     corner(world)
     const fight=new Combat(world,[()=>npc])

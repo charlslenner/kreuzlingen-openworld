@@ -1,6 +1,8 @@
+import { gradeHalden } from './haldenSite.js'
 import horizon from './horizon.json' with {type:'json'}
 import data from './terrain.json' with { type:'json' }
 import { centre,rotation,dataCoverage } from './area.js'
+import { gradeDolden } from './doldenSite.js'
 
 const {size,step,rows}=data
 export const datum=data.datum
@@ -21,6 +23,9 @@ for(const [row,start,text] of [...rows,...horizon.rows]) {
     cm[k++]=h
   }
 }
+
+gradeDolden(cm,size,step)
+gradeHalden(cm,size,step)
 
 // Gleiche Diagonale wie im 2-m-Netz. Die Höhen von Stufen, Sprüngen,
 // Brücken und Trog sind lokale Versätze relativ zu dieser Oberfläche.
@@ -71,7 +76,8 @@ export function foundation(building) {
     cross(x,u);cross(z,v);cross(x+z,u+v)
   }
   building.foot=low-.12
-  return building.ground=high-Math.min(.055,(high-low)*.5)
+  // Gemeinsame Dachkanten im Spielkreis behalten ihre relative Höhe.
+  return building.ground=high-Math.min(.055,(high-low)*.5)+(building.lift??0)
 }
 
 export function worldY({x,y=0,z}) {

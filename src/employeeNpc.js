@@ -1,6 +1,7 @@
 import { attend } from './attention.js'
 import { Group, MathUtils } from 'three'
 import { NpcHealth } from './combat.js'
+import { personalities } from './personality.js'
 import { EMPLOYEE } from './config.js'
 import { createEmployeeModel } from './employeeModel.js'
 import { inRange } from './npc.js'
@@ -32,10 +33,10 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
   const root=new Group()
   root.name='Tamoil-Mitarbeiter'
   scene.add(root)
-  const animate=createEmployeeModel(root)
+  const {animate,install}=createEmployeeModel(root)
   const pose={...employeeHome,gait:0,phase:0}
   let next=0,remaining=3,time=0
-  const health=new NpcHealth(pose,employeeHome,{onRespawn:()=>{
+  const health=new NpcHealth(pose,employeeHome,{personality:personalities.employee,onRespawn:()=>{
     Object.assign(pose,employeeHome,{gait:0,phase:0})
     next=0
     remaining=3
@@ -44,6 +45,11 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
 
   return {
     health,
+    setModel(asset) {
+      if(!asset) return
+      install(asset)
+      animate(health,time)
+    },
     blocksPlayer(player) {
       return health.hp>0 && overlaps(player,pose.x,pose.z)
     },

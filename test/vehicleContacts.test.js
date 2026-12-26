@@ -36,7 +36,9 @@ test('Aufprall frontal und von hinten, Massen, Energieverlust und Nachlauf',()=>
     assert.ok(!y.collisionTime && y.position.z<z-2 && y.speed<speed)
     return speed
   }
-  assert.ok(shunt(FLEET_SPECS[0])>shunt(FLEET_SPECS.at(-1)))
+  const city=shunt(FLEET_SPECS[0])
+  for(const spec of FLEET_SPECS.filter(s=>s.kind==='van'||s.model))
+    assert.ok(city>shunt(spec),spec.label)
 })
 
 test('Seitentreffer mit Hebel, Streifen und übereinanderliegende Strassen',()=>{

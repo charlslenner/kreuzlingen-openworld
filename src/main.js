@@ -1,3 +1,5 @@
+import { createHalden,createHaldenModel } from './halden.js'
+import { electricScooterModels } from './electricScooterModel.js'
 import * as T from 'three'
 import { playIntro } from './intro.js'
 import { Session } from './session.js'
@@ -37,6 +39,8 @@ import { postBusModel } from './postBusModel.js'
 import { Combat } from './combat.js'
 import { GameAudio } from './audio.js'
 import { VehicleEffects } from './vehicleEffects.js'
+import { createDoldenhof } from './doldenhof.js'
+import { createDoldenModel } from './doldenModel.js'
 
 function lightScene(scene) {
   const horizon=new T.Color(0xced7dc)
@@ -96,6 +100,7 @@ async function start(intro) {
   scene.add(actors)
   const lady=createNPC(actors,world)
   const employee=createEmployeeNPC(actors,world)
+  assets.employee.then(employee.setModel)
   await vehicleReady
   const scooterNPC=createScooterNPC(actors,world,employee.occupies)
   const bus=new PostBus(world)
@@ -127,7 +132,10 @@ async function start(intro) {
       prepared.add(mesh.material)
     }
   })
-  const shadows=setupSunShadows(scene,chunks,landmark,outline,actors)
+  const refreshHouse=()=>{idleSeconds=0;redraw=true}
+  const dolden=createDoldenhof(scene,world,createDoldenModel,refreshHouse)
+  const halden=createHalden(scene,world,createHaldenModel,refreshHouse)
+  const shadows=setupSunShadows(scene,chunks,landmark,outline,actors,dolden.root,halden.root)
   const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
   prepareRoadInk(renderer,camera,scene,inkCell)
   camera.far=chunks.cameraFar
@@ -158,6 +166,8 @@ async function start(intro) {
   const [trees]=await Promise.all([assets.trees,intro.done])
   const sound=new GameAudio()
   const input=setupInput(canvas,follow,()=>{
+    dolden.reset()
+    halden.reset()
     session.reset()
     combat.reset()
     chunks.warmStart(session.subject.position)
@@ -166,10 +176,11 @@ async function start(intro) {
   },sound)
   input.cancelPunch=()=>combat.cancelBuffer()
   const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
-  const vehicles=[session.car,session.bike,...fleet,bus]
+  const drawKicks=electricScooterModels(actors,session.kicks)
+  const vehicles=[session.car,session.bike,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
   for(const v of vehicles) if(v.spec?.mass) v.effects=effects
-  Object.assign(session,{fleet,traffic,people,vehicles})
+  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden})
   world.dynamicVehicles=true
   for(const car of fleet) car.syncFootprint(world)
   people.onSound=session.onSound=(kind,pose,strength)=>
@@ -177,6 +188,7 @@ async function start(intro) {
   for(const npc of [lady,employee,scooterNPC]) npc.health.onSound=people.onSound
   let cityTime=0,trafficVisible=false
   function drawCity(position) {
+    drawKicks(position)
     trafficVisible=drawFleet(position,cityTime)
     people.draw(position)
     const distanceSq=session.car.position.distanceToSquared(position)
@@ -276,16 +288,20 @@ async function start(intro) {
     }
     redraw=false
     const dt=Math.min(.06,frame)
+    const doldenMoving=dolden.update(dt,session)
+    const buildingMoving=halden.update(dt,session) || doldenMoving
+    const house=halden.location || halden.action ? halden : dolden
+    session.house=house
     // Keep polling input, but let the GPU sleep after all damping has settled.
     if(input.interact) {
       input.interact=false
-      if(session.interact()) idleSeconds=0
+      if(house.interact() || session.interact()) idleSeconds=0
     }
     let {driving,subject}=session
     const axes=input.axes(), drive=input.drive()
     const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
       subject.settling || subject.collisionTime || session.transition)
-    const moving=session.passenger || rolling || player.crash || combat.defender || player.hurt || player.down ||
+    const moving=buildingMoving || session.passenger || rolling || player.crash || combat.melee.active.size || player.hurt || player.down ||
       effects.active || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
@@ -319,7 +335,7 @@ async function start(intro) {
     idleAnimation=0
     chunks.plan(subject.position,subject.velocity,follow.yaw)
     chunks.pump()
-    session.update(dt,chunks)
+    if(!house.riding) session.update(dt,chunks)
     driving=session.driving
     subject=session.subject
     combat.update(dt,player,input.punch,driving || !!player.crash)
@@ -332,12 +348,13 @@ async function start(intro) {
     const {x,y,z}=subject.position
     const inside=!driving && contains(shop.p,x,z)
     const aboard=!driving && chunks.train.inside(subject.position)
-    closeView=follow.update(dt,subject,inside || aboard,driving,session.transition,combat.opponent?.())
+    closeView=follow.update(dt,subject,inside || aboard || house.inside,driving,session.transition,combat.opponent?.(),house.riding)
+    if(!driving && house.inside && follow.distance<1.25) closeView=true
     sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
     sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,session.passenger || closeView)
     lady.draw(dt,subject.position)
-    shadow.visible=!driving
+    shadow.visible=!driving && !house.riding
     const floor=floorHeight(x,z,y)
     shadow.position.set(x,terrain(x,z)+(player.grounded?y:floor)+.016,z)
     if(shadow.visible) {
@@ -359,8 +376,8 @@ async function start(intro) {
     const edgeLabel=atBorder?'Landesgrenze Schweiz':radialLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
-    const name=aboard?'Thurbo · Gleis 3':inside?'avec. · Shop':kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
-      (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung')
+    const name=aboard?'Thurbo · Gleis 3':inside?'avec. · Shop':house.location || (kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
+      (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung'))
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)
     const next=quality.sample(frame)

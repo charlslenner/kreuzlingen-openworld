@@ -66,7 +66,7 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   v.throttleTime=gas && !stopping && !handbrake?Math.min(DYNAMICS.throttleRise,v.throttleTime+dt):0
   const launch=smoothstep(v.throttleTime,0,DYNAMICS.throttleRise)
   v.throttlePressure=MathUtils.lerp(.27+.73*launch,1,smoothstep(speed,1,7))
-  transmission(v,dt)
+  if(!spec.electric) transmission(v,dt)
   let target=0
   let rate=drag+(bike?.58:.66)+.15*v.rpm/6000
   if(handbrake || stopping) {
@@ -125,8 +125,8 @@ export function resetMotion(v) {
   v.steerTime=v.steerDemand=v.assistTime=v.brakeTime=v.reverseTime=v.throttleTime=v.throttlePressure=0
   v.scrape=v.bump=v.impact=v.rollKick=v.impactSide=v.impactForward=0
   v.load=v.tyreSlip=v.shiftTime=v.accel=v.landing=v.lockup=v.wallTime=0
-  v.gear=1
-  v.rpm=GEARS[v.spec.riderHeight?'bike':v.spec.kind??'car'].idle
+  v.gear=v.spec.electric?0:1
+  v.rpm=v.spec.electric?0:GEARS[v.spec.riderHeight?'bike':v.spec.kind??'car'].idle
   v.handbrake=v.reverse=false
   v.surface='asphalt'
   v.coverX=undefined

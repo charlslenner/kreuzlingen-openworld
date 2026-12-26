@@ -110,24 +110,27 @@ test('A punch connects once, alternates sides, and requires facing and a clear l
   assert.equal(target.hp,80)
 })
 
-test('Die Dame steht vor der Gegenwehr auf, flieht und kehrt zum selben Rollator zurück',()=>{
+test('Die Dame steht vor der Gegenwehr auf, nimmt Abstand und kehrt zum selben Rollator zurück',()=>{
   const world=new CollisionWorld(),scene=new Scene(), player=new Player()
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
   const lady=createNPC(scene,world)
   delete globalThis.document
   const rollator=scene.children[1], origin=rollator.position.clone()
-  player.reset({x:seat.x,z:seat.z+1.13,yaw:0})
+  player.reset({x:seat.x-1.07,z:seat.z+.13,yaw:-Math.PI/2})
   const combat=new Combat(world,[()=>lady.health])
   combat.update(.2,player,true,false)
   assert.equal(lady.health.hp,80)
-  for(let i=0;i<49;i++) {
+  for(let i=0;i<61;i++) {
+    combat.update(.04,player,false,false)
     lady.update(.04,player.position,()=>true)
-    if(lady.health.stand<1) assert.equal(player.hp,100)
+    if(lady.health.stand<1 || lady.health.inSeat) assert.equal(player.hp,100)
+    else assert.ok(world.clearBox(lady.health.pose.x,lady.health.pose.z,0,.245,.245,1.71))
   }
   assert.equal(player.hp,80)
-  assert.equal(lady.health.state,NPC_STATE.FLEEING)
+  assert.equal(lady.health.state,NPC_STATE.FIGHTING)
   assert.equal(lady.health.stand,1)
-  assert.ok(Math.hypot(lady.health.pose.x-seat.x,lady.health.pose.z-seat.z)>.7)
+  assert.ok(lady.health.encounter.attempts>=1)
+  assert.ok(lady.health.counter.guard>.9)
   assert.deepEqual(rollator.position,origin)
   for(let i=0;i<4;i++) lady.health.hit(player.position)
   for(let i=0;i<1810;i++) lady.update(.1,player.position,()=>false)

@@ -1,7 +1,10 @@
+import { haldenFootprints } from '../src/haldenSite.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildings, centre, country, haupt, kreisel, project, roads } from '../src/area.js'
+import { doldenFootprints } from '../src/doldenSite.js'
 import arcades from '../src/arcades.json' with {type:'json'}
+import district from '../src/district.json' with {type:'json'}
 import { widths } from '../src/markings.js'
 import { CAR, WORLD } from '../src/config.js'
 import { terrain, foundation, worldY } from '../src/terrain.js'
@@ -130,7 +133,11 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   const [x,z]=house.p[0],near=world.nearby({x,z})
   assert.equal(near.find(o=>o.p===house.p)?.base,3.1)
   assert.equal(near.find(o=>o.p===parts[0])?.top,3.1)
-  assert.equal(count+shell.length+raised.length+passage.length,3903)
+  // Das begehbare Modell an der Freiestrasse 4 ersetzt Haus und Attika.
+  assert.equal(doldenFootprints.length,2)
+  assert.equal(haldenFootprints.length,5)
+  assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length,
+    3903-district.replaced.length+district.models.length)
   assert.equal(open+passage.length,31)
 })
 

@@ -1,3 +1,4 @@
+import { haldenCuts } from './haldenSite.js'
 import { addBorder } from './customs.js'
 import { addSiteGround } from './siteGround.js'
 import { approachRoads } from './passages.js'
@@ -25,6 +26,8 @@ import { bahnhofStreet, ringRoads, roadsideTrees, rings } from './bahnhofStreet.
 import { orientation } from './orientation.js'
 import { WORLD } from './config.js'
 import { country, centre, backdrop, buildings, roads, shop, trees, parking, bays, crossings, untersee, emmishofen, bruecken, haupt, kreisel, project } from './area.js'
+
+import { doldenCut, doldenCoreCut, doldenPaving } from './doldenSite.js'
 
 export const keyFor=(i,j)=>i+','+j
 export function distance(bounds,x,z) {
@@ -109,6 +112,8 @@ export function createIndex(size=WORLD.chunk) {
   const east=rebstockAxis(roads)
   const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments,...haupt.segments])
   const plot=surface=>distribute(bounds(surface.p),4,'emmishofenPlots',surface)
+  for(const p of [doldenCut,doldenCoreCut,...haldenCuts]) distribute(bounds(p),0,'cuts',p)
+  for(const p of doldenPaving) plot(p)
   emmishofenStreet(emmishofen,owner,addStrip,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
   hauptStreet(haupt,owner,addStrip,plot,legend)

@@ -2,11 +2,28 @@
 
 ## Gegenwehr und Erholung
 
-Nach dem ersten Kontakt einer Schlagserie kann die getroffene Person einen Gegenschlag ansetzen. [Combat](../src/combat.js) verwendet die beiden Geraden aus [strike.js](../src/strike.js). Ein Lenker kann sich erst nach dem Aussteigen wehren. Eine laufende Strassenquerung, das Einsteigen und ein Sturz haben Vorrang. Die Dame am Pylon steht vor der Gegenwehr auf. Der Rollator bleibt am Platz.
+Erst ein gültiger Kontakt in [Combat.testContact](../src/combat.js) kann eine Person zur Gegenwehr veranlassen. Ein Lenker ist erst nach dem Aussteigen angreifbar. Eine laufende Querung, der Wechsel aufs Motorrad und ein Sturz haben Vorrang. Beobachter behalten ihre eigenen [Aufmerksamkeitsreaktionen](../src/attention.js).
 
-Die Person dreht sich zur Spielfigur und macht höchstens 54 cm Boden gut. Sie beginnt frühestens nach 0,36 Sekunden zu schlagen. Die Ausrichtung bleibt ab dann fest. Die berechnete Faust und die Hände der [Passanten](../src/citizenRig.js) und der [drei individuellen Figuren](../src/counterPose.js) verwenden dieselbe Bahn. Die Bewegungen beider Personen zählen nur für den Teil des Zeitschritts innerhalb des Kontaktfensters. Wände, Glas, andere Personen und Fahrzeuge können den Schlag abfangen. Bei einem Treffer erklingen die Aufprallgeräusche, die Spielfigur zuckt zurück und verliert 20 HP. Nachsetzen kann die Gegenwehr unterbrechen und verlängert die Orientierungszeit nicht.
+Die Person fängt den Treffer ab und reagiert entsprechend ihrer [Persönlichkeit](../src/personality.js). [Melee](../src/melee.js) hält das Ziel während der Begegnung fest. Die [Angriffssteuerung](../src/meleeAttack.js) beendet jeweils nur die einzelne Bewegung. So kann die Person zwischen zwei Angriffen die Hände heben, Abstand nehmen, seitlich ausweichen, erneut vorrücken oder eine kurze Kombination fortsetzen. Ein weiterer Treffer unterbricht die laufende Attacke. Die noch offene Schlagpause und die seit Kampfbeginn verstrichene Zeit bleiben erhalten.
 
-Bei 0 HP bleibt die Spielfigur 2,5 Sekunden am Ort und richtet sich wieder auf. Währenddessen kann sie weder schlagen noch einsteigen oder springen. Die [Ablauftests](../test/counter.test.js) prüfen Ausweichen, Sichtlinie, Kontaktzeit und Abbrüche. Die [Modelltests](../test/counterPose.test.js) messen die Handpositionen bei 30, 60 und 120 Hz.
+Die Deckung ist sichtbar und gewährt keinen automatischen Schutz. Beide Hände gehen vor die Wangen, die Knie beugen sich und ein Fuss steht etwas weiter vorn. Bei der Verfolgung sinken die Hände mit zunehmender Entfernung. Beim Ausweichen bleibt der Oberkörper zum Gegner gedreht. Die Beine folgen dem tatsächlich zurückgelegten Weg. Die Schrittweite zur Seite ist begrenzt, damit sich die Füsse nicht überkreuzen.
+
+### Abstand und Kontakt
+
+Die folgenden Werte gelten für die NPCs. Die endgültige Wahl hängt auch von Schlaghand, vorheriger Bewegung, freiem Platz, Winkel und Höhenunterschied ab.
+
+| Situation | Bewegung und Messpunkt |
+| --- | --- |
+| Bis 0,63 m, mit freiem Standbein | Kniestoss bei geeigneten Figuren. Das Kniegelenk erreicht etwa 0,42 m nach vorn. |
+| Bis 0,78 m | Linker oder rechter Haken, bei kurzer Distanz auch eine kurze Gerade. |
+| Mittlere Distanz | Linke oder rechte Gerade, kurze Gerade oder Schrittgerade. Der bevorzugte Abstand beträgt 0,82 m. Die Faust reicht höchstens 0,73 m vor die Körpermitte. |
+| Ab 0,99 m bis rund 1,08 m | Frontkick bei geeigneten Figuren. Gemessen wird am Schuhballen bei bis zu 0,91 m Vorlauf. Reicht das Bein nicht aus, muss die Person aufschliessen. |
+
+Die [Faustbahn](../src/strike.js) und die [Beinbahn](../src/legStrike.js) liefern sowohl die Vorschau als auch das Kontaktfenster. [counterPose.js](../src/counterPose.js) spiegelt die Vorwärtsachse für die nach +Z blickenden NPCs. Der Fahrer und ein Teil der Passanten und Lenker können mit Knie und Fuss angreifen. Die Dame und der Mitarbeiter nutzen ausschliesslich die sechs Faustvarianten. Die Dame steht auf, hebt die Füsse nacheinander über die freie Seitenstrebe und kehrt über denselben Zugang zum festen Sitz zurück.
+
+Vor dem Ausholen berücksichtigt die Vorschau die tatsächliche Schlagseite und einen freien Angriffsschritt von höchstens 12,6 cm. Ab Angriffsbeginn bleibt die Richtung fest. Die Trefferprüfung zählt nur die relative Bewegung von Glied und Ziel innerhalb des Fensters. Sie trennt am Streckmaximum und prüft nochmals die Linie zum Glied, zur Zielperson, die Hüfthöhe und dazwischenstehende Personen. Knie und Fuss brauchen zusätzlich Platz vor dem Standbein. Dadurch kann ein Seiten- oder Rückschritt einen Treffer verhindern. Erst der einmalige Kontakt löst Ton, Rückzucken und 20 HP Schaden aus.
+
+Bei 0 HP bleibt die Spielfigur 2,5 Sekunden am Ort und richtet sich wieder auf. Währenddessen kann sie weder schlagen noch einsteigen oder springen. Die [Ablauftests](../test/counter.test.js) und die [Kampfszenen](../test/melee.test.js) prüfen Ausweichen, Sichtlinie, Kombinationen und Abbrüche bei 30, 60 und 120 Hz. Die Modelltests vermessen die [individuellen Figuren](../test/counterPose.test.js) und die [Skelette der Passanten und Lenker](../test/citizenRig.test.js). Die [Herkunft und Abstimmung der Kampf-KI](Kampf-KI.md) ist separat dokumentiert.
 
 ## Alltag und Verkehr
 
@@ -43,7 +60,7 @@ Die Spielfigur dreht den Oberkörper beim Ausholen weich ein. Der Winkel bleibt 
 | `guardHold`, `guardFade` | 0,92 s Deckung ab Schlagbeginn, dann 0,42 s bis zur Ruhehaltung |
 | `cooldown`, `range` | Mindestens 0,6 s zwischen Schlägen, höchstens 1,25 m bis zur Zielperson |
 | `assist`, `assistFade` | Bis 20° seitlicher Abweichung zum Ziel eindrehen. Bei grösseren Winkeln nimmt die Hilfe weich ab und endet bei 35°. |
-| `orient`, `breakAway` | 0,71 s Reaktion zuzüglich bis zu 0,105 s individueller Verzögerung. Nachsetzen darf den Fluchtbeginn höchstens bis 1,08 s nach dem ersten Treffer verschieben. |
+| `orient`, `breakAway` | Ohne Kampfziel höchstens 0,71 s zuzüglich bis zu 0,105 s Orientierungszeit. Nachsetzen darf diese Phase nur bis 1,08 s nach dem ersten Treffer verlängern. Für direkt getroffene Personen gelten zusätzlich die eigenen Reaktionszeiten aus `MELEE`. |
 | `health`, `damage`, `respawn` | 100 Lebenspunkte, 20 Punkte pro Treffer und rund 180 s bis zur Rückkehr |
 
 ### Schlagfolge bei blockiertem Rückweg
@@ -61,18 +78,9 @@ Der [Reichweitentest](../test/combatReach.test.js) stellt eine Person in eine en
 
 Bei 1,15 m erreichen mittig noch die rechte Gerade und die Schrittgerade die Person, bei 1,20 m nur die Schrittgerade. Der Versuch bildet eine blockierte Situation ab. Auf freier Fläche können Rückstoss und Flucht die folgenden Schläge ins Leere gehen lassen.
 
-### Stehende Schlagfolge auf freier Fläche
+### Schlagfolge auf freier Fläche
 
-Spielfigur bei (0, 0), Blick in Richtung −Z, stehende Person bei (0, −0,90), Eingaben bei 0 und 0,6 s. Die Messung verwendet die Spiellogik mit 60 Schritten pro Sekunde. Die Abstände wurden vor dem nächsten Schritt der getroffenen Person erfasst.
-
-| Beobachtung | 0.8.0 | 0.9.0 |
-| --- | ---: | ---: |
-| Abstand bei der zweiten Eingabe | 1,27 m | 1,02 m |
-| Abstand nach 0,80 s | 1,78 m | 1,04 m |
-| Beginn der Flucht ab der ersten Eingabe | 0,53 s | 1,23 s |
-| Lebenspunkte nach beiden Schlägen | 80 | 60 |
-
-Der zweite Kontakt erfolgt in 0.9.0 bei rund 1,02 m. Auch bei 30 und 120 Hz kommen zwei Schläge an. Der [Regressionstest](../test/interaction.test.js) prüft zusätzlich, dass ein dritter Schlag aus dem Stand die Flucht nicht aufhält.
+Der [Regressionstest](../test/interaction.test.js) startet die Spielfigur bei (0, 0) mit Blick nach −Z und eine vorsichtige Person bei (0, −0,90). Auf die drei Eingaben bei 0, 0,6 und 1,2 s folgen zwei Treffer. Die Person mit 60 HP zieht sich nach dem zweiten Kontakt zurück. Der dritte Schlag aus dem Stand verfehlt sie. Dieses Ergebnis gilt bei 30, 60 und 120 Hz für diese Situation. Im [Vergleich mit dem Mitarbeiter](../test/melee.test.js) bleibt das Kampfziel nach dem erneuten Treffer bestehen. Er stabilisiert sich und kann wieder kontern.
 
 ## Passanten und individuelle Personen
 

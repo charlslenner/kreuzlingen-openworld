@@ -64,7 +64,11 @@ function house(b,building,lod) {
   const cap=pitched?tile:0x747981
   const wallStart=b.positions.length
   if(vertices) {
-    b.triangles(vertices,wall,color)
+    // Nur die gemessene Wandunterkante verlängern. Das Dach, die
+    // Geschosse und die einzeln abgesenkten Türen bleiben starr.
+    const points=building.surveyLevel===undefined ? vertices :
+      vertices.map(q=>q[1]<=0 ? [q[0],foot-ground,q[2]] : q)
+    b.triangles(points,wall,color)
     b.plasterFrom(wallStart)
     const warm=clay??(h-eave>.65)
     const finish=warm?sample([0x975e49,0x8d5d48,0x87614f]):sample([0x747981,0x67646a,0x646972])
@@ -241,7 +245,7 @@ export function* drawBuildings(b,cell,lod,siteLod=lod) {
     else if(building.frontage) yield* building.frontage.draw(b,building,lod)
     else if(building===hall) yield* lebertHall(b,building,lod)
     else house(b,building,lod)
-    const supported=building.site||building.frontage||building.v||building===hall
+    const supported=building.site||building.frontage||(building.v && building.surveyLevel===undefined)||building===hall
     let cursor=start
     function fixed(end) {
       if(cursor<end) b.anchors.push({start:cursor,end,y:h,building:!!supported,open:building.frontage?.base>0})

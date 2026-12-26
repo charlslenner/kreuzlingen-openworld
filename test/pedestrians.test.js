@@ -47,8 +47,8 @@ test('Zwölf Trottoirwege einschliesslich Querungen und Perron bleiben nach Absc
 test('Sichtbare Lenker, Ausstieg und Flucht benutzen dieselbe Person und die drei Instanzpuffer',()=>{
   const {scene,world,session,people}=setup()
   const car=session.fleet[0],driver=car.driver
-  assert.equal(people.people.length,30)
-  assert.equal(new Set(session.fleet.map(c=>c.driver)).size,10)
+  assert.equal(people.people.length,32)
+  assert.equal(new Set(session.fleet.map(c=>c.driver)).size,12)
   assert.equal(people.walkers.length,20)
   assert.equal(people.targets[driver.id](),null)
   assert.equal(scene.children.length,3)
@@ -327,7 +327,7 @@ test('Gemischter Verkehr bleibt über Ortswechsel persistent und hält vor quere
     assert.ok(crossings>30)
     assert.ok(lengths.every(n=>n>40),String(lengths))
     assert.equal(people.contacts.previous.size,20)
-    assert.equal(people.contacts.cars.size,11)
+    assert.equal(people.contacts.cars.size,13)
     assert.equal(new Set(people.walkers).size,20)
     chunks.dispose()
     people.dispose()

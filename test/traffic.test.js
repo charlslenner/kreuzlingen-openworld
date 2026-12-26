@@ -16,7 +16,7 @@ import { floorHeight } from '../src/roadSurface.js'
 import { resolveTrafficContacts } from '../src/vehicleContacts.js'
 
 const dt=1/30
-function setup(count=10,seed=1) {
+function setup(count=12,seed=1) {
   const world=new CollisionWorld(),fleet=createFleet().slice(0,count)
   world.dynamicVehicles=true
   const traffic=new Traffic(fleet,world,seed)
@@ -55,7 +55,7 @@ test('Verkehrsnetz – beide Spuren, alle Abzweigungen und Kreisel mit Lieferwag
         assert.ok(Math.abs(h-y)<.15,id+' Höhenwechsel')
         y=h
         low=Math.min(y,low)
-        assert.ok(world.clearBox(x,z,yaw,1.07,2.48,2.16,null,y),id+' Hindernis bei '+[x,z])
+        assert.ok(world.clearBox(x,z,yaw,1.09,2.57,2.16,null,y),id+' Hindernis bei '+[x,z])
       }
     }
   }
@@ -111,6 +111,22 @@ test('Postauto wartet vor der Querung und kann an einer seitlich wartenden Perso
   bus.remove()
 })
 
+test('Motorrad hält am Heck des Postautos genug Abstand für dessen Abfahrt',()=>{
+  const s=setup(0),rider=createScooterNPC(new Scene(),s.world)
+  s.bike=rider.bike
+  const bus=new PostBus(s.world,undefined,0)
+  s.buses=[bus]
+  bus.speed=0
+  rider.update(dt,s,()=>false)
+  // An der Weiherstrasse liegt die Motorradspur rund 85 cm neben
+  // der Busachse. Die Front des Motorrads darf den Puffer nicht belegen.
+  const trip=s.bike.owner
+  assert.ok(!trip.clearRide({x:32.35,z:33.21,yaw:-Math.PI/2},null,null))
+  assert.ok(trip.clearRide({x:33.25,z:33.21,yaw:-Math.PI/2},null,null))
+  bus.remove()
+  s.bike.removeFootprint()
+})
+
 test('Nach seitlichem Impuls erst stabilisieren, zurücksetzen und an der Blockade vorbeifahren',()=>{
   const s=setup(1),nav=s.traffic.drivers[0]
   place(nav,'KR',270)
@@ -156,7 +172,7 @@ test('Drei Wagen hinter einem übernommenen, parkierten Fahrzeug rangieren nache
 
 test('Mehrere Verkehrsläufe mit Postauto, Perronbussen, Motorrad und wechselnden Zielen',()=>{
   for(const seed of [1,912]) {
-    const s=setup(10,seed)
+    const s=setup(12,seed)
     const rider=createScooterNPC(new Scene(),s.world)
     s.bike=rider.bike
     s.buses=[new PostBus(s.world),...baerenBuses(s.world,kreisel)]
@@ -179,7 +195,7 @@ test('Mehrere Verkehrsläufe mit Postauto, Perronbussen, Motorrad und wechselnde
         assert.ok(Math.abs(car.speed)<=car.spec.topSpeed)
       }
     }
-    assert.equal(identities.size,10)
+    assert.equal(identities.size,12)
     assert.ok(shop)
     assert.ok(sections.size>=15)
     assert.ok(states.has('YIELDING'))

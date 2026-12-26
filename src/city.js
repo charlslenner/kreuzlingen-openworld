@@ -13,10 +13,12 @@ export function stepTraffic(dt,session,chunks,visible) {
   if(vehicle!==car) updateCoasting(car,dt,world,chunks)
   for(const other of fleet) if(!other.ai && other!==vehicle) updateCoasting(other,dt,world,chunks)
   const pushed=bike?.state===VEHICLE_STATE.PARKED && updateCoasting(bike,dt,world,chunks)
+  for(const kick of session.kicks??[]) if(kick!==vehicle) kick.pushed=updateCoasting(kick,dt,world,chunks)
   resolveTrafficContacts(vehicles,world,chunks,session.transition?vehicle:null)
   if(vehicle!==car) car.syncFootprint(world)
   for(const other of fleet) if(other!==vehicle) other.syncFootprint(world)
   if(bike?.state===VEHICLE_STATE.PARKED && (pushed || bike.impact || bike.collisionTime)) bike.syncFootprint()
+  for(const kick of session.kicks??[]) if(kick!==vehicle && (kick.pushed || kick.impact || kick.collisionTime)) kick.syncFootprint()
   if(vehicle && !session.passenger) session.syncRider()
   people.update(dt,session,visible,chunks)
 }

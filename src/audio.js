@@ -247,6 +247,10 @@ export class GameAudio {
       shot(.091,.16,2430,960,false,.018)
       shot(.146,.39,731,147)
       shot(.091,.16,1530,847,false,.043)
+    } else if(kind==='bell') {
+      shot(.04,.039,2570,1230)
+      shot(.38,.082,1489,1485,true)
+      shot(.17,.038,3408,3401,true)
     } else if(kind==='horn') {
       const f=hornHz[profile]??hornHz.car
       this.shot(this.vehicles,.21,.136*weight,f*.982,f,.009,0,true,pan,.137)
@@ -308,7 +312,7 @@ export class GameAudio {
         this.event('bump',body.position,Math.min(1,body.bump),p,yaw)
       }
       if(body.horn>0 && !entry.honking)
-        this.event('horn',body.position,1,p,yaw,body===session.bike?'bike':body.spec?.kind)
+        this.event(body.spec?.electric?'bell':'horn',body.position,1,p,yaw,body===session.bike?'bike':body.spec?.kind)
       entry.honking=body.horn>0
       const d=body.damage
       if(entry.damage!==d || entry.revision!==d?.revision) {
@@ -328,6 +332,7 @@ export class GameAudio {
         entry.nextRattle=t+.45+Math.random()*.76
         this.event('rattle',body.position,body.bump?.55:.27,p,yaw)
       }
+      if(body.spec?.electric) continue
       const bus=session.buses.includes(body),bike=body===session.bike
       const running=bike ? body.state!=='PARKED' && body.riderBlend>=.75 :
         bus || body.ai || session.vehicle===body && (!session.transition || session.transition.exiting || session.transition.running)

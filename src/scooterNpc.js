@@ -2,10 +2,11 @@ import { attend } from './attention.js'
 import { terrain } from './terrain.js'
 import { MathUtils } from 'three'
 import { BODY, HEIGHT } from './player.js'
-import { CAR, SCOOTER } from './config.js'
+import { BUS, CAR, SCOOTER } from './config.js'
 import { angle, scooterTrip } from './scooterRoute.js'
 import { createScooterModels, riderSeatZ } from './scooterModel.js'
 import { NpcHealth } from './combat.js'
+import { personalities } from './personality.js'
 import { Scooter, scooterSide, VEHICLE_STATE } from './scooter.js'
 
 const {halfWidth,halfLength,riderHeight}=SCOOTER
@@ -26,7 +27,7 @@ export class ScooterTrip {
     const [[x,z]]=trip.homeWalk
     this.rider={x,z,y:0,yaw:0,phase:0,gait:0,blend:0,swing:0,idle:0}
     this.pose={}
-    this.health=new NpcHealth(this.rider,{x,z,yaw:0},{onRespawn:()=>{
+    this.health=new NpcHealth(this.rider,{x,z,yaw:0},{personality:personalities.rider,onRespawn:()=>{
       Object.assign(this.rider,{x,z,y:0,yaw:0,gait:0,blend:0,swing:0,steer:0})
       this.enter('AT_HOME',this.waitBetween(SCOOTER.homeWait))
     }})
@@ -418,12 +419,24 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
         // Auch die äusseren Ecken des Motorrads müssen am Gehweg
         // ausserhalb des Körperradius bleiben.
         for(const person of session.people?.walkers??[]) if(near(person,{x,z},r+(r>.5 ? .43 : .25))) return true
-        for(const other of session.fleet??[]) {
-          const dx=x-other.position.x,dz=z-other.position.z
-          if(Math.abs(dx)>4 || Math.abs(dz)>4 || Math.abs(other.position.y)>2) continue
-          const c=Math.cos(other.yaw),s=Math.sin(other.yaw)
-          if(Math.abs(dx*c-dz*s)<other.spec.halfWidth+r &&
-            Math.abs(dx*s+dz*c)<other.spec.halfLength+r) return true
+        // Hinter dem haltenden Bus auch dessen Sicherheitsabstand einhalten.
+        // Die feste Kollision endet früher als der Abfahrtscheck am Heck.
+        if(r>.5) for(const bus of session.buses??[]) {
+          const dx=x-bus.position.x,dz=z-bus.position.z
+          if(Math.abs(dx)>8 || Math.abs(dz)>8) continue
+          const c=Math.cos(bus.yaw),s=Math.sin(bus.yaw)
+          if(Math.abs(dx*c-dz*s)<BUS.halfWidth+r &&
+             Math.abs(dx*s+dz*c)<BUS.halfLength+r+.32) return true
+        }
+        for(const group of [session.fleet,session.kicks]) {
+          if(!group) continue
+          for(const other of group) {
+            const dx=x-other.position.x,dz=z-other.position.z
+            if(Math.abs(dx)>4 || Math.abs(dz)>4 || Math.abs(other.position.y)>2) continue
+            const c=Math.cos(other.yaw),s=Math.sin(other.yaw)
+            if(Math.abs(dx*c-dz*s)<other.spec.halfWidth+r &&
+              Math.abs(dx*s+dz*c)<other.spec.halfLength+r) return true
+          }
         }
         return false
       }

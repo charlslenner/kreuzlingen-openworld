@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { COMBAT } from '../src/config.js'
+import { COMBAT, MELEE } from '../src/config.js'
 import { Combat, NpcHealth, NPC_STATE } from '../src/combat.js'
 import { opens, closes } from '../src/strike.js'
 import { CollisionWorld } from '../src/collision.js'
@@ -33,22 +33,22 @@ function encounter(hz,yaw=0) {
   return {world,npc,witness,fight,player,frame,windup,hits}
 }
 
-test('Nur ein direkter Treffer löst eine einzelne Antwort nach dem Eindrehen aus',()=>{
+test('Nur die getroffene Person antwortet wiederholt und hält die Richtung pro Schlag fest',()=>{
   for(const hz of [30,60,120]) for(const yaw of [0,1,Math.PI]) {
     const {npc,witness,player,fight,frame,windup,hits}=encounter(hz,yaw)
     windup()
     assert.equal(player.hp,100)
-    const fixed=npc.pose.yaw
-    for(let i=0;i<2*hz;i++) {
+    let fixed=npc.pose.yaw
+    for(let i=0;i<2.4*hz;i++) {
       frame()
-      if(npc.counter) assert.equal(npc.pose.yaw,fixed)
+      if(npc.counter?.age===0) fixed=npc.pose.yaw
+      if(npc.state===NPC_STATE.COUNTERING) assert.equal(npc.pose.yaw,fixed)
     }
-    assert.equal(hits.length,1)
-    const [age,id,hp]=hits[0]
-    assert.ok(age>=opens(id) && age<=closes(id))
-    assert.deepEqual([hp,player.hp,npc.hp,witness.hp],[80,80,80,100])
-    assert.equal(npc.state,NPC_STATE.FLEEING)
-    assert.ok(!fight.defender && !witness.active && !player.hurt)
+    assert.ok(hits.length>=2)
+    for(const [age,id] of hits) assert.ok(age>=opens(id) && age<=closes(id))
+    assert.deepEqual([hits[0][2],player.hp,npc.hp,witness.hp],[80,100-20*hits.length,80,100])
+    assert.equal(npc.counter.guard,1)
+    assert.ok(fight.melee.active.has(npc) && !witness.active)
   }
 })
 
@@ -67,22 +67,29 @@ test('Ausweichen, Deckung durch Dritte, Höhenunterschiede und Abbrüche verhind
     if(reason==='Sturz') npc.vehicleHit(3,1,0,0,null,player.position)
     if(reason==='Reset') fight.reset()
     if(reason==='K. o.') { npc.hp=20; npc.hit(player.position) }
-    for(let i=0;i<hz;i++) frame(false,reason==='Einstieg')
+    const abort=['Einstieg','Sitzwechsel','Sturz','Reset','K. o.'].includes(reason)
+    for(let i=0;i<hz*(abort?1:.56);i++) frame(false,reason==='Einstieg')
     assert.equal(player.hp,100,reason)
-    assert.ok(!hits.length && !fight.defender && !npc.counter,reason)
+    assert.equal(hits.length,0,reason)
+    if(abort) assert.ok(!fight.melee.active.size && !npc.counter,reason)
+    else assert.ok(npc.encounter,reason)
   }
 })
 
 test('Erst nach Fensterschluss in Reichweite laufen zählt auch in einem langen Bild nicht',()=>{
-  for(const hz of [30,60]) for(const timely of [false,true]) {
+  for(const hz of [30,60,120]) for(const timely of [false,true]) {
     const {npc,player,frame,windup}=encounter(hz)
     windup()
-    const {id,reach}=npc.counter
-    const edge=npc.pose.z+reach+Math.sqrt(.294**2-.096**2)
-    player.position.z=edge+.04
+    const {id,reach,step}=npc.counter
+    const edge=step+reach+Math.sqrt(MELEE.fistRadius**2-.096**2)
+    const {x,z,yaw}=npc.pose
+    const stand=d=>player.position.set(x+d*Math.sin(yaw),0,z+d*Math.cos(yaw))
+    stand(edge+.04)
     while(npc.counter.age+1/hz<closes(id)) frame()
     assert.equal(player.hp,100)
-    player.position.z=edge-(timely?.05:.009)
+    const fraction=(closes(id)-npc.counter.age)*hz
+    const portion=timely?fraction*.5:(1+fraction)*.5
+    stand(edge+.04-.04/portion)
     frame()
     assert.equal(player.hp,timely?80:100)
   }
@@ -97,7 +104,7 @@ test('Fehlschläge, Hupen, Fahrzeugkontakt und eine laufende Querung lösen kein
     if(kind==='Querung') npc.crossing=true
     for(let i=0;i<120;i++) {
       frame(!i && (kind==='Fehlschlag'||kind==='Querung'))
-      assert.ok(!fight.defender)
+      assert.equal(fight.melee.active.size,0)
     }
     assert.equal(npc.hp,kind==='Querung'?80:100)
     assert.ok(!hits.length)

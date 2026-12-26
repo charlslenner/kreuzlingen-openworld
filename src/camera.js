@@ -166,7 +166,7 @@ export class FollowCamera {
     return false
   }
 
-  update(dt,subject,inside=false,driving=false,transition=null,opponent=null) {
+  update(dt,subject,inside=false,driving=false,transition=null,opponent=null,lift=false) {
     const damp=(from,to)=>MathUtils.damp(from,to,CAMERA.focusRate,dt)
     this.delay=Math.max(0,this.delay-dt)
     const speed=Math.abs(subject.speed)
@@ -210,7 +210,10 @@ export class FollowCamera {
       this.reverseTime=0
       this.yaw=damp(this.yaw,this.targetYaw)
     }
-    this.pitch=damp(this.pitch,this.targetPitch)
+    // Unter dem Garagensturz die automatische Ansicht auch beim Rückwärtsfahren
+    // flacher führen. Der freie Schwenk und der gespeicherte Winkel bleiben erhalten.
+    const lowRoof=inside && driving && !this.looking && !this.delay && !transition
+    this.pitch=damp(this.pitch,lowRoof?Math.min(this.targetPitch,.115):this.targetPitch)
     const p=subject.position
     const q=!driving && !transition && !subject.crash && opponent?.hp && !opponent.impulse?opponent.pose:null
     const fighting=q && (q.x-p.x)**2+(q.z-p.z)**2<1.7**2
@@ -260,6 +263,15 @@ export class FollowCamera {
     const horizontal=Math.cos(pitch)
     const orbit=this.yaw+this.sway+this.side+this.swivel
     this.direction.set(Math.sin(orbit)*horizontal,Math.sin(pitch),Math.cos(orbit)*horizontal)
+    if(lift) {
+      // In der fahrenden Kabine bleibt das Auge im Schacht, selbst wenn
+      // ein vorbeiziehendes Geschoss den normalen Kamerastrahl trifft.
+      this.distance=.14
+      this.focus.set(p.x,worldY(p)+1.54,p.z)
+      this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
+      this.camera.lookAt(this.focus)
+      return true
+    }
     let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-
       this.kick+this.lookAhead*CAMERA.speedDistance-this.brakeDive*CAMERA.brakeDistance
     if(transition) desired=CAMERA.walk+.54

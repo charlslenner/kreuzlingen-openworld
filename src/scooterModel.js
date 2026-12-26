@@ -4,7 +4,7 @@ import { Batch } from './geometry.js'
 import { SCOOTER } from './config.js'
 import { motorcycle } from './motorcycle.js'
 import { impactPose, supportImpact } from './impactPose.js'
-import { counterSleeve, counterTorso } from './counterPose.js'
+import { counterLeg, counterSleeve, counterTorso, fightingStance, sideStep } from './counterPose.js'
 import { column, helmetShell, seatY, riderSeatZ, footPoint, gripPoint } from './motorcyclePose.js'
 export { riderSeatZ, scooterGrip } from './motorcyclePose.js'
 
@@ -45,10 +45,11 @@ function man(root,b,oval,cylinder) {
 
   const up=new T.Vector3(0,1,0),delta=new T.Vector3()
   // Die abgerundeten Glieder spannen jeweils zwischen zwei Gelenken.
-  function segment(radius,colour,sleeve=false) {
+  function segment(radius,colour,sleeve=false,name='') {
     b.shape(oval,0,0,0,radius,.54,radius,colour)
     if(sleeve) b.shape(oval,0,.24,0,radius*1.24,.32,radius*1.24,shirt)
     const mesh=b.flush(root,false)
+    mesh.name=name
     return (a,c)=>{
       delta.subVectors(a,c)
       mesh.position.lerpVectors(a,c,.5)
@@ -60,7 +61,7 @@ function man(root,b,oval,cylinder) {
   const hip=joint(), shoulder=joint(), knee=joint(), ankle=joint(), elbow=joint(), hand=joint()
   const local=new T.Vector3(), axis=new T.Vector3()
   const limbs=[-1,1].map(side=>{
-    const thigh=segment(.091,denim), shin=segment(.065,denim)
+    const thigh=segment(.091,denim), shin=segment(.065,denim,false,'Unterschenkel '+side)
     const upperArm=segment(.051,skin,true), forearm=segment(.04,skinLight)
     ellipsoid(0,0,.032,.058,.048,.124,0x23262b)
     ellipsoid(0,-.038,.038,.056,.021,.119,0x17191b)
@@ -98,6 +99,8 @@ function man(root,b,oval,cylinder) {
     head.rotation.z=-.52*curve
     helmet.visible=blend>.82
     const counter=!blend && health?.counter
+    const ready=fightingStance(counter,gait)
+    torso.position.y-=.028*ready
     if(counter?.guard) counterTorso(torso,head,counter)
     for(const {side,thigh,shin,upperArm,forearm,shoe,palm} of limbs) {
       const stride=Math.sin(phase)*side*gait
@@ -106,7 +109,8 @@ function man(root,b,oval,cylinder) {
       const step=side===mountSide?0:swing
       footPoint(local,side,speed,step)
       const reach=Math.max(blend,step)
-      ankle.set(mix(side*.113,local.x,reach),mix(.069+.105*lift,local.y,reach),mix(stride*.295,local.z,reach))
+      ankle.set(mix(side*.113+sideStep(counter,side,stride*.295),local.x,reach),
+        mix(.069+.105*lift,local.y,reach),mix(stride*.295*(counter?.forward??1)-side*.12*ready,local.z,reach))
       ankle.x+=side*.15*flail
       ankle.y+=.23*flail
       const suffix=side>0?'L':'R'
@@ -116,14 +120,21 @@ function man(root,b,oval,cylinder) {
         ankle.y+=.105*w*(r?.['knee'+suffix]??0)+.29*hit.tuck+(r?.['lift'+suffix]??0)
         ankle.z+=.21*w*(r?.['hip'+suffix]??0)-.043*health.fall+support*(r?.forward??0)
       }
+      const load=counterLeg(local,counter,side,.045,.141)
+      if(load && counter.id===7) ankle.lerp(local,load)
       knee.lerpVectors(hip,ankle,.5)
       // Das Knie zeigt seitlich am Tank vorbei. Beim Aufsteigen öffnet es
       // sich nach aussen, während der gegenüberliegende Fuss den Boden hält.
       const bend=Math.sqrt(Math.max(0,.418**2-hip.distanceToSquared(ankle)/4))
-      local.set(side*(.47*blend+3*step),0,1-step)
+      local.set(side*(.47*blend+3*step),load,1-step)
       axis.subVectors(hip,ankle).normalize()
       local.addScaledVector(axis,-local.dot(axis)).normalize()
       knee.addScaledVector(local,bend)
+      if(load && counter.id===6) {
+        counterLeg(local,counter,side,.045,.141)
+        knee.lerp(local,load)
+        ankle.lerp(local.add(axis.set(0,-.356,-.219)),load)
+      }
       local.set(side*.211,.389,0).applyEuler(torso.rotation)
       shoulder.copy(local).add(torso.position)
       gripPoint(local,side,steer)
@@ -149,7 +160,7 @@ function man(root,b,oval,cylinder) {
       thigh(hip,knee)
       shin(knee,ankle)
       shoe.position.copy(ankle)
-      shoe.rotation.x=.12*blend+.63*step
+      shoe.rotation.x=load?load*counter.pitch:.12*blend+.63*step
       upperArm(shoulder,elbow)
       forearm(elbow,hand)
       palm.position.copy(hand)

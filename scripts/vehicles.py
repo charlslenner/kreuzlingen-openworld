@@ -914,15 +914,24 @@ def build(parts,name):
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from foxbody.game import build_parts
+import studioCars
 mustang,mustang_wheel=build_parts(Mesh,source['cars'][0])
 vehicles=[build(mustang,'Auto0')]
-vehicles.extend(build(Car(i,car).m,'Auto'+str(i)) for i,car in enumerate(source['cars']) if i)
+studies={}
+for i,car in enumerate(source['cars'][1:],1):
+    if car.get('model'):
+        meshes=studioCars.build_parts(Mesh,car,car['cabin'])
+        for key in ('wheel','brake'):
+            studies[key+car['model']]=meshes.pop(key)
+    else:
+        meshes=Car(i,car).m
+    vehicles.append(build(meshes,'Auto'+str(i)))
 vehicles.append(build(motorcycle(),'Moto'))
 brake=Mesh()
 brake.box(0xe13317,.074,.011,.128,.021,.108,.044,.01)
 brake.box(0x912115,.069,.011,.149,.026,.083,.017,.01)
 parts=build({'wheel0':mustang_wheel,'wheel1':road_wheel(1),'wheel2':road_wheel(2),
-             'brake':brake},'Teile')
+             'brake':brake,**studies},'Teile')
 bpy.ops.export_scene.gltf(filepath=str(out/'vehicles.glb'),export_format='GLB',export_animations=False,
                           export_vertex_color='ACTIVE',export_materials='EXPORT',
                           export_texcoords=False,export_normals=True)
@@ -934,7 +943,7 @@ if '--preview' not in sys.argv:
 scene=bpy.context.scene
 parts.hide_render=True
 for i,obj in enumerate(vehicles):
-    if i==11:
+    if obj.name=='Moto':
         obj.rotation_euler.z=pi
     else:
         car=source['cars'][i]
@@ -943,13 +952,13 @@ for i,obj in enumerate(vehicles):
             bpy.data.objects[obj.name+'_distantBrake'].hide_render=True
         for side in sides:
             for end in sides:
-                name='Teile_wheel'+str(0 if not i else 1+car['variant'])
+                name='Teile_wheel'+(car.get('model') or str(0 if not i else 1+car['variant']))
                 wheel=bpy.data.objects[name].copy()
                 wheel.parent=obj
                 wheel.location=xyz((side*car['halfTrack'],car['tyreRadius'],end*car['wheelbase']/2))
-                wheel.scale=(side,1,1) if not i else (side,car['tyreRadius']/.315,car['tyreRadius']/.315)
+                wheel.scale=(side,1,1) if not i or car.get('model') else (side,car['tyreRadius']/.315,car['tyreRadius']/.315)
                 bpy.context.collection.objects.link(wheel)
-    obj.location=((i%4-1.5)*5.59,(1-i//4)*7.76,0)
+    obj.location=((i%4-1.5)*5.59,(1.5-i//4)*7.76,0)
     obj.rotation_euler.z+=-.89+pi if '--rear' not in sys.argv else .89
 for obj in parts.children: obj.hide_render=True
 bpy.ops.mesh.primitive_plane_add(size=80)
@@ -961,7 +970,7 @@ bpy.ops.object.camera_add(location=(0,-21,11.46))
 cam=bpy.context.object
 cam.rotation_euler=(Vector((0,0,.65))-cam.location).to_track_quat('-Z','Y').to_euler()
 cam.data.type='ORTHO'
-cam.data.ortho_scale=22.8
+cam.data.ortho_scale=28
 scene.camera=cam
 scene.world=bpy.data.worlds.new('Himmel')
 scene.world.color=(.65,.71,.82)

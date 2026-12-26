@@ -136,11 +136,16 @@ test('Unterschiedliche Wendekreise, Lastwechsel und Bremswege bei der ganzen Flo
     const stop=setup(spec,60)
     for(let i=0;i<120 && stop.v.speed>0;i++) stop.tick(brake)
     assert.equal(stop.v.speed,0)
-    return {radius,roll:v.bodyRoll,distance:-stop.v.position.z}
+    return {spec,radius,roll:v.bodyRoll,distance:-stop.v.position.z}
   })
-  assert.ok(cars[1].radius<cars[0].radius && cars[0].radius<cars.at(-1).radius)
-  assert.ok(cars[9].roll>cars[0].roll*1.3)
-  assert.ok(cars.at(-1).distance>cars[0].distance+1.5)
+  const byKind=kind=>cars.find(c=>c.spec.kind===kind)
+  const van=byKind('van'),suv=byKind('suv'),city=byKind('city')
+  const avant=cars.find(c=>c.spec.model==='avant'),gt=cars.find(c=>c.spec.model==='gt')
+  assert.ok(city.radius<cars[0].radius && cars[0].radius<van.radius)
+  assert.ok(suv.roll>cars[0].roll*1.3)
+  assert.ok(van.distance>cars[0].distance+1.5)
+  assert.ok(gt.radius<avant.radius && avant.radius<van.radius)
+  assert.ok(gt.roll<avant.roll && gt.distance<avant.distance && avant.distance<van.distance)
 })
 
 test('Die Kamera lässt das Fahrzeug vorausdrehen, fängt auf und ignoriert kurze Rückwärtsimpulse',()=>{

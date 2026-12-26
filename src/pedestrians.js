@@ -1,6 +1,7 @@
 import { MathUtils } from 'three'
 import { NpcHealth, NPC_STATE } from './combat.js'
-import { CAR, SCOOTER, WORLD, PEOPLE_DETAIL } from './config.js'
+import { personalities } from './personality.js'
+import { CAR, MELEE, SCOOTER, WORLD, PEOPLE_DETAIL } from './config.js'
 import { attend,notice,warnDriver } from './attention.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
@@ -42,7 +43,7 @@ function person(id,random,car=null,pool) {
     attention:0,watchX:0,watchZ:0,
     pace:pair?1.32:1.02+random()*.61,friend:pair?9-id:null
   }
-  const health=citizen.health=new NpcHealth(pose,home,{onRespawn(){
+  const health=citizen.health=new NpcHealth(pose,home,{personality:personalities.citizens[id],onRespawn(){
     Object.assign(pose,home,{gait:0,vx:0,vz:0,running:0,turn:0,alarm:0})
     citizen.attention=0
     citizen.node=citizen.homeNode??start
@@ -169,6 +170,7 @@ function insideCar(car,spec,x,z,r) {
 
 export class Pedestrians {
   walkers=[]
+  onFoot=[]
   obstacles=[]
   bodies=[]
   contacts=new PersonContacts()
@@ -218,13 +220,15 @@ export class Pedestrians {
       citizen.attention=n.duration
     }
     for(let i=0;i<this.others.length;i++)
-      notice(this.world,this.others[i](),i+31,kind,source,strength,owner)
+      notice(this.world,this.others[i](),i+this.people.length+1,kind,source,strength,owner)
   }
 
   separatePlayer(position) {
-    for(const p of this.walkers) {
+    // Die Dame und der abgestiegene Fahrer gehören nicht zur Liste
+    // der Passanten. Im Kampf auch ihre Standfläche frei halten.
+    for(const p of this.onFoot) {
       const x=position.x-p.x,z=position.z-p.z
-      if(x*x+z*z>=.55**2 || Math.abs(p.y-position.y)>1.52) continue
+      if(x*x+z*z>=.55**2 || Math.abs((p.y??0)-position.y)>1.52) continue
       const d=Math.hypot(x,z)
       position.x=p.x+(d?x/d:1)*.55
       position.z=p.z+(d?z/d:0)*.55
@@ -232,12 +236,13 @@ export class Pedestrians {
   }
 
   refresh() {
-    this.obstacles.length=this.walkers.length=this.bodies.length=0
+    this.obstacles.length=this.walkers.length=this.bodies.length=this.onFoot.length=0
     for(const person of this.people) {
       if(person.car) continue
       this.bodies.push(person.health)
       if(!person.health.hp || person.health.fall>.6) continue
       this.walkers.push(person.pose)
+      this.onFoot.push(person.pose)
       this.obstacles.push(person.pose)
     }
     for(const target of this.others) {
@@ -245,6 +250,7 @@ export class Pedestrians {
       if(!health) continue
       this.bodies.push(health)
       if(health.hp && health.fall<.6) this.obstacles.push(health.pose)
+      if(health.encounter) this.onFoot.push(health.pose)
     }
   }
 
@@ -253,8 +259,11 @@ export class Pedestrians {
     return false
   }
 
-  clear(p,x,z,session) {
-    if(!session.driving && distance2(session.player.position,x,z)<.58**2) return false
+  clear(p,x,z,session,escaping=false) {
+    if(!session.driving) {
+      const d=distance2(session.player.position,x,z)
+      if(d<.58**2 && (!escaping || d<=distance2(session.player.position,p.x,p.z))) return false
+    }
     if(session.transition?.point && (session.blocksPedestrian?.(x,z) ||
       distance2(session.transition.point,x,z)<.55**2)) return false
     for(const q of this.obstacles)
@@ -443,6 +452,7 @@ export class Pedestrians {
     for(const car of session.fleet) add(car,car.spec,-1)
     add(session.car,CAR,-1)
     add(session.bike,SCOOTER,1)
+    for(const kick of session.kicks??[]) add(kick,kick.spec,1)
     for(const bus of session.buses) add(bus,busBody,1)
     this.vehicles.length=n
     this.refresh()
@@ -464,7 +474,7 @@ export class Pedestrians {
       const ready=!chunks || chunks.ready(x,z,1)
       if(canReturn(citizen)) this.parkingWalk(citizen,h,session)
       else if(health.active) {
-        health.update(h,position,this.world,visible,(u,v)=>!this.clear(p,u,v,session),ready)
+        health.update(h,position,this.world,visible,(u,v)=>!this.clear(p,u,v,session,true),ready)
         if(!citizen.route && health.state===NPC_STATE.FLEEING && health.time>3.3) {
           health.resume()
           health.trail.length=0
@@ -489,6 +499,7 @@ export class Pedestrians {
       if(p.running<.001) p.running=0
       if(walking) {
         p.stride=lerp(citizen.stride,1.72+.032*(citizen.id%4),p.running)
+        if(health.counter) p.stride=lerp(p.stride,MELEE.shuffleStride,Math.abs(health.counter.across))
         const next=phase+travel*2*Math.PI/p.stride
         p.phase=next%(2*Math.PI)
         if(dist<15**2 && Math.floor(phase/Math.PI)!==Math.floor(next/Math.PI))

@@ -44,13 +44,15 @@ for(const seed of seeds) {
   const s=new Session(world,{reset(){}},{setMode(){}},npc.bike,buses,staff)
   const fleet=createFleet(),traffic=new Traffic(fleet,world,seed)
   const people=new Pedestrians(null,world,fleet,[()=>lady.health,()=>npc.target,()=>staff.health],seed)
-  const vehicles=[s.car,npc.bike,...fleet,...buses]
+  const vehicles=[s.car,npc.bike,...fleet,...buses,...s.kicks]
+  const stands=s.kicks.map(kick=>kick.position.clone())
   Object.assign(s,{fleet,traffic,people,vehicles})
   const start=performance.now(),initial=[...fleet]
   const drivers=new Set(fleet.map(v=>v.driver)),actors=new Set(people.people)
-  assert.equal(drivers.size,10)
-  assert.equal(actors.size,30)
-  assert.equal(new Set(vehicles).size,15)
+  assert.equal(drivers.size,12)
+  assert.equal(actors.size,32)
+  assert.equal(stands.length,6)
+  assert.equal(new Set(vehicles).size,23)
   for(const v of fleet) v.syncFootprint(world)
   let instant=0
   people.onSound=(event,p,speed)=>{
@@ -79,6 +81,10 @@ for(const seed of seeds) {
       if(v.impact>0) impacts++
     }
     if(frame%6===0) {
+      for(const [i,kick] of s.kicks.entries()) {
+        assert.equal(kick.state,'PARKED')
+        assert.ok(kick.position.distanceToSquared(stands[i])<1e-6)
+      }
       for(const [i,v] of fleet.entries()) {
         const {x,y,z}=v.position,{halfWidth:w,halfLength:l,height:h}=v.spec
         assert.equal(v,initial[i])
@@ -90,8 +96,8 @@ for(const seed of seeds) {
         assert.ok(world.clearBox(x,z,v.yaw,w,l,h,v,y,true),'Hindernis '+[i,x,y,z,frame])
         assert.equal(world.nearby(v.position).filter(o=>o.owner===v).length,1)
       }
-      assert.equal(new Set(fleet.map(v=>v.driver??v.returningDriver)).size,10)
-      assert.equal(new Set(people.people).size,30)
+      assert.equal(new Set(fleet.map(v=>v.driver??v.returningDriver)).size,drivers.size)
+      assert.equal(new Set(people.people).size,actors.size)
       for(const a of people.people) {
         assert.ok(actors.has(a))
         const {x,y,z,yaw}=a.pose
@@ -106,15 +112,15 @@ for(const seed of seeds) {
   const result={seed,seconds,steps:seconds/dt,impacts,contacts,visits,
     carMetres:traffic.drivers.map(d=>Math.round(d.travelled)),
     relocations:traffic.drivers.map(d=>d.relocations),
-    busMetres:busMetres.map(Math.round),longestStop:worst.slice(2).map(Math.round),heapMiB:memory,
+    busMetres:busMetres.map(Math.round),longestStop:worst.slice(2,2+fleet.length+buses.length).map(Math.round),heapMiB:memory,
     ms:Math.round(performance.now()-start)}
   console.log(JSON.stringify(result))
   for(let i=0;i<fleet.length;i++) if(worst[i+2]>30) console.log('Langer Halt',i,fleet[i].state,traffic.drivers[i].road.id,fleet[i].position.toArray())
-  assert.equal(people.people.length,30)
-  assert.equal(fleet.length,10)
+  assert.equal(people.people.length,actors.size)
+  assert.equal(fleet.length,initial.length)
   if(seconds>=300) {
     assert.ok(visits>0)
-    assert.ok(worst.slice(2,12).every(t=>t<120))
+    assert.ok(worst.slice(2,2+fleet.length).every(t=>t<120))
     assert.ok(result.carMetres.every(d=>d>seconds))
     assert.ok(busMetres.every(d=>d>seconds))
   }

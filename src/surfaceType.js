@@ -1,8 +1,10 @@
+import { HALDEN, haldenLocal } from './haldenSite.js'
 import { contains } from './collision.js'
 import { centre,rotation,shop,surface,loewen } from './area.js'
 import { decodeSurface } from './groundTiles.js'
 import { widths } from './markings.js'
 import { SURFACES, WORLD } from './config.js'
+import { DOLDEN, doldenLocal, doldenCut } from './doldenSite.js'
 
 let cover
 const c=Math.cos(rotation),s=Math.sin(rotation)
@@ -11,12 +13,32 @@ const gravel= [loewen.at(33,9),loewen.at(33,27),loewen.at(68,27),loewen.at(68,9)
 // Annäherung aus den gezeichneten Flächen und der lokalen Bodenmaske.
 // Die drei Beläge der Wege sind Spielwerte, keine amtlichen Strassendaten.
 export function surfaceType({x,y,z},cell) {
+  if(Math.abs(x-HALDEN.x)<19 && Math.abs(z-HALDEN.z)<40) {
+    const [u,v]=haldenLocal(x,z)
+    if(u>=-7 && u<27.5 && v>=-13.5 && v<=-10) return 'concrete'
+    if(y<-.9 && u>=-5.85 && u<=36.65 && v>=-10 && v<=7.4) return 'concrete'
+    if(u>=0 && u<31.53 && v>=-10 && v<=0)
+      return u>=12 && u<=19.6 && v< -4.75 || v< -8.49 && u<12 && y<2?'concrete':'shop'
+  }
+  if(Math.abs(x-DOLDEN.x)<31 && Math.abs(z-DOLDEN.z)<31) {
+    const [u,v]=doldenLocal(x,z)
+    if(contains(doldenCut,x,z)) return 'asphalt'
+    if(y<-.45 && u>=-22.91 && u<=16.49 && v>=-10 && v<=10.51) return 'concrete'
+    if(u>=-.3 && u<=2.66 && v>=-10.66 && v<=-7.43) return 'concrete'
+    if(Math.abs(u)<=13.58 && v>=-7.43 && v<=8.03) {
+      // Den gedämpften Innenklang des Shops für das Parkett nutzen.
+      const apartment=y>8 ? u>=-11.02 && u<=12.14 && Math.abs(v)<2.92 :
+        Math.abs(u)<=12.15 && Math.abs(v)<=5.9
+      const hall=u>-.13 && u<4.6 && v<.46 || Math.abs(u)<2.1 && v>-.75 && v<.46
+      return apartment && !hall?'shop':'concrete'
+    }
+  }
   if(!cell || y<-.45 || y>.38) return 'asphalt'
   if(contains(shop.p,x,z)) return 'shop'
   if(x>=-14 && x<=13 && z>=0 && z<30) return z<16?'concrete':'asphalt'
   if(contains(gravel,x,z)) return 'gravel'
   for(const plot of cell.emmishofenPlots??[]) {
-    if(plot.roadway && contains(plot.p,x,z)) return 'asphalt'
+    if(plot.roadway && contains(plot.p,x,z)) return plot.surface??'asphalt'
   }
   for(const p of cell.parking) if(contains(p,x,z)) return 'asphalt'
   let edge

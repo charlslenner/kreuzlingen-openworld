@@ -16,7 +16,7 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 **Hupen.** Drücke im Auto oder auf dem Motorrad **H** oder tippe auf die Huptaste über der Lenkung. Ein Druck löst einen kurzen Ton aus. Nahe Passanten schauen her, weichen zurück oder heben die Hand. Lenker können kurz vom Gas gehen, wenn du vor ihnen bist. Hupst du von hinten, schauen sie in den Spiegel. Busfahrgäste können nicht hupen.
 
-**Ausweichen.** Wer im Nahkampf getroffen wird, kann sich umdrehen, die Hände heben und einmal zurückschlagen. Geh dann zur Seite oder auf Abstand. Nach dem Ausholen bleibt die Schlagrichtung fest. Die Person flieht anschliessend. Insassen bleiben geschützt. Eine Hupe, ein Unfall oder ein verfehlter Schlag lösen keine Gegenwehr aus.
+**Ausweichen.** Sobald jemand zum Schlag oder Tritt ausholt, bleibt die Richtung fest. Weiche zur Seite oder nach hinten aus. Wer die Hände wieder hebt, kann erneut angreifen. Auch mehrere direkt getroffene Personen können sich gleichzeitig wehren. Insassen bleiben geschützt. Eine Hupe, ein Unfall, das Beobachten eines Kampfes oder ein verfehlter Schlag lösen keine Gegenwehr aus.
 
 **Lebenspunkte.** Du startest mit 100 HP. Jeder Gegentreffer kostet 20 HP. Die Anzeige erscheint unter dem Strassennamen. Bei 0 HP geht die Figur kurz in die Knie. Nach 2,5 Sekunden steht sie mit 100 HP am selben Ort wieder auf. Ein Fahrzeugwechsel erhält die HP. «Zurück zur Tankstelle» stellt sie vollständig wieder her.
 
@@ -34,9 +34,9 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 **Unfälle.** Ein Streifkontakt lässt das Fahrzeug an der Wand entlanggleiten. Ein schräger Treffer kann es drehen. Bei einem schweren Motorradunfall mit freiem Platz rutschen Fahrer und Maschine getrennt weiter. Geh nach dem Aufstehen zur Maschine und verwende **E** oder die Fahrzeugtaste, um sie aufzurichten und wieder aufzusteigen. Ist der Platz zum Aufrichten blockiert, bleibt die Aktion gesperrt.
 
-**Schäden.** Die elf Autos haben getrennte Bereiche für Front, Heck, Seiten, Türen, Glas, Leuchten und Motor. Von Stufe 0 bis 4 entstehen zuerst Kratzer und Dellen, später lockere und abgerissene Teile. Ein beschädigter Motor verliert bis zu 42 Prozent Antriebskraft. Das Motorrad kann seine Spiegel verlieren und Schäden an Licht und Verkleidung behalten. Der Zustand bleibt bei Wechseln von Fahrzeug und Kartenabschnitt erhalten. **Zurück zur Tankstelle** repariert alle Fahrzeuge und entfernt lose Teile und Spuren. Beim Schliessen der Seite endet die Sitzung.
+**Schäden.** Die 13 Autos haben getrennte Bereiche für Front, Heck, Seiten, Türen, Glas, Leuchten und Motor. Von Stufe 0 bis 4 entstehen zuerst Kratzer und Dellen, später lockere und abgerissene Teile. Ein beschädigter Motor verliert bis zu 42 Prozent Antriebskraft. Das Motorrad kann seine Spiegel verlieren und Schäden an Licht und Verkleidung behalten. Der Zustand bleibt bei Wechseln von Fahrzeug und Kartenabschnitt erhalten. **Zurück zur Tankstelle** repariert alle Fahrzeuge und entfernt lose Teile und Spuren. Beim Schliessen der Seite endet die Sitzung.
 
-**Personen.** 20 Passanten und zehn Lenker verwenden zwölf selbst modellierte Grundfiguren mit unterschiedlichen Gesichtern, Kleidern und Körpergrössen. Beim Aussteigen bleibt der Lenker dieselbe Person. Personen in der Nähe reagieren unter anderem auf Aufpralle und Schläge. Beim Sturz folgen Kopf, Arme und Beine der Stossrichtung.
+**Personen.** 20 Passanten und zwölf Lenker verwenden zwölf selbst modellierte Grundfiguren mit unterschiedlichen Gesichtern, Kleidern und Körpergrössen. Beim Aussteigen bleibt der Lenker dieselbe Person. Personen in der Nähe reagieren unter anderem auf Aufpralle und Schläge. Beim Sturz folgen Kopf, Arme und Beine der Stossrichtung.
 
 ### Wie die Fahrphysik arbeitet
 
@@ -46,13 +46,17 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 ## Fahrzeugwechsel und Stadtverkehr
 
+**E-Scooter.** Drei stehen beim Bahnhof vor dem avec neben dem Fussgängerstreifen und drei am Bärenplatz gegenüber dem Busperron auf der Parkseite. Geh neben das Trittbrett und drücke **E** oder tippe auf **E-Scooter fahren**. Mit **W** beschleunigst du bis 20 km/h, mit **A/D** lenkst du. **S** bremst und schiebt den Roller anschliessend mit bis zu 3 km/h zurück. Auf dem Handy dienen die Lenkfläche und die beiden Pedale dazu. Die Huptaste oder **H** betätigt die Klingel. Halte zum Absteigen an und lass seitlich Platz. Der Roller bleibt dort, bis du ihn wieder nimmst oder das Spiel zurücksetzt.
+
+**Audi und Mercedes.** Der kobaltblaue Audi S6 Avant (TG 670931) und der silberne Mercedes-AMG GT Black Series (TG 813752) starten mit je einem eigenen Lenker auf der Konstanzerstrasse in entgegengesetzter Richtung.
+
 **Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Ein bisheriger Lenker steigt aus, weicht zurück und flieht zu Fuss. Erst danach setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
 
 **Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Das Motorrad erreicht weiterhin 90 km/h, der Mustang 100 km/h. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
 
 ### Fahrzeugbestand
 
-Die zehn Verkehrsautos ergänzen Sportwagen, Motorrad und Postauto. Diese 13 Fahrzeuge sind dauerhaft vorhanden. Bei der ersten Annäherung an den Bärenplatz kommen die beiden bisherigen lokalen Busse hinzu. Dann verwaltet die Simulation insgesamt 15 Fahrzeuge. Die folgenden Werte beschreiben die Spielerfahrt. Im Stadtverkehr fahren die Lenker langsamer.
+Zwölf Verkehrsautos, der Sportwagen, das Motorrad, sechs E-Scooter und das Postauto sind dauerhaft vorhanden. Bei der ersten Annäherung an den Bärenplatz kommen die beiden bisherigen lokalen Busse hinzu. Dann verwaltet die Simulation insgesamt 23 Fahrzeuge. Die folgenden Werte beschreiben die Spielerfahrt. Im Stadtverkehr fahren die Lenker langsamer.
 
 | Modell | Anzahl | Länge | Masse in kg | Antrieb in m/s² | Spitze in km/h |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -62,14 +66,16 @@ Die zehn Verkehrsautos ergänzen Sportwagen, Motorrad und Postauto. Diese 13 Fah
 | Kombi | 2 | 4,76 m | 1’620 / 1’570 | 6,1 / 6,4 | 93 / 95 |
 | Kompakt-SUV | 1 | 4,37 m | 1’710 | 5,8 | 90 |
 | Lieferwagen | 1 | 4,84 m | 2’130 | 4,1 | 78 |
+| Audi S6 Avant | 1 | 5,12 m | 2’050 | 8,8 | 100 |
+| Mercedes-AMG GT Black Series | 1 | 4,84 m | 1’650 | 10,8 | 100 |
 
-Die [Fahrwerte](src/config.js) sind Spielparameter. Die zehn [Verkehrsautos](src/vehicleModels.js) der sechs Klassen haben bewegliche Türen, rotierende Räder, lenkende Vorderräder, Innenräume, Lichtsignale und fiktive TG-Kontrollschilder. Gemeinsame Geometrien und vereinfachte Fernmodelle begrenzen den Aufwand. Die [Motoren](src/engineSound.js) unterscheiden sich je Klasse. Bis zu fünf laufen gleichzeitig in Hörweite. Kurze Geräusche begleiten Schritte, Türen, Bremsen, Federung, Streifen, Stösse und echte Blockierungen.
+Die [Fahrwerte](src/config.js) sind Spielparameter. Die zwölf [Verkehrsautos](src/vehicleModels.js) haben bewegliche Türen, rotierende Räder, lenkende Vorderräder, Innenräume, Lichtsignale und fiktive TG-Kontrollschilder. Gemeinsame Geometrien und vereinfachte Fernmodelle begrenzen den Aufwand. Die [Motoren](src/engineSound.js) unterscheiden sich je Klasse. Bis zu fünf laufen gleichzeitig in Hörweite. Kurze Geräusche begleiten Schritte, Türen, Bremsen, Federung, Streifen, Stösse und echte Blockierungen.
 
 ### Verkehr, Personen und Kontakte
 
 - Die [18 gerichteten Strecken](src/trafficRoutes.js) folgen den örtlichen Strassenachsen. Über sieben Kreisel und zwei weitere Anschlüsse führen sie unter anderem an der Tamoil und beim Thai Express vorbei, durch die Unterführung, zum Bahnhof, zur Unterseestrasse und über Löwenstrasse und Hauptstrasse zum Bärenplatz. Auf diesem Teilnetz wählen die Lenker verschiedene Ausfahrten. Zwei bevorzugen die Konstanzerstrasse. Fahrspuren und Vortrittsentscheidungen sind für das Spiel angenähert.
 - Ein räumliches Raster liefert die nächsten Verkehrsteilnehmer. Die [Lenker](src/traffic.js) prüfen den Weg entlang der Kurve, berücksichtigen querende Personen und lassen Busse und den Motorradfahrer passieren. Nach einem Stoss prüfen sie [Rangierwege](src/trafficRecovery.js) und fädeln nacheinander ein. Nur nach mehreren Fehlversuchen darf ein autonomes Auto ausser Sicht an einen freien Punkt seiner Route wechseln.
-- Insgesamt gibt es 33 NPCs. Zu den drei individuellen Figuren kommen 20 [Passanten](src/pedestrians.js) und zehn Lenker. Auf zwölf Wegen gehen Personen einzeln und paarweise, warten, weichen aus und prüfen den Verkehr vor dem Queren. An zwei [Parkfeldern der Löwenstrasse](src/park.js) können Lenker aussteigen und nach einem kurzen Fussweg zurückkehren. Nur ein unveränderter, freier Wagen erlaubt den Wiedereinstieg. Dieselbe Person behält dabei ihre Identität und Lebenspunkte.
+- Insgesamt gibt es 35 NPCs. Zu den drei individuellen Figuren kommen 20 [Passanten](src/pedestrians.js) und zwölf Lenker. Auf zwölf Wegen gehen Personen einzeln und paarweise, warten, weichen aus und prüfen den Verkehr vor dem Queren. An zwei [Parkfeldern der Löwenstrasse](src/park.js) können Lenker aussteigen und nach einem kurzen Fussweg zurückkehren. Nur ein unveränderter, freier Wagen erlaubt den Wiedereinstieg. Dieselbe Person behält dabei ihre Identität und Lebenspunkte.
 - Ein [Wandkontakt](src/driving.js) bremst vor allem die Bewegung in die Wand. Streifen kostet wenig Tempo. [Fahrzeugkontakte](src/vehicleContacts.js) übertragen Impulse und Drehung nach Masse, Relativgeschwindigkeit und Kontaktpunkt. Die Busse bleiben auf der Route. Die [Federung](src/roadSurface.js) tastet die Räder einzeln ab. Wo Strassenprofile vorliegen, ergänzen Randsteine, Inseln und abgesenkte Einfahrten das Gelände. Höhere Stufen können je nach Reifen, Winkel und Tempo blockieren.
 - [Kontakte mit Personen](src/personContacts.js) berücksichtigen auch den Weg zwischen zwei Bildern. Je nach Aufprall weicht eine Person zurück, stolpert oder stürzt. Ein begrenzter Körperimpuls, Bodenreibung und animierte Gelenke bilden den Sturz nach. Die [bestehende Logik](src/combat.js) regelt Flucht, Bewusstlosigkeit und Rückkehr. Sitzende Lenker sind während der Fahrt geschützt.
 
@@ -84,7 +90,7 @@ Die Kamera folgt der Figur aus 3,95 m Entfernung, im Shop aus 2,95 m. Auf dem Mo
 | Modell | Quelle und Lizenz | Aufbereitung |
 | --- | --- | --- |
 | Mustang Foxbody 5.0 V8 | Eigenes [Blender-Modell](scripts/foxbody/README.md) ohne Markenlogo | Offenes Cabriolet, 4,57 m Länge, 2,554 m Radstand, silbergrauer Lack, Fünfspeichenräder, bewegliche Türen und Spiegel, Innenraum mit Spielfigur am Lenkrad, vereinfachter Motorraum und TG 060606. |
-| Verkehrsautos | Eigene [Blender-Modelle](scripts/vehicles.py) | Zehn Profile mit einzelnen Türen, Innenraum, Beleuchtung, lenkenden Achsen, TG-Schildern und vereinfachten Fernmodellen. |
+| Verkehrsautos | Eigene [Blender-Modelle](scripts/vehicles.py) | Zwölf Profile mit einzelnen Türen, Innenraum, Beleuchtung, lenkenden Achsen, TG-Schildern und vereinfachten Fernmodellen. |
 | Passanten und Lenker | Eigene [Blender-Modelle](scripts/passanten.py) | Zwölf Varianten mit je 15 Knochen. Bis 15 m rund 4’300–5’100 Dreiecke pro Person, bis 35 m rund 1’300–1’600. Danach vereinfachte Instanzen bis 70 m. Etwas Spielraum beim Wechsel verhindert häufiges Umschalten. |
 | Rotes Sportmotorrad | Eigene [Verkleidung und Mechanik](src/motorcycle.js), in [Blender](scripts/vehicles.py) verfeinert, und [Fahrerpose](src/motorcyclePose.js) | 1,42 m Radstand, breites Hinterrad, bewegliche Gabel, Tank, Kette, Auspuff, Seitenständer und Bremslicht. Beide Fahrer lehnen sich mit dem Motorrad in die Kurve, halten den Lenker und tragen während der Fahrt einen Integralhelm. |
 | Spielfigur | Eigenes Blender-Modell nach Bildvorlage. Skelett und Grundbewegungen aus dem [Ultimate Modular Men Pack von Quaternius](https://quaternius.com/packs/ultimatemodularcharacters.html), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), bezogen über [Ducz.CharacterCreator](https://github.com/LuanDucate/Ducz.CharacterCreator) | Kurze blonde Haare, dunkelblaues T-Shirt, helle Jeans und weisse Sneakers. 28’300 Dreiecke in einem Netz mit Farbwerten je Eckpunkt. Das bisherige Skelett mit 62 Gelenken behält Stand, Gehen, Rennen und den im Projekt ergänzten Sprung. |
@@ -124,7 +130,7 @@ Die [Vegetationstests](test/vegetation.test.js) und [Modelltests](test/models.te
 
 ## Rundgang durch das Testgebiet
 
-Die neue Umgebung reicht 200 m weit um den amtlichen Adresspunkt. Der begehbare und befahrbare Teil des 1’000-m-Kreises liegt vollständig in der Schweiz. Gleich rechts vor dem Preispylon sitzt eine Dame auf einem roten Rollator mit gelb-schwarzem «FAKE TAXI»-Schild. Sie bewegt den Kopf, atmet und hebt gelegentlich ihre Zigarette zum Mund.
+Der Gebäudeimport umfasst den Schweizer Teil des 1’000-m-Kreises um den amtlichen Adresspunkt. Die Bodenmaske und die lokale Beschilderung rund um die Station reichen 200 m weit. Gleich rechts vor dem Preispylon sitzt eine Dame auf einem roten Rollator mit gelb-schwarzem «FAKE TAXI»-Schild. Sie bewegt den Kopf, atmet und hebt gelegentlich ihre Zigarette zum Mund.
 
 Vom Start aus zur Strasse umdrehen. Auf beiden Seiten der Konstanzerstrasse liegen die Bushaltestellen Weiherstrasse. Den gelben Streifen und den blauen Schildern Richtung Finkernweg und Weiherstrasse folgen.
 
@@ -176,7 +182,7 @@ Nach Kartenänderungen mit `node --test test/tamoil.test.js` die drei Detailstuf
 
 Beim Betreten des **avec-Shops** siehst du vor dir die Bakery und links davon die Kaffeemaschine. Zur Kasse geht es nach links an den Fenstern oder an der Kühlwand entlang. Zwischen den beiden Regalinseln kannst du die Seite wechseln. Die drei Holzleuchten markieren den Kassenplatz. Hinter der Theke stehen die Tabakwaren, rechts davon befinden sich Spüle und Backofen.
 
-Der Mitarbeiter beginnt hinter der Theke. Er geht am Rollwagen vorbei, hält an der Kühlwand und bei den Früchten und tritt durch die westliche Türhälfte auf den Vorplatz. Die Türmitte bleibt für den Motorradfahrer frei. Die Spielfigur und der stehende oder gehende Mitarbeiter halten gegenseitig 56 cm Abstand zwischen ihren Mittelpunkten. Du kannst seitlich vorbeigehen und ihn im Nahkampf weiterhin erreichen. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
+Der Studiocharakter übernimmt den Dienst als Tamoil-Mitarbeiter. Er beginnt hinter der Theke. Er geht am Rollwagen vorbei, hält an der Kühlwand und bei den Früchten und tritt durch die westliche Türhälfte auf den Vorplatz. Die Türmitte bleibt für den Motorradfahrer frei. Die Spielfigur und der stehende oder gehende Mitarbeiter halten gegenseitig 56 cm Abstand zwischen ihren Mittelpunkten. Du kannst seitlich vorbeigehen und ihn im Nahkampf weiterhin erreichen. [Tests für Rundgang und Respawn](test/employeeNpc.test.js)
 
 ### Weitere Landmarken
 
@@ -384,7 +390,20 @@ Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Der automatische Schwenk 
 
 ### Nahkampf
 
-Zu Fuss schlägt die Figur abwechselnd mit beiden Armen. Zwischen zwei Schlägen liegen mindestens 0,6 Sekunden. Ein Treffer braucht kurze Distanz, die richtige Blickrichtung und eine freie Linie zum NPC. Die drei individuellen NPCs, die Passanten und die Lenker starten mit 100 HP und verlieren pro Treffer 20 HP. Sie taumeln und versuchen zu flüchten. Die Dame lässt ihren Rollator am Preispylon. Der Motorradfahrer ist angreifbar, wenn er zu Fuss unterwegs ist. Sechs [Schlagbahnen](src/strike.js) verbinden Geraden, Haken und eine Gewichtsverlagerung zum vorderen Fuss. Während der Kontaktphase prüft das Spiel die ganze Strecke der Faust zwischen den Bildern. Pro Schlag ist ein Treffer möglich. Die [Körperreaktion](src/bodyReaction.js) verbindet die Bewegung am Boden mit gedämpften Gelenken. Höchstens vier sichtbare Personen im Umkreis von 24 m verwenden gleichzeitig die detaillierte Reaktion.
+Zu Fuss verwendest du wie bisher die Fausttaste oder die linke Maustaste. Die Figur wechselt die Schlaghand. Zwischen zwei Faustschlägen liegen mindestens 0,6 Sekunden. Alle 35 Personen haben eine feste [Persönlichkeit](src/personality.js), auch nach einem Fahrzeugwechsel, einer Rückkehr oder einem Reset.
+
+| Personen | Verhalten nach einem direkten Treffer | Nachsetzen ab Kampfbeginn |
+| --- | --- | --- |
+| 8 ängstliche | Erschrecken und suchen einen freien Fluchtweg. | Keines |
+| 9 vorsichtige, darunter die Dame | Gehen in Deckung, können ein- bis zweimal kontern und weichen zurück. | Bis 2 m |
+| 13 selbstbewusste, darunter der Mitarbeiter | Schliessen Lücken, schlagen mehrfach zu, weichen seitlich aus und ziehen sich bei wenig HP zurück. | Bis 6 m |
+| 5 aggressive, darunter der Motorradfahrer | Setzen mit kurzen Kombinationen nach und können auch bei 20 HP weiterkämpfen. | Bis 15 m |
+
+Die Dame steigt auf der freien Seite aus dem Rollator. Er bleibt am Preispylon. Den Motorradfahrer kannst du nur zu Fuss treffen. Wer den Sichtkontakt verliert oder keinen Weg findet, bricht die Verfolgung ab. Nach der Beruhigung gehen die Personen wieder ihrem Alltag nach.
+
+Spielfigur und NPCs starten mit 100 HP und verlieren pro Nahkampftreffer 20 HP. Je nach Abstand kommen [sechs Faustschläge](src/strike.js) und bei geeigneten Figuren [Kniestoss und Frontkick](src/legStrike.js) zum Einsatz. Die Hände vor dem Gesicht zeigen Kampfbereitschaft. Sie blockieren keinen Schaden. Die tatsächliche Bahn muss das Ziel erreichen. Wände, Fahrzeuge und andere Personen können den Weg versperren. Jeder Angriff trifft höchstens einmal. Die [Körperreaktion](src/bodyReaction.js) berechnet für höchstens vier sichtbare Personen im Umkreis von 24 m gleichzeitig die detaillierte Gelenkbewegung.
+
+Der [Bericht zur Kampf-KI](docs/Kampf-KI.md) erklärt die Entscheidungsabläufe, die Anpassungen an Three.js, die lokal bereitgestellte reVC-Referenz und die offenen Lizenzfragen. Er enthält die Messungen und den Ablauf der [Kampftests](test/melee.test.js).
 
 Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten möglichst ausserhalb des Blickfelds zum Ausgangsort zurück. Die Dame setzt sich wieder auf ihren Rollator und der Mitarbeiter beginnt seinen Rundgang erneut bei der Kasse. Der Fahrer nimmt seinen Tagesablauf wieder auf und berücksichtigt den aktuellen Standort des Motorrads. [Kampfregeln](src/combat.js) · [Treffertests](test/combat.test.js)
 
@@ -475,7 +494,7 @@ Der [Pages-Workflow](.github/workflows/pages.yml) installiert die festgehaltenen
 | [Vektorkacheln des Bundes](https://docs.geo.admin.ch/visualize-data/vector-tiles.html) | `ch.swisstopo.base.vt` v1.0.0, Zoom 14. Vier Kacheln in den Spalten 8608 und 8609 und Zeilen 5718 und 5719. Gebäude mit `render_height`, Strassen und Wege sowie Baumstandorte aus `building`, `transportation` und `landcover_pt`. |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Strassen, Gleise, Baumstandorte und Gebäude der sichtbaren Konstanzer Kulisse. [src/konstanz.json](src/konstanz.json) aus [Overpass](https://overpass-api.de/), © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). |
 | [SWISSIMAGE im Bundesgeoportal](https://map.geo.admin.ch/?lang=de&topic=ech&bgLayer=ch.swisstopo.swissimage&E=2729738.269&N=1279243.952&zoom=11) | Klassifizierte Bodenflächen, Referenz für Parkfelder, Fussgängerstreifen, Dachfarben, Solardach und Vorplatz. |
-| [swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/de/landschaftmodell-swissbuildings3d-3-0-beta) | CityGML 2.0, LV95, Kachel 1034-34 aus dem Jahr 2019. Separate Wände, Dächer und Grundflächen in [detail.json](src/detail.json). |
+| [swissBUILDINGS3D 3.0 Beta](https://www.swisstopo.admin.ch/de/landschaftmodell-swissbuildings3d-3-0-beta) | CityGML 2.0, LV95, Kacheln 1034-33 und 1034-34 aus dem Jahr 2019. Separate Wände, Dächer und Grundflächen in [detail.json](src/detail.json) und [district.json](src/district.json). |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Zehn Strassennamen, drei Parkplatzpolygone und zwei Haltestellen. [orientation.json](src/orientation.json) ist ein separater Auszug unter [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors. |
 
 Die [Nutzungsbedingungen von swisstopo](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste) erlauben Bearbeitung und Weitergabe mit Quellenangabe. Das Pausenmenü nennt beide Datenquellen. Bei Weitergabe der bearbeiteten OSM-Daten die Quellenangabe, ODbL und den Zugang zu den separaten Datendateien erhalten.
@@ -494,6 +513,17 @@ Für Entwicklung, Tests und Build genügen die mitgelieferten JSON-Dateien. Zur 
 [details.mjs](scripts/details.mjs) wertet das JPEG mit `jpeg-js` nur beim Import aus. Die Bodenmaske unterscheidet Grün, befestigte und unklare Flächen. Dunkle Bildpunkte und Gebäude werden ausgespart, Nachbarwerte gewichtet. Aus Dachflächen wird nur eine grobe Farbklasse abgeleitet. Die Maske mit 1 m Rasterweite benötigt lauflängencodiert 15’174 Byte vor Base64. Das Spiel blendet sie über die letzten 24 m in den bisherigen Boden ein. Weder Rohfotos noch fotografierte Autos, Fassaden oder Schatten werden als Textur gezeigt. Die aktiven Bodenkacheln werden weiterhin als gewöhnliche Canvas-Texturen an die GPU übergeben. Die Kompression spart Speicher bei der Übertragung und Ablage.
 
 [orientation.js](src/orientation.js) setzt an neun Kreuzungen je zwei blaue Tafeln mit weisser Schrift auf einen Pfosten. Die Beschriftungen eines Abschnitts teilen sich eine Textur. Die beiden Haltestellen [Weiherstrasse](https://www.openstreetmap.org/node/984750958) und [Weiherstrasse gegenüber](https://www.openstreetmap.org/node/3084235525) folgen den OSM-Punkten.
+
+### Gebäude im 1’000-m-Kreis
+
+[buildings.mjs](scripts/buildings.mjs) ergänzt 1’076 Modelle mit 58’064 Wand- und Dachdreiecken. Sie ersetzen 1’249 vereinfachte Grundrisse, darunter mehrere Teilflächen desselben Hauses. Der Mittelpunkt des Begrenzungsrechtecks entscheidet über die Lage im Kreis. Die bisherigen Stationsdaten, die nach Bildvorlagen gestalteten Häuser, die Lebert-Halle, die offenen Durchgänge sowie Doldenhof und Haldenstrasse 7 bleiben separat erhalten. Das Gelände verwendet weiterhin die ursprünglichen Fundamentflächen.
+
+Für eine erneute Aufbereitung nach Änderungen an der Basiskarte, den Stationsdaten oder dem Gelände zuerst die entsprechenden Daten aktualisieren. Zusätzlich zur Kachel 1034-34 diese beiden Dateien lokal in `.cache/` ablegen.
+
+1. [Westliche CityGML-Kachel 1034-33](https://data.geo.admin.ch/ch.swisstopo.swissbuildings3d_3_0/swissbuildings3d_3_0_2019_1034-33/swissbuildings3d_3_0_2019_1034-33_2056_5728.citygml.zip) als `swissBUILDINGS3D_3-0_1034-33.gml` entpacken. SHA-256 des Archivs `F884A813C949615F8216E1A1A7A279935B4F7B95A9F8F134A2895316D17FA5D4`.
+2. [SWISSIMAGE-Dachreferenz](https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES=&CRS=EPSG:2056&BBOX=2728714.269,1278219.952,2730762.269,1280267.952&WIDTH=2048&HEIGHT=2048&FORMAT=image/jpeg) als `roofs1000.jpg` speichern. SHA-256 des verwendeten Ausschnitts `7554BC2E8D730F419C9F0DC01EF8E07B42A9332E229A38F95E61E345012D9BF1`. Je Dach wird nur die Farbklasse aus den hellen Bildpunkten übernommen. Bei zu wenigen Stichproben dient die Dachform als Näherung.
+
+`npm run buildings` erzeugt ausschliesslich `src/district.json`. Mindestens 60 % der Modellfläche müssen von passenden Basisflächen gedeckt sein und mindestens 55 % jeder ersetzten Basisfläche von der zugehörigen Modellgruppe. Bei Konflikten mit geschützten Gebäuden, Wegen, Baumstämmen oder der Landesgrenze bleibt die bisherige Darstellung. Die Wandunterkanten werden im Abstand von höchstens 20 cm mit dem Grundriss verglichen und bis unter das Gelände geführt. Häuser mit gemeinsamen Dachpunkten erhalten denselben Höhenversatz gegenüber den vermessenen Koten. [district.test.js](test/district.test.js) prüft die Zuordnung und die Anschlüsse, [grading.test.js](test/grading.test.js) die Fundamente, Fahrflächen und Übergänge.
 
 ### Gelände und Landesgrenze
 
@@ -526,7 +556,7 @@ Für einen neuen Datenstand die entsprechenden Dateien `.cache/14-*.pbf` und `.c
 
 **Platzhalter und Vereinfachungen**
 
-Im Testgebiet folgen die importierten Dächer und Fassaden dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Die übrigen Häuser behalten die vereinfachten Höhen und Dachformen der Basiskarte.
+Im ganzen Spielkreis folgen die importierten Dächer und Wände dem CityGML-Modell von 2019. Die Daten können vom heutigen Bestand abweichen. Fenster, Türen und Farben sind stilisierte Annäherungen. Gemischte Baujahre, Rundung und unterschiedliche Generalisierung können an Gebäudeteilen zu kleinen Lücken oder Überschneidungen führen. Die Kollision verwendet den äusseren Grundriss bis zur maximalen Höhe. Dachüberstände werden nicht einzeln kollidiert. Häuser ohne eindeutige Zuordnung behalten die vereinfachten Höhen und Dachformen der Basiskarte.
 
 Strassenbreiten, Trottoirs, Fenster, Türen, Laternen und Zierpflanzen sind gestalterische Platzhalter. Die Bodenklassifikation kann insbesondere unter Bäumen Belag und Rasen verwechseln. Sie liefert keine amtlichen Grundstücksgrenzen. Sieben Parkreihen und drei Fussgängerstreifen sind am Luftbild angenähert. Die Positionen der Streifen werden an die gezeichnete Strassenachse angepasst. Shop und Vordach wurden mit dem Luftbild abgeglichen. Die Preise auf dem Pylon und die Dame mit Rollator sind fiktiv.
 
@@ -651,3 +681,35 @@ Die 31 lokalen Vorlagen in `loewenstrasse_baerenplatz_bis_shell_references/` und
 [loewenAxis.js](src/loewenAxis.js) verknüpft die Kartenknoten. Das Längsmass beginnt im Löwenkreisel und endet nach rund 463 m im Nationalstrassenkreisel. Positive Querabstände liegen in dieser Richtung links. [loewenStreet.js](src/loewenStreet.js) zeichnet Fahrbahnen, Trottoirs und Parkfelder auf das bestehende Geländenetz. [loewenFacades.js](src/loewenFacades.js) ordnet die Häuser anhand des ersten Kartenpunkts, der Eckenzahl und der Höhe zu. Für das Shell-Dach gilt eine offene Durchfahrt mit separaten Kollisionskörpern für die Pumpen. Das Gebäude der Tamoil bleibt unabhängig davon.
 
 Nach Kartenänderungen mit `node --test test/loewen.test.js test/kreisel.test.js test/untersee.test.js test/grading.test.js` die Anschlüsse, beide Fahrtrichtungen, die Radauflage, die Fusswege und die freie Zufahrt zu den Tankinseln prüfen. Die Rundfahrt im Test verwendet die Fahrzeugphysik mit automatischer Lenkung. Eine Prüfung auf einem echten iPhone bleibt erforderlich, um die Bildrate zu beurteilen.
+
+## Doldenhof an der Freiestrasse 4
+
+Der Neubau steht rund 710 m ostnordöstlich der Tamoil-Station, nördlich der Bahn. Beim Haus mit Holzlamellen liegt der Eingang mit der Nummer 4 neben den Briefkästen. Das Spiel zeigt den Standort und im Haus das Geschoss an.
+
+- **Türen** — Auf die gewünschte Tür schauen, bis die Aktion erscheint. Mit **E** oder Antippen öffnen und schliessen. Etwa einen Schritt Abstand halten, insbesondere vor der nach aussen öffnenden Haustür. Blockiert die Figur einen Flügel, genügt es, zur Seite zu treten. Bei den bodentiefen Fenstern lassen sich die Schiebeflügel zu Balkonen und Terrassen öffnen.
+- **Treppenhaus und Lift** — Die Treppe verbindet alle fünf Ebenen. Vor einer geschlossenen Lifttür mit **E** oder durch Antippen rufen. In der Kabine das Ziel antippen oder **0** für UG, **1** für EG, **2** für 1. OG, **3** für 2. OG und **4** für Attika drücken. **E** fährt zum angezeigten nächsten Halt.
+- **Tiefgarage** — Langsam die betonierte Rampe hinunterfahren. Das Tor öffnet automatisch und schliesst nach der Durchfahrt. Zum Aussteigen seitlich genügend Platz lassen. Die Tür «Einstellhalle» führt zum Lift und zur Treppe. Zu Fuss ist auch die Schlupftür in der Tormitte bedienbar.
+- **Spielstand** — Türstellungen und Liftstand bleiben beim Entfernen vom Haus während derselben Partie erhalten. Ein Neustart setzt das Haus zurück.
+
+Die beiden generischen Gebäudeteile werden auf allen Detailstufen durch ein gemeinsames Modell ersetzt. Die historische Villa bleibt separat. Der Grundriss umfasst 14 Wohnungen. Die Möblierung dient der räumlichen Orientierung. Grössere Möbel haben vereinfachte Kollisionskörper, Stühle und kleine Dekoration bleiben passierbar.
+
+Für einen erneuten Export aus der lokalen Arbeitsdatei dient `node scripts/doldenExport.mjs "Pfad/Doldenhof.blend" "Pfad/blender.exe"`. Das Werkzeug erzeugt das komprimierte Modell und die Möbelkollisionen. Bei Grundrissänderungen auch die Wandpolygone, Türen, Treppen und Geschosshöhen in `src/dolden*` abgleichen. `node --test test/dolden*.test.js` prüft Standort, Modell, Durchgänge, Treppe, Lift und Garagenfahrten.
+
+## Haldenstrasse 7
+
+Das Haus steht rund 917 m südlich der Station. Geh an der Hausnummer 7 den gedeckten Weg neben der Garagenrampe entlang. Die Haustür liegt am Ende des Wegs. Schau auf eine Tür und drücke **E** oder tippe auf die eingeblendete Aktion. So erreichst du die fünf möblierten Wohnungen, die Balkone, die Terrassen sowie die Keller- und Nebenräume.
+
+- **Lift und Treppe** — Ruf den Lift mit **E** oder der Aktionstaste. Wähle in der Kabine per Fingertipp oder mit **0** das UG, **1** das EG, **2** das OG und **3** das DG. Im DG öffnet sich der Ausgang seitlich direkt zur Dachwohnung. Alle vier Geschosse sind auch über die Treppe verbunden.
+- **Tiefgarage** — Fahr langsam die Rampe hinunter. Das Tor öffnet bei Annäherung. Biege am Ende nach rechts ab. Zu Fuss lässt sich das Tor mit **E** oder der Aktionstaste öffnen. Die Brandschutztür beim Veloraum führt zum Treppenhaus.
+- **Speicherung** — Beide Wohnhäuser behalten Türstellungen und Liftstand während der Partie getrennt. Der Spielreset stellt die Ausgangslage wieder her.
+
+Die lokalen Blender-Quellen bleiben ausserhalb des Builds. Für den erneuten Export mit dem oben definierten Blender-Pfad in PowerShell dienen folgende Befehle.
+
+```powershell
+& $blender --background --factory-startup --disable-autoexec .tools/Studiofigur/Studiofigur.blend --python-exit-code 1 --python scripts/studiofigur.py
+node scripts/vehicles.mjs $blender
+node scripts/electricScooter.mjs $blender
+node scripts/haldenExport.mjs "Pfad/Haldenstrasse-7.blend" $blender
+```
+
+Die [Quellenhinweise](ASSET_CREDITS.md) nennen die Modellannahmen und die offenen Rechtefragen. `node --test test/halden*.test.js test/dolden*.test.js` prüft die beiden begehbaren Wohnhäuser.

@@ -36,7 +36,7 @@ test('CityGML uses terrain, semantic triangles, and the projecting roof only onc
 
 test('Surveyed meshes stay local and leave the station intact',()=>{
   const outside=new Set([...extraLandmarkEgids,...residential.models.map(b=>b.egid)])
-  const real=buildings.filter(b=>b.v && !outside.has(b.egid))
+  const real=buildings.filter(b=>b.v && b.surveyLevel===undefined && !outside.has(b.egid))
   assert.equal(WORLD.detailRadius,200)
   assert.equal(real.length,119)
   assert.equal(real.reduce((sum,b)=>sum+b.wall.length+b.roof.length,0)/3,6588)

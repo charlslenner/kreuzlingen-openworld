@@ -10,7 +10,8 @@ import { hearHorn } from './attention.js'
 // Startstationen in Metern ab dem Beginn der jeweiligen Rechtsfahrspur.
 const starts=[
   ['KR',210],['NR',260],['RK',311],['CK',170],['KR',35],
-  ['KS',185],['RK',130],['RN',110],['LN',280],['GL',650]
+  ['KS',185],['RK',130],['RN',110],['LN',280],['GL',650],
+  ['KR',136],['RK',255]
 ]
 const clamp=MathUtils.clamp
 const pedestrian={halfWidth:.28,halfLength:.28}
@@ -236,7 +237,8 @@ class Driver {
     if(visible(target) || Math.hypot(target.x-subject.x,target.z-subject.z)<80) return false
     if(this.nearby.some(o=>Math.hypot(o.p.x-target.x,o.p.z-target.z)<13)) return false
     const y=floorHeight(target.x,target.z,-6)
-    if(!world.clearBox(target.x,target.z,target.yaw,1.07,2.48,2.16,car,y)) return false
+    const spec=car.spec
+    if(!world.clearBox(target.x,target.z,target.yaw,spec.halfWidth+.05,spec.halfLength+.06,spec.height+.04,car,y)) return false
     car.position.set(target.x,y,target.z)
     car.yaw=target.yaw
     alignVehicle(car,car.spec)
@@ -477,6 +479,7 @@ export class Traffic {
     if(!session.vehicle) this.add(session.player,pedestrian)
     this.add(session.car,CAR)
     this.add(session.bike,SCOOTER)
+    for(const kick of session.kicks??[]) this.add(kick,kick.spec)
     for(const bus of session.buses) this.add(bus,BUS)
     for(const person of people) this.add(person,pedestrian)
     for(const nav of this.drivers) {

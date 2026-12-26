@@ -7,8 +7,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { CollisionWorld } from '../src/collision.js'
 import { Pedestrians } from '../src/pedestrians.js'
 import { Car } from '../src/car.js'
-import { COMBAT, FLEET_SPECS } from '../src/config.js'
-import { opens, closes, fist, punches } from '../src/strike.js'
+import { COMBAT, FLEET_SPECS, MELEE } from '../src/config.js'
+import { legPoint } from '../src/legStrike.js'
+import { counterHand } from '../src/counterPose.js'
+import { attacks, opens, closes, fist, punches } from '../src/strike.js'
 import { steeringAngle } from '../src/driving.js'
 import { worldY } from '../src/terrain.js'
 
@@ -80,7 +82,7 @@ test('Zwölf Blender-Figuren, individuelle Farbtöne und dasselbe Skelett über 
   assert.equal(scene.children.length,0)
 })
 
-test('Lenker bleiben unter der Dachlinie und die Hände am Lenkrad aller zehn Autos',async()=>{
+test('Lenker bleiben unter der Dachlinie und die Hände am Lenkrad aller zwölf Autos',async()=>{
   const {people,fleet,draw,person}=await setup()
   for(const car of fleet) {
     car.position.set(0,0,8)
@@ -244,7 +246,7 @@ test('Das Paar schaut zueinander und wechselt die gestikulierende Hand ab',async
   people.dispose()
 })
 
-test('Gegenwehr aller 30 Personen hält die Deckung und trifft entlang der logischen Faustbahn',async()=>{
+test('Gegenwehr aller 32 Personen hält die Deckung und trifft entlang der logischen Faustbahn',async()=>{
   const {people,fleet,person,draw}=await setup()
   for(const car of fleet) {
     car.driver.leave({x:0,y:0,z:8,side:1})
@@ -254,20 +256,79 @@ test('Gegenwehr aller 30 Personen hält die Deckung und trifft entlang der logis
     Object.assign(pose,{x:0,y:0,z:8,yaw:.76,gait:0})
   }
   const up=new Vector3(0,1,0)
-  for(const id of [0,1]) for(const reach of [.45,COMBAT.counterReach])
+  for(const id of [0,1,2,3,4,5]) for(const reach of [.45,Math.min(COMBAT.counterReach,punches[id].reach)])
     for(const age of [opens(id),punches[id].peak,closes(id)]) {
       for(const {health} of people.people) health.counter={age,id,guard:1,reach,hit:false}
       draw()
       for(const {id:number,pose} of people.people) for(const side of [0,1]) {
         const bone=person(number).skeleton.getBoneByName(side?'HandL':'HandR')
         const hand=bone.localToWorld(new Vector3(0,-.104,0))
-        const target=fist(new Vector3(),side===id?age:0,side,false,reach)
-        target.z*=-1
+        const target=counterHand(new Vector3(),{age,id,hit:false,reach},side?1:-1)
+        if(side===id%2) {
+          const strike=fist(new Vector3(),age,id,false,reach)
+          strike.z*=-1
+          assert.ok(strike.distanceTo(target)<.001)
+        } else assert.ok(target.y>1.4)
         target.applyAxisAngle(up,pose.yaw).add(new Vector3(pose.x,worldY(pose),pose.z))
         assert.ok(hand.distanceTo(target)<.008,'Person '+number+' Hand '+side)
       }
     }
+  for(const id of [6,7]) for(const side of [-1,1]) {
+    const reach=id===6?MELEE.kneeReach:MELEE.kickReach
+    for(const age of [opens(id),attacks[id].peak,closes(id)]) {
+      for(const {health} of people.people) health.counter={age,id,side,guard:1,reach,hit:false}
+      draw()
+      for(const {id:number,pose,health} of people.people) {
+        if(!health.personality.legs) continue
+        const bone=person(number).skeleton.getBoneByName((id===6?'Calf':'Foot')+(side>0?'L':'R'))
+        const actual=bone.localToWorld(id===6?new Vector3():new Vector3(0,-.067,.161))
+        const target=legPoint(new Vector3(),age,id,side,reach)
+        target.z*=-1
+        target.applyAxisAngle(up,pose.yaw).add(new Vector3(pose.x,worldY(pose),pose.z))
+        assert.ok(actual.distanceTo(target)<.001,'Bein '+number+' bei '+id+' '+actual.distanceTo(target))
+      }
+    }
+  }
+  for(const across of [-1,1]) for(let i=0;i<16;i++) {
+    for(const {pose,health} of people.people) {
+      health.counter={id:0,age:-1,guard:1,forward:0,across,reach:0}
+      pose.gait=1
+      pose.phase=i*Math.PI/8
+    }
+    draw()
+    for(const {id,pose} of people.people) {
+      const foot=side=>person(id).skeleton.getBoneByName('Foot'+side).getWorldPosition(new Vector3())
+      const diff=foot('L').sub(foot('R'))
+      assert.ok(diff.x*Math.cos(pose.yaw)-diff.z*Math.sin(pose.yaw)>.11,'Füsse kreuzen bei '+id)
+    }
+  }
   for(const {health} of people.people) health.counter=null
+  people.dispose()
+})
+
+for(const hz of [30,60,120]) test(hz+' Hz · Standfuss bei Kniestoss und Frontkick vom Anheben bis zum Absetzen',async()=>{
+  const {people,fleet,person,draw}=await setup()
+  for(const car of fleet) car.driver.leave({x:0,y:0,z:8,side:1})
+  const actors=people.people.filter(({health})=>health.personality.legs)
+  for(const {pose,health} of actors) {
+    health.resume()
+    Object.assign(pose,{x:0,y:0,z:8,yaw:-1.1,gait:0,running:0})
+  }
+  for(const id of [6,7]) for(const side of [-1,1]) {
+    const plants=new Map()
+    const reach=id===6?MELEE.kneeReach:MELEE.kickReach
+    for(let i=0;i/hz<=attacks[id].peak+attacks[id].settle;i++) {
+      people.time=i/hz
+      for(const {health} of actors) health.counter={age:i/hz,id,side,guard:1,reach}
+      draw()
+      for(const {id:number} of actors) {
+        const foot=person(number).skeleton.getBoneByName(side>0?'FootR':'FootL')
+        const q=foot.getWorldPosition(new Vector3())
+        if(!i) plants.set(number,q)
+        assert.ok(q.distanceTo(plants.get(number))<.001,'Standfuss rutscht bei Person '+number)
+      }
+    }
+  }
   people.dispose()
 })
 

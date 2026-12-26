@@ -20,6 +20,7 @@ const roofProfiles={
   hatch:  [-.58,-.21,.64,.93,.16],
   saloon: [-.55,-.21,.41,.71,.15],
   estate: [-.56,-.235,.775,.935,.135],
+  car:    [-.20,.08,.407,.78,.278],
   suv:    [-.585,-.23,.72,.905,.13],
   van:    [-.76,-.54,.923,.957,.07]
 }
@@ -29,7 +30,7 @@ function plates(parent,spec) {
   // Alle fiktiven Kontrollschilder teilen sich eine einzige kleine Textur.
   if(typeof document==='undefined') return
   if(!plateMaterial) {
-    const tex=canvasTexture(256,640,g=>{
+    const tex=canvasTexture(256,FLEET_SPECS.length*64,g=>{
       g.textAlign='center'
       g.font='bold 44px Arial'
       for(const [i,s] of FLEET_SPECS.entries()) {
@@ -48,7 +49,7 @@ function plates(parent,spec) {
   for(const side of sides) {
     const geo=new T.PlaneGeometry(.456,.114)
     const uv=geo.attributes.uv
-    for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.96-.92*uv.getY(j))/10)
+    for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.96-.92*uv.getY(j))/FLEET_SPECS.length)
     const plate=new T.Mesh(geo,plateMaterial)
     plate.rotation.y=side<0?Math.PI:0
     plate.position.set(0,side<0?.395:.5,side*(spec.halfLength-.012))

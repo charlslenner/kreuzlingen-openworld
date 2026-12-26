@@ -121,7 +121,7 @@ const results={}
 for(const hz of [30,60,120]) {
   const rows=results[hz]={camera:camera(hz)}
   for(const spec of [CAR,SCOOTER,...FLEET_SPECS]) {
-    const name=spec===CAR?'car':spec===SCOOTER?'bike':spec.kind+spec.variant
+    const name=spec===CAR?'car':spec===SCOOTER?'bike':spec.model??spec.kind+spec.variant
     rows[name]=model(spec,hz)
   }
 }

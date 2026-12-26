@@ -1,9 +1,13 @@
+import { haldenFootprints } from './haldenSite.js'
 import { customsRoofs } from './customs.js'
+import { doldenFootprints } from './doldenSite.js'
 import konstanz from './konstanz.json' with {type:'json'}
 import seam from './borderOsm.json' with {type:'json'}
 import { boundary } from './boundary.js'
 import data from './area.json' with { type: 'json' }
 import detail from './detail.json' with { type: 'json' }
+import district from './district.json' with { type: 'json' }
+import arcades from './arcades.json' with { type: 'json' }
 import landmarkSurvey from './landmarkSurvey.json' with { type: 'json' }
 import residentialSurvey from './residentialSurvey.json' with { type: 'json' }
 import orientation from './orientation.json' with { type: 'json' }
@@ -62,15 +66,16 @@ export const country=boundary(project,data.origin)
 if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
   throw Error('Detaildaten für den Testbereich neu erzeugen')
 if(String(residentialSurvey.origin)!==String(data.origin)) throw Error('Wohnhaus-Vermessung prüfen')
-const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced).map(String))
+const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced,doldenFootprints,haldenFootprints).map(String))
 const base=data.buildings.filter(b=>!replaced.has(String(b.p)))
 if(data.buildings.length-base.length!==replaced.size) throw Error('Geänderte Grundrisse prüfen')
-const surveyed=detail.models.concat(landmarkSurvey.models,residentialSurvey.models).map(m=>({
+const projectModel=m=>({
   ...projectObject(m),v:m.v.map(([x,z,y])=>{
     const [u,w]=project([x,z])
     return [u,y,w]
   })
-}))
+})
+const surveyed=detail.models.concat(landmarkSurvey.models,residentialSurvey.models).map(projectModel)
 export const buildings = base.concat(seam.buildings.map(b=>({...b,seam:true})),residentialSurvey.retained).map(projectObject).concat(surveyed)
 export const schuetzen34=surveyed.find(b=>b.egid==='191660695')
 if(schuetzen34) schuetzen34.site=createSchuetzen34(schuetzen34)
@@ -148,7 +153,7 @@ schuetzenTrees(schuetzen,trees)
 // Die dokumentierten Achsen behalten ihre Kartenanker. Als bisherige
 // Schweizer Daten dienen nur die physischen Teile am Landespolygon.
 const outsideCustoms=[]
-const retained=buildings.flatMap(house=>{
+export const gradingBuildings=buildings.flatMap(house=>{
   const parts=country.clipBuilding(house)
   if(!parts.length && house.frontage) outsideCustoms.push(house)
   // Eine einzelne Überdachung kann nach dem Schnitt zwei Teilflächen
@@ -160,7 +165,21 @@ const retained=buildings.flatMap(house=>{
   }
   return parts
 })
-buildings.splice(0,buildings.length,...retained)
+// Erst nach der individuellen Zuordnung austauschen. Der Geländeimport
+// behält seine bisherigen Fundamentgewichte, auch bei geteilten Häusern.
+const passages=new Set(arcades.map(a=>a.key))
+const hallCorner=String(project([-128.28,-415.89]))
+export function replaceable(house) {
+  return !house.site && !house.frontage && !house.v && !house.seam &&
+    String(house.p[1])!==hallCorner &&
+    !passages.has(house.p.flat().map(v=>Math.round(v*100)).join())
+}
+const removed=new Set(district.replaced.map(p=>String(p.map(project))))
+const retained=gradingBuildings.filter(h=>!removed.has(String(h.p)) || !replaceable(h))
+if(district.radius!==WORLD.radius || String(district.origin)!==String(data.origin) ||
+   gradingBuildings.length-retained.length!==district.replaced.length)
+  throw Error('Zuordnung der Gebäude im Spielkreis prüfen')
+buildings.splice(0,buildings.length,...retained,...district.models.map(projectModel))
 const clipped=roads.flatMap(country.clipRoad)
 roads.splice(0,roads.length,...clipped)
 // Eigener sichtbarer Bestand. Der Schweizer Import enthält bereits die

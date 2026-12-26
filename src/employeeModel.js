@@ -1,8 +1,8 @@
-import { CylinderGeometry, Group, MathUtils, Quaternion, SphereGeometry, Vector3 } from 'three'
+import { CylinderGeometry, Group, MathUtils, Quaternion, Sphere, SphereGeometry, Vector3 } from 'three'
 import { terrain } from './terrain.js'
 import { Batch } from './geometry.js'
 import { impactPose, supportImpact } from './impactPose.js'
-import { counterJoints, counterTorso } from './counterPose.js'
+import { counterJoints, counterTorso, fightingStance, sideStep } from './counterPose.js'
 
 const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
 const skin=0xc38f73, beard=0x766056
@@ -23,7 +23,7 @@ export function createEmployeeModel(root) {
     parent.add(group)
     return group
   }
-  const body=joint(root,0,.92,0)
+  let body=joint(root,0,.92,0)
   oval(0,-.019,0,.174,.106,.111,denim)
   taper(0,.23,0,.205,.166,.416,.65,jacket)
   taper(0,.468,0,.104,.205,.061,.65,jacket)
@@ -35,7 +35,7 @@ export function createEmployeeModel(root) {
   for(const side of [-1,1]) b.box(side*.105,.165,.113,.075,.011,.009,seams,side*.22,side*.34)
   b.flush(body,false)
 
-  const head=joint(body,0,.616,.013)
+  let head=joint(body,0,.616,.013)
   oval(0,.085,-.012,.098,.151,.105,skin)
   b.shape(scalp,0,.085,-.013,.099,.152,.107,0xa37e69)
   oval(0,.032,.032,.084,.078,.082,skin)
@@ -52,7 +52,7 @@ export function createEmployeeModel(root) {
   }
   b.flush(head,false)
 
-  const limbs=[-1,1].map(side=>{
+  let limbs=[-1,1].map(side=>{
     const thigh=joint(body,side*.092,-.012,0), shin=joint(thigh,0,-.425,0)
     const arm=joint(body,side*.198,.407,0), forearm=joint(arm,0,-.283,0)
     forearm.name='Unterarm '+side
@@ -83,7 +83,36 @@ export function createEmployeeModel(root) {
     contacts.push([shin,0,-.457,-.056,.021],[shin,0,-.457,.15,.021],
       [forearm,0,0,0,.053],[forearm,0,-.29,0,.047])
   }
-  return (health,time)=>{
+  let studio
+  // Das Blender-Skelett übernimmt den laufenden Schritt, die Blickrichtung
+  // und eine allfällige Abwehrbewegung derselben Person.
+  function install(asset) {
+    if(studio) return
+    const mesh=asset.scene.getObjectByName('Studiocharakter')
+    const bone=name=>mesh.skeleton.getBoneByName(name)
+    body.removeFromParent()
+    body.traverse(part=>part.geometry?.dispose())
+    studio=mesh
+    body=bone('Body')
+    head=bone('Head')
+    limbs=[-1,1].map(side=>{
+      const suffix=side>0?'L':'R'
+      return {side,thigh:bone('Thigh'+suffix),shin:bone('Shin'+suffix),
+        arm:bone('Arm'+suffix),forearm:bone('Elbow'+suffix)}
+    })
+    mesh.boundingSphere=new Sphere(new Vector3(0,.92,0),1.24)
+    mesh.receiveShadow=true
+    root.add(body,mesh)
+    impact.restYaw=null
+    contacts.length=0
+    contacts.push([body,0,.04,0,.15],[body,0,.36,0,.14],[head,0,.109,0,.102])
+    for(const {side,shin,forearm} of limbs) {
+      contacts.push([shin,side*.04,-.462,-.059,.021],[shin,side*.055,-.462,.168,.021],
+        [forearm,0,0,0,.052],[forearm,0,-.29,0,.047])
+    }
+  }
+
+  function animate(health,time) {
     const {pose,fall,impactYaw,lift:rise,tumble,flail,reaction:r,notice:n,balance=0}=health
     const hit=impactPose(health,impact)
     const {x,z,yaw,phase}=pose
@@ -109,9 +138,15 @@ export function createEmployeeModel(root) {
     } else {
       impact.blockAt=null
     }
-    body.position.y-=.075*brace+.045*guard
+    const ready=fightingStance(health.counter,gait)
+    body.position.y-=.075*brace+.045*guard+.023*ready
     // In der engen Endlage klappt die Brust über die angezogenen Knie.
-    if(hit?.tuck) body.rotation.x+=.32*hit.tuck
+    if(hit?.tuck) {
+      body.rotation.x+=.32*hit.tuck
+      // Die breiteren Ärmel aus der Scheibe drehen und die längeren
+      // Schuhe mit stärker gebeugten Knien zurückziehen.
+      if(studio) body.rotation.y+=.54*Math.sin(yaw-impactYaw)*hit.tuck
+    }
     body.scale.y=1+.004*Math.sin(time*2)
     head.rotation.y=.17*(1-gait)*(1-fall)*Math.sin(time*.75)
     head.rotation.x=-.05*gait+.12*recoil+(hit?.nod??-.17*brace)
@@ -120,8 +155,9 @@ export function createEmployeeModel(root) {
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
       thigh.position.set(side*.092,-.012,0)
-      thigh.rotation.set(-.38*swing-.15*lift-.13*fall,0,0)
-      shin.rotation.x=.42*lift+.17*fall+.59*flail
+      thigh.rotation.set(-.38*swing*(health.counter?.forward??1)-.15*lift-.13*fall+(.135*side-.18)*ready,
+        0,sideStep(health.counter,side,.29*swing)/.84)
+      shin.rotation.x=.42*lift+.17*fall+.59*flail+.36*ready
       arm.rotation.set(.28*swing+.21*recoil-.46*flail,0,0)
       const suffix=hit?(side>0?'L':'R'):(side<0?'L':'R')
       thigh.rotation.x-=.24*brace+.17*guard
@@ -140,9 +176,9 @@ export function createEmployeeModel(root) {
         if(step) thigh.rotateZ(step*r.side/.84)
         // Beim Zusammenklappen die Knie mit der freien Fallrichtung
         // eindrehen, statt die Schuhe zum Spieler vorzustrecken.
-        if(hit.tuck) thigh.rotateY(.55*Math.sin(impactYaw-yaw)*Math.min(1,hit.tuck*5))
+        if(hit.tuck) thigh.rotateY((studio ? .91 : .55)*Math.sin(impactYaw-yaw)*Math.min(1,hit.tuck*5))
         thigh.rotateX(-.38*swing-.15*lift-.51*knee-hip-.19*hit.tuck)
-        shin.rotation.x=.42*lift+knee+.39*hit.tuck
+        shin.rotation.x=.42*lift+knee+(studio ? .68 : .39)*hit.tuck
         // In der Nische die Deckung aus dem Ellbogen aufbauen und
         // die Hände am eigenen Oberkörper halten.
         arm.rotation.z=side*(.1+.16*guard+.28*hit.spread+.38*tight*shoulder)
@@ -152,6 +188,8 @@ export function createEmployeeModel(root) {
     }
     if(hit) supportImpact(root,health,hit,body.position.y,contacts)
     const {counter}=health
+    if(studio) studio.morphTargetInfluences[studio.morphTargetDictionary.Faust]=
+      Math.max(guard,counter?.guard??0,hit?.tuck?Math.sin(Math.PI*hit.tuck):0)
     if(counter?.guard) {
       // Die Schuhe bleiben an ihren Stützpunkten, auch wenn sich die
       // Schlagseite nach vorne dreht. Die Bodenanpassung ist schon erfolgt.
@@ -165,4 +203,5 @@ export function createEmployeeModel(root) {
       }
     }
   }
+  return {animate,install}
 }

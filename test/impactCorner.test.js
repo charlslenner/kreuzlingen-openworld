@@ -1,17 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { Scene,Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createEmployeeNPC } from '../src/employeeNpc.js'
 import { CollisionWorld } from '../src/collision.js'
 import { station } from '../src/station.js'
 import { terrain } from '../src/terrain.js'
 
-test('Auch bei 56 cm Abstand bleiben die Arme des Mitarbeiters beim Haken und Sturz vor der Scheibe',()=>{
+for(const model of ['Studiocharakter','Ersatzmodell'])
+test(model+' bleibt bei 56 cm Abstand beim Haken und Sturz vor der Scheibe',async()=>{
   const world=new CollisionWorld(),scene=new Scene()
   const canvas=new Proxy({},{get:()=>()=>canvas})
   globalThis.document={createElement:()=>({getContext:()=>canvas})}
   try { station(new Scene(),world) } finally { delete globalThis.document }
   const employee=createEmployeeNPC(scene,world)
+  if(model==='Studiocharakter') {
+    const bytes=await readFile(new URL('../src/models/studiofigur.glb',import.meta.url))
+    employee.setModel(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(Uint8Array.from(bytes).buffer,''))
+  }
   const root=scene.getObjectByName('Tamoil-Mitarbeiter')
   const {health}=employee
   // Freies Fensterstück zwischen der Tabakwand und der Theke.
@@ -37,7 +46,7 @@ test('Auch bei 56 cm Abstand bleiben die Arme des Mitarbeiters beim Haken und St
           if(!part.isMesh || part.material.transparent) return
           const a=part.geometry.attributes.position
           for(let i=0;i<a.count;i++) {
-            point.fromBufferAttribute(a,i).applyMatrix4(part.matrixWorld)
+            part.getVertexPosition(i,point).applyMatrix4(part.matrixWorld)
             back=Math.max(back,point.z)
             gap=Math.min(gap,Math.hypot(point.x-player.x,point.z-player.z))
             low=Math.min(low,point.y-terrain(point.x,point.z))

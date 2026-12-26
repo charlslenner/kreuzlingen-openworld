@@ -5,6 +5,7 @@ import { TRAFFIC_DETAIL, WORLD, PEOPLE_DETAIL } from './config.js'
 import { citizenRigs, handPose } from './citizenRig.js'
 import { impactPose } from './impactPose.js'
 import { punchWeight } from './strike.js'
+import { counterLeg, fightingStance, sideStep } from './counterPose.js'
 
 const {lerp,smoothstep}=T.MathUtils
 const tops=[0x9d4336,0x32546b,0xe5b350,0x737682,0x52877d,0x961f42,0x333c46,0xe4e1cc,0x546647,0x8b7099,0xd27950]
@@ -31,8 +32,8 @@ function upperBody(out,person,friend,time) {
     const {guard,age,id}=counter
     out.extension=punchWeight(Math.max(0,age),id)
     const push=guard*out.extension
-    out.lean=.064*guard+.18*push
-    out.turn=(id?-1:1)*.53*push
+    out.lean=.064*guard+(id>=6?-.21:.18)*push
+    out.turn=(id>=6?-counter.side:id%2?-1:1)*.53*push-.05*(guard-push)
     out.look=p.look*(1-guard)-out.turn*.5
     return
   }
@@ -95,7 +96,7 @@ export function citizenModel(actors,count) {
   const block=instances('Schuhe und Zubehör',new T.BoxGeometry(),12)
   const meshes=[round,cloth,block]
   const matrix=()=>new T.Matrix4()
-  const root=matrix(),body=matrix(),face=matrix(),part=matrix(),seat=matrix()
+  const root=matrix(),body=matrix(),face=matrix(),part=matrix(),seat=matrix(),foot=matrix()
   const euler=new T.Euler(0,0,0,'YXZ'),colour=new T.Color(),scale=new T.Vector3()
   const up=new T.Vector3(0,1,0),delta=new T.Vector3(),spin=new T.Quaternion()
   const hip=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3()
@@ -141,7 +142,8 @@ export function citizenModel(actors,count) {
     const seated=car?1-leaving:0
     const gait=p.gait*(hit?.motion??1),phase=p.phase+(profile?Math.PI/2:0),breath=Math.sin(id*7.2+time*(1.52+id%4*.19))
     const weightShift=Math.cos(phase)*gait
-    const stance=.913-.018*gait+.025*gait*Math.abs(Math.sin(phase))+.004*breath-(hit?.sink??0)
+    const a=upper.counter,ready=fightingStance(a,gait)
+    const stance=.913-.018*gait+.025*gait*Math.abs(Math.sin(phase))+.004*breath-(hit?.sink??0)-.026*ready
     let yaw=p.yaw, bank=0,pitch=0,ground=0
     if(car) {
       const {seatX,seatY,seatZ}=car.spec
@@ -234,9 +236,9 @@ export function citizenModel(actors,count) {
       const leg=car ? 1-(first?smoothstep(t,.04,.5):smoothstep(t,.39,.9)) : 0
       hip.set(s*.088,0,0)
       const sole=exit?(ground-pivot.y)/stature+.075:-stance+.075
-      ankle.set(s*(.109+.104*fall+.17*Math.sin(leg*Math.PI)),
+      ankle.set(s*(.109+.104*fall+.17*Math.sin(leg*Math.PI))+sideStep(a,s,.267*swing),
         lerp(sole+.12*step+(.16+.082*s)*fall+.13*shake+.18*rise,-.286,leg),
-        lerp(.267*swing-.15*fall+.19*rise,.64,leg))
+        lerp(.267*swing*(a?.forward??1)-s*.127*ready-.15*fall+.19*rise,.64,leg))
       if(hit?.tuck) ankle.z+=.19*hit.tuck
       if(exit) {
         ankle.y=Math.max(ankle.y,sole)
@@ -248,10 +250,24 @@ export function citizenModel(actors,count) {
       knee.y+=flex*delta.z
       knee.z-=flex*delta.y
       knee.x+=s*(.04*leg+.078*fall+.105*shake)
+      const load=counterLeg(goal,a,s,.054,.16,stature)
+      if(load) {
+        goal.set((goal.x-.022*weightShift)/width,goal.y/stature-stance,goal.z)
+        if(a.id===6) {
+          knee.lerp(goal,load)
+          ankle.lerp(goal.add(delta.set(0,-.355,-.21)),load)
+        } else {
+          ankle.lerp(goal,load)
+          knee.lerpVectors(hip,ankle,.5)
+          knee.y+=load*Math.sqrt(Math.max(0,.424**2-hip.distanceToSquared(ankle)/4))
+        }
+      }
       segment(hip,knee,.088,denim)
       segment(knee,ankle,.071,denim)
-      shape(round,root,shoe,ankle.x,ankle.y-.02,ankle.z+.046,.066,.054,.13)
-      if(near) shape(block,root,id%2?white:black,ankle.x,ankle.y-.06,ankle.z+.046,.115,.025,.218)
+      if(load) foot.makeRotationX(a.pitch*load).setPosition(ankle).premultiply(root)
+      const centre=load?delta.set(0,0,0):ankle
+      shape(round,load?foot:root,shoe,centre.x,centre.y-.02,centre.z+.046,.066,.054,.13)
+      if(near) shape(block,load?foot:root,id%2?white:black,centre.x,centre.y-.06,centre.z+.046,.115,.025,.218)
       shoulder.set(s*.197,.4,0).applyEuler(euler.set(bend,twist,sway))
       hand.set(s*lerp(.243+.26*fall+.23*shake+.115*recoil,.154/width,seated),
         lerp(-.148+.095*step+.23*recoil+.47*fall+.28*shake-.14*rise,.33+s*look*.092,seated),

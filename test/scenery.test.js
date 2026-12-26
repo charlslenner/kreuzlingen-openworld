@@ -105,7 +105,7 @@ test('Gehen, Sprint und Sprung enden vor der Landesgrenze mit Körperabstand',()
   }
 })
 
-test('Alle elf Autos bleiben mit ihrer ganzen Fläche innerhalb von Landesgrenze und Spielkreis',()=>{
+test('Alle dreizehn Autos bleiben mit ihrer ganzen Fläche innerhalb von Landesgrenze und Spielkreis',()=>{
   const rim={yaw:-Math.PI/2,at:r=>[centre[0]+WORLD.radius-r,centre[1]]}
   const world=new CollisionWorld()
   for(const {yaw,at} of [...crossings,rim]) for(const spec of [undefined,...FLEET_SPECS]) {

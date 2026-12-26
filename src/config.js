@@ -1,7 +1,7 @@
 // All distances in metres. Run npm run geo after increasing data coverage.
 export const WORLD = Object.freeze({
-  radius: 1000,
-  detailRadius: 200,
+  radius: 1000, // Spielgrenze und Gebäudeimport
+  detailRadius: 200, // Bodenmaske und lokale Orientierung an der Station
   blend: 24,
   npcRange: 32,
   chunk: 64,
@@ -229,16 +229,35 @@ export const COMBAT = Object.freeze({
   guardFade: .42,
   orient: .71,
   breakAway: 1.08,
-  counterDelay: .36,
-  counterRange: 1.55,
-  counterStep: .54,
   counterReach: .73,
-  counterFinish: .46,
   recoverStanding: 2.5,
   slowRate: .62,
   slowHold: .07,
   slowRelease: .08,
   slowSync: .56
+})
+
+// Werte pro Person streuen um die Grundwerte. Verfolgung in Metern ab
+// dem ersten Treffer, Zeit seit dem letzten Kontakt in Sekunden.
+export const MELEE = Object.freeze({
+  fearful:    {fear:82, temper:24, courage:20, aggression:10, reaction:.23, stamina:22,
+               pursue:0, contact:0, blind:0, speed:0, turn:7, withdraw:100},
+  cautious:   {fear:50, temper:43, courage:48, aggression:31, reaction:.59, stamina:39,
+               pursue:2, contact:2.8, blind:.72, speed:1.5, turn:5.4, withdraw:40},
+  confident:  {fear:33, temper:62, courage:69, aggression:58, reaction:.48, stamina:66,
+               pursue:6, contact:6, blind:1.45, speed:2.95, turn:6.6, withdraw:40},
+  aggressive: {fear:15, temper:84, courage:87, aggression:85, reaction:.36, stamina:87,
+               pursue:15, contact:12, blind:2.35, speed:3.85, turn:7.7, withdraw:0},
+  objective:20, calm:.86, blocked:1.4, flee:6,
+  observe:.12, think:.17, reactToSwing:.145, evade:.32, evadeSpeed:1.78, sidestep:1.24,
+  approach:1.65, turning:.14, step:.126, stepSpeed:1.36,
+  radius:.25, spacing:.55, maxRise:.19, stride:.068,
+  pathCell:.32, pathNodes:112, repath:.38, returnSpeed:1.7,
+  positions:6, separation:.55, respite:.47, recover:.36, pairGap:.82, crowdRadius:3.4,
+  comboRest:.31, recoverCombo:.095, recoverSingle:.21,
+  fistRadius:.213, kneeReach:.42, kickReach:.91,
+  kneeDistance:.63, kickDistance:.99, hookDistance:.78,
+  preferred:.82, retreat:.37, guardRise:.19, guardDrop:.36, shuffleStride:.88
 })
 
 // Nur Nahkampf. Weg in m, Zeiten in s, seitlicher Anteil des Impulses.
@@ -280,19 +299,23 @@ const classes={
   saloon: [1.91,4.67,1.44,2.80,.323,.49, .085, .54,9.4,13.7, 'Limousine'],
   estate: [1.93,4.76,1.54,2.83,.319,.53, .015, .54,8.9,13.2, 'Kombi'],
   suv:    [1.96,4.37,1.73,2.66,.352,.68, .035, .57,8.2,12.6, 'Kompakt-SUV'],
-  van:    [2.04,4.84,2.12,2.97,.348,.81,-.46, .52,7.1,11.5, 'Lieferwagen']
+  van:    [2.04,4.84,2.12,2.97,.348,.81,-.46, .52,7.1,11.5, 'Lieferwagen'],
+  avant:  [2.14,5.12,1.56,2.948,.364,.492,-.074,.53,9.6,13.9,'Audi S6 Avant'],
+  gt:     [2.14,4.84,1.32,2.64,.349,.357,.445,.52,10.5,14.4,'Mercedes-AMG GT Black Series']
 }
 export const FLEET_SPECS=Object.freeze([
   ['city',0xb62632,1020,5.4,81,315204], ['city',0xe7e5dc,970,5.9,84,82473],
   ['hatch',0x234a74,1210,6.8,91,217526], ['hatch',0xb9c3c9,1280,6.3,89,53192],
   ['saloon',0x414953,1540,7.4,97,127483], ['saloon',0xd4c2a1,1480,7.7,98,62037],
   ['estate',0x24564a,1620,6.1,93,214057], ['estate',0x959da9,1570,6.4,95,274512],
-  ['suv',0x38516a,1710,5.8,90,190638], ['van',0xecece7,2130,4.1,78,268349]
-].map(([kind,color,mass,acceleration,limit,plate],i)=>{
-  const [width,length,height,wheelbase,tyreRadius,seatY,seatZ,lock,cornerSpeed,braking,label]=classes[kind]
-  return Object.freeze({...carDefaults,kind,color,mass,acceleration,plate,label,variant:i%2,
-    halfWidth:width/2,halfLength:length/2,height,wheelbase,tyreRadius,halfTrack:width/2-.162,
-    seatY,seatZ,seatX:-width*.209,lock,cornerSpeed,braking,topSpeed:limit/3.6,
+  ['suv',0x38516a,1710,5.8,90,190638], ['van',0xecece7,2130,4.1,78,268349],
+  ['estate',0x074cde,2050,8.8,100,670931,'avant',.825,-.417],
+  ['car',0xb4b9c2,1650,10.8,100,813752,'gt',.816,-.382]
+].map(([kind,color,mass,acceleration,limit,plate,model,track,seat],i)=>{
+  const [width,length,height,wheelbase,tyreRadius,seatY,seatZ,lock,cornerSpeed,braking,label]=classes[model??kind]
+  return Object.freeze({...carDefaults,kind,model,color,mass,acceleration,plate,label,variant:i%2,
+    halfWidth:width/2,halfLength:length/2,height,wheelbase,tyreRadius,halfTrack:track??width/2-.162,
+    seatY,seatZ,seatX:seat??-width*.209,lock,cornerSpeed,braking,topSpeed:limit/3.6,
     suspensionRate:kind==='van'?15:kind==='suv'?16:kind==='hatch'?20:18,
     centreHeight:height*.365,frontWeight:kind==='van'?.578:kind==='city'?.57:.535,
     lateralGrip:braking+1.18,
@@ -372,4 +395,18 @@ export const SURFACES=Object.freeze({
   paving:  {grip:.87,drag:1.33,unevenness:.003},
   gravel:  {grip:.72,drag:2.15,unevenness:.007},
   grass:   {grip:.61,drag:3.35,unevenness:.012}
+})
+
+// Die Masse kommen vom Standmodell. Fahrwerte und Abstände sind Spielwerte.
+export const E_SCOOTER=Object.freeze({
+  electric:true,
+  mass:96, halfWidth:.29, halfLength:.60, height:1.23, riderHeight:1.97,
+  wheelbase:.866, tyreRadius:.125, deck:.151, grip:.175, handleHeight:1.18, rake:.188,
+  suspension:.027, suspensionRate:36, forkDive:.0021,
+  topSpeed:20/3.6, acceleration:3.35, braking:5.1,
+  reverseSpeed:3/3.6, pushAcceleration:1.55, pushDelay:.4, pushStride:1.12,
+  lock:.74, cornerSpeed:3.1, steering:19, returnRate:26,
+  initialLock:.48, progression:.28, lateralGrip:5.6,
+  maxLean:.35, leanRate:9.5, uprightRate:13.5,
+  near:18, view:65, spacing:1.55
 })

@@ -53,7 +53,7 @@ for(const bay of [126,368.75]) test('Parkhalt an der Löwenstrasse bei '+bay+' m
   assert.ok(phases.has('walk'),JSON.stringify([...phases]))
   assert.equal(nav.visit,null)
   assert.equal(car.returningDriver,null)
-  assert.equal(new Set(people.people).size,30)
+  assert.equal(new Set(people.people).size,32)
   if(bay===126) {
     assert.equal(car.driver,null)
     assert.equal(car.ai,false)

@@ -140,7 +140,7 @@ export function fallbackRide(root,head,hips,torso,limbs) {
   helmet.rotation.y=Math.PI
   helmet.scale.setScalar(1.15)
   return ride=>{
-    helmet.visible=!!ride && !ride.car && ride.blend>.74
+    helmet.visible=!!ride && !ride.car && !ride.electric && ride.blend>.74
     hips.position.z=torso.rotation.z=head.rotation.y=0
     if(!ride) {
       for(const {thigh,shin} of limbs) thigh.rotation.z=shin.rotation.z=0
@@ -149,6 +149,18 @@ export function fallbackRide(root,head,hips,torso,limbs) {
     const {x,z,yaw,blend,lift,lean,side:mountSide,steer,speed}=ride
     root.position.set(x,worldY(ride)+.06*lift,z)
     root.rotation.set(ride.pitch,yaw,-lean,'YXZ')
+    if(ride.electric) {
+      hips.position.y+=.11*blend
+      torso.rotation.x=-.13*blend
+      head.rotation.x=.1*blend
+      for(const {thigh,shin,arm,wrist,side} of limbs) {
+        thigh.rotation.set((.31-side*.126)*blend,0,-side*.135*blend)
+        shin.rotation.set(-.49*blend,0,0)
+        arm.rotation.x=-.38*blend
+        wrist.rotation.x=(1.87+.42*side*steer)*blend
+      }
+      return
+    }
     if(ride.car) {
       const low=ride.seatY<.46
       hips.position.y=lerp(hips.position.y,ride.seatY,ride.settle)-ride.duck*.155

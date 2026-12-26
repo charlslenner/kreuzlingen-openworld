@@ -1,6 +1,10 @@
 import { MathUtils, Vector3 } from 'three'
 import { worldY } from './terrain.js'
-import { COMBAT, IMPACT } from './config.js'
+import { COMBAT, IMPACT, MELEE } from './config.js'
+import { personalities } from './personality.js'
+import { Melee, NPC_STATE } from './melee.js'
+import { touchesBody } from './meleeAttack.js'
+import { followTrail, step as meleeStep } from './meleePath.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
 import { animateReaction, beginReaction, punchReaction, stopReaction } from './bodyReaction.js'
@@ -8,11 +12,8 @@ import { attacks, choosePunch, closes, fist, opens, punches, punchReach, visualP
 import { legPoint } from './legStrike.js'
 export { punchWeight } from './strike.js'
 
-export const NPC_STATE=Object.freeze({
-  NORMAL:'NORMAL', HIT_REACTION:'HIT_REACTION', COUNTERING:'COUNTERING', FLEEING:'FLEEING',
-  UNCONSCIOUS:'UNCONSCIOUS', RESPAWNING:'RESPAWNING', STUMBLING:'STUMBLING'
-})
-const {NORMAL,HIT_REACTION,COUNTERING,FLEEING,UNCONSCIOUS,RESPAWNING,STUMBLING}=NPC_STATE
+export { NPC_STATE }
+const {NORMAL,HIT_REACTION,CALMING,FLEEING,UNCONSCIOUS,RESPAWNING,STUMBLING}=NPC_STATE
 const escapeAngles=[0,.52,-.52,1.05,-1.05,1.57,-1.57,2.2,-2.2]
 const fallAngles=[0,.4,-.4,.8,-.8,1.18,-1.18,Math.PI/2,-Math.PI/2,2,-2,2.45,-2.45,Math.PI]
 const {clamp,smoothstep}=MathUtils
@@ -26,8 +27,9 @@ function pushProgress(time,duration) {
 }
 
 export class NpcHealth {
-  constructor(pose,home,{ignore=null,seated=false,onRespawn=()=>Object.assign(pose,home)}={}) {
-    Object.assign(this,{pose,home,ignore,seated,onRespawn})
+  constructor(pose,home,{ignore=null,seated=false,personality=personalities.employee,
+    onRespawn=()=>Object.assign(pose,home)}={}) {
+    Object.assign(this,{pose,home,ignore,seated,onRespawn,personality})
     this.reset()
   }
 
@@ -44,6 +46,7 @@ export class NpcHealth {
     this.fallShift=this.fallSide=0
     this.tumble=this.lift=this.flail=0
     this.sinceHit=Infinity
+    this.attackIn=0
     this.flinchTime=this.balance=this.escapeIn=0
     this.notice=null
   }
@@ -51,27 +54,52 @@ export class NpcHealth {
   // Bei einem leichten Stoss kann der Rückweg kürzer dauern als die
   // Gelenkreaktion. Beim Wechsel in den Alltag den Platz sofort freigeben.
   resume() {
-    this.stopCounter()
+    this.endFight()
+    this.inSeat=this.seated
+    this.exitSide=0
+    if(this.trail) this.trail.length=0
+    this.neighbours=null
+    this.returnRoute=null
+    this.returning=false
     stopReaction(this)
     this.state=NORMAL
   }
 
-  stopCounter() {
-    if(!this.counter) return
-    this.counter.fight.defender=null
-    this.counter=null
-    if(this.state===COUNTERING) {
-      this.state=FLEEING
+  endFight(calm=false) {
+    this.encounter?.group.active.delete(this)
+    this.encounter=null
+    if(calm && this.hp) {
+      this.state=CALMING
       this.time=0
-    }
+      this.fadingGuard=this.counter?.guard??0
+      if(this.counter && !this.counter.hit) this.counter.age=-1
+    } else this.counter=null
+  }
+
+  remember() {
+    if(this.inSeat) return
+    const p=this.pose,last=this.trail.at(-1)
+    if(!last || Math.hypot(p.x-last[0],p.z-last[1])>.29)
+      this.trail.push([p.x,p.z,p.yaw])
+  }
+
+  interrupt() {
+    if(!this.encounter) return
+    // Angriff und dessen alte Kontaktbahn verwerfen, die Schlagpause
+    // und die Entscheidung über die weitere Gegenwehr behalten.
+    this.encounter.combo=0
+    this.encounter.action='orient'
+    this.encounter.until=0
+    this.counter=null
   }
 
   get targetHeight() { return this.seated ? 1.19+.16*this.stand : 1.34 }
   get active() { return this.state!==NORMAL }
 
-  hit(player,variant=0,offset=0,yaw,contactHeight=0) {
+  hit(player,variant=0,offset=0,yaw,contactHeight=0,source=this.encounter) {
     if(this.hp===0 || this.impulse) return false
-    this.stopCounter()
+    this.interrupt()
+    this.counter=null
     if(!this.active) this.trail=[[this.pose.x,this.pose.z,this.pose.yaw]]
     // Ein Nachsetzen darf die erste Schrecksekunde nicht erneut starten.
     const chain=this.sinceHit<IMPACT.series
@@ -83,9 +111,11 @@ export class NpcHealth {
     const variety=Math.abs(Math.sin(13.1*this.home.x+7.3*this.home.z))
     this.flinchTime=Math.min(this.escapeIn,COMBAT.orient+variety*.105)
     this.hp=Math.max(0,this.hp-COMBAT.damage)
+    if(!this.hp) this.endFight()
     this.state=!this.hp?UNCONSCIOUS:this.flinchTime?HIT_REACTION:FLEEING
     this.time=0
     this.returning=false
+    this.returnRoute=null
     if(!fleeing) this.escapeYaw=null
     this.threat=null
     const p=this.pose,profile=IMPACT.profiles[variant]
@@ -111,16 +141,20 @@ export class NpcHealth {
     r.distance=Math.min(IMPACT.maxDistance,profile.distance*(1+.29*load))
     this.punchFall=!this.hp
     if(this.punchFall) this.impactYaw=null
+    else if(source && !this.crossing) source.group.react(this,source.player,source.target)
+    else this.endFight()
     return true
   }
 
   flee(from) {
-    this.stopCounter()
+    if(!this.hp) return
+    this.endFight()
     const p=this.pose
     if(!this.active) this.trail=[[p.x,p.z,p.yaw]]
     this.state=FLEEING
     this.time=0
     this.returning=false
+    this.returnRoute=null
     this.escapeYaw=null
     this.threat={x:from.x,z:from.z}
   }
@@ -130,6 +164,8 @@ export class NpcHealth {
   vehicleHit(speed,dx,dz,spin,owner,source) {
     if(!this.hp || this.impulse || speed<.14) return false
     this.flee(source)
+    this.inSeat=false
+    this.exitSide=0
     const down=speed>=2.6
     const damage=speed>=10?COMBAT.health:down?COMBAT.damage*(1+Math.floor(speed/4)):0
     this.hp=Math.max(0,this.hp-damage)
@@ -212,28 +248,36 @@ export class NpcHealth {
     this.returning=!down
   }
 
-  clear(world,x,z,blocked) {
-    // The seated model starts inside its own rollator footprint.
-    const atSeat=this.seated && Math.hypot(x-this.home.x,z-this.home.z)<.85
+  clear(world,x,z,blocked,y=this.pose.y??0) {
+    // Die Dame beginnt innerhalb des eigenen Rollators.
+    const atSeat=this.seated && (this.inSeat || this.impulse || this.state===RESPAWNING || !this.exitSide && this.returning) &&
+      Math.hypot(x-this.home.x,z-this.home.z)<.94
     return !blocked?.(x,z) && !this.crowded(x,z) &&
-      world.clearBox(x,z,0,.25,.25,1.74,atSeat?this.ignore:null,this.pose.y??0)
+      world.clearBox(x,z,0,MELEE.radius,MELEE.radius,1.74,atSeat?this.ignore:null,y)
   }
 
   // Die drei individuellen Personen haben verschiedene Wegprüfungen.
   // Beim Abfangen zählen auch Passanten und ausgestiegene Lenker.
   crowded(x,z) {
-    const others=this.reaction?.targets
+    const others=this.neighbours??this.reaction?.targets
     if(!others) return false
     for(const get of others) {
       const other=get()
       if(!other || other===this) continue
       const p=other.pose
-      if(Math.abs((p.y??0)-(this.pose.y??0))<1.5 && (x-p.x)**2+(z-p.z)**2<.5**2) return true
+      const d=(x-p.x)**2+(z-p.z)**2
+      if(Math.abs((p.y??0)-(this.pose.y??0))<1.5 && d<.5**2 &&
+         d<=(this.pose.x-p.x)**2+(this.pose.z-p.z)**2) return true
     }
     return false
   }
 
   move(dt,yaw,speed,world,blocked) {
+    if(this.active) {
+      if(!meleeStep(this,world,blocked,yaw,speed*dt,dt)) return false
+      this.pose.yaw+=clamp(angle(yaw-this.pose.yaw),-10*dt,10*dt)
+      return true
+    }
     const p=this.pose,step=dt*speed
     const x=p.x+Math.sin(yaw)*step,z=p.z+Math.cos(yaw)*step
     if(!this.clear(world,x,z,blocked)) return false
@@ -253,7 +297,7 @@ export class NpcHealth {
     const from=pushProgress(this.sinceHit,duration)
     const to=pushProgress(this.sinceHit+dt,duration)
     this.recoil=to<1?Math.sin(Math.PI*Math.sqrt(to)):0
-    if(!this.hp || !canMove || r.seated || from>=1) return
+    if(!this.hp || !canMove || r.seated || this.inSeat || from>=1) return
     if(!r.blocked && to>from) {
       const distance=r.distance*((1-from)**2-(1-to)**2)
       const steps=Math.max(1,Math.ceil(distance/.035))
@@ -343,6 +387,7 @@ export class NpcHealth {
   }
 
   update(dt,player,world,visible,blocked,canMove=true) {
+    if(this.attackIn>0) this.attackIn=Math.max(0,this.attackIn-dt)
     if(!this.active) return
     if(this.reaction?.punch) {
       if(this.punchFall && this.impactYaw===null) this.planFall(world,blocked,player)
@@ -382,11 +427,21 @@ export class NpcHealth {
       }
       return
     }
-    if(!canMove) {
-      this.stopCounter()
+    if(this.encounter && !canMove) this.endFight(true)
+    if(this.encounter) {
+      this.encounter.group.advance(this,dt,blocked)
       return
     }
-    if(this.counter && this.counter.fight.advanceCounter(this,dt,blocked)) return
+    if(this.state===CALMING && !this.returning) {
+      if(this.counter) {
+        if(this.counter.age>=0) this.counter.age+=dt
+        this.counter.guard=this.fadingGuard*(1-smoothstep(this.time,.045,MELEE.guardDrop))
+        if(!this.counter.guard) this.counter=null
+      }
+      if(this.time<MELEE.calm) return
+      this.returning=true
+    }
+    if(!canMove) return
     if(this.state===HIT_REACTION) {
       if(this.seated && this.time>.36) this.stand=Math.min(1,this.stand+dt*2.7)
       if(this.time>=this.flinchTime) {
@@ -395,37 +450,15 @@ export class NpcHealth {
       }
       return
     }
-    if(this.returning) {
-      const [x,z,yaw]=this.trail.at(-1)
-      const gap=Math.hypot(x-p.x,z-p.z)
-      if(gap<.055 && this.trail.length===1) {
-        if(blocked?.(x,z)) return
-        p.x=x
-        p.z=z
-        p.yaw+=MathUtils.clamp(angle(yaw-p.yaw),-8*dt,8*dt)
-        if(this.seated) this.stand=Math.max(0,this.stand-dt*2.5)
-        if(Math.abs(angle(yaw-p.yaw))<.025 && (!this.seated || !this.stand)) {
-          p.yaw=yaw
-          this.resume()
-        }
-      } else if(gap<.055) this.trail.pop()
-      else {
-        const yaw=Math.atan2(x-p.x,z-p.z)
-        const speed=Math.min(1.7,gap/dt)
-        if(!this.move(dt,yaw,speed,world,blocked)) {
-          // Veer around a new obstruction instead of continually walking into it.
-          for(const offset of [1.05,-1.05,1.8,-1.8]) {
-            if(this.move(dt,yaw+offset,speed,world,blocked)) break
-          }
-        }
-      }
+    if(this.returning) return followTrail(this,dt,world,blocked,player)
+    this.stand=Math.min(1,this.stand+dt*2.7)
+    if(this.inSeat && this.passSeat?.(dt,world,blocked,player)) {
+      if(this.time>=MELEE.flee) this.returning=true
       return
     }
-    this.stand=Math.min(1,this.stand+dt*2.7)
     if(this.stand<.85) return
-    const last=this.trail.at(-1)
-    if(Math.hypot(p.x-last[0],p.z-last[1])>.32) this.trail.push([p.x,p.z,p.yaw])
-    if(this.time>=6) {
+    this.remember()
+    if(this.time>=MELEE.flee) {
       this.returning=true
       return
     }
@@ -446,23 +479,24 @@ export class NpcHealth {
 
 export class Combat {
   origin=new Vector3()
+  waist=new Vector3()
   direction=new Vector3()
   start=new Vector3()
   end=new Vector3()
   line=new Vector3()
   local=new Vector3()
   lastGap=new Vector3()
-  counterGap=new Vector3()
   relative=new Vector3()
 
   constructor(world,targets) {
     this.world=world
     this.targets=targets
+    this.melee=new Melee(this)
     this.reset()
   }
 
   reset() {
-    this.defender?.stopCounter()
+    this.melee.reset()
     // «Zurück zur Tankstelle» behält Personen, HP und Fahrzeugbewegungen,
     // gibt aber die für diesen Kampf belegten Federplätze sofort frei.
     if(this.strike) for(const get of this.targets) {
@@ -494,10 +528,10 @@ export class Combat {
 
   // Eine Bahn für Vorschau und Kontakt. Nach der Spitze bleibt die Faust
   // bis zum Fensterschluss am selben Punkt.
-  segment(id,reach,from,to) {
+  segment(id,reach,from,to,side=this.side) {
     if(attacks[id].leg) {
-      legPoint(this.start,from,id,this.side,reach)
-      legPoint(this.end,to,id,this.side,reach)
+      legPoint(this.start,from,id,side,reach)
+      legPoint(this.end,to,id,side,reach)
     } else {
       fist(this.start,from,id,false,reach)
       fist(this.end,to,id,false,reach)
@@ -510,10 +544,21 @@ export class Combat {
     return this.world.sight(this.origin,d.normalize(),length)>=length-1e-5
   }
 
+  // Über eine Motorhaube wäre der Blick frei. Auch die Verbindung
+  // auf Hüfthöhe muss offen sein. Die Dame sitzt im eigenen Rollator.
+  waistClear(target,dx,dz,y,point=null) {
+    const lo=this.waist
+    if(point) lo.set(point.x,worldY(point)+.77,point.z)
+    else { lo.copy(this.origin); lo.y-=.55 }
+    const d=this.direction.set(dx,y-1.32,dz),length=d.length()
+    return this.world.sight(lo,d.normalize(),length,target.ignore)>=length-1e-5
+  }
+
   // Ein querender Körper kann beim Öffnen des Fensters schon hinter
   // dem Knöchel liegen. Deshalb auch die Verbindung zum Ziel prüfen.
   screened(target,dx,dz,y) {
     const {x,z}=this.origin,lengthSq=dx*dx+dz*dz
+    if(!lengthSq || !this.waistClear(target,dx,dz,y)) return true
     for(const get of this.targets) {
       const other=get()
       if(!other?.hp || other===target || other.fall>.6) continue
@@ -554,7 +599,7 @@ export class Combat {
   // freihalten. Auch ein niedriger Tisch sperrt die Beinbahn.
   legRoom(p,dx,dz) {
     return this.world.clearBox(p.x+dx*.5,p.z+dz*.5,Math.atan2(dx,dz),
-      COMBAT.legClearance,Math.hypot(dx,dz)*.5+.14,1.56,null,p.y+.07)
+      COMBAT.legClearance,Math.hypot(dx,dz)*.5+.14,1.56,null,(p.y??0)+.07)
   }
 
   legContact(id,across,forward,y,s,c,from=1,to=1) {
@@ -703,8 +748,7 @@ export class Combat {
       requested=false
     }
     const protectedPlayer=driving || player.crash || player.ride || player.righting
-    if(this.defender && (protectedPlayer || this.defender.counter.target()!==this.defender))
-      this.defender.stopCounter()
+    this.melee.update(dt,protectedPlayer || player.down)
     if(protectedPlayer || player.down) {
       if(this.variant!==-1 || this.buffer) this.clearSequence()
       player.punch=null
@@ -801,20 +845,9 @@ export class Combat {
       offset=hit
       height=this.touchY-y
     }
-    // Eine Serie gibt nur eine Gelegenheit zur Abwehr. Nachsetzen
-    // beginnt weder die Orientierungszeit noch die Abwehr von vorne.
-    const canAnswer=best && best.sinceHit>=IMPACT.series
-    this.struck=best?.hit(p,this.variant,offset,yaw,height)??false
+    this.struck=best?.hit(p,this.variant,offset,yaw,height,{group:this.melee,player,target:selected})??false
     if(this.struck) {
-      if(best.hp && canAnswer && !best.crossing) {
-        this.defender?.stopCounter()
-        this.defender=best
-        best.state=HIT_REACTION
-        best.escapeIn=COMBAT.breakAway
-        const id=best.seated?1:Math.floor(best.hp/COMBAT.damage)%2
-        best.counter={fight:this,player,target:selected,id,age:-COMBAT.counterDelay,guard:0,
-          reach:COMBAT.counterReach,step:0,hit:false}
-      }
+      best.neighbours=this.targets
       if(best===this.opponent?.()) this.hits++
       if(!best.hp) {
         this.hits=0
@@ -828,99 +861,49 @@ export class Combat {
     }
   }
 
-  // Nur der direkt Getroffene darf antworten. Nach einem kurzen Schritt
-  // stehen beide Füsse fest. Die Faust folgt keinem ausweichenden Ziel.
-  advanceCounter(npc,dt,blocked) {
-    const a=npc.counter,player=a.player,p=npc.pose,q=player.position
-    const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)
-    const y=worldY(q)+1.34-worldY(p)
-    const {counterReach,counterRange,counterStep,counterFinish}=COMBAT
-    const lost=a.age<0 && (!npc.escapeIn || d>counterRange || Math.abs(y-1.34)>.47)
-    if(lost || !npc.hp || npc.crossing || (player.down && !a.hit) || player.crash || player.ride || npc.impulse) {
-      npc.stopCounter()
-      return false
-    }
-    const previous=a.age
-    if(previous<0) {
-      if(npc.seated && npc.stand<1) {
-        if(npc.sinceHit>.30) npc.stand=Math.min(1,npc.stand+dt*3.2)
-        a.guard=smoothstep(npc.stand,.56,1)
-        if(npc.stand<1) return true
-      }
-      const yaw=Math.atan2(dx,dz)
-      const turn=angle(yaw-p.yaw)
-      if(npc.sinceHit>.18) p.yaw+=clamp(turn,-10*dt,10*dt)
-      a.guard=smoothstep(npc.sinceHit,.18,.36)
-      if(npc.sinceHit>.24 && Math.abs(turn)<.4 && d>.83 && a.step<counterStep) {
-        const step=Math.min(1.95*dt,d-.83,counterStep-a.step)
-        const x=p.x+step*Math.sin(yaw),z=p.z+step*Math.cos(yaw)
-        const ground=floorHeight(x,z,p.y)
-        if(Math.abs(ground-(p.y??0))<.19 && npc.move(dt,yaw,step/dt,this.world,blocked)) {
-          a.step+=step
-          if('y' in p) p.y=ground
-        }
-      }
-      const gap=Math.hypot(q.x-p.x,q.z-p.z)
-      if(npc.sinceHit<COMBAT.counterDelay || Math.abs(angle(yaw-p.yaw))>.15 || gap>counterReach+.21) {
-        if(npc.escapeIn>closes(a.id)) return true
-        npc.stopCounter()
-        return false
-      }
-      a.reach=clamp(gap-.15,.45,counterReach)
-      npc.state=COUNTERING
-      a.age=0
-      this.counterGap.set(q.x-p.x,worldY(q)+1.34-worldY(p),q.z-p.z)
-      return true
-    }
-    a.age+=dt
-    a.guard=1-smoothstep(a.age,.28,counterFinish)
-    const from=Math.max(previous,opens(a.id)),to=Math.min(a.age,closes(a.id))
-    if(!a.hit && from<to && this.counterContact(npc,dx,dz,y,from,to,dt)) {
-      a.hit=true
-      player.hp=Math.max(0,(player.hp??COMBAT.health)-COMBAT.damage)
-      player.hurt=.36
-      player.hitSide=a.id?1:-1
-      npc.onSound?.('counter',p,1)
-      if(!player.hp) {
-        player.down=COMBAT.recoverStanding
-        player.punch=null
-        player.guard=0
-        this.clearSequence()
-      }
-    }
-    this.counterGap.set(dx,y,dz)
-    if(a.age>=counterFinish) npc.stopCounter()
-    return true
-  }
-
+  // Alle Angreifer benutzen dieselbe Trefferregel. Nur das Wegstück
+  // im Kontaktfenster zählt, einschliesslich der Bewegung des Ziels.
   counterContact(npc,dx,dz,y,from,to,dt) {
-    const {pose:p,counter:{id,reach,age}}=npc
-    const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
-    // Die Faust schaut beim NPC nach +Z. Ihre Bahn und die Bewegung
-    // des Spielers auf genau denselben Teil des Bildes beschränken.
-    this.segment(id,reach,from,to)
+    const {pose:p,counter:a}=npc
+    const {id,reach,age,side,previous}=a
+    const s=Math.sin(p.yaw),c=Math.cos(p.yaw),leg=attacks[id].leg
+    this.segment(id,reach,from,to,side)
     for(const point of [this.start,this.end]) {
       const {x,z}=point
       point.x=c*x-s*z
       point.z=-s*x-c*z
     }
-    const drift=this.relative.set(dx,y,dz).sub(this.counterGap).divideScalar(dt)
+    const drift=this.relative.set(dx,y,dz).sub(previous).divideScalar(dt)
     const gap=this.local.set(dx,y,dz).addScaledVector(drift,from-age)
     const path=this.line.subVectors(this.end,this.start)
     const delta=this.direction.subVectors(gap,this.start)
-    // Nächste Annäherung auf der Horizontalen. Für die Höhe zählt die
-    // senkrechte Brustkapsel im selben Augenblick.
     drift.multiplyScalar(to-from)
     const vx=path.x-drift.x,vz=path.z-drift.z
     const t=clamp((delta.x*vx+delta.z*vz)/(vx*vx+vz*vz||1),0,1)
     gap.addScaledVector(drift,t)
     const forward=s*gap.x+c*gap.z,across=c*gap.x-s*gap.z
     if(forward<=0 || Math.abs(across)>forward*.65 || Math.abs(gap.y-1.34)>.35) return false
-    const hand=this.start.addScaledVector(path,t)
-    const height=clamp(hand.y,gap.y-.17,gap.y+.19)
-    if((hand.x-gap.x)**2+(hand.z-gap.z)**2+(hand.y-height)**2>.294**2) return false
+    const limb=this.start.addScaledVector(path,t)
+    if(!touchesBody(id,limb,limb.x-gap.x,limb.z-gap.z,gap.y)) return false
     this.origin.set(p.x,worldY(p)+1.32,p.z)
-    return this.clearLine(hand.x,hand.y-1.32,hand.z) &&
-      this.clearLine(gap.x,gap.y-1.32,gap.z) && !this.screened(npc,gap.x,gap.z,gap.y)
+    return (!leg || this.legRoom(p,gap.x,gap.z)) &&
+      this.clearLine(limb.x,limb.y-1.32,limb.z) && this.clearLine(gap.x,gap.y-1.32,gap.z) &&
+      !this.screened(npc,gap.x,gap.z,gap.y)
+  }
+
+  counterHit(npc,player) {
+    const a=npc.counter
+    a.hit=true
+    player.hp=Math.max(0,(player.hp??COMBAT.health)-COMBAT.damage)
+    player.hurt=MELEE.recover
+    player.hitSide=a.side
+    npc.onSound?.('counter',npc.pose,1)
+    if(!player.hp) {
+      player.down=COMBAT.recoverStanding
+      player.punch=null
+      player.guard=0
+      this.clearSequence()
+      this.melee.stop()
+    }
   }
 }

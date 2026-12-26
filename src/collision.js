@@ -22,7 +22,9 @@ export class CollisionWorld {
   cells = new Map()
   add(p,top,base=0,owner=null,step=false,anchor,absolute=false,mobile=dynamic(owner)) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
-    const object = {p,top,base,owner,step,anchor,absolute,mobile}
+    const object = {p,top,base,owner,step,anchor,absolute,mobile,
+      left:Math.min(...xs)-BODY,right:Math.max(...xs)+BODY,
+      near:Math.min(...zs)-BODY,far:Math.max(...zs)+BODY}
     const keys=[]
     // Index every cell within reach of either body or camera.
     for (let i=Math.floor((Math.min(...xs)-9)/10);i<=Math.floor((Math.max(...xs)+9)/10);i++)
@@ -57,10 +59,13 @@ export class CollisionWorld {
     const deck=deckOffset(x,z)
     if(deck>0 && deck>y+.38 && deck-.32<y+height) return false
     let hit=false
+    const ground=terrain(x,z)
+    const radius=Math.hypot(w,d)
     for(const obj of this.nearby({x,z})) {
       if(staticOnly && obj.mobile) continue
+      if(!obj.mobile && (x+radius<obj.left || x-radius>obj.right || z+radius<obj.near || z-radius>obj.far)) continue
       const {p,owner}=obj
-      const delta=obj.anchor===undefined?0:obj.anchor-terrain(x,z)
+      const delta=obj.anchor===undefined?0:obj.anchor-ground
       const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(base>=y+height || top<=y || (ignore && owner===ignore)) continue
       const low=motion && !owner && base-y<=.04 && top-y<=DYNAMICS.maxStep
@@ -124,6 +129,7 @@ export class CollisionWorld {
         pos.z = centre[1]+z*RADIUS/distance
       }
       for (const obj of obstacles) {
+        if(!obj.mobile && (pos.x<obj.left || pos.x>obj.right || pos.z<obj.near || pos.z>obj.far)) continue
         const {p,step}=obj
         const delta=obj.anchor===undefined?0:obj.anchor-terrain(pos.x,pos.z)
         const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
@@ -197,9 +203,11 @@ export class CollisionWorld {
   }
 
   rayDistance(o,d,limit,ignore=null,checkOrigin=true) {
+    const ground=terrain(o.x,o.z)
     for (const obj of this.nearby(o)) {
+      if(!obj.mobile && (o.x+limit<obj.left || o.x-limit>obj.right || o.z+limit<obj.near || o.z-limit>obj.far)) continue
       const {p,owner}=obj
-      const delta=obj.anchor===undefined?0:obj.anchor-terrain(o.x,o.z)
+      const delta=obj.anchor===undefined?0:obj.anchor-ground
       const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(ignore && owner===ignore) continue
       if (Math.max(o.y,o.y+limit*d.y)<base || Math.min(o.y,o.y+limit*d.y)>top) continue

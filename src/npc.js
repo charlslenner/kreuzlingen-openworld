@@ -2,13 +2,58 @@ import { attend } from './attention.js'
 import { terrain } from './terrain.js'
 import * as T from 'three'
 import { Batch,canvasTexture,panel } from './geometry.js'
-import { STATION, WORLD } from './config.js'
+import { MELEE, STATION, WORLD } from './config.js'
+import { face, step } from './meleePath.js'
+import { angle } from './scooterRoute.js'
 import { NpcHealth } from './combat.js'
+import { personalities } from './personality.js'
 import { impactPose, supportImpact } from './impactPose.js'
-import { counterJoints, counterSleeve, counterTorso } from './counterPose.js'
+import { counterJoints, counterSleeve, counterTorso, fightingStance, sideStep } from './counterPose.js'
 
 export const seat=Object.freeze({x:STATION.pylon.x-.95,z:STATION.pylon.z-1.94,yaw:-1.52})
 export const inRange=({x,z},origin=seat)=>(x-origin.x)**2+(z-origin.z)**2<WORLD.npcRange**2
+
+// Die Sitzfläche endet bei +.205 m, das Schild beginnt bei +.577 m.
+// Erst das Gewicht über die Schuhe bringen, dann über die Seitenstrebe
+// steigen. Nur in dieser Passage bleibt der eigene Rollator ausgenommen.
+const front=.383,sideExit=.745
+const cos=Math.cos(seat.yaw),sin=Math.sin(seat.yaw)
+function passSeat(dt,world,blocked,player) {
+  const p=this.pose,back=this.returning
+  if(!back && !this.stand) return true
+  face(p,seat.yaw,MELEE.cautious.turn,dt)
+  if(Math.abs(angle(p.yaw-seat.yaw))>.02) return true
+  const u=cos*(p.x-seat.x)-sin*(p.z-seat.z),v=sin*(p.x-seat.x)+cos*(p.z-seat.z)
+  if(!back && !this.exitSide) {
+    // Die von der Spielfigur freie Seite bevorzugen. Ist eine davon
+    // versperrt, darf die Dame auch auf der anderen Seite aufstehen.
+    const prefer=cos*(player.x-seat.x)-sin*(player.z-seat.z)>0?-1:1
+    for(const side of [prefer,-prefer]) {
+      const x=seat.x+cos*sideExit*side+sin*front,z=seat.z-sin*sideExit*side+cos*front
+      if(Math.hypot(x-player.x,z-player.z)<MELEE.spacing || !this.clear(world,x,z,blocked)) continue
+      this.exitSide=side
+      break
+    }
+    if(!this.exitSide) {
+      this.stand=0
+      return true
+    }
+  }
+  // Bei wenig Platz vor dem Sitz schon etwas früher zur Seite treten.
+  const across=back?Math.abs(u)>.001:this.stand===1 && (v>=front-.001 ||
+    v>.305 && (Math.abs(u)>.001 || Math.hypot(player.x-p.x,player.z-p.z)<MELEE.spacing+.07))
+  if(!across && back && v<.001) return false
+  if(across && !back && Math.abs(u)>=sideExit-.001) {
+    this.inSeat=false
+    this.remember()
+    return false
+  }
+  const gap=across?(back?0:sideExit*this.exitSide)-u:(back?0:front*this.stand)-v
+  const yaw=seat.yaw+(across?Math.PI/2:0)+(gap<0?Math.PI:0)
+  step(this,world,blocked,yaw,Math.min(Math.abs(gap),1.32*dt),dt)
+  p.gait=0
+  return true
+}
 
 function plaque() {
   return canvasTexture(512,128,ctx=>{
@@ -168,7 +213,9 @@ function lady(root) {
     const r=health?.reaction,n=health?.notice,w=r?.weight??0
     const guard=Math.max(r?.guard??0,n?.alarm??0)
     const brace=hit?.fromSeat?0:Math.sin(stand*Math.PI)
-    const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait-(hit?.sink??0)*stand
+    const a=health?.inSeat?null:health?.counter,ready=fightingStance(a,gait)
+    const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait-(hit?.sink??0)*stand-.023*ready
+    const lateral=health?.inSeat?cos*(health.pose.x-seat.x)-sin*(health.pose.z-seat.z):0
     torso.position.y=.6+rise
     torso.rotation.x=.13*gait-.23*recoil+(hit?.lean??w*(r?.lean??0)*.72)+.24*brace
     torso.rotation.y=w*(r?.twist??0)*.69
@@ -178,8 +225,17 @@ function lady(root) {
     for(const {s,thigh,shin} of legs) {
       const stride=s*Math.sin(phaseWalk)*gait
       thigh.position.y=.636+rise
-      thigh.rotation.x=1.42*stand+.43*stride-.32*(health?.flail??0)
-      shin.rotation.x=-1.42*stand+.53*Math.max(0,-stride)+.61*(health?.flail??0)
+      const bend=a?.29*Math.max(0,s*Math.cos(phaseWalk))*gait+.36*ready:.53*Math.max(0,-stride)
+      const walk=a?-.27*stride*a.forward-.58*bend+.12*s*ready:.43*stride
+      thigh.rotation.x=1.42*stand+walk-.32*(health?.flail??0)
+      thigh.rotation.z=sideStep(a,s,.24*stride)/.86
+      shin.rotation.x=-1.42*stand+bend+.61*(health?.flail??0)
+      if(lateral && !fall) {
+        const rail=Math.abs(Math.abs(lateral+.125*s)-.355)
+        const over=1-T.MathUtils.smoothstep(rail,.05,.21)
+        thigh.rotation.x-=1.34*over
+        shin.rotation.x+=1.97*over
+      }
       if(hit) {
         // Die Oberschenkel liegen anfangs auf dem Sitz. Die Knie tragen
         // das Gewicht erst beim Aufstehen, der Rollator bleibt separat.
@@ -240,7 +296,8 @@ export function createNPC(scene,world) {
   walker(rollator)
   const animate=lady(root)
   const pose={...seat,gait:0,phase:0}
-  const health=new NpcHealth(pose,seat,{ignore:rollator,seated:true})
+  const health=new NpcHealth(pose,seat,{ignore:rollator,seated:true,personality:personalities.lady})
+  health.passSeat=passSeat
   const c=Math.cos(seat.yaw),s=Math.sin(seat.yaw)
   world.add([[-.41,-.32],[.41,-.32],[.41,.71],[-.41,.71]].map(([u,v])=>
     [seat.x+c*u+s*v,seat.z-s*u+c*v]),.98,0,rollator)

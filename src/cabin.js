@@ -2,7 +2,7 @@ import { MathUtils } from 'three'
 import { CAR,FLEET_SPECS } from './config.js'
 import { steeringAngle } from './driving.js'
 
-// Lokale Anker der elf GLBs aus Car.shell und Car.handle in vehicles.py.
+// Lokale Anker der Modelle aus vehicles.py und studioCars.py.
 // Die X-Koordinaten werden für die linke Tür gespiegelt. Die Scharnierachse
 // und beide Griffe bleiben auch während des Öffnens im selben Bezugssystem.
 const cabins=new Map([
@@ -16,7 +16,9 @@ const cabins=new Map([
   [.8810,-.785,.8870,.8235,.187,.7445,.7776,1.11],
   [.8799,-.785,.8971,.8094,.179,.7525,.7826,1.11],
   [.8962,-.765,.9079,.9689,.204,.7626,.9433,1.14],
-  [.9571,-1.053,.9715,1.0699,-.26,.8277,1.0503,1.18]
+  [.9571,-1.053,.9715,1.0699,-.26,.8277,1.0503,1.18],
+  [.922,-.771,.954,.879,.141,.737,.835,1.10,-.41],
+  [.916,-.264,.974,.823,.735,.719,.735,1.04,.141]
 ].map(([hingeX,hingeZ,outerX,outerY,outerZ,innerX,innerY,opening,innerZ=hingeZ+.331],i)=>
   [i?FLEET_SPECS[i-1]:CAR,{hingeX,hingeZ,outerX,outerY,outerZ,innerX,innerY,opening,innerZ}]))
 

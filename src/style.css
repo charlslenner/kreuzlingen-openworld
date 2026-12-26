@@ -139,6 +139,20 @@ footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
 .driving #interact { bottom:auto; top:max(var(--pad),env(safe-area-inset-top)) }
 #interact:disabled { opacity:.62 }
 #interact:active { background:#235899 }
+#liftPanel {
+  position:absolute; left:50%; transform:translateX(-50%); top:max(15%,var(--top,0px));
+  display:flex; padding:5px; gap:3px; border-radius:17px;
+}
+#liftPanel button {
+  min-width:clamp(50px,9vmin,69px); min-height:52px; white-space:nowrap;
+  font-size:14px; font-weight:650; padding:6px; border-radius:12px;
+}
+#liftPanel button:disabled { background:#c3e5ff; color:#102239 }
+#liftPanel button:active { background:#235899 }
+#liftPanel kbd { font-size:12px; opacity:.78 }
+#liftPanel button:disabled kbd { background:#10304724; color:inherit }
+@media (max-width:640px) { #liftPanel { top:max(18%,calc(74px + env(safe-area-inset-top))) } }
+@media (pointer:coarse) { #liftPanel kbd { display:none } }
 dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom))); overflow:auto; touch-action:pan-y }
 @media (pointer:coarse) { kbd { display:none } }
 @media (max-width:480px), (orientation:portrait) {

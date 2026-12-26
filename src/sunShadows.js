@@ -66,7 +66,7 @@ function depth(map=null,alphaTest=0) {
 
 // Eigener Durchgang ohne Lichtberechnung und Farbfüllung. Die Matrizen
 // wurden von Three vor onBeforeRender bereits für das Hauptbild bestimmt.
-export function setupSunShadows(scene,chunks,landmark,outline,actors) {
+export function setupSunShadows(scene,chunks,landmark,outline,actors,...houses) {
   const pass=new T.Scene()
   pass.matrixWorldAutoUpdate=false
   const solid=depth(),masked=new Map(),registered=new WeakSet()
@@ -159,6 +159,7 @@ export function setupSunShadows(scene,chunks,landmark,outline,actors) {
     const clear=layer.centre(shadowCentre)
     layer.add(roots,landmark)
     layer.add(roots,outline)
+    for(const house of houses) layer.add(roots,house)
     layer.add(roots,chunks.train?.shadow)
     for(const entry of chunks.active.values()) layer.add(roots,entry.mesh)
     if(layer!==layers.Near)

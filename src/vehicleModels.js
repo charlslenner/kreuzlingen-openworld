@@ -85,10 +85,11 @@ export function distantCar(group,spec) {
   }}
 }
 
-// Ein Texturatlas für beide Formate. Alle elf TG-Nummern sind fiktiv.
+// Ein Texturatlas für beide Formate. Alle TG-Nummern sind fiktiv.
 function plate(parent,index,sign) {
+  const rows=FLEET_SPECS.length+1
   if(!plates && typeof document!=='undefined') {
-    const map=canvasTexture(320,11*72,ctx=>{
+    const map=canvasTexture(320,rows*72,ctx=>{
       ctx.textAlign='center'
       ctx.font='bold 52px Arial'
       for(const [i,number] of ['060606',...FLEET_SPECS.map(s=>s.plate)].entries()) {
@@ -113,7 +114,7 @@ function plate(parent,index,sign) {
   }
   const geo=new T.PlaneGeometry(sign===1?(index?.477:.311):.329,.103)
   const uv=geo.attributes.uv
-  for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.97-.94*uv.getY(j))/11)
+  for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.97-.94*uv.getY(j))/rows)
   const mesh=new T.Mesh(geo,plates)
   // Die Mulde sitzt am Heckblech des Cabriolets oberhalb des Stossfängers.
   if(!index && sign===1) mesh.position.set(0,.685,2.24)
@@ -123,15 +124,15 @@ function plate(parent,index,sign) {
 }
 
 function wheels(group,spec,id) {
-  const type=id?1+spec.variant:0
+  const type=spec.model??(id?1+spec.variant:0)
   const hub=models.getObjectByName('Teile_wheel'+type).geometry
-  const brake=models.getObjectByName('Teile_brake').geometry
+  const brake=models.getObjectByName('Teile_brake'+(spec.model??'')).geometry
   const result=[]
   for(const end of sides) for(const side of sides) {
     const pivot=new T.Group()
     pivot.name=(end<0?'Front':'Rear')+(side<0?'Left':'Right')
     pivot.position.set(side*spec.halfTrack,spec.tyreRadius,end*spec.wheelbase/2)
-    const scale=id?spec.tyreRadius/.315:1
+    const scale=id && !spec.model?spec.tyreRadius/.315:1
     pivot.scale.set(side,scale,scale)
     const wheel=new T.Mesh(hub,trim)
     wheel.name=pivot.name+'_Roll'

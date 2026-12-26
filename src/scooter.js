@@ -10,14 +10,11 @@ export const VEHICLE_STATE=Object.freeze({
   PARKED:'PARKED', NPC_DRIVING:'NPC_DRIVING', PLAYER_DRIVING:'PLAYER_DRIVING'
 })
 const {PARKED,PLAYER_DRIVING}=VEHICLE_STATE
-const {halfWidth,halfLength,height,wheelbase,tyreRadius}=SCOOTER
 const fallen={...SCOOTER,halfWidth:SCOOTER.fallenHalfWidth,riderHeight:SCOOTER.fallenHeight}
-const shape=[[-halfWidth,-halfLength],[halfWidth,-halfLength],
-  [halfWidth,halfLength],[-halfWidth,halfLength]]
+const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
 export const scooterSide=.8
 
 export class Scooter {
-  spec=SCOOTER
   reverseDelay=0
   pushPhase=0
   position=new Vector3()
@@ -35,10 +32,11 @@ export class Scooter {
   fallSide=1
   crashing=false
   steer=0
-  footprint=shape.map(()=>[0,0])
+  footprint=corners.map(()=>[0,0])
   indexedAt={x:Infinity,z:Infinity}
 
-  constructor(world,start,owner) {
+  constructor(world,start,owner,spec=SCOOTER) {
+    this.spec=spec
     resetMotion(this)
     this.world=world
     this.owner=owner??this
@@ -80,10 +78,11 @@ export class Scooter {
   syncFootprint() {
     if(this.state===PLAYER_DRIVING) return
     if(this.state!==PARKED || this.spring?.x!==this.x || this.spring?.z!==this.z)
-      alignVehicle(this,SCOOTER,this.world)
+      alignVehicle(this,this.spec,this.world)
     const down=this.fall>0
-    for(const [i,[u,v]] of shape.entries()) {
-      const {x,z}=this.point(down?Math.sign(u)*SCOOTER.fallenHalfWidth:u,v)
+    const {height,halfWidth,halfLength}=this.spec
+    for(const [i,[u,v]] of corners.entries()) {
+      const {x,z}=this.point(u*(down?SCOOTER.fallenHalfWidth:halfWidth),v*halfLength)
       this.footprint[i][0]=x
       this.footprint[i][1]=z
     }
@@ -107,6 +106,7 @@ export class Scooter {
 
   update(dt,{gas,brake,steer=0},chunks,blocked) {
     if(dt<=0) return
+    const {spec}=this,{wheelbase,tyreRadius}=spec
     const sliding=this.fall>0 && this.state===PARKED
     this.throttle=!sliding && !!gas && !brake
     const oldYaw=this.yaw
@@ -128,23 +128,23 @@ export class Scooter {
       this.steer=steerWheel(this,steer,h)
       if(!this.speed && !this.lateral && !this.spin && !this.rebound) continue
       const travel=this.speed*h,request=this.speed*Math.tan(this.steer)/wheelbase
-      const cap=SCOOTER.lateralGrip*road.grip/Math.max(1,Math.abs(this.speed))
+      const cap=spec.lateralGrip*road.grip/Math.max(1,Math.abs(this.speed))
       const turn=this.airborne?0:MathUtils.clamp(request,-cap,cap)*h
       this.tyreSlip=MathUtils.smoothstep(Math.abs(request)/cap,.91,1.55)
-      if(!advance(this,this.world,chunks,SCOOTER,travel,turn,blocked,h)) break
+      if(!advance(this,this.world,chunks,spec,travel,turn,blocked,h)) break
       // Das Vorderrad legt in engen Kurven einen längeren Weg zurück.
       if(travel) {
         const ratio=Math.sqrt(1+(turn*wheelbase/travel)**2)
         this.frontOffset=(this.frontOffset+travel*(ratio-1)/tyreRadius)%(2*Math.PI)
       }
       this.roll=(this.roll+travel/tyreRadius)%(2*Math.PI)
-      if(travel<0) this.pushPhase=(this.pushPhase-travel*2*Math.PI/SCOOTER.pushStride)%(2*Math.PI)
+      if(travel<0) this.pushPhase=(this.pushPhase-travel*2*Math.PI/spec.pushStride)%(2*Math.PI)
     }
     this.braking=!!(brake && this.speed>=0 || gas && this.speed<0)
     finishMotion(this,dt,oldYaw,this.world)
-    const lean=-SCOOTER.maxLean*Math.tanh(this.speed*this.yawRate/10.5)*MathUtils.smoothstep(this.speed,.5,3)
+    const lean=-spec.maxLean*Math.tanh(this.speed*this.yawRate/10.5)*MathUtils.smoothstep(this.speed,.5,3)
     const rising=Math.abs(lean)<Math.abs(this.lean) || lean*this.lean<0
-    this.lean=MathUtils.damp(this.lean,lean,rising?SCOOTER.uprightRate:SCOOTER.leanRate,dt)
+    this.lean=MathUtils.damp(this.lean,lean,rising?spec.uprightRate:spec.leanRate,dt)
     this.settling ||= Math.abs(this.lean)>.0002
   }
 }

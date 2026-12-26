@@ -1,5 +1,5 @@
 import clipping from 'polygon-clipping'
-import { buildings, roads, centre, project } from '../src/area.js'
+import { gradingBuildings as buildings, roads, centre, project } from '../src/area.js'
 import { WORLD } from '../src/config.js'
 import { inside } from './seams.mjs'
 import { replacedRoads } from '../src/underpass.js'

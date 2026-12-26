@@ -1,7 +1,7 @@
 import baseMap from '../src/area.json' with {type:'json'}
 import { inside } from './seams.mjs'
 import { widths } from '../src/markings.js'
-import { roads, buildings, parking, bays, haupt, bruecken, bahnhof, emmishofen, kreisel, untersee, project } from '../src/area.js'
+import { roads, gradingBuildings as buildings, parking, bays, haupt, bruecken, bahnhof, emmishofen, kreisel, untersee, project } from '../src/area.js'
 import { frame, length } from '../src/underpass.js'
 
 const clamp=t=>Math.max(0,Math.min(1,t))

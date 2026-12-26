@@ -1,7 +1,7 @@
 import { Euler, MathUtils, Quaternion, Vector3 } from 'three'
 import { attacks, closes, crouch, fist, opens, punchWeight, stagger } from './strike.js'
 import { legExtension,legHip,legLift,legLoad,legPoint } from './legStrike.js'
-import { COMBAT, MOVEMENT } from './config.js'
+import { COMBAT, MOVEMENT, E_SCOOTER } from './config.js'
 import { motorcyclePose } from './motorcyclePose.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 
@@ -146,6 +146,52 @@ export function playerPose(root,model) {
     thumb.rotateX(-.4*weight)
   }
 
+  function kickPose({blend,steer,speed,accel,lean,lift,pushPhase}) {
+    const {clamp,smoothstep}=MathUtils
+    const {handleHeight,tyreRadius,wheelbase,grip,rake,deck}=E_SCOOTER
+    const support=1-smoothstep(speed,.08,1.34)
+    const push=smoothstep(-speed,.04,.69)
+    const brace=clamp(-accel*.011,-.028,.054)
+    const bend=(.162+brace)*blend
+    body.position.z-=.098*blend
+    body.position.y+=(deck-.055-.143*support-.44*brace)*blend+.028*lift
+    tilt(hips,bend,.07*blend-.21*steer*blend,0)
+    tilt(chest,0,-.07*blend+.49*steer*blend,0)
+    tilt(neck,-bend,.37*steer*blend,-.56*lean)
+    for(const limb of limbs) {
+      const {side,thigh,knee,foot}=limb
+      const back=side>0
+      // Beim Halt stützt der rechte Fuss, beim Rückwärtsschieben setzt er nach.
+      const weight=back?support:0
+      const step=weight*push
+      const x=back?.056+.132*weight:-.054
+      const y=deck*(1-weight)+.121+step*.068*Math.max(0,Math.sin(pushPhase))
+      const z=back?.173-.098*weight+.165*step*Math.cos(pushPhase):.021
+      target.set(x,y+.082*lift,z)
+      reach(thigh,knee,.433,.41,side*(.22+.34*support),0,-1,blend)
+      orient(foot,Math.PI/2,Math.PI+(back?.12:-.18),blend)
+      knee.localToWorld(current.set(0,.41,0))
+      foot.localToWorld(target.set(0,.015,-.097))
+      foot.parent.worldToLocal(target)
+      foot.parent.worldToLocal(current)
+      foot.position.addScaledVector(current.sub(target),blend)
+
+      // In der Figurenachse liegt die Front bei -Z. Der Lenker dreht um
+      // dieselbe nach hinten geneigte Achse wie die Gabel im Rollermodell.
+      const offset=side*grip*Math.sin(steer)/Math.hypot(1,rake)
+      target.set(side*grip*Math.cos(steer),handleHeight+rake*offset,
+        -wheelbase/2+rake*(handleHeight-tyreRadius)-offset)
+      const gripWeight=smoothstep(blend,0,.72)
+      root.localToWorld(palm.copy(target))
+      target.y+=.074
+      target.z+=.102
+      reach(limb.arm,limb.elbow,.182,.235,side*.76,-1,.66,gripWeight)
+      aim(limb.hand,palm,gripWeight)
+      for(const joint of limb.digits) joint.rotateX(-.85*gripWeight)
+      limb.thumb.rotateX(-.41*gripWeight)
+    }
+  }
+
   function drivingPose(ride,clock) {
     const {smoothstep,lerp}=MathUtils
     const {vehicle:car,side:door,seatY,blend:b,settle,handle,inside,active,duck,weight,cross}=ride
@@ -235,7 +281,8 @@ export function playerPose(root,model) {
       changed.forEach((joint,i)=>saved[i].copy(joint.quaternion))
       posed=true
       if(ride) {
-        if(ride.car) drivingPose(ride,clock)
+        if(ride.electric) kickPose(ride)
+        else if(ride.car) drivingPose(ride,clock)
         else rider.draw(ride)
         return
       }

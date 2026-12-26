@@ -22,8 +22,8 @@ function checkBounds(group,spec) {
   assert.ok(Math.abs(min.y)<epsilon && max.y<=spec.height+epsilon,'Höhe '+spec.plate)
 }
 
-test('Lokale GLB-Flotte hat elf unterschiedliche Scheibenprofile und vollständige Bauteile',()=>{
-  assert.equal(scene.children.length,13)
+test('Lokale GLB-Flotte hat dreizehn unterschiedliche Scheibenprofile und vollständige Bauteile',()=>{
+  assert.equal(scene.children.length,15)
   const profiles=new Set()
   for(const spec of specs) {
     const car=new Car(spec)
@@ -52,7 +52,33 @@ test('Lokale GLB-Flotte hat elf unterschiedliche Scheibenprofile und vollständi
     draw(car,.6)
     assert.ok(!parts.signalRight.visible && parts.tailLeft.material.color.r>idle)
   }
-  assert.equal(profiles.size,11)
+  assert.equal(profiles.size,13)
+})
+
+test('S6 und GT behalten ihre eigenen Räder und geben beim Öffnen beide Türdurchgänge frei',()=>{
+  for(const model of ['avant','gt']) {
+    const spec=FLEET_SPECS.find(s=>s.model===model)
+    const car=new Car(spec)
+    const {group,parts,draw}=detailedCar(new Group(),spec)
+    assert.equal(group.getObjectByName('FrontLeft_Roll').geometry,
+      scene.getObjectByName('Teile_wheel'+model).geometry)
+    for(const side of [-1,1]) {
+      // Weg vom Standpunkt neben der offenen Tür bis zur Sitzkante.
+      const stand=spec.halfWidth+.37
+      const lateral=new Raycaster(new Vector3(side*stand,.66,spec.seatZ),
+        new Vector3(-side,0,0),0,stand-.68)
+      car.doorSide=side
+      car.doorAngle=0
+      draw(car)
+      group.updateMatrixWorld()
+      const door=side<0?parts.doorLeft:parts.doorRight
+      assert.ok(lateral.intersectObject(door).length,spec.label)
+      car.doorAngle=1.04
+      draw(car)
+      group.updateMatrixWorld()
+      assert.equal(lateral.intersectObject(parts.frame).length,0,spec.label)
+    }
+  }
 })
 
 test('Das offene Cabrio behält beim Detailwechsel dieselben Radachsen und alle Unfallteile',()=>{
@@ -116,11 +142,11 @@ test('Räder in der GLB folgen vier Aufstandspunkten und bleiben in offenen Radk
       assert.equal(ray.intersectObject(parts.body,false).length,0)
     }
   }
-  assert.equal(geometries.size,3)
+  assert.equal(geometries.size,5)
 })
 
 test('Ein verformtes Teil gehört nur seinem Auto, die Originalpuffer kehren mit Reset zurück',()=>{
-  for(const spec of [CAR,FLEET_SPECS[0],FLEET_SPECS.at(-1)]) {
+  for(const spec of [CAR,FLEET_SPECS[0],...FLEET_SPECS.filter(s=>s.kind==='van'||s.model)]) {
     const car=new Car(spec)
     car.yaw=0
     const {parts,draw}=detailedCar(new Group(),spec)

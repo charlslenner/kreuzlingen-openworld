@@ -11,7 +11,8 @@
     "test": "node --test",
     "terrain": "node scripts/terrain.mjs",
     "geo": "node scripts/geo.mjs",
-    "details": "node scripts/details.mjs"
+    "details": "node scripts/details.mjs",
+    "buildings": "node scripts/buildings.mjs"
   },
   "dependencies": {
     "polygon-clipping": "^0.15.7",

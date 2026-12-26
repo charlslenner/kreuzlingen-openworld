@@ -50,6 +50,64 @@ test('Am ersten Mittelregal halten beide Figuren Abstand, seitlich bleibt der We
   chunks.dispose()
 })
 
+for(const hz of [30,60,120]) {
+  test(hz+' Hz · Nach Gegenwehr geht der Mitarbeiter von der Kasse bis auf den Vorplatz',()=>{
+    const {world,employee,chunks}=setup()
+    const {health:n}=employee,p=n.pose,dt=1/hz
+    const player=new Player(),combat=new Combat(world,[()=>n])
+    player.reset({x:p.x,z:p.z+.94,yaw:0})
+    let outside=false
+    for(let i=0;i<50*hz;i++) {
+      if(i===2*hz) player.position.set(3.8,0,7)
+      combat.update(dt,player,!i,false)
+      employee.update(dt,player.position,player.position,()=>true,null,chunks)
+      if(i===2*hz) {
+        assert.equal(n.hp,80)
+        assert.ok(player.hp<=80)
+        assert.equal(n.state,NPC_STATE.CALMING)
+      }
+      if(n.state===NPC_STATE.NORMAL && p.z>2) { outside=true; break }
+    }
+    assert.ok(outside)
+    assert.equal(combat.melee.active.size,0)
+    assert.equal(n.counter,null)
+    assert.ok(!n.trail.length)
+    chunks.dispose()
+  })
+
+  test(hz+' Hz · Fahrer bricht die Verfolgung ab und geht durch die echte Tür weiter',()=>{
+    const {world,chunks}=setup()
+    const dt=1/hz,trip=new ScooterTrip(world,{random:()=>.5})
+    const combat=new Combat(world,[()=>trip.target]),player=new Player()
+    const {rider:p,health:n}=trip
+    const bike=trip.bike.position.clone()
+    trip.walkTo('WALK_TO_SHOP',trip.trip.shopWalk)
+    Object.assign(p,{x:.15,z:3.65,yaw:0})
+    trip.nextPoint=2
+    player.reset({x:p.x,z:p.z-.93,yaw:Math.PI})
+    let entry=false
+    for(let i=0;i<18*hz;i++) {
+      if(i===2*hz) player.position.set(2,0,26)
+      combat.update(dt,player,!i,false)
+      trip.update(dt,player.position,null,player.position,()=>true,null,chunks)
+      if(i===2*hz) {
+        assert.equal(n.hp,80)
+        assert.ok(player.hp<=80)
+        assert.equal(n.state,NPC_STATE.CALMING)
+        assert.equal(trip.nextPoint,2)
+      }
+      if(p.z<0) entry=true
+      if(trip.state==='INSIDE_SHOP') break
+    }
+    assert.ok(entry)
+    assert.equal(trip.state,'INSIDE_SHOP')
+    assert.equal(n.state,NPC_STATE.NORMAL)
+    assert.equal(trip.target,n)
+    assert.ok(trip.bike.position.equals(bike))
+    chunks.dispose()
+  })
+}
+
 test('Rundgang des Mitarbeiters hält Tür und Motorradroute frei',()=>{
   const {world,employee,chunks}=setup()
   const rider=new ScooterTrip(world,{random:()=>.5,pedestrianBlocked:employee.occupies})
@@ -118,10 +176,13 @@ test('The employee stays a single actor across chunk changes and uses the shared
   punch()
   assert.equal(health.hp,80)
   assert.equal(health.state,NPC_STATE.HIT_REACTION)
-  for(let i=0;i<36;i++) employee.update(.04,player.position,player.position,()=>false,null,chunks)
+  for(let i=0;i<36;i++) {
+    combat.update(.04,player,false,false)
+    employee.update(.04,player.position,player.position,()=>false,null,chunks)
+  }
   assert.equal(player.hp,80)
-  assert.equal(health.state,NPC_STATE.FLEEING)
-  assert.ok(Math.hypot(health.pose.x-employeeHome.x,health.pose.z-employeeHome.z)>.4)
+  assert.equal(health.state,NPC_STATE.FIGHTING)
+  assert.equal(health.counter.guard,1)
   assert.ok(world.clearBox(health.pose.x,health.pose.z,0,.249,.249,1.74))
   player.position.x=health.pose.x
   player.position.z=health.pose.z+.7

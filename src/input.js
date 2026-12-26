@@ -22,6 +22,8 @@ export function setupInput(canvas, camera, reset, sound) {
   const menu = get('menu'), stick = get('stick'), knob = get('knob')
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
+  const panel=get('liftPanel')
+  let currentFloor=null,currentStops
   const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
   const line=get('busLine'), destination=get('busDestination')
   let driving=false, mode='foot'
@@ -65,6 +67,21 @@ export function setupInput(canvas, camera, reset, sound) {
       brake.setAttribute?.('aria-label',scooter?'Bremsen und zurückschieben':'Bremsen und rückwärtsfahren')
     },
     display(session) {
+      const house=session.house??session.dolden
+      const floor=house?.panel??null
+      if(floor!==currentFloor || floor!==null && currentStops!==house.names) {
+        currentStops=house?.names
+        currentFloor=floor
+        panel.hidden=floor===null
+        for(const button of panel.children) {
+          const index=Number(button.dataset.floor)
+          button.disabled=index===floor
+          if(currentStops) {
+            button.hidden=index>=currentStops.length
+            if(!button.hidden) button.lastChild.textContent=currentStops[index]
+          }
+        }
+      }
       if(session.transition) {
         interact.disabled=true
         const action=session.transition.exiting?'Aussteigen …':session.subject.driver?'Übernehmen …':'Einsteigen …'
@@ -87,16 +104,22 @@ export function setupInput(canvas, camera, reset, sound) {
         return
       }
       if(!driving) {
+        if(house?.action) {
+          interact.hidden=interact.disabled=false
+          const text=house.action.label
+          if(label.textContent!==text) label.textContent=text
+          return
+        }
         const vehicle=session.entry()
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
           vehicle && vehicle===session.bike ? vehicle.fall?'Aufrichten und fahren':'Motorrad fahren' :
-          vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
+          vehicle?.spec?.electric ? 'E-Scooter fahren' : vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
         return
       }
       const speed=session.subject.speed
-      const action=session.scootering?'Absteigen':'Aussteigen'
+      const action=session.twoWheels || session.scootering?'Absteigen':'Aussteigen'
       if(label.textContent!==action) label.textContent=action
       const value=String(Math.round(Math.abs(speed)*3.6))
       if(kmh.textContent!==value) kmh.textContent=value
@@ -207,6 +230,10 @@ export function setupInput(canvas, camera, reset, sound) {
   bind(get('horn'),honk,noop,noop)
   bind(get('handbrake'),()=>buttons.add('handbrake'),noop,()=>buttons.delete('handbrake'))
   interact.onclick=()=>{ input.interact=true }
+  if(panel) panel.onclick=e=>{
+    const button=e.target.closest('button[data-floor]')
+    if(button && !button.disabled && !menu.open) input.liftFloor=Number(button.dataset.floor)
+  }
   function failed() {
     pending=false
     lockFailed=true
@@ -261,6 +288,7 @@ export function setupInput(canvas, camera, reset, sound) {
     buttons.clear()
     input.horn=false
     input.interact=false
+    input.liftFloor=null
     input.jump = false
     clearPunch()
   }
@@ -295,6 +323,12 @@ export function setupInput(canvas, camera, reset, sound) {
     if (menu.open) return
     if(e.repeat) return
     sound?.enable()
+    if(currentFloor!==null && /^(Digit|Numpad)[0-4]$/.test(e.code)) {
+      e.preventDefault()
+      const index=Number(e.code.at(-1))
+      if(!currentStops || index<currentStops.length) input.liftFloor=index
+      return
+    }
     if(e.code==='KeyH') {
       honk()
       return

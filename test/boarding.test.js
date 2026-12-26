@@ -34,9 +34,9 @@ function finish(session) {
   return frames
 }
 
-test('Alle zehn Lenker verlassen ihren einzigen Sitz, danach bleibt das Fahrzeug am Abstellort',()=>{
+test('Alle zwölf Lenker verlassen ihren einzigen Sitz, danach bleibt das Fahrzeug am Abstellort',()=>{
   const ids=new Set()
-  for(let i=0;i<10;i++) {
+  for(let i=0;i<FLEET_SPECS.length;i++) {
     const {session:s,world,car,driver}=setup(i)
     ids.add(car.spec.plate)
     car.speed=3
@@ -81,7 +81,7 @@ test('Alle zehn Lenker verlassen ihren einzigen Sitz, danach bleibt das Fahrzeug
     assert.ok(car.position.equals(here))
     assert.equal(world.nearby(here).filter(o=>o.owner===car).length,1)
   }
-  assert.equal(ids.size,10)
+  assert.equal(ids.size,12)
 })
 
 test('Abbruch vor und nach Sitzfreigabe und blockierte Schwenkfläche',()=>{
@@ -102,7 +102,7 @@ test('Abbruch vor und nach Sitzfreigabe und blockierte Schwenkfläche',()=>{
   }
 })
 
-test('Sechs Karosserien, gemeinsame Räder, feste Türscharniere und stabile Detailwechsel',()=>{
+test('Sieben Fahrzeugklassen, gemeinsame Ersatzräder, feste Türscharniere und stabile Detailwechsel',()=>{
   const scene=new Scene(),cars=createFleet()
   const draw=trafficModels(scene,cars)
   const wheels=new Set(),types=new Set()
@@ -137,7 +137,7 @@ test('Sechs Karosserien, gemeinsame Räder, feste Türscharniere und stabile Det
     }
   }
   assert.equal(wheels.size,2)
-  assert.equal(types.size,6)
+  assert.equal(types.size,7)
   for(let i=0;i<30;i++) draw(new Vector3(i%2?0:85,0,0),i)
   assert.ok(scene.children.every(root=>root.children.length===2))
   draw(new Vector3(221,0,0),0)
@@ -160,5 +160,5 @@ test('Höchstens fünf räumliche Motoren mit Vorrang für das aktive Auto',()=>
   audio.motors(s,new Vector3(90,0,0),0,.04,false)
   assert.equal(audio.engines.size,0)
   const ctx={createPeriodicWave:(a,b)=>JSON.stringify([...a,...b])}
-  assert.equal(new Set(FLEET_SPECS.map(s=>motorWave(ctx,s.kind))).size,6)
+  assert.equal(new Set(FLEET_SPECS.map(s=>motorWave(ctx,s.kind))).size,7)
 })

@@ -8,32 +8,31 @@ import { angle } from './scooterRoute.js'
 import { PEOPLE_DETAIL } from './config.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 import { impactPose } from './impactPose.js'
-import { fist } from './strike.js'
+import { counterHand, counterLeg, fightingStance, sideStep } from './counterPose.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
 const tau=Math.PI*2
 // Lenker tragen im Sitz keine Taschen. Das zugeteilte Modell bleibt beim
 // Aussteigen und späteren Zurückkehren auf dem Trottoir dasselbe.
-const driverStyles=[5,4,3,10,0,9,6,8,3,4]
+const driverStyles=[5,4,3,10,0,9,6,8,3,4,8,0]
 const jackets=[0x9c604d,0x756087,0x347478,0x445369,0x883540,0x455b42,0xcfaa72,0xa94937,
-  0x4a655b,0x697b91,0x973543,0xb5783c,0x535c7a,0x357285,0x815744,0xb49c7e,0x315853,0x5f5459]
+  0x4a655b,0x697b91,0x973543,0xb5783c,0x535c7a,0x357285,0x815744,0xb49c7e,0x315853,0x5f5459,
+  0xb45c35,0x57859a]
 const trousers=[0x4b5164,0x292c38,0x495a77,0x665645,0x384452,0x364d64,0x3c3432]
 const sides=[-1,1]
 const down=new Vector3(0,-1,0)
 const axis=new Vector3(),bend=new Vector3(),target=new Vector3(),direction=new Vector3()
 const inverse=new Quaternion(),turn=new Quaternion(),rotation=new Euler()
 const armBase=new Quaternion(),elbowBase=new Quaternion(),handBase=new Quaternion()
-const palm=new Vector3()
+const palm=new Vector3(),legGoal=new Vector3()
 
 // Gemeinsames Ziel der Hand in beiden Detailstufen und im Ersatzmodell.
 // Die Gegenwehr blickt nach +Z. Die Höhe der Faust wird ab Boden gemessen.
 export function handPose(out,upper,s,width,height,stance,shift) {
   const {counter,watch,gesture}=upper
   if(counter) {
-    const {age,id,reach,hit}=counter
-    const hand=s>0?1:0
-    fist(out,hand===id?Math.max(0,age):0,hand,hit,reach)
-    out.set((out.x-shift)/width,out.y/height-stance,-out.z)
+    counterHand(out,counter,s)
+    out.set((out.x-shift)/width,out.y/height-stance,out.z)
     return counter.guard
   }
   if(s>0 && watch) {
@@ -208,10 +207,30 @@ function animate(rig,person,time,close,upper) {
   const swing=gait*Math.cos(phase),roll=gait*Math.sin(phase)
   const breath=(1-fall)*Math.sin(id*7.2+time*(1.52+id%4*.19))
   const shift=.018*roll+.019*Math.sin(time*.93+id*5.79)*(1-gait)*(1-fall)
-  const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm-(hit?.sink??0)
+  const ready=fightingStance(upper.counter,gait)
+  const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm-
+    (hit?.sink??0)-ready*(.027+.005*breath)
   const seated=place(rig,person,stance,shift,hit)
   if(!close && time<rig.next && !exit && !health.active && !upper.counter) return
   rig.next=time+1/PEOPLE_DETAIL.mediumHz
+  const a=upper.counter
+  const kicking=a && counterLeg(legGoal,a,a.side,.067,.161,height)
+  let advance=0
+  if(kicking) {
+    legGoal.set((legGoal.x-shift)/width,legGoal.y/height-stance,legGoal.z)
+    if(a.id===6) {
+      // Das Knie kann nur auf dem Bogen des eigenen Oberschenkels
+      // liegen. Die fehlenden Zentimeter aus der Hüfte holen und
+      // Standfuss sowie Deckung an ihren bisherigen Zielen lassen.
+      const {thigh,calf}=limbs[a.side>0?1:0]
+      const dx=legGoal.x-thigh.position.x,dy=legGoal.y-thigh.position.y
+      const forward=Math.sqrt(Math.max(0,calf.position.y**2-dx*dx-dy*dy))
+      advance=clamp(legGoal.z-thigh.position.z-forward,-.05,.05)*smoothstep(upper.extension,.32,.91)
+      mesh.position.x+=Math.sin(p.yaw)*advance
+      mesh.position.z+=Math.cos(p.yaw)*advance
+      legGoal.z-=advance
+    }
+  }
   const motion=car?occupantMotion(rig.motion,car,time+id):null
   const glance=(person.notice??0)*(1-smoothstep(t,.1,.59))
   const lean=.073*gait+.145*run+.009*breath-.16*recoil+.523*duck+.94*rising+upper.lean+
@@ -232,12 +251,13 @@ function animate(rig,person,time,close,upper) {
     const stride=p.stride??1.345
     const moving=cycle>plant?(cycle-plant)/(1-plant):0
     const lift=Math.sin(moving*Math.PI)
-    const z=stride*(plant*.5-cycle+moving*moving*(3-2*moving))*gait
+    const travel=stride*(plant*.5-cycle+moving*moving*(3-2*moving))*gait
+    const z=travel*(a?.forward??1)-s*.127*ready
     const toe=.34*lift*Math.cos(moving*Math.PI)*gait
     const first=exit && s===-exit.point.side
     const leg=car ? 1-(first?smoothstep(t,.05,.54):smoothstep(t,.43,.95)) : 0
     const step=Math.sin(Math.PI*leg)
-    const x=s*(.098+.096*fall+.16*step)-shift/width
+    const x=s*(.098+.096*fall+.16*step)+(sideStep(a,s,travel)-shift)/width
     let floor=.084-stance
     if(exit) floor=.084+(worldY(exit.point)-mesh.position.y)/mesh.scale.y
     else if(close && !car && !fall) {
@@ -284,9 +304,22 @@ function animate(rig,person,time,close,upper) {
       }
     }
     if(exit) target.y=Math.max(target.y,floor)
-    reach(thigh,calf,target,s*(.03+.45*leg+.31*fall),leg,1)
+    const load=kicking && s===a.side?kicking:0
+    target.z-=advance
+    if(load && a.id===7) target.lerp(legGoal,load)
+    reach(thigh,calf,target,s*(.03+.45*leg+.31*fall),leg+load,1)
+    if(load && a.id===6) {
+      // Den festen Oberschenkel auf das Knie ausrichten, den Unterschenkel
+      // darunter einfalten. Der zweite Fuss bleibt auf seiner Stützfläche.
+      turn.setFromUnitVectors(down,legGoal.sub(thigh.position).normalize())
+      thigh.quaternion.slerp(turn,load)
+      turn.invert()
+      inverse.setFromUnitVectors(down,axis.set(0,-1,-.62).normalize()).premultiply(turn)
+      calf.quaternion.slerp(inverse,load)
+    }
     turn.copy(thigh.quaternion).multiply(calf.quaternion).invert()
-    foot.quaternion.setFromEuler(rotation.set(toe+.26*leg,s*(.078+.35*fall),0,'YXZ')).premultiply(turn)
+    foot.quaternion.setFromEuler(rotation.set(load?lerp(toe,a.pitch,load):toe+.26*leg,
+      s*(.078+.35*fall)*(1-load),0,'YXZ')).premultiply(turn)
     if(reactionWeight && !hit) {
       thigh.rotation.x-=clamp((reaction['hip'+suffix]??0)*reactionWeight,-.52,.61)
       calf.rotation.x+=clamp((reaction['knee'+suffix]??0)*reactionWeight,0,.83)
@@ -313,13 +346,14 @@ function animate(rig,person,time,close,upper) {
     } else {
       const blend=handPose(target,upper,s,width,height,stance,shift)
       if(!blend) continue
+      target.z-=advance
       armBase.copy(arm.quaternion)
       elbowBase.copy(elbow.quaternion)
       handBase.copy(hand.quaternion)
       // Vom Handziel zum Handgelenk zurück. Die Uhr liegt am linken
       // Unterarm, dafür zeigt die Hand zur Körpermitte statt nach vorn.
       const counter=upper.counter
-      const extension=counter?.id===(s>0?1:0)?upper.extension:0
+      const extension=counter?.id<6 && counter.id%2===(s>0?1:0)?upper.extension:0
       if(upper.watch) rotation.set(0,0,-Math.PI*.5)
       else rotation.set(-Math.PI*.5-(counter?1.03*(1-extension):.45),0,0)
       target.sub(palm.set(0,-.104,0).applyEuler(rotation))

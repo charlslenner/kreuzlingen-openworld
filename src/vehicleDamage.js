@@ -10,7 +10,7 @@ export function resetDamage(v) {
 }
 
 export function damageContact(v,dx,dz,closing,impulse,along,material) {
-  if(!v.spec?.mass || closing<.85 || impulse/v.spec.mass<.38 || material==='kerb') return
+  if(!v.spec?.mass || v.spec.electric || closing<.85 || impulse/v.spec.mass<.38 || material==='kerb') return
   const {spec,yaw}=v, bike=!!spec.riderHeight
   const c=Math.cos(yaw),s=Math.sin(yaw)
   const x=MathUtils.clamp((dx*c-dz*s)/spec.halfWidth,-1,1)

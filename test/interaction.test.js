@@ -12,16 +12,17 @@ import { punches,closes,fist,choosePunch } from '../src/strike.js'
 import { notice,attend,warnDriver } from '../src/attention.js'
 import { Car } from '../src/car.js'
 import { GameAudio } from '../src/audio.js'
+import { personalities } from '../src/personality.js'
 
 const empty=()=>new CollisionWorld()
-function npc(x,z) {
+function npc(x,z,personality) {
   const pose={x,z,y:0,yaw:0,phase:0,gait:0}
-  return new NpcHealth(pose,{...pose})
+  return new NpcHealth(pose,{...pose},{personality})
 }
 
-test('Deckung überbrückt die Schlagpause und das zweite Abfangen gibt die Flucht frei',()=>{
+test('Deckung überbrückt die Schlagpause, eine vorsichtige Person zieht sich bei Serientreffern zurück',()=>{
   for(const hz of [30,60,120]) {
-    const p=new Player(),w=empty(),target=npc(0,-.9),fight=new Combat(w,[()=>target])
+    const p=new Player(),w=empty(),target=npc(0,-.9,personalities.citizens[2]),fight=new Combat(w,[()=>target])
     p.reset({x:0,z:0,yaw:0})
     const dt=1/hz,hits=[]
     for(let frame=0;frame<3*hz;frame++) {

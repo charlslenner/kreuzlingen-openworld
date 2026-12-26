@@ -65,7 +65,7 @@ test('Der Blick zur Gefahrenstelle bleibt beim bisherigen Lenker',()=>{
   assert.ok(occupantMotion({},car,0).look>0)
 })
 
-test('Echte Türangeln und Griffe, Standfuss, Dachfreiheit und Hände an elf Lenkrädern',async()=>{
+test('Echte Türangeln und Griffe, Standfuss, Dachfreiheit und Hände an dreizehn Lenkrädern',async()=>{
   const data=async name=>Uint8Array.from(await readFile(new URL('../src/models/'+name+'.glb',import.meta.url))).buffer
   globalThis.self=globalThis
   globalThis.createImageBitmap=async()=>({width:1,height:1})
