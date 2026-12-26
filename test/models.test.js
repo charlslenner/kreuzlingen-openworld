@@ -57,13 +57,14 @@ test('Local GLBs supply articulated models and reusable tree instances',async()=
       return loader.parseAsync(Uint8Array.from(bytes).buffer,'')
     }))
     assert.deepEqual(player.animations.map(a=>a.name).sort(),['Idle','Jump','Run','Walk'])
-    let skinned=0, clothingMaps=0
+    let skinned=0
     player.scene.traverse(node=>{
       if(!node.isSkinnedMesh) return
       skinned++
-      if(node.material.map) clothingMaps++
+      assert.ok(node.material.vertexColors)
+      assert.equal(node.geometry.attributes.color.count,node.geometry.attributes.position.count)
     })
-    assert.ok(skinned>0 && clothingMaps>0)
+    assert.equal(skinned,1)
 
     const models=treeModels(trees.scene)
     // Beide Stufen stammen aus derselben GLB und teilen die Blattmaske.
