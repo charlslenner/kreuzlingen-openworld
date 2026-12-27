@@ -5,6 +5,7 @@ import { Car } from '../src/car.js'
 import { GEARS } from '../src/config.js'
 import { GameAudio } from '../src/audio.js'
 import { combustion,bandCount,EngineSound } from '../src/engineSound.js'
+import { rotorWave,RotorSound } from '../src/rotorSound.js'
 import { damageContact,resetDamage } from '../src/vehicleDamage.js'
 
 test('Neun eigene Klangfarben mit vier nahtlosen und pegelbegrenzten Drehzahlbereichen',()=>{
@@ -147,6 +148,110 @@ test('Schnelle Wechsel reservieren auch für ausklingende Motoren einen der fün
   tick(.07)
   assert.ok(audio.engines.has(s.vehicle))
   assert.equal(audio.engines.size,5)
+})
+
+test('Rotor läuft weich an und bleibt beim Absprung dieselbe räumliche Quelle',()=>{
+  const data=rotorWave()
+  let sum=0,energy=0
+  for(const sample of data) {
+    assert.ok(Math.abs(sample)<.88)
+    sum+=sample
+    energy+=sample**2
+  }
+  assert.ok(Math.abs(sum/data.length)<1e-6)
+  assert.ok(Math.sqrt(energy/data.length)>.1)
+  assert.ok(Math.abs(data.at(-1)-data[0])<.04)
+
+  const {audio,sources}=graph()
+  const helicopter={position:new Vector3(),velocity:new Vector3(),rotor:0,speed:0}
+  const s={vehicles:[],buses:[],helicopter,piloting:true}
+  const listener=new Vector3()
+  const tick=()=>{
+    audio.ctx.currentTime+=.05
+    audio.motors(s,listener,0,.05,false)
+  }
+  tick()
+  assert.equal(sources.length,0)
+  helicopter.rotor=.2
+  tick()
+  const rotor=audio.engines.get(helicopter)
+  assert.ok(rotor instanceof RotorSound)
+  assert.ok(rotor.source.playbackRate.value<.25)
+  helicopter.rotor=1
+  tick()
+  const level=rotor.gain.gain.value
+  assert.ok(level>.4 && level<.7)
+  assert.ok(rotor.source.playbackRate.value>1)
+  s.piloting=false
+  helicopter.position.set(15,45,0)
+  tick()
+  assert.equal(audio.engines.get(helicopter),rotor)
+  assert.equal(sources.length,1)
+  assert.ok(rotor.pan.pan.value>0 && rotor.pan.pan.value<.4)
+  assert.ok(rotor.gain.gain.value<level*.2)
+  helicopter.position.y=170
+  tick()
+  assert.equal(audio.engines.size,0)
+  assert.equal(rotor.gain.gain.value,0)
+  rotor.source.onended()
+  assert.ok(sources.every(s=>s.stopped && s.disconnected))
+  helicopter.position.set(0,0,0)
+  tick()
+  assert.equal(audio.engines.get(helicopter).source.buffer,rotor.source.buffer)
+  helicopter.rotor=0
+  tick()
+  assert.equal(audio.engines.size,0)
+})
+
+test('Auch der Helikopter belegt bei dichtem Verkehr einen der fünf Motorplätze',()=>{
+  const {audio}=graph(),p=new Vector3()
+  const helicopter={position:p,velocity:new Vector3(),rotor:1,speed:0}
+  const vehicles=Array.from({length:6},(_,i)=>{
+    const car=new Car()
+    car.ai=true
+    car.position.set(i,0,0)
+    return car
+  })
+  const session={vehicles,buses:[],vehicle:helicopter,helicopter,piloting:true}
+  audio.motors(session,p,0,1/60,false)
+  assert.equal(audio.engines.size,5)
+  assert.ok(audio.engines.get(helicopter) instanceof RotorSound)
+})
+
+test('Pause hält Rotor und Schirmgeräusch an, beim Fortsetzen startet keine zweite Schleife',()=>{
+  const {audio,sources}=graph()
+  audio.ctx.state='running'
+  audio.ctx.suspend=async()=>{audio.ctx.state='suspended'}
+  audio.ctx.resume=async()=>{audio.ctx.state='running'}
+  audio.nextMix=Infinity
+  const effects=[]
+  audio.shot=(...args)=>effects.push(args)
+  const h={position:new Vector3(10,68,0),velocity:new Vector3(),rotor:1,speed:3}
+  const p={position:new Vector3(14,60,0),velocity:new Vector3(0,-9,0),parachute:{open:0}}
+  const s={helicopter:h,subject:p,player:p,vehicles:[],buses:[]}
+  const tick=()=>audio.update(1/60,s,0,null,{})
+  tick()
+  audio.pause()
+  p.parachute.open=.4
+  tick()
+  assert.equal(effects.length,0)
+  assert.equal(sources.length,1)
+  assert.equal(audio.ctx.state,'suspended')
+  globalThis.window={AudioContext:class {}}
+  try {
+    audio.enable()
+    tick()
+    audio.pause()
+    audio.enable()
+    p.parachute.open=1
+    tick()
+    assert.equal(effects.length,2)
+    assert.equal(sources.length,1)
+    h.rotor=0
+    tick()
+    assert.equal(audio.engines.size,0)
+    assert.equal(sources[0].stopped,true)
+  } finally { delete globalThis.window }
 })
 
 test('Glasbruch und abgerissene Teile sind pro Schaden nur einmal hörbar, Reset gibt beides frei',()=>{

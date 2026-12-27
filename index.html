@@ -50,6 +50,16 @@
     </div>
     <div id="edge" class="glass" hidden></div>
     <div id="busInfo" class="glass" hidden><b id="busLine">923</b> <span id="busDestination">Altnau</span> <span id="busSpeed"></span></div>
+    <div id="flightInfo" class="glass" hidden>
+      <div class="flightReadings">
+        <b id="flightState">MH-6M</b>
+        <span title="Höhe über Grund"><strong id="altitude">0</strong> m</span>
+        <span><strong id="flightSpeed">0</strong> km/h</span>
+      </div>
+      <span id="flightKeys"></span>
+      <span id="flightTouch"></span>
+      <span id="flightHint" role="status" hidden></span>
+    </div>
     <button id="interact" class="glass" hidden><kbd>E</kbd><span id="interactText">Einsteigen</span></button>
     <div id="liftPanel" class="glass" role="group" aria-label="Zielgeschoss wählen" hidden>
       <button data-floor="0"><kbd>0</kbd>UG</button>
@@ -80,6 +90,16 @@
       </div>
     </div>
     <div id="stick" aria-label="Bewegen"><div id="knob"></div></div>
+    <div id="flightLift" hidden>
+      <button id="climb" class="driveButton">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m5 22 11-11 11 11"/></svg>
+        Steigen
+      </button>
+      <button id="descend" class="driveButton">
+        Sinken
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="m5 10 11 11 11-11"/></svg>
+      </button>
+    </div>
     <button class="action" id="run" aria-label="Rennen">
       <svg class="swimmer" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="29" cy="16" r="4" fill="currentColor" stroke="none"/>
@@ -123,6 +143,16 @@
       <dt>Gas / Bremse</dt><dd>Zwischen Pedalen gleiten · W und S</dd>
       <dt>Handbremse im Auto</dt><dd>Leertaste</dd>
       <dt>Hupen</dt><dd>Huptaste · H</dd>
+    </dl>
+    <h2>Helikopter und Fallschirm</h2>
+    <dl>
+      <dt>MH-6M</dt><dd>Schloss Bernegg, im Garten neben dem Pool einsteigen · E</dd>
+      <dt>Steigen / Sinken</dt><dd>Steigen oder Sinken halten · Leertaste und Shift</dd>
+      <dt>Vor / Zurück</dt><dd>Joystick · W und S</dd>
+      <dt>Drehen</dt><dd>Joystick · A und D</dd>
+      <dt>Abspringen</dt><dd>Ab 10 m auf Abspringen tippen oder E drücken. Der Helikopter fliegt selbst zurück.</dd>
+      <dt>Schirm öffnen</dt><dd>Automatisch oder früher mit der Aktionstaste · E</dd>
+      <dt>Gleiten</dt><dd>Seitlich lenken, vor zum Beschleunigen, zurück zum Bremsen · WASD</dd>
     </dl>
     </section>
     <section class="preferences">

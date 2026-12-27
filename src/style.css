@@ -44,6 +44,8 @@ button svg { width:52%; height:52% }
 }
 .address, .tools { position:absolute; top:max(var(--pad), env(safe-area-inset-top)); display:flex; align-items:center; gap:12px }
 .address { left:var(--left); border-radius:17px; padding:12px 19px 12px 13px; line-height:1.2 }
+.address>div { min-width:0 }
+#street { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .address strong { font-size:17px; letter-spacing:-.35px }
 #health {
   position:absolute; left:0; top:calc(100% + 7px); display:flex; align-items:center; gap:7px;
@@ -86,7 +88,10 @@ footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
 #error { margin:15vh auto; padding:28px; position:relative; background:#11243b; max-width:420px }
 @media(max-height:510px),(max-width:540px) {
   .tools>* { width:44px; height:44px }
-  .address { gap:9px; padding:8px 13px 8px 9px; border-radius:14px }
+  .address {
+    gap:9px; padding:8px 13px 8px 9px; border-radius:14px;
+    max-width:calc(100% - var(--left) - var(--right) - 104px)
+  }
   .address strong { font-size:14px }
   .address span { font-size:11px; margin-top:1px }
   .address svg { width:28px; height:28px }
@@ -162,7 +167,7 @@ dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,
   #interact { font-size:14px; min-height:42px; padding:8px 14px }
 }
 @media (max-width:460px) {
-  #interact { bottom:calc(var(--bottom) + var(--size)*1.97) }
+  #interact { bottom:calc(var(--bottom) + 2vh + var(--size)*1.97) }
   .steering { left:var(--left) }
   .pedals { right:var(--right) }
   .driveButton { width:clamp(50px,16vw,64px); height:clamp(50px,16vw,64px) }
@@ -206,6 +211,48 @@ dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,
 @media (max-width:520px) {
   #busInfo { bottom:calc(var(--bottom) + 2vh + 52px) }
   #busInfo, .passenger #interact { left:50%; right:auto; transform:translateX(-50%) }
+}
+
+#hud.flight :is(#run,#jump,#punch,#health) { display:none }
+.flight #interact { bottom:auto; top:max(var(--pad),env(safe-area-inset-top)) }
+.flight #edge { top:max(20%,calc(max(var(--pad),env(safe-area-inset-top)) + 54px)) }
+.flight .address { max-width:calc(50vw - var(--left) - 96px) }
+#flightInfo {
+  position:absolute; bottom:calc(var(--bottom) + 2vh); left:50%; transform:translateX(-50%);
+  display:grid; gap:5px; padding:9px 15px; border-radius:16px;
+  font-size:12px; color:#d8e3f4; text-align:center; white-space:nowrap;
+}
+.flightReadings { display:flex; gap:15px; justify-content:center; align-items:center; font-variant-numeric:tabular-nums }
+.flightReadings b { color:#12263c; background:#bce2ff; padding:4px 8px; border-radius:7px }
+.flightReadings strong { font-size:20px; color:white }
+#flightHint { color:#bce2ff; white-space:normal }
+#flightTouch { display:none }
+#flightLift {
+  position:absolute; right:calc(var(--right) + 2vw); bottom:calc(var(--bottom) + 2vh);
+  display:grid; gap:7px;
+}
+#flightLift button { font-size:12px; font-weight:650; align-content:center; gap:1px }
+#flightLift svg { width:26px; height:26px }
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) {
+  #flightLift { display:none }
+}
+@media (any-pointer:coarse), (hover:none) {
+  #flightKeys { display:none }
+  #flightTouch { display:block }
+}
+@media (max-height:510px), (max-width:540px) {
+  #flightInfo { gap:3px; padding:7px 11px; font-size:11px }
+  .flightReadings { gap:11px }
+  .flightReadings strong { font-size:17px }
+}
+@media (max-width:540px), (orientation:portrait) {
+  .flight .address { max-width:calc(100% - var(--left) - var(--right) - 104px) }
+  .flight #interact { top:calc(max(var(--pad),env(safe-area-inset-top)) + 58px) }
+  .flight #edge { top:calc(max(var(--pad),env(safe-area-inset-top)) + 112px) }
+  #flightInfo { bottom:calc(var(--bottom) + 2vh + var(--size)*2.28) }
+}
+@media (orientation:landscape) and (max-width:650px) {
+  #flightInfo { left:calc(50% + 22px) }
 }
 
 #horn,#handbrake {

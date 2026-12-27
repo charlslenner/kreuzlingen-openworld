@@ -73,7 +73,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
       const q=localPose(v)
       vehicles.push({...q,active:v===subject,width:v.spec.halfWidth*2,length:v.spec.halfLength*2})
     }
-    const changing=doors.update(dt,driving?null:p,vehicles)
+    const changing=doors.update(dt,driving || player.parachute?null:p,vehicles)
     const onFoot=!driving && !player.crash && !player.down && player.grounded
     if(input.liftFloor!=null) {
       if(onFoot) lift?.select(input.liftFloor,p)

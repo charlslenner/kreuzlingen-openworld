@@ -241,6 +241,37 @@ export function playerPose(root,model) {
     }
   }
 
+  // Knüppel, Kollektivhebel und Pedale aus der Blender-Studie. Beim
+  // Öffnen strecken sich die Arme zu den beiden Schlaufen am Tragegurt.
+  function airPose(player,clock) {
+    const open=player.parachute?.open??0
+    const pilot=player.ride?.helicopter
+    const bend=pilot?.106:-.11*open
+    if(pilot) body.position.set(0,.932,-.083)
+    tilt(hips,bend,0,0)
+    tilt(neck,-bend,.02*Math.sin(clock),pilot?.32*pilot.roll:0)
+    for(const limb of limbs) {
+      const {side,thigh,knee,foot}=limb
+      if(pilot) {
+        target.set(side<0?-.245:0,side<0?.986:1.082,-.288)
+        hold(limb,1,0)
+        target.set(.025+side*.085,.877,-.54)
+      } else {
+        target.set(side*(.658-.318*open),1.47+.239*open,-.154)
+        hold(limb,1,0)
+        const swing=.069*side*Math.sin(clock*3.3)
+        target.set(side*(.28-.124*open),.225+swing,.41-.669*open)
+      }
+      reach(thigh,knee,.433,.41,side*(pilot?.06:.18),pilot?.82:0,-1,1)
+      orient(foot,Math.PI/2+(pilot?-.21:.35),Math.PI,1)
+      knee.localToWorld(current.set(0,.41,0))
+      foot.localToWorld(target.set(0,.015,-.097))
+      foot.parent.worldToLocal(current)
+      foot.parent.worldToLocal(target)
+      foot.position.add(current.sub(target))
+    }
+  }
+
   function drivingPose(ride,clock) {
     const {smoothstep,lerp}=MathUtils
     const {vehicle:car,side:door,seatY,blend:b,settle,handle,inside,active,duck,weight,cross}=ride
@@ -329,6 +360,7 @@ export function playerPose(root,model) {
       for(const limb of limbs) limb.footHome.copy(limb.foot.position)
       changed.forEach((joint,i)=>saved[i].copy(joint.quaternion))
       posed=true
+      if(ride?.helicopter || player.parachute) return airPose(player,clock)
       if(ride) {
         if(ride.electric) kickPose(ride)
         else if(ride.car) drivingPose(ride,clock)

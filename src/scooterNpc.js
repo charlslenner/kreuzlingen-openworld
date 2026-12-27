@@ -451,7 +451,7 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
         const limit=close || near(trip.bike,car.position,27) ? .04 : .10
         while(pending>1e-8) {
           const step=Math.min(limit,pending)
-          trip.update(step,driving?null:player.position,car,subject.position,visible,blocked,chunks)
+          trip.update(step,driving || player.parachute && player.position.y>2?null:player.position,car,subject.position,visible,blocked,chunks)
           pending-=step
         }
       }

@@ -152,3 +152,97 @@ test('Durchgehende Daumenflächen wechseln Richtungen und Pedale bei fünf gleic
     assert.ok(!input.drive().handbrake && !looking)
   } finally {delete globalThis.window;delete globalThis.document}
 })
+
+test('MH-6M und Schirm trennen Höhenregler, Flugrichtung, Kamera und Aktionen',()=>{
+  const elements=new Map(),events={}
+  const get=id=>{
+    if(!elements.has(id)) elements.set(id,{
+      style:{},classList:{add(){},remove(){},toggle(){}},
+      getBoundingClientRect(){
+        const left=id==='stick'?0:600,width=id==='stick'?100:60
+        return {left,width,right:left+width,top:200,bottom:300,height:100}
+      },
+      setPointerCapture(n){this.id=n},hasPointerCapture(n){return n===this.id},
+      releasePointerCapture(){this.id=null}
+    })
+    return elements.get(id)
+  }
+  globalThis.document={getElementById:get,addEventListener(){}}
+  globalThis.window={addEventListener:(k,f)=>events[k]=f}
+  try {
+    let looking=false
+    const input=setupInput(get('game'),{beginLook(){looking=true},endLook(){looking=false},drag(){}},()=>{})
+    const press=code=>events.keydown({code,preventDefault(){}})
+    const touch=(id,type,pointerId,clientX,clientY)=>get(id)['onpointer'+type]({
+      pointerType:'touch',pointerId,clientX,clientY,button:0,preventDefault(){}})
+    const heli={grounded:true,speed:0,altitude:0}
+    const session={helicopter:heli,player:{},entry:()=>heli,buses:[],exitPoint:()=>heli.grounded||heli.altitude>=10}
+    input.display(session)
+    assert.equal(get('interactText').textContent,'MH-6M fliegen')
+    press('KeyW')
+    press('Space')
+    input.setMode(true,false,false,'pilot')
+    input.display(session)
+    const neutral={forward:0,turn:0,lift:0}
+    assert.deepEqual(input.flight(),neutral)
+    assert.ok(get('vehicleControls').hidden && !get('flightLift').hidden && !get('flightInfo').hidden)
+    assert.equal(get('interactText').textContent,'Aussteigen')
+    assert.match(get('flightKeys').textContent,/Leertaste halten/)
+    assert.match(get('flightTouch').textContent,/Steigen/)
+    Object.assign(heli,{grounded:false,altitude:9.8,speed:10})
+    input.display(session)
+    assert.ok(get('interact').disabled)
+    assert.match(get('flightHint').textContent,/10 m/)
+    assert.equal(get('altitude').textContent,'9')
+    assert.equal(get('flightSpeed').textContent,'36')
+    touch('stick','down',1,50,205)
+    touch('climb','down',2,630,223)
+    touch('game','down',3,325,120)
+    assert.ok(looking)
+    assert.deepEqual(input.flight(),{forward:1,turn:0,lift:1})
+    touch('climb','move',2,630,272)
+    touch('stick','move',1,95,250)
+    assert.deepEqual(input.flight(),{forward:0,turn:1,lift:-1})
+    touch('stick','move',1,50,290)
+    touch('climb','cancel',2,630,272)
+    assert.deepEqual(input.flight(),{forward:-1,turn:0,lift:0})
+    touch('stick','cancel',1,50,290)
+    press('KeyD')
+    press('KeyW')
+    press('Space')
+    assert.deepEqual(input.flight(),{forward:1,turn:1,lift:1})
+    events.keyup({code:'Space'})
+    press('ShiftRight')
+    assert.deepEqual(input.flight(),{forward:1,turn:1,lift:-1})
+    heli.altitude=35
+    input.display(session)
+    assert.ok(!get('interact').disabled && get('flightHint').hidden)
+    assert.equal(get('interactText').textContent,'Abspringen')
+    press('KeyE')
+    assert.ok(input.interact)
+    input.setMode(false,false,false,'parachute')
+    assert.ok(!looking && !input.interact && !input.jump && get('game').id===null)
+    assert.deepEqual(input.flight(),neutral)
+    heli.state='return'
+    session.player={parachute:{open:0,altitude:23},speed:5}
+    input.display(session)
+    assert.ok(get('flightLift').hidden && !get('interact').hidden)
+    assert.equal(get('interactText').textContent,'Schirm öffnen')
+    assert.match(get('flightHint').textContent,/Rückflug/)
+    press('Space')
+    press('KeyS')
+    press('KeyA')
+    assert.ok(!input.jump)
+    assert.deepEqual(input.flight(),{forward:-1,turn:-1,lift:0})
+    session.player.parachute.open=.1
+    input.display(session)
+    assert.ok(get('interact').hidden)
+    assert.equal(get('flightState').textContent,'Fallschirm')
+    events.blur()
+    assert.deepEqual(input.flight(),neutral)
+    input.setMode(false)
+    assert.ok(get('flightInfo').hidden)
+    press('Space')
+    assert.ok(input.jump)
+  } finally {delete globalThis.window;delete globalThis.document}
+})

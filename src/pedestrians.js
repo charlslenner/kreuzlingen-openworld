@@ -260,7 +260,7 @@ export class Pedestrians {
   }
 
   clear(p,x,z,session,escaping=false) {
-    if(!session.driving) {
+    if(!session.driving && !(session.player.parachute && session.player.position.y>2)) {
       const d=distance2(session.player.position,x,z)
       if(d<.58**2 && (!escaping || d<=distance2(session.player.position,p.x,p.z))) return false
     }

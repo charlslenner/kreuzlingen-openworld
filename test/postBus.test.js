@@ -30,6 +30,21 @@ test('923 hält an beiden Schildern der Weiherstrasse und kehrt ohne Kollision z
   assert.deepEqual(visits,[3084235525,984750958,3084235525])
 })
 
+test('Eine über der Strasse schwebende Figur blockiert den Bus nicht',()=>{
+  const bus=new PostBus(new CollisionWorld())
+  const distance=bus.distance+39
+  const position={...busPose(distance),y:19}
+  const player={parachute:{open:1},position,yaw:position.yaw}
+  // Vor dem Halt an der Weiherstrasse springt der Streckenzähler wieder auf null.
+  const clear=new PostBus(new CollisionWorld())
+  for(let i=0;i<120;i++) {
+    bus.update(.06,{player})
+    clear.update(.06,{})
+    assert.equal(bus.distance,clear.distance)
+  }
+  assert.ok(bus.distance>distance+6)
+})
+
 for(const name of ['player','bike','car']) test('Bus hält an und fährt wieder los – '+name,()=>{
   const bus=new PostBus(new CollisionWorld())
   const position=busPose(bus.distance+39)

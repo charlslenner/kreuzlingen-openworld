@@ -13,6 +13,8 @@ import { floorHeight } from './roadSurface.js'
 import { resetDamage } from './vehicleDamage.js'
 import { startBikeCrash,advanceBikeCrash } from './motorcycleCrash.js'
 import { A7Progress } from './a7Race.js'
+import { Helicopter } from './helicopter.js'
+import { descend, jumpOut } from './parachute.js'
 
 export class Session {
   a7Progress=new A7Progress()
@@ -28,12 +30,14 @@ export class Session {
     this.bike=bike
     this.employee=employee
     this.buses=Array.isArray(bus)?bus:bus?[bus]:[]
+    this.helicopter=new Helicopter(world)
     this.reset()
     this.kicks=createElectricScooters(world)
   }
 
   get subject() { return this.vehicle ?? this.player }
   get driving() { return this.vehicle!==null }
+  get piloting() { return this.vehicle===this.helicopter }
   get passenger() { return this.driving && this.buses.includes(this.vehicle) }
   get bus() { return this.passenger?this.vehicle:this.buses[0] }
   get scootering() { return this.vehicle!==null && this.vehicle===this.bike }
@@ -89,6 +93,7 @@ export class Session {
 
   reset() {
     this.a7Progress.reset()
+    this.helicopter.reset()
     this.cancelTransition()
     if(this.fleet.includes(this.vehicle)) this.park(this.vehicle)
     this.people?.reset()
@@ -185,7 +190,7 @@ export class Session {
   }
 
   entry() {
-    if(this.player.crash || this.player.down) return null
+    if(this.driving || this.player.parachute || this.player.crash || this.player.down) return null
     for(const bus of this.buses) if(this.canBoard(bus)) return bus
     const p=this.player.position
     let best=null,distance=Infinity
@@ -194,6 +199,7 @@ export class Session {
       const d=(p.x-point.x)**2+(p.z-point.z)**2
       if(d<distance) {best=vehicle;distance=d}
     }
+    consider(this.helicopter,this.helicopter.door(this,true))
     consider(this.bike,this.scooterEntry())
     for(const kick of this.kicks) consider(kick,this.scooterEntry(kick))
     consider(this.car,access(this,this.car))
@@ -203,6 +209,7 @@ export class Session {
 
   exitPoint() {
     if(!this.driving || this.transition) return null
+    if(this.piloting) return this.helicopter.door(this)
     if(this.passenger) return this.busExit()
     if(this.twoWheels) {
       if(boardingSpeed(this.vehicle)>.025 || this.scootering && this.vehicle.impact>=SCOOTER.crashSpeed) return null
@@ -219,6 +226,10 @@ export class Session {
 
   interact() {
     if(this.transition || this.player.crash || this.player.down) return false
+    if(this.player.parachute) {
+      this.player.parachute.deploy=true
+      return true
+    }
     if(this.passenger && !this.bus.accessible) {
       this.exitRequested=!this.exitRequested
       return true
@@ -226,6 +237,21 @@ export class Session {
     if(this.driving) {
       const point=this.exitPoint()
       if(!point) return false
+      if(this.piloting) {
+        const heli=this.helicopter
+        this.vehicle=null
+        if(heli.grounded) {
+          heli.park()
+          this.player.reset(point)
+          this.input.setMode(false)
+          this.follow.switchMode(false)
+        } else {
+          jumpOut(this.player,heli,point)
+          this.input.setMode(false,false,false,'parachute')
+          this.follow.switchMode(false,false,false,'parachute')
+        }
+        return true
+      }
       if(this.twoWheels) {
         this.vehicle.stop()
         this.transition={point,time:0,exiting:true}
@@ -246,6 +272,13 @@ export class Session {
     } else {
       const vehicle=this.entry()
       if(!vehicle) return false
+      if(vehicle===this.helicopter) {
+        this.vehicle=vehicle
+        vehicle.board(this.player)
+        this.input.setMode(true,false,false,'pilot')
+        this.follow.switchMode(true,false,false,'pilot')
+        return true
+      }
       if(vehicle===this.bike || vehicle.spec?.electric) {
         const {x:tx,z:tz,side}=this.scooterEntry(vehicle)
         if(!vehicle.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)) return false
@@ -335,16 +368,19 @@ export class Session {
   }
 
   updateProgress(dt) {
-    const driving=this.driving&&!this.passenger&&!this.transition&&!this.kicking&&!this.player.crash
+    const driving=this.driving&&!this.piloting&&!this.passenger&&!this.transition&&!this.kicking&&!this.player.crash
     this.a7Progress.update(dt,driving?this.vehicle:null)
   }
 
   update(dt,chunks) {
+    this.helicopter.update(dt,this,chunks)
     this.move(dt,chunks)
     this.updateProgress(dt)
   }
 
   move(dt,chunks) {
+    if(this.piloting) return
+    if(this.player.parachute) return descend(dt,this,chunks)
     if(this.player.crash) return advanceBikeCrash(this,dt,chunks)
     if(this.passenger) {
       if(this.exitRequested && this.bus.accessible) this.interact()
@@ -360,13 +396,15 @@ export class Session {
   }
 
   syncRider() {
-    if(this.transition || !this.driving || this.passenger) return
+    if(this.transition || !this.driving || this.passenger || this.piloting) return
     if(this.twoWheels) this.drawRider(1,0)
     else this.player.ride=carPose(this.vehicle,this.vehicle.position,1,0)
   }
 
   blocksPedestrian(x,z) {
     if(!this.vehicle || this.passenger) return false
+    if(this.piloting) return this.helicopter.altitude<2 &&
+      Math.hypot(x-this.vehicle.position.x,z-this.vehicle.position.z)<2.3
     if(this.transition) {
       const p=this.transition.point
       if(Math.hypot(x-p.x,z-p.z)<BODY+.26) return true

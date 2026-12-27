@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { worldY } from './terrain.js'
 import { MOVEMENT } from './config.js'
-import { createAvatar } from './avatar.js'
+import { createAvatar, pilotSeat, positionJumper } from './avatar.js'
 import { playerPose } from './playerPose.js'
 import { punchAlignment } from './strike.js'
 
@@ -37,13 +37,16 @@ export function characterModel(scene) {
       root.visible=!hidden
       if(hidden) return
       const ride=player.ride
-      if(ride) root.position.set(ride.x,ride.y,ride.z)
-      else root.position.copy(player.position)
-      root.position.y=worldY(ride??player.position)
       // Die Trefferbahn ist auch am Hang auf die Weltvertikale bezogen.
       const align=punchAlignment(player.punch)
       const incline=(player.incline??0)*(1-align)*(1-(player.swimBlend||0))
-      root.rotation.set(ride?.pitch??incline,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
+      if(ride?.helicopter) pilotSeat(root,ride.helicopter)
+      else if(player.parachute) positionJumper(root,player)
+      else {
+        const p=ride??player.position
+        root.position.set(p.x,worldY(p),p.z)
+        root.rotation.set(ride?.pitch??incline,ride?.yaw ?? player.yaw,-(ride?.lean??0),'YXZ')
+      }
       if(player.crash) {
         const {side,fall,lift}=player.crash
         const angle=fall*1.46
@@ -58,9 +61,10 @@ export function characterModel(scene) {
       const {damp,smoothstep,clamp}=T.MathUtils
       clock+=dt
       const swim=player.swimBlend||0
-      gait=ride || player.swimming?0:damp(gait,(1-swim)*smoothstep(player.speed,.05,1.7),20,dt)
+      const posed=ride || player.swimming || player.parachute
+      gait=posed?0:damp(gait,(1-swim)*smoothstep(player.speed,.05,1.7),20,dt)
       sprint=damp(sprint,smoothstep(player.speed,MOVEMENT.walk,MOVEMENT.run),13,dt)
-      flight=ride || player.swimming?0:damp(flight,player.grounded?0:1-swim,24,dt)
+      flight=posed?0:damp(flight,player.grounded?0:1-swim,24,dt)
       const phase=player.phase/(2*Math.PI)
       const [idle,walk,run,jump]=actions
       idle.time=clock%idle.getClip().duration

@@ -4,6 +4,7 @@ import { createUnus,createUnusModel } from './unus.js'
 import { createEgelsee,createEgelseeModel } from './egelsee.js'
 import { egelseeBoundary } from './egelseeSite.js'
 import { electricScooterModels } from './electricScooterModel.js'
+import { aviationModel } from './aviationModel.js'
 import * as T from 'three'
 import { playIntro } from './intro.js'
 import { Session } from './session.js'
@@ -22,7 +23,7 @@ import { createHills } from './a7Horizon.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { A7, COMBAT, WORLD } from './config.js'
+import { A7, COMBAT, FLIGHT, WORLD } from './config.js'
 import { createFleet } from './fleet.js'
 import { trafficModels } from './trafficModels.js'
 import { loadVehicleModels } from './vehicleModels.js'
@@ -206,6 +207,7 @@ async function start(intro) {
   },sound)
   input.cancelPunch=()=>combat.cancelBuffer()
   const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
+  const drawAviation=aviationModel(actors,session,refreshHouse)
   const drawKicks=electricScooterModels(actors,session.kicks)
   const vehicles=[session.car,session.bike,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
@@ -245,10 +247,10 @@ async function start(intro) {
       busVisible=draw(vehicle,vehicle.update(dt,session),subject.position)||busVisible
     if(session.passenger) player.position.copy(session.bus.position)
     lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
-    employee.update(dt,subject.position,driving?null:session.player.position,visible,blocksEmployee,chunks)
+    employee.update(dt,subject.position,driving || player.parachute?null:session.player.position,visible,blocksEmployee,chunks)
     stepTraffic(dt,session,chunks,visible)
     effects.update(dt,vehicles,subject.position,visible)
-    if(!driving && !player.crash) player.observe(dt,world,vehicles,people)
+    if(!driving && !player.crash && !player.parachute) player.observe(dt,world,vehicles,people)
     for(const v of vehicles) {
       if(v.horn>0 && !v.hornActive) people.alert('horn',v.position,1,v.owner??v)
       if(v.impact>3 && !v.impactActive) people.alert('impact',v.position,v.impact,v.owner??v)
@@ -331,7 +333,7 @@ async function start(intro) {
     const axes=input.axes(), drive=input.drive()
     const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
       subject.settling || subject.collisionTime || session.transition)
-    const moving=buildingMoving || session.passenger || rolling || player.crash || combat.melee.active.size || player.hurt || player.down ||
+    const moving=buildingMoving || session.helicopter.active || player.parachute || session.passenger || rolling || player.crash || combat.melee.active.size || player.hurt || player.down ||
       effects.active || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
       axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
@@ -357,6 +359,7 @@ async function start(intro) {
       advanceWind(idleAnimation)
       drawCity(subject.position)
       avatar.draw(player,idleAnimation,session.passenger || closeView)
+      drawAviation(idleAnimation)
       lady.draw(idleAnimation,subject.position)
       scooterNPC.draw(subject.position)
       employee.draw(subject.position)
@@ -368,9 +371,10 @@ async function start(intro) {
     chunks.plan(subject.position,subject.velocity,follow.yaw)
     chunks.pump()
     if(!house.riding) session.update(dt,chunks)
+    else session.helicopter.update(dt,session,chunks)
     driving=session.driving
     subject=session.subject
-    combat.update(dt,player,input.punch,driving || !!player.crash)
+    combat.update(dt,player,input.punch,driving || !!player.crash || !!player.parachute)
     if(combat.struck) follow.punch(combat.side,combat.power)
     input.punch=false
     updateNPCs(dt,subject,driving)
@@ -378,15 +382,17 @@ async function start(intro) {
     scooterNPC.draw(subject.position)
     employee.draw(subject.position)
     const {x,y,z}=subject.position
-    const inside=!driving && contains(shop.p,x,z)
-    const aboard=!driving && chunks.train.inside(subject.position)
-    closeView=follow.update(dt,subject,inside || aboard || house.inside,driving,session.transition,combat.opponent?.(),house.riding)
-    if(!driving && house.inside && follow.distance<1.25) closeView=true
+    const airborne=session.piloting || !!player.parachute
+    const inside=!driving && !airborne && contains(shop.p,x,z)
+    const aboard=!driving && !airborne && chunks.train.inside(subject.position)
+    closeView=follow.update(dt,subject,inside || aboard || house.inside,driving,session.transition,combat.opponent?.(),house.riding,session)
+    if(!driving && !airborne && house.inside && follow.distance<1.25) closeView=true
     sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
     sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,session.passenger || closeView)
+    drawAviation(dt)
     lady.draw(dt,subject.position)
-    shadow.visible=!driving && !house.riding && !player.water
+    shadow.visible=!driving && !house.riding && !player.water && (!player.parachute || player.parachute.altitude<7)
     const floor=floorHeight(x,z,y)
     shadow.position.set(x,terrain(x,z)+(player.grounded?y:floor)+.016,z)
     if(shadow.visible) {
@@ -399,15 +405,16 @@ async function start(intro) {
     drawCity(subject.position)
     input.display(session)
     const route=a7Position(x,z)
-    const onA7=route&&route.edge>=0&&Math.abs(route.h-worldY(subject.position))<3
+    const onA7=!airborne&&route&&route.edge>=0&&Math.abs(route.h-worldY(subject.position))<3
     updateLight(subject.position,camera,onA7?route:null,driving?subject:null)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
     const distance=Math.hypot(x-centre[0],z-centre[1])
     landmark.visible=distance<WORLD.buildingMedium+(landmark.visible?WORLD.hysteresis:0)
     outline.visible=!landmark.visible && distance<WORLD.buildingView+(outline.visible?WORLD.hysteresis:0)
-    const atBorder=distance>country.safeRadius-4 && distance<=WORLD.radius && country.nearest(x,z).d<4
-    const edgeLabel=atBorder?'Landesgrenze Schweiz':onA7||distance<WORLD.radius-2?'':
-      egelseeBoundary(x,z,driving)??radialLabel
+    const margin=session.piloting?FLIGHT.radius:0
+    const atBorder=distance+margin>country.safeRadius-4 && distance<=WORLD.radius && country.nearest(x,z).d<4+margin
+    const edgeLabel=atBorder?'Landesgrenze Schweiz':onA7||distance+margin<WORLD.radius-2?'':
+      airborne?radialLabel:egelseeBoundary(x,z,driving)??radialLabel
     edge.hidden=!edgeLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=onA7?null:chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))

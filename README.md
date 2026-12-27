@@ -20,6 +20,25 @@ Die offene Halle verbindet Salon, Küche, Fitnessraum, Garage und Garten. Die Tr
 
 Das [Spielmodell](src/models/bernegg.glb) ist eine freie Interpretation des Schlosses. Der Inventarpunkt liegt im Mitteltrakt, vier Meter westlich des Modellursprungs. Der Westgarten ist schmaler als im Blender-Entwurf, damit das Ökonomiegebäude und die Strasse frei bleiben. Die Beckentiefe von 2 m ist ein Spielwert. Für einen erneuten Export aus der lokalen Arbeitsdatei dient `node scripts/berneggExport.mjs ".tools/Bernegg/Lieferung/Schloss Bernegg.blend" "Pfad/blender.exe"`. Die Geländeanschlüsse stehen in [berneggSite.js](src/berneggSite.js).
 
+### MH-6M Little Bird und Fallschirm
+
+Im Schlossgarten neben dem Pool steht der **MH-6M** auf dem weissen H. Geh an eine der beiden Cockpitseiten und drücke **E** oder tippe auf **MH-6M fliegen**.
+
+| Aktion | Tastatur | Touchscreen |
+| --- | --- | --- |
+| Abheben und steigen | Leertaste halten, bis der Rotor hochgedreht hat | **Steigen** halten |
+| Vorwärts, rückwärts und drehen | **W/S** und **A/D** | Joystick links |
+| Sinken und auf einer freien, ebenen Fläche landen | **Shift** halten | **Sinken** halten |
+| Am Boden aussteigen oder ab 10 m Höhe abspringen | **E** | **Aussteigen** oder **Abspringen** |
+| Schirm früh öffnen | **E** im freien Fall | **Schirm öffnen** |
+| Mit dem Schirm lenken, beschleunigen oder bremsen | **A/D**, **W** oder **S** | Joystick seitwärts, nach vorn oder nach hinten |
+
+Lass die Steuerung los, um im Schwebeflug zu bleiben. Der Flugbereich endet an der Schweizer Grenze und am 1’000-m-Kreis. Für den Absprung brauchst du seitlich und unter dem Helikopter genug Platz. Der Fallschirm öffnet sich nach kurzem freien Fall automatisch, bei geringer Höhe früher. Nach dem Aufsetzen gehst du wieder zu Fuss.
+
+Beim Absprung fliegt derselbe Helikopter selbstständig zum Schloss zurück. Ist der Landeplatz besetzt, wartet er darüber. Nach einer manuellen Landung bleibt er dort stehen, wo du aussteigst. **Zurück zur Tankstelle** stellt ihn wieder auf das H.
+
+Die Flugwerte stehen in [config.js](src/config.js) unter `FLIGHT`. Für den erneuten Export aus der lokalen Datei `.tools/MH-6/MH-6M_Little_Bird.blend` dient `node scripts/littleBirdExport.mjs "Pfad/blender.exe"`. Zum Spielen genügt das mitgelieferte [Modell](src/models/littleBird.glb).
+
 ## Bad Egelsee an der Hauptstrasse 88a
 
 Vom Tamoil-Start sind es zu Fuss rund 1,4 km über Finkernweg, Schützenstrasse, Löwenkreisel und Bärenkreisel. Folge ab dem Bärenkreisel der Hauptstrasse nach Südosten. Biege beim Schild **Bad Egelsee 88a** rechts in den Hof ein. Die Glastür liegt rechts unter dem Vordach. Der Eingang liegt im Spiel rund 41 m ausserhalb des 1’000-m-Kreises. Nur zu Fuss kannst du hier der Hauptstrasse bis zum Zugang folgen und das ganze Bad betreten. Für Fahrzeuge gilt beim Egelsee die bisherige Grenze.

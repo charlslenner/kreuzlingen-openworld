@@ -84,7 +84,18 @@ export const SWIM = Object.freeze({
   drag: 6.8
 })
 
+// Spielwerte in Metern und Sekunden. Die Rotorfläche und der nach hinten
+// versetzte Heckrotor müssen auch beim Drehen zwischen Gebäuden frei bleiben.
+export const FLIGHT=Object.freeze({
+  speed:38, reverse:11, climb:13, sink:9, ceiling:145, turn:1.64,
+  spool:1.2, spinDown:2.4, rotorSpeed:45, radius:6, rotorRadius:4.2, halfWidth:1.14,
+  halfLength:2, jumpHeight:10, returnSpeed:48, returnClimb:16, returnSink:12,
+  freefall:1.15, deploy:.72, glide:9, fastGlide:14, brake:2.1,
+  descent:4.15, canopyTurn:1.94
+})
+
 export const CAMERA = Object.freeze({
+  helicopter:11.6, helicopterPitch:.41, parachute:9.5, parachutePitch:.50,
   walk: 3.95,
   shop: 2.95,
   bike: 4.85,

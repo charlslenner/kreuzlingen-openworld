@@ -122,7 +122,8 @@ export class PostBus {
       this.wait=Math.max(0,this.wait-dt)
       return
     }
-    const blocked=(p,d=0)=>!country.fits(p.x,p.z,p.yaw,BUS.halfWidth,BUS.halfLength) || (!driving && overlaps(p,player,.33,.33)) ||
+    const pedestrian=!driving && player && !(player.parachute && player.position.y>3.24)
+    const blocked=(p,d=0)=>!country.fits(p.x,p.z,p.yaw,BUS.halfWidth,BUS.halfLength) || (pedestrian && overlaps(p,player,.33,.33)) ||
       overlaps(p,car,CAR.halfWidth,CAR.halfLength) ||
       overlaps(p,bike,SCOOTER.halfWidth,SCOOTER.halfLength) ||
       kicks?.some(v=>Math.abs(v.position.y)<2 && overlaps(p,v,v.spec.halfWidth,v.spec.halfLength)) ||

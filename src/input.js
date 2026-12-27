@@ -1,6 +1,10 @@
-import { CAMERA,DYNAMICS } from './config.js'
+import { CAMERA,DYNAMICS,FLIGHT } from './config.js'
 
 const get = id => document.getElementById(id)
+function setText(element,text) {
+  if(element.textContent!==text) element.textContent=text
+}
+const limit=v=>Math.max(-1,Math.min(1,v))
 
 export function steeringValue(x) {
   const dead=DYNAMICS.steerDeadZone
@@ -23,10 +27,14 @@ export function setupInput(canvas, camera, reset, sound) {
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
   const panel=get('liftPanel')
+  const hud=get('hud'),flightInfo=get('flightInfo'),flightLift=get('flightLift')
+  const flightState=get('flightState'),flightSpeed=get('flightSpeed'),altitude=get('altitude'),flightHint=get('flightHint')
+  const flightKeys=get('flightKeys'),flightTouch=get('flightTouch')
   let currentFloor=null,currentStops
   const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
   const line=get('busLine'), destination=get('busDestination')
   let driving=false, mode='foot',swimming=false
+  const steeringRoad=()=>mode==='car'||mode==='bike'
   let locked=false, lockFailed=false, pending=false
   const sensitivity=get('sensitivity'),invert=get('invertY')
   try {
@@ -47,19 +55,31 @@ export function setupInput(canvas, camera, reset, sound) {
     horn:false,
     interact:false,
     drive:()=>drivingAxes(keys,buttons,x),
-    setMode(value,scooter=false,passenger=false) {
-      const next=passenger?'bus':!value?'foot':scooter?'bike':'car'
+    flight() {
+      const up=buttons.has('climb') || keys.has('Space')
+      const down=buttons.has('descend') || keys.has('ShiftLeft') || keys.has('ShiftRight')
+      return {
+        forward:limit(y + keys.has('KeyW') - keys.has('KeyS')),
+        turn:limit(x + keys.has('KeyD') - keys.has('KeyA')),
+        lift:mode==='pilot'?Number(up)-Number(down):0
+      }
+    },
+    setMode(value,scooter=false,passenger=false,airMode) {
+      const next=airMode || (passenger?'bus':!value?'foot':scooter?'bike':'car')
       // Beim Herantreten wird auf Fahrsteuerung gewechselt. Bis die Tür
       // schliesst, können Gas und Lenkung bereits bewusst gehalten werden.
       if(next!==mode || next==='foot' || next==='bus') clear()
       else input.interact=input.jump=input.punch=input.horn=false
       mode=next
       driving=value
-      stick.setAttribute?.('aria-label',value?'Lenken':'Bewegen')
-      get('hud').classList.toggle('driving',value)
-      get('hud').classList.toggle('passenger',passenger)
-      get('vehicleControls').hidden=!value || passenger
-      get('handbrake').hidden=scooter || passenger
+      stick.setAttribute?.('aria-label',airMode?'Flugrichtung und Tempo':value?'Lenken':'Bewegen')
+      hud.classList.toggle('driving',value && !airMode)
+      hud.classList.toggle('passenger',passenger)
+      hud.classList.toggle('flight',!!airMode)
+      flightLift.hidden=mode!=='pilot'
+      flightInfo.hidden=!airMode
+      get('vehicleControls').hidden=!steeringRoad()
+      get('handbrake').hidden=scooter || passenger || !!airMode
       busInfo.hidden=!passenger
       interact.hidden=!value
       interact.disabled=false
@@ -73,7 +93,8 @@ export function setupInput(canvas, camera, reset, sound) {
         get('run').setAttribute?.('aria-label',swimming?'Schneller schwimmen':'Rennen')
       }
       const house=session.house??session.dolden
-      const floor=house?.panel??null
+      const airborne=mode==='pilot' || mode==='parachute'
+      const floor=airborne?null:house?.panel??null
       if(floor!==currentFloor || floor!==null && currentStops!==house.names) {
         currentStops=house?.names
         currentFloor=floor
@@ -86,6 +107,10 @@ export function setupInput(canvas, camera, reset, sound) {
             if(!button.hidden) button.lastChild.textContent=currentStops[index]
           }
         }
+      }
+      if(airborne) {
+        displayFlight(session)
+        return
       }
       if(session.transition) {
         interact.disabled=true
@@ -118,6 +143,7 @@ export function setupInput(canvas, camera, reset, sound) {
         const vehicle=session.entry()
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
+          vehicle && vehicle===session.helicopter ? 'MH-6M fliegen' :
           vehicle && vehicle===session.bike ? vehicle.fall?'Aufrichten und fahren':'Motorrad fahren' :
           vehicle?.spec?.electric ? 'E-Scooter fahren' : vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text
@@ -143,6 +169,36 @@ export function setupInput(canvas, camera, reset, sound) {
     }
   }
 
+  function displayFlight(session) {
+    const heli=session.helicopter,chute=session.player.parachute
+    const pilot=mode==='pilot'
+    const height=pilot?heli.altitude:chute.altitude
+    setText(altitude,String(Math.max(0,Math.floor(height))))
+    setText(flightSpeed,String(Math.round(3.6*Math.abs(pilot?heli.speed:session.player.speed))))
+    setText(flightState,pilot?'MH-6M':chute.open>0?'Fallschirm':'Freier Fall')
+    let hint='',blocked=false
+    if(pilot) {
+      blocked=!session.exitPoint()
+      setText(label,heli.grounded?'Aussteigen':'Abspringen')
+      setText(flightKeys,heli.grounded?'Zum Abheben die Leertaste halten':'W/S fliegen · A/D drehen · Leertaste ↑ · Shift ↓')
+      setText(flightTouch,heli.grounded?'Zum Abheben «Steigen» halten':'Joystick zum Fliegen und Drehen')
+      if(heli.landingBlocked) hint='Zum Landen eine freie, ebene Fläche suchen'
+      else if(blocked) hint=heli.grounded?'Freien Platz zum Aussteigen suchen':
+        height<FLIGHT.jumpHeight?'Zum Absprung auf '+FLIGHT.jumpHeight+' m steigen':'Seitlich Platz schaffen'
+    } else {
+      setText(label,'Schirm öffnen')
+      setText(flightKeys,'A/D lenken · W beschleunigen · S bremsen')
+      setText(flightTouch,'Joystick zum Lenken und Bremsen')
+      if(heli.state==='return') hint='MH-6M auf Rückflug nach Bernegg'
+    }
+    const hidden=!pilot && chute.open>0
+    if(interact.hidden!==hidden) interact.hidden=hidden
+    if(interact.disabled!==blocked) interact.disabled=blocked
+    const hideHint=!hint
+    if(flightHint.hidden!==hideHint) flightHint.hidden=hideHint
+    setText(flightHint,hint)
+  }
+
   // Eine Lenkfläche und eine Pedalfläche mit je einem eigenen Finger.
   // Der ursprüngliche Empfänger behält den Pointer auch beim Hinüberziehen.
   const cancel = []
@@ -161,7 +217,7 @@ export function setupInput(canvas, camera, reset, sound) {
     element.onpointerdown = e => {
       if (id !== null || group?.busy || menu.open || e.button !== 0) return
       if(element===canvas && e.pointerType==='mouse' && locked) {
-        if(!driving) input.punch=true
+        if(mode==='foot') input.punch=true
         return
       }
       e.preventDefault()
@@ -181,18 +237,19 @@ export function setupInput(canvas, camera, reset, sound) {
     }
   }
 
-  const steering={},pedals={},gas=get('gas'),left=get('left'),right=get('right')
+  const steering={},left=get('left'),right=get('right')
   function steer(e,initial=0) {
     const rect=steering.rect??=stick.getBoundingClientRect?.()
-    const radius=(rect?.width??0)*(driving?.33:.34)
+    const road=steeringRoad()
+    const radius=(rect?.width??0)*(road?.33:.34)
     const dx=radius ? (e.clientX-rect.left-rect.width/2)/radius : initial
-    const dy=driving || !radius ? 0 : (e.clientY-rect.top-rect.height/2)/radius
+    const dy=road || !radius ? 0 : (e.clientY-rect.top-rect.height/2)/radius
     const scale = Math.max(1, Math.hypot(dx, dy))
     x = dx/scale
     y = -dy/scale
-    const value=driving?steeringValue(x):x
+    const value=road?steeringValue(x):x
     knob.style.transform = `translate(${value*radius}px,${-y*radius}px)`
-    if(driving) {
+    if(road) {
       left.classList.toggle('held',value<0)
       right.classList.toggle('held',value>0)
     }
@@ -204,31 +261,38 @@ export function setupInput(canvas, camera, reset, sound) {
     left.classList.remove('held')
     right.classList.remove('held')
   }
-  function pedal(id) {
-    for(const name of ['brake','gas']) {
-      if(name===id) buttons.add(name)
-      else buttons.delete(name)
-      get(name).classList.toggle('held',name===id)
-    }
-  }
-  function slide(e) {
-    const {a,b}=pedals
-    if(!a || !b) return
-    if(e.clientX<a.left-22 || e.clientX>b.right+22 ||
-       e.clientY<b.top-22 || e.clientY>b.bottom+22) return pedal(null)
-    pedal(e.clientX<(a.right+b.left)/2?'brake':'gas')
-  }
   const noop = () => {}
   for(const [surface,initial] of [[stick,0],[left,-1],[right,1]])
     bind(surface,e=>steer(e,initial),steer,centre,noop,steering)
-  for(const id of ['brake','gas']) bind(get(id),()=>{
-    pedals.a=brake.getBoundingClientRect?.()
-    pedals.b=gas.getBoundingClientRect?.()
-    pedal(id)
-  },slide,()=>pedal(null),noop,pedals)
+  // Pedale und Höhenregler lassen sich mit demselben Finger wechseln.
+  function bindPair(first,second,vertical) {
+    const pair={},ids=[first,second]
+    function activate(id) {
+      for(const name of ids) {
+        if(name===id) buttons.add(name)
+        else buttons.delete(name)
+        get(name).classList.toggle('held',name===id)
+      }
+    }
+    function slide(e) {
+      const {a,b}=pair
+      if(!a || !b) return
+      if(e.clientX<a.left-22 || e.clientX>b.right+22 ||
+         e.clientY<Math.min(a.top,b.top)-22 || e.clientY>b.bottom+22) return activate(null)
+      const onFirst=vertical?e.clientY<(a.bottom+b.top)/2:e.clientX<(a.right+b.left)/2
+      activate(onFirst?first:second)
+    }
+    for(const id of ids) bind(get(id),()=>{
+      pair.a=get(first).getBoundingClientRect?.()
+      pair.b=get(second).getBoundingClientRect?.()
+      activate(id)
+    },slide,()=>activate(null),noop,pair)
+  }
+  bindPair('brake','gas',false)
+  bindPair('climb','descend',true)
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
-  bind(get('punch'), () => { if(!driving) input.punch=true }, noop, noop)
+  bind(get('punch'), () => { if(mode==='foot') input.punch=true }, noop, noop)
   function honk() {
     if(mode==='car' || mode==='bike') input.horn=true
   }
@@ -280,7 +344,7 @@ export function setupInput(canvas, camera, reset, sound) {
     track(e)
   }, ()=>camera.endLook(), e=>{
     if(e.pointerType==='mouse' && !dragged && Math.hypot(e.clientX-startX,e.clientY-startY)<5 &&
-      !capture() && !driving) input.punch=true
+      !capture() && mode==='foot') input.punch=true
   })
 
   function clearPunch() {
@@ -345,7 +409,7 @@ export function setupInput(canvas, camera, reset, sound) {
     }
     if (e.code === 'Space') {
       e.preventDefault()
-      if (!driving) input.jump = true
+      if (mode==='foot') input.jump = true
     }
     keys.add(e.code)
   })

@@ -5,6 +5,25 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attacks,crouch,punchAlignment,punchWeight,stagger } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
 
+// Linker Sitz im MH-6M. Im Figurensystem zeigt −Z, in der Zelle +Z nach vorn.
+export function pilotSeat(root,h) {
+  root.position.copy(h.position)
+  root.position.y=worldY(h.position)
+  root.rotation.set(h.pitch,h.yaw,h.roll,'YXZ')
+  root.translateX(.291).translateZ(.49).rotateY(Math.PI)
+}
+
+// Der Gurt verschiebt sich mit der Figur um die Hüfte. Beim Strecken der
+// Leinen zieht die Kappe den Körper aus der Bauchlage in den Sitz.
+export function positionJumper(root,player) {
+  const {age,bank,open}=player.parachute
+  const dive=T.MathUtils.smoothstep(age,0,.46)*(1-T.MathUtils.smoothstep(open,0,.53))
+  root.rotation.set(-.97*dive,player.yaw,bank,'YXZ')
+  root.position.copy(player.position)
+  root.position.y=worldY(player.position)+.93
+  root.translateY(-.93)
+}
+
 // Auch während des Ladens und bei einem Lesefehler dasselbe Outfit zeigen.
 export function createAvatar(scene) {
   const shirt = 0x333447, collar = 0x232432, jeans = 0x95a3b6, white = 0xf6f4f2
@@ -127,6 +146,25 @@ export function createAvatar(scene) {
     head.rotation.y=(player.glance||0)*(1-(player.guard||0))
     hips.position.y-=.09*(player.takeoff||0)+.045*(player.pivot||0)
     root.rotation.z=.16*player.turnLean+.1*(player.shoulder||0)
+    if(player.ride?.helicopter || player.parachute) {
+      drawRide(null)
+      const pilot=player.ride?.helicopter
+      const open=player.parachute?.open??0
+      if(pilot) pilotSeat(root,pilot)
+      else positionJumper(root,player)
+      hips.position.y=pilot?1.06:.928
+      hips.rotation.y=torso.rotation.y=0
+      torso.rotation.x=pilot?-.16:.12*open
+      head.rotation.x=-torso.rotation.x
+      for(const {thigh,shin,arm,wrist,side} of limbs) {
+        thigh.rotation.x=pilot?1.98:.16+.49*open
+        shin.rotation.x=pilot?-1.55:-.74
+        arm.rotation.z=side*(pilot?.09:1.31-.83*open)
+        arm.rotation.x=pilot?.47:2.12*open
+        wrist.rotation.x=pilot?1.08:.56
+      }
+      return
+    }
     drawRide(player.ride)
     if(!player.ride && (player.hurt || player.down)) {
       const hurt=stagger(player),fold=crouch(player)

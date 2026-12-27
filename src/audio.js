@@ -5,6 +5,8 @@ import { surfaceType } from './surfaceType.js'
 import { MOVEMENT,WORLD } from './config.js'
 import { attacks } from './strike.js'
 import { EngineSound } from './engineSound.js'
+import { RotorSound } from './rotorSound.js'
+import { worldY } from './terrain.js'
 
 const {clamp,smoothstep}=MathUtils
 const levels=['master','vehicles','effects','ambience']
@@ -303,7 +305,17 @@ export class GameAudio {
   motors(session,p,yaw,dt,inside) {
     const {nearest,engines}=this,t=this.ctx.currentTime
     nearest.length=0
+    // Auch auf dem selbstständigen Rückflug bleibt derselbe Rotor aktiv.
+    // Er teilt sich die fünf Motorplätze mit dem Strassenverkehr.
+    const heli=session.helicopter
+    if(heli?.rotor>0) {
+      const q=heli.position
+      const distance=(q.x-p.x)**2+(q.z-p.z)**2+(worldY(q)-worldY(p))**2
+      if(distance<160**2) nearest.push({body:heli,kind:'rotor',
+        priority:session.piloting?-1:distance*(engines.has(heli)?.8:1)})
+    }
     for(const body of session.vehicles) {
+      if(body===heli) continue
       const distance=body.position.distanceToSquared(p)
       if(distance>=72**2) continue
       let entry=this.events.get(body)
@@ -379,26 +391,40 @@ export class GameAudio {
 
   vehicle(body,kind,listener,yaw,dt,inside,starting) {
     const dx=body.position.x-listener.x,dz=body.position.z-listener.z
-    const distance=Math.hypot(dx,dz)
+    const rotor=kind==='rotor'
+    const height=rotor || listener.y>3 ? worldY(body.position)-worldY(listener) : 0
+    const distance=Math.hypot(dx,height,dz)
     let sound=this.engines.get(body)
     const pan=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/(distance+1)
     if(!sound) {
-      sound=new EngineSound(this,kind,pan,starting && kind!=='bus' && !body.ai && Math.abs(body.speed)<.5)
+      sound=rotor?new RotorSound(this,pan):
+        new EngineSound(this,kind,pan,starting && kind!=='bus' && !body.ai && Math.abs(body.speed)<.5)
       this.engines.set(body,sound)
     }
-    sound.update(body,attenuation(distance,72)*(inside?.45:1),pan,distance,dt)
+    sound.update(body,attenuation(distance,rotor?160:72)*(inside?.45:1),pan,distance,dt)
   }
 
   update(dt,session,yaw,index,combat,employee,rider) {
     if(!this.ctx || this.paused || this.disabled || this.ctx.state!=='running') return
     const {player,subject,driving}=session
     const p=subject.position,t=this.ctx.currentTime
-    const inside=!driving && (contains(shop.p,p.x,p.z) || !!session.egelsee?.inside)
-    if(!driving && combat) this.actorSounds(player,combat,index)
+    const chute=player.parachute
+    const flying=!!(session.piloting || chute)
+    const inside=!driving && !flying && (contains(shop.p,p.x,p.z) || !!session.egelsee?.inside)
+    if(chute) {
+      // Kein Laufgeräusch im freien Fall. Beim Aufspannen einmalig
+      // Stoff und Leinen hörbar machen, danach übernimmt der Fahrtwind.
+      if(!this.deployed && chute.open>.16) {
+        this.shot(this.effects,.34,.28,2600,350,.042)
+        this.shot(this.effects,.17,.18,570,115,.009,.068)
+      }
+      this.airborne=true
+    } else if(!driving && combat) this.actorSounds(player,combat,index)
+    this.deployed=chute?.open>.16
     this.motors(session,p,yaw,dt,inside)
 
-    const distance=Math.hypot(p.x,p.z),station=attenuation(distance,34)
-    const door=!!((!driving && doorNear(p)) || doorNear(employee) || doorNear(rider))
+    const distance=Math.hypot(p.x,p.z,flying?p.y:0),station=attenuation(distance,34)
+    const door=!!((!driving && !flying && doorNear(p)) || doorNear(employee) || doorNear(rider))
     if(door!==this.door && distance<15) {
       const pan=(p.z*Math.sin(yaw)-p.x*Math.cos(yaw))/(distance+1)
       this.shot(this.effects,.64,.24*station,door?1200:2150,450,.095,0,false,pan)
@@ -409,7 +435,9 @@ export class GameAudio {
     if(t<(this.nextMix??0)) return
     this.nextMix=t+.1
     const outdoor=inside?.18:1
-    this.wind.level.setTargetAtTime(outdoor*(.085+.026*Math.sin(t*.52)+.004*Math.abs(subject.speed)),t,.22)
+    const air=chute?clamp(-player.velocity.y/27,0,1):0
+    this.wind.filter.frequency.setTargetAtTime(335+air*1250,t,.12)
+    this.wind.level.setTargetAtTime(outdoor*(.085+.026*Math.sin(t*.52)+.004*Math.abs(subject.speed)+air*.24),t,.22)
     this.leaves.level.setTargetAtTime(outdoor*(.009+.005*Math.sin(t*.63)+.003*Math.sin(t*1.17)),t,.37)
     this.hum.level.setTargetAtTime(inside?.21:.17*station,t,.12)
     if(t>this.nextBird && !inside) {

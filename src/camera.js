@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { terrain, worldY } from './terrain.js'
 import { soffit } from './underpass.js'
-import { CAMERA, FIGHT_CAMERA, MOVEMENT } from './config.js'
+import { CAMERA, FIGHT_CAMERA, FLIGHT, MOVEMENT } from './config.js'
 
 const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
 
@@ -36,6 +36,7 @@ export class FollowCamera {
 
   reset(player) {
     this.clearInertia()
+    this.airMode=null
     this.passenger=false
     this.yaw=this.targetYaw=player.yaw
     this.pitch=this.targetPitch=CAMERA.pitch
@@ -47,8 +48,9 @@ export class FollowCamera {
     this.reference=null
   }
 
-  switchMode(driving,scooter=false,passenger=false) {
+  switchMode(driving,scooter=false,passenger=false,airMode=null) {
     this.clearInertia()
+    this.airMode=airMode
     this.passenger=passenger
     this.reference=null
     this.alignCar=driving
@@ -166,6 +168,69 @@ export class FollowCamera {
     return false
   }
 
+  // Bei einem nahen Dach die Kamera zunächst über die Kante führen.
+  // Ein Überhang kann auch diesen Weg versperren. Dann nur bis zur
+  // nächsten freien Position vor dem Hindernis zurückfahren.
+  airDistance(pitch,distance,ignore) {
+    const c=Math.cos(this.yaw),s=Math.sin(this.yaw),h=Math.cos(pitch)
+    this.direction.set(s*h,Math.sin(pitch),c*h)
+    const width=this.camera.near*Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect+.025
+    let limit=this.world.sight(this.focus,this.direction,distance+.2,ignore,false)
+    for(const sign of [-1,1]) {
+      this.offset.set(c*width*sign,0,-s*width*sign).add(this.focus)
+      limit=Math.min(limit,this.world.sight(this.offset,this.direction,limit,ignore,false))
+    }
+    return Math.max(.1,limit-.2)
+  }
+
+  followAir(dt,subject,pilot) {
+    const {position:p,velocity:v}=subject
+    const open=subject.parachute?.open??0
+    const pace=MathUtils.smoothstep(Math.abs(subject.speed),1,CAMERA.cruiseSpeed)
+    const moving=!pilot || Math.abs(v.y)>.1 || Math.abs(subject.speed)>.1 || Math.abs(subject.turn)>.01
+    if(!this.looking && !this.delay && (moving || this.alignCar)) {
+      const delta=angle((pilot?subject.cameraYaw:subject.yaw)-this.yaw)
+      const step=MathUtils.clamp(delta*(1-Math.exp(-CAMERA.followStraight*dt)),-CAMERA.maxTurn*dt,CAMERA.maxTurn*dt)
+      this.targetYaw=this.yaw+=step
+      if(Math.abs(delta)<.002) this.alignCar=false
+      this.targetPitch=pilot?CAMERA.helicopterPitch:CAMERA.parachutePitch
+    }
+    const previousPitch=this.pitch
+    this.pitch=MathUtils.damp(this.pitch,this.targetPitch,CAMERA.returnRate,dt)
+    // Die Höhenfeder folgt der absoluten Flugbahn statt dem Gelände.
+    // Bei der Schirmöffnung wandert die Bildmitte zwischen Figur und Kappe.
+    const lag=dt>0?dt/Math.expm1(CAMERA.focusRate*dt):0
+    const height=pilot?1.46:1+1.58*open
+    const track=(a,b,speed)=>MathUtils.damp(a,b+speed*lag,CAMERA.focusRate,dt)
+    this.focus.x=track(this.focus.x,p.x,v.x)
+    this.focus.z=track(this.focus.z,p.z,v.z)
+    this.focus.y=track(this.focus.y,worldY(p)+height,v.y)
+    const {aspect}=this.camera
+    const fov=(aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
+    this.setFov(fov)
+    // Im schmalen Bild muss selbst der seitlich gesehene Heckrotor
+    // Platz haben, beim Sprung die Kappe inklusive Kurvenneigung.
+    const radius=pilot?FLIGHT.radius+.2:1.25+3.5*open
+    // Nahe der Draufsicht beansprucht der Ausleger auch die Bildhöhe.
+    const aperture=.9*Math.tan(fov*Math.PI/360)
+    const fit=()=>radius*Math.hypot(1,Math.max(1/aspect,Math.abs(Math.sin(this.pitch))+.12)/aperture)
+    const base=pilot?CAMERA.helicopter+pace:MathUtils.lerp(CAMERA.car,CAMERA.parachute,open)
+    let distance=Math.max(fit(),base*.8,MathUtils.damp(this.distance,base,CAMERA.returnRate,dt))
+    const ignore=pilot?subject:null
+    let limit=this.airDistance(this.pitch,distance,ignore)
+    while(limit<distance-.01 && this.pitch<1.42) {
+      // Beim Zurückfedern den zuletzt freien Winkel zuerst prüfen.
+      // Sonst springt die Kamera an einer Dachkante auf und ab.
+      this.pitch=previousPitch>this.pitch?previousPitch:Math.min(1.42,this.pitch+.11)
+      distance=Math.max(fit(),distance)
+      limit=this.airDistance(this.pitch,distance,ignore)
+    }
+    this.distance=Math.min(distance,limit)
+    this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
+    this.camera.lookAt(this.focus)
+    return false
+  }
+
   // Im Tunnel kann die Wand den nötigen Abstand beim freien Schwenken
   // verkürzen. Die acht Ecken im Kameraraum prüfen, ohne den gewählten
   // Blickwinkel zu verändern oder die Kamera durch die Wand zu schieben.
@@ -196,7 +261,7 @@ export class FollowCamera {
     }
   }
 
-  update(dt,subject,inside=false,driving=false,transition=null,opponent=null,lift=false) {
+  update(dt,subject,inside=false,driving=false,transition=null,opponent=null,lift=false,session=null) {
     const damp=(from,to)=>MathUtils.damp(from,to,CAMERA.focusRate,dt)
     this.delay=Math.max(0,this.delay-dt)
     const speed=Math.abs(subject.speed)
@@ -209,6 +274,8 @@ export class FollowCamera {
     const fast=driving ? MathUtils.smoothstep(speed,CAMERA.cruiseSpeed,CAMERA.fastSpeed) : 0
     const boost=this.passenger ? 0 : driving ? pace*CAMERA.driveFov+fast*CAMERA.fastFov : pace*CAMERA.sprintFov
     this.fovBoost=MathUtils.damp(this.fovBoost,boost,5,dt)
+    const pilot=session?.piloting??this.airMode==='pilot'
+    if(pilot || subject.parachute) return this.followAir(dt,subject,pilot)
     const fov=(this.camera.aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
     const highSpeed=driving ? MathUtils.smoothstep(speed,CAMERA.cruiseSpeed,CAMERA.maxAhead/CAMERA.driveAhead) : 0
     const fit=highSpeed && subject.spec && !transition && !this.passenger && !lift &&

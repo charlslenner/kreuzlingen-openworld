@@ -41,7 +41,7 @@ export class Player {
     this.water=null
     this.moveIntent=false
     this.speed = 0
-    this.punch = this.ride = null
+    this.punch = this.ride = this.parachute = null
   }
 
   observe(dt,world,vehicles,people) {

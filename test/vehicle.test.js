@@ -115,7 +115,8 @@ test('Re-entry, mode changes, safe stops and reset restore the right state',()=>
     assert.ok(game.interact())
     finishDoor(game)
     const parkedOwners=new Set([...world.cells.values()].flat().map(o=>o.owner))
-    assert.equal(parkedOwners.size,6)
+    assert.equal(parkedOwners.size,7)
+    assert.ok(parkedOwners.has(game.helicopter))
     assert.ok(game.kicks.every(kick=>parkedOwners.has(kick)))
   }
   game.reset()
