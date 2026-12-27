@@ -35,6 +35,14 @@ export const WORLD = Object.freeze({
 
 export const coverage = WORLD.radius + WORLD.view + WORLD.preload + WORLD.chunk
 
+// Nur die verbundene A7 erweitert die Spielfläche. Die Stadt behält
+// ihren bisherigen Radius, Puffer und die Abstände für ihre Detailstufen.
+export const A7=Object.freeze({
+  sample:4, lane:3.55, inside:4.22, outside:5.8, tunnel:4.12, ramp:3.7,
+  clearance:5.25, view:420, preload:120, scenery:320, field:128,
+  cityLimit:1360, grid:16
+})
+
 // Lokale Modellmasse nach den drei Ansichten, keine Vermessung.
 export const STATION = Object.freeze({
   pumps: Object.freeze([-10.92,-3.58,4.45]),

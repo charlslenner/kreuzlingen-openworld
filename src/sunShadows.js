@@ -23,7 +23,7 @@ export class SunLayer {
     camera.projectionMatrix.elements[8]=-sunSlope.x/r
     camera.projectionMatrix.elements[9]=-sunSlope.y/r
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
-    // D16 bei ±128 m deckt die örtlichen Höhen mit knapp 4 mm pro
+    // D16 bei ±192 m deckt auch den Seerücken mit knapp 6 mm pro
     // Tiefenschritt ab. Der ungenutzte Farbkanal ist ein einzelnes Byte.
     const depthTexture=new T.DepthTexture(size,size,T.UnsignedShortType)
     depthTexture.compareFunction=T.LessEqualCompare
@@ -162,6 +162,7 @@ export function setupSunShadows(scene,chunks,landmark,outline,actors,...houses) 
     for(const house of houses) layer.add(roots,house)
     layer.add(roots,chunks.train?.shadow)
     for(const entry of chunks.active.values()) layer.add(roots,entry.mesh)
+    if(chunks.motorway) for(const entry of chunks.motorway.active.values()) layer.add(roots,entry.mesh)
     if(layer!==layers.Near)
       for(const mesh of chunks.skylineGroup.children) layer.add(roots,mesh)
     if(clear && chunks.treeLayer && layer!==layers.Far) {

@@ -6,6 +6,7 @@ import { centre,rotation,shop,surface,loewen } from './area.js'
 import { decodeSurface } from './groundTiles.js'
 import { widths } from './markings.js'
 import { SURFACES, WORLD } from './config.js'
+import { a7Position } from './a7.js'
 import { DOLDEN, doldenLocal, doldenCut } from './doldenSite.js'
 
 let cover
@@ -15,6 +16,10 @@ const gravel= [loewen.at(33,9),loewen.at(33,27),loewen.at(68,27),loewen.at(68,9)
 // Annäherung aus den gezeichneten Flächen und der lokalen Bodenmaske.
 // Die drei Beläge der Wege sind Spielwerte, keine amtlichen Strassendaten.
 export function surfaceType({x,y,z},cell) {
+  // Über dem Girsberg bleibt der Belag der Stadt erhalten. Für die
+  // Röhren selbst gilt wie bei den anderen Unterführungen y < −0,45 m.
+  const road=a7Position(x,z)
+  if(road?.edge>=0 && !road.span.city) return 'asphalt'
   const floor=unusFloor(x,z,y)
   if(floor!==undefined) {
     const [u,v]=unusLocal(x,z),t=-v
@@ -90,7 +95,7 @@ function wheelSurfaces(v,index) {
     const u=i%2?halfTrack:-halfTrack,b=axleCentre+(i<2?-.5:.5)*wheelbase
     point.x=x+u*c+b*s
     point.z=z-u*s+b*c
-    const cell=index.cell(Math.floor(point.x/WORLD.chunk),Math.floor(point.z/WORLD.chunk))
+    const cell=index?.cell(Math.floor(point.x/WORLD.chunk),Math.floor(point.z/WORLD.chunk))
     const kind=surfaceType(point,cell)
     const surface=SURFACES[kind==='shop'?'concrete':kind]
     v.wheels[i].surface=surface
@@ -106,8 +111,10 @@ export function roadGrip(v,chunks) {
   const {x,z}=v.position
   if(chunks?.index && ((x-v.coverX)**2+(z-v.coverZ)**2>=.28**2 ||
     v.coverX===undefined || v.wheels && Math.abs(v.yaw-v.coverYaw)>.1)) {
-    if(v.wheels) wheelSurfaces(v,chunks.index)
-    const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
+    // Auf dem Autobahnband keine leeren Stadtzellen entlang der Fahrt erzeugen.
+    const index=chunks.outside?null:chunks.index
+    if(v.wheels) wheelSurfaces(v,index)
+    const cell=index?.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
     const kind=surfaceType(v.position,cell)
     v.surface=kind==='shop'?'concrete':kind
     v.coverX=x

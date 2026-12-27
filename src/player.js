@@ -4,6 +4,7 @@ import { floorHeight } from './roadSurface.js'
 import { deckOffset } from './bridges.js'
 import { terrain, worldY } from './terrain.js'
 import { country } from './area.js'
+import { motorwayFits } from './a7.js'
 import { COMBAT, MOVEMENT, SWIM, WORLD } from './config.js'
 import { waterAt } from './egelseeLevels.js'
 import { EGELSEE } from './egelseeSite.js'
@@ -159,7 +160,8 @@ export class Player {
       this.grounded = world.resolve(pos, oldY, v, this.grounded || this.swimming)
       // Wenn ein Regal den Spieler zurück in die Person drückt, bleibt
       // der letzte freie Teilschritt erhalten.
-      if(pedestrian?.blocksPlayer(pos) || !country.containsDisc(pos.x,pos.z,BODY) ||
+      if(pedestrian?.blocksPlayer(pos) || (!country.containsDisc(pos.x,pos.z,BODY) &&
+         !motorwayFits(pos.x,pos.z,0,BODY,BODY,pos.y)) ||
          advance && (!this.grounded || Math.abs(pos.y-oldY)>.24 || crowd?.occupies(pos.x,pos.z,BODY))) {
         if(airborne) pos.y+=terrain(pos.x,pos.z)-terrain(x,z)
         pos.x=x

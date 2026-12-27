@@ -15,6 +15,7 @@ import { advanceWind, configureFoliage, sightDistance } from './foliage.js'
 import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { country, centre, rotation, shop, kreisel } from './area.js'
+import { a7Position, motorwayName } from './a7.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
@@ -376,13 +377,15 @@ async function start(intro) {
     const distance=Math.hypot(x-centre[0],z-centre[1])
     landmark.visible=distance<WORLD.buildingMedium+(landmark.visible?WORLD.hysteresis:0)
     outline.visible=!landmark.visible && distance<WORLD.buildingView+(outline.visible?WORLD.hysteresis:0)
-    const atBorder=distance>country.safeRadius-4 && country.nearest(x,z).d<4
-    const edgeLabel=atBorder?'Landesgrenze Schweiz':distance<WORLD.radius-2?'':
+    const route=a7Position(x,z)
+    const onA7=route&&route.edge>=0&&Math.abs(route.h-worldY(subject.position))<3
+    const atBorder=distance>country.safeRadius-4 && distance<=WORLD.radius && country.nearest(x,z).d<4
+    const edgeLabel=atBorder?'Landesgrenze Schweiz':onA7||distance<WORLD.radius-2?'':
       egelseeBoundary(x,z,driving)??radialLabel
     edge.hidden=!edgeLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
-    const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
-    const name=aboard?'Thurbo · Gleis 3':inside?'avec. · Shop':house.location || (kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
+    const cell=onA7?null:chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
+    const name=onA7?motorwayName(route):aboard?'Thurbo · Gleis 3':inside?'avec. · Shop':house.location || (kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??
       (x>=-13 && x<=14 && z>=-1 && z<30?'Konstanzerstrasse 35':'Umgebung'))
     if (name!==location) { street.textContent=name; location=name }
     renderer.render(scene,camera)

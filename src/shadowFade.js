@@ -4,7 +4,7 @@ import { WORLD, CAR, SCOOTER, FLEET_SPECS } from './config.js'
 export const sunDirection=new Vector3(-38,56,36)
 export const sunSlope=new Vector2(sunDirection.x,-sunDirection.z).divideScalar(sunDirection.y)
 export const shadowCentre=new Vector2()
-export const sunHeight=128
+export const sunHeight=192
 
 // Senkrechte Projektion mit der Scherung des Sonnenstrahls. Alle Punkte
 // desselben Strahls treffen für jede Stufe dasselbe Paar von Weltmetern.

@@ -37,8 +37,14 @@ export function terrain(x,z) {
   // Der äusserste Fernstreifen gehört bereits zum Horizont. Für sein
   // unbesiedeltes Gelände die letzte verfügbare Höhe radial fortsetzen.
   const dx=x-centre[0],dz=z-centre[1],r2=dx*dx+dz*dz
+  let weight=1
   if(r2>dataCoverage**2) {
-    const scale=dataCoverage/Math.sqrt(r2)
+    // Hinter dem Stadtpuffer im Girsberg den Höhenbezug stetig auf
+    // LN02 minus datum umstellen. Die A7 besitzt ein eigenes Fahrbahnband.
+    const r=Math.sqrt(r2)
+    weight=Math.max(0,Math.min(1,1-(r-dataCoverage-160)/360))
+    if(!weight) return 0
+    const scale=dataCoverage/r
     x=centre[0]+dx*scale
     z=centre[1]+dz*scale
   }
@@ -46,7 +52,7 @@ export function terrain(x,z) {
   if(Math.abs(i)>=size/2 || Math.abs(j)>=size/2) return 0
   const a=u-i,b=v-j,k=middle+i+j*size
   return (a+b<=1 ? (1-a-b)*cm[k]+a*cm[k+1]+b*cm[k+size] :
-    (a+b-1)*cm[k+size+1]+(1-b)*cm[k+1]+(1-a)*cm[k+size])*.01 || 0
+    (a+b-1)*cm[k+size+1]+(1-b)*cm[k+1]+(1-a)*cm[k+size])*.01*weight || 0
 }
 
 export function foundation(building) {

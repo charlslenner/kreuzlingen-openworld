@@ -2,6 +2,8 @@
 
 Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Du kannst dich im Schweizer Teil des 1’000-m-Kreises frei bewegen. Hinter den geschlossenen Zollschranken sind Strassen und Häuser von Konstanz sichtbar. Links vom Startpunkt steht der silbergraue Ford Mustang Foxbody 5.0 V8 von 1989 mit geöffnetem Verdeck. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
+**A7 bis Müllheim und zurück.** Fahr vom Autobahnzoll am Euregiokreisel Kreuzlingen Nord Richtung Girsbergtunnel. Folge den grünen Schildern nach Müllheim. Die Ausfahrt führt in zwei engen Linkskurven unter den A7-Brücken hindurch auf die Auffahrt Richtung Kreuzlingen. Die Kartenachsen messen ab dem Zoll rund 15,77 km hin und 15,78 km zurück. Du kannst die ganze Strecke ohne Ladebildschirm fahren. Die übrigen Abzweigungen sind in Phase 1 Kulisse.
+
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
 ## Spielstart
@@ -12,7 +14,7 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 ## Bad Egelsee an der Hauptstrasse 88a
 
-Vom Tamoil-Start sind es zu Fuss rund 1,4 km über Finkernweg, Schützenstrasse, Löwenkreisel und Bärenkreisel. Folge ab dem Bärenkreisel der Hauptstrasse nach Südosten. Biege beim Schild **Bad Egelsee 88a** rechts in den Hof ein. Die Glastür liegt rechts unter dem Vordach. Der Eingang liegt im Spiel rund 41 m ausserhalb des 1’000-m-Kreises. Nur zu Fuss kannst du hier der Hauptstrasse bis zum Zugang folgen und das ganze Bad betreten. Für Fahrzeuge und im übrigen Spielgebiet gilt die bisherige Grenze.
+Vom Tamoil-Start sind es zu Fuss rund 1,4 km über Finkernweg, Schützenstrasse, Löwenkreisel und Bärenkreisel. Folge ab dem Bärenkreisel der Hauptstrasse nach Südosten. Biege beim Schild **Bad Egelsee 88a** rechts in den Hof ein. Die Glastür liegt rechts unter dem Vordach. Der Eingang liegt im Spiel rund 41 m ausserhalb des 1’000-m-Kreises. Nur zu Fuss kannst du hier der Hauptstrasse bis zum Zugang folgen und das ganze Bad betreten. Für Fahrzeuge gilt beim Egelsee die bisherige Grenze.
 
 Schau zur Tür und drücke **E** oder tippe auf die angezeigte Aktion. Geh am Empfang vorbei, die Treppe zu den Garderoben hinunter und unten rechts durch den Durchgang. Hinter den Glastüren liegt das Sportbecken. Über die Galerie und die seitlichen Treppen der Tribüne kommst du ebenfalls ans Wasser. Am anderen Ende der Tribüne führt der verglaste Gang am Bistro vorbei ins Familienbad. Die Türen behalten ihre Stellung, bis du sie wieder schliesst oder zur Tankstelle zurücksetzt.
 
@@ -551,9 +553,25 @@ Für eine erneute Aufbereitung nach Änderungen an der Basiskarte, den Stationsd
 
 `npm run buildings` erzeugt ausschliesslich `src/district.json`. Mindestens 60 % der Modellfläche müssen von passenden Basisflächen gedeckt sein und mindestens 55 % jeder ersetzten Basisfläche von der zugehörigen Modellgruppe. Bei Konflikten mit geschützten Gebäuden, Wegen, Baumstämmen oder der Landesgrenze bleibt die bisherige Darstellung. Die Wandunterkanten werden im Abstand von höchstens 20 cm mit dem Grundriss verglichen und bis unter das Gelände geführt. Häuser mit gemeinsamen Dachpunkten erhalten denselben Höhenversatz gegenüber den vermessenen Koten. [district.test.js](test/district.test.js) prüft die Zuordnung und die Anschlüsse, [grading.test.js](test/grading.test.js) die Fundamente, Fahrflächen und Übergänge.
 
+### A7 zwischen Kreuzlingen und Müllheim
+
+Die [Fahrbahnachsen und Rampen](docs/A7-Import.md) stammen aus der Base Map von swisstopo. Das [Gelände und die Kulisse](docs/A7-Hoehen.md) basieren auf swissALTI3D und den Vektorkacheln des Bundes. Die beiden Fahrtrichtungen schliessen im Girsbergtunnel an die bestehende Stadt an. Ausserhalb des Stadtkreises bleibt nur der Strassenkorridor begehbar und befahrbar. Die Oberfläche über dem Tunnel bleibt durch die bisherige Spielgrenze gesperrt.
+
+[a7.js](src/a7.js) glättet die Achsen und leitet die Fahrbahnhöhe in Tunneln und auf Brücken aus den Anschlusshöhen ab. Breiten, Markierungen, Beschilderung, Leitplanken und Portale sind Annäherungen fürs Spiel. Gebäude und Vegetation sind vereinfacht. [a7Layer.js](src/a7Layer.js) lädt die Fahrbahn in 64-m-Abschnitten und das Umland in 128-m-Feldern. Die Geometrie entsteht in Three.js. Alle Daten für den Build und die Einzeldatei liegen im Projekt.
+
+Für einen neuen Import der A7 nach dem Basisimport die drei Skripte in dieser Reihenfolge ausführen. Die Rohdaten bleiben in `.cache/`.
+
+```sh
+node scripts/a7Roads.mjs
+node scripts/a7Height.mjs
+node scripts/a7Scenery.mjs
+```
+
+`npm test` prüft unter anderem die Durchfahrt vom Zoll über den Kreisel bis zum Anschluss im Tunnel, die Rückfahrt, die Höhenabdeckung und die Abschnittswechsel. `node scripts/a7Drive.mjs` fährt die rund 28,52 km zwischen den beiden Anschlüssen im Girsberg über Müllheim mit vier Fahrzeugen bei 30, 60 und 120 Hz ab. Diese Simulation prüft Fahrphysik und Kollisionen. Für eine Aussage zur Bildrate auf dem iPhone ist eine Messung auf dem Gerät nötig.
+
 ### Gelände und Landesgrenze
 
-Die Station liegt im Schweizer Teil des bisherigen Kreises. Sein Mittelpunkt bleibt der amtliche Adresspunkt. Der kürzeste Abstand von dort zur Landesgrenze beträgt im importierten Polygon rund 569 m. Die physische Grenze folgt allen Knicken des Landesgebiets. Der Datenpuffer auf beiden Seiten dient der Sichtweite. Nur die Schweizer Seite liefert Hindernisse. Am Zoll und am Kreisrand müssen der ganze Körperradius bzw. alle Fahrzeugkanten innerhalb des erlaubten Gebiets bleiben.
+Die Station liegt im Schweizer Teil des bisherigen Kreises. Sein Mittelpunkt bleibt der amtliche Adresspunkt. Der kürzeste Abstand von dort zur Landesgrenze beträgt im importierten Polygon rund 569 m. Die physische Grenze folgt allen Knicken des Landesgebiets. Der Datenpuffer auf beiden Seiten dient der Sichtweite. Nur die Schweizer Seite liefert Hindernisse. Am Zoll und am Kreisrand müssen der ganze Körperradius bzw. alle Fahrzeugkanten innerhalb des erlaubten Gebiets bleiben. Über den Kreis hinaus führen der Fussweg zum Bad Egelsee und die beiden Fahrbahnen im Girsbergtunnel.
 
 Nach Änderungen an der Basiskarte zuerst die oben beschriebenen Schritte für `npm run geo` und `npm run details` ausführen. Danach genügt `npm run terrain`. Der [Import](scripts/terrain.mjs) lädt fehlende Archive von data.geo.admin.ch nach `.cache/terrain/` und verwendet die vier swisstopo-Vektorkacheln aus dem Basisimport. Ein normaler Build verwendet die versionierten Ergebnisse und braucht keinen Kartendienst.
 

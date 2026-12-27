@@ -5,6 +5,7 @@ import { terrain } from './terrain.js'
 import { centre, country } from './area.js'
 import { floorHeight } from './roadSurface.js'
 import { limitToEgelsee } from './egelseeSite.js'
+import { limitToMotorway, motorwayFits } from './a7.js'
 
 export function contains(p, x, z) {
   let inside = false
@@ -56,7 +57,7 @@ export class CollisionWorld {
   // with both slabs in box-local coordinates. A containing ring has no crossing.
   clearBox(x,z,yaw,w,d,height,ignore=null,y=0,staticOnly=false,motion=null) {
     const c=Math.cos(yaw), s=Math.sin(yaw)
-    if(!country.fits(x,z,yaw,w,d)) return false
+    if(!country.fits(x,z,yaw,w,d) && !motorwayFits(x,z,yaw,w,d,y)) return false
     const deck=deckOffset(x,z)
     if(deck>0 && deck>y+.38 && deck-.32<y+height) return false
     let hit=false
@@ -125,7 +126,7 @@ export class CollisionWorld {
     for (let pass=0;pass<2;pass++) {
       const x = pos.x-centre[0], z = pos.z-centre[1]
       const distance = Math.hypot(x,z)
-      if (distance>RADIUS && !limitToEgelsee(pos,distance-RADIUS)) {
+      if (distance>RADIUS && !limitToEgelsee(pos,distance-RADIUS) && !limitToMotorway(pos,BODY)) {
         pos.x = centre[0]+x*RADIUS/distance
         pos.z = centre[1]+z*RADIUS/distance
       }
@@ -163,7 +164,7 @@ export class CollisionWorld {
     }
     // A wall right on the circle may have pushed us outward on the last pass.
     const dx=pos.x-centre[0], dz=pos.z-centre[1], length=Math.hypot(dx,dz)
-    if(length>RADIUS && !limitToEgelsee(pos,length-RADIUS)) {
+    if(length>RADIUS && !limitToEgelsee(pos,length-RADIUS) && !limitToMotorway(pos,BODY)) {
       pos.x=centre[0]+dx*RADIUS/length
       pos.z=centre[1]+dz*RADIUS/length
     }

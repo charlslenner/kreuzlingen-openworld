@@ -81,6 +81,7 @@ export function orientation(distribute,owner) {
 }
 
 const styles={
+  motorway:['#00664b','#ffffff'],
   street:['#095098','#ffffff'],de:['#ffffff','#182a39'],bus:['#fcf8e9','#1a2842'],
   thai:['#9c303b','#ffd059'],salon:['#52514d','#e6e6dd'],wash:['#eeeae1','#bb2829'],
   tamoil:['#0065a4','#d92d3e'],number:['#345474','#ffffff'],houseNumber:['#e1ddc8','#453f36']

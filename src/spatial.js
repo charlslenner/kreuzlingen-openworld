@@ -2,6 +2,7 @@ import { haldenCuts } from './haldenSite.js'
 import { unusCuts } from './unusSite.js'
 import { egelseeCuts,egelseePaving } from './egelseeSite.js'
 import { addBorder } from './customs.js'
+import { motorwayApproach } from './a7City.js'
 import { addSiteGround } from './siteGround.js'
 import { approachRoads } from './passages.js'
 import { addPassages } from './passageMesh.js'
@@ -136,6 +137,7 @@ export function createIndex(size=WORLD.chunk) {
   unterseeStreet(untersee,owner,addStrip,trees,size,legend)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
   addBorder(owner,country,centre,roads,project)
+  motorwayApproach(owner,segment=>distribute(bounds(segment.p),7,'streets',segment),addStrip)
   markings(backdrop.roads,addStrip)
   addSiteGround(owner)
   addBridges(owner)

@@ -1,5 +1,6 @@
 import { Group } from 'three'
-import { WORLD } from './config.js'
+import { A7, WORLD } from './config.js'
+import { MotorwayLayer } from './a7Layer.js'
 import { centre } from './area.js'
 import { createIndex, distance, keyFor } from './spatial.js'
 import { neighbourhood, registerObstacles } from './neighbourhood.js'
@@ -49,6 +50,7 @@ export class ChunkManager {
 
   constructor(scene,world,{index=createIndex(),makeGround=groundTile,makeLabels,prepareInstances,multiDraw=false,loadTrain}={}) {
     this.scene=scene
+    this.motorway=new MotorwayLayer(scene,world)
     this.train=new ThurboStop(scene,world,loadTrain)
     this.skylineGroup=new SkylineLayer(multiDraw)
     this.world=world
@@ -69,6 +71,7 @@ export class ChunkManager {
   }
 
   ready(x,z,margin=0) {
+    if(this.outside) return this.motorway.ready(x,z,margin)
     const n=WORLD.chunk
     for(let i=Math.floor((x-margin)/n);i<=Math.floor((x+margin)/n);i++)
       for(let j=Math.floor((z-margin)/n);j<=Math.floor((z+margin)/n);j++)
@@ -76,7 +79,7 @@ export class ChunkManager {
     return true
   }
 
-  get pending() { return this.queue.length>0 || this.distantQueue.length>0 }
+  get pending() { return this.queue.length>0 || this.distantQueue.length>0 || this.motorway.queue.length>0 }
 
   useTreeModels(models,subject) {
     this.treeModels=models
@@ -95,6 +98,18 @@ export class ChunkManager {
     this.lastX=x
     this.lastZ=z
     this.train.plan(x,z)
+    this.motorway.plan(x,z)
+    // Im geschlossenen Girsberg die Stadtkacheln freigeben. Auf der
+    // Rückfahrt bleibt im Tunnel Zeit, den Stadtrand wieder aufzubauen.
+    if((x-centre[0])**2+(z-centre[1])**2>A7.cityLimit**2) {
+      if(!this.outside) {
+        this.clearCity()
+        this.syncTrees()
+      }
+      this.outside=true
+      return
+    }
+    this.outside=false
     const {chunk,view,preload,hysteresis}=WORLD
     const radius=view+preload
     // Bei hoher Geschwindigkeit nur in Fahrtrichtung weiter vorladen.
@@ -223,7 +238,7 @@ export class ChunkManager {
   // All normal walk/run transitions consume a bounded slice of each frame.
   warmStart(position) {
     this.plan(position)
-    while(this.queue[0]?.priority<=WORLD.near) this.step()
+    while(this.queue[0]?.priority<=WORLD.near || this.motorway.queue[0]?.priority<=A7.field+WORLD.near) this.step()
     this.syncTrees()
   }
 
@@ -240,6 +255,8 @@ export class ChunkManager {
   step() {
     const entry=this.queue[0]
     const far=this.distantQueue[0]
+    const road=this.motorway.queue[0]
+    if(road && road.priority<=Math.min(entry?.priority??Infinity,far?.priority??Infinity)) return this.motorway.step()
     if(far && (!entry || far.priority<entry.priority)) return this.buildSkyline(far)
     if(!entry) return
     if(!entry.ground) {
@@ -322,17 +339,22 @@ export class ChunkManager {
     if(entry.ground) releaseGround(entry.ground)
   }
 
-  dispose() {
-    this.train.dispose()
+  clearCity() {
     for(const entry of this.active.values()) this.unload(entry)
-    this.treeLayer?.dispose()
-    this.treeLayer=null
     for(const item of this.distant.values()) this.skylineGroup.release(item)
     this.skylineGroup.removeFromParent()
     this.distant.clear()
     this.distantQueue.length=0
     this.active.clear()
     this.queue.length=0
+  }
+
+  dispose() {
+    this.train.dispose()
+    this.motorway.dispose()
+    this.clearCity()
+    this.treeLayer?.dispose()
+    this.treeLayer=null
     this.lastX=this.lastZ=Infinity
   }
 }

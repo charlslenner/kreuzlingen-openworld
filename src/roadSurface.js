@@ -9,8 +9,11 @@ import { terrain } from './terrain.js'
 import { deckOffset } from './bridges.js'
 import { kerbProfile } from './kerbProfile.js'
 import { DYNAMICS, SURFACES } from './config.js'
+import { a7Position } from './a7.js'
 
 export function floorHeight(x,z,y=0) {
+  const road=a7Position(x,z)
+  if(road&&!road.span.city) return road.h-terrain(x,z)
   const house=doldenFloor(x,z,y)??haldenFloor(x,z,y)??unusFloor(x,z,y)??egelseeFloor(x,z,y)
   if(house!==undefined) return house
   const deck=deckOffset(x,z)

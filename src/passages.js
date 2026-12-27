@@ -97,7 +97,11 @@ function passage(name,line,from,to,w,level,kind='minor',inset=0,outset=0) {
   function frame(s) {
     const t=s/length,{x,z}=axis.getPointAt(t),{x:dx,z:dz}=axis.getTangentAt(t)
     const point=(d=0)=>[x-d*dz,z+d*dx]
-    const y=level-datum+(to?0:.022*(s-entry))
+    // Girsberg steigt südwärts an. Den Neigungswechsel im ersten
+    // Röhrenstück über 120 m ausrunden, ohne Knick an der Naht zur A7.
+    const u=s-entry
+    const rise=u<240?0:u<360?(u-240)**2/240:u-300
+    const y=level-datum+(to?0:.032*u+.023*rise)
     // Die kürzere Ausrundung am Westportal hält die Steigung unter 14 %.
     const blend=ramp(Math.min(s/entry,to?(length-s)/(length-exit):1),
       name==='Gleisquerung West'&&s<entry?.075:.12)
