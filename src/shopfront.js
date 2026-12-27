@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { canvasTexture } from './geometry.js'
+import { fadeSunShadows } from './shadowFade.js'
 
 const blue=0x0056b5,steel=0x566273,white=0xf5f6f7,ink=0x152739
 
@@ -43,31 +44,30 @@ function freezerArt(blueBox) {
   })
 }
 
-function advert() {
-  return canvasTexture(256,480,ctx=>{
-    ctx.fillStyle='#13438b'
-    ctx.fillRect(0,0,256,480)
-    ctx.fillStyle='#fcbd46'
-    ctx.beginPath()
-    ctx.arc(57,193,141,0,7)
-    ctx.fill()
-    ctx.fillStyle='#fff6e8'
-    ctx.fillRect(54,158,91,124)
-    ctx.fillStyle='#3f251a'
-    ctx.fillRect(44,141,111,23)
-    ctx.fillRect(54,193,91,58)
-    ctx.fillStyle='#ec3348'
-    ctx.fillRect(123,207,133,128)
-    ctx.fillStyle='white'
-    ctx.font='bold 31px Arial'
-    ctx.fillText('Kaffeepause',23,50)
-    ctx.font='900 56px Arial'
-    ctx.fillText('2.–',145,290)
-    ctx.font='bold 32px Arial'
-    ctx.fillText('zum Mitnehmen',10,407,236)
-    ctx.fillStyle='#f6d35c'
-    ctx.fillRect(17,426,222,7)
-  })
+function advert(scene) {
+  const image=document.createElement('img')
+  const map=new T.Texture(image)
+  map.colorSpace=T.SRGBColorSpace
+  map.magFilter=T.LinearFilter
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true
+  map.anisotropy=16 // Three.js begrenzt auf das Maximum des Geräts.
+
+  // Mattes Papier im Schatten des Vordachs. Nur den Druck lokal aufhellen.
+  const paper=new T.MeshLambertMaterial({map})
+  paper.color.setScalar(2.4)
+  paper.onBeforeCompile=fadeSunShadows
+  const width=.813
+  const poster=new T.Mesh(new T.PlaneGeometry(width,width*2304/1728),paper)
+  poster.position.set(-1.853,1.315,.997)
+  poster.receiveShadow=true
+  poster.visible=false
+  scene.add(poster)
+  image.onload=()=>{
+    map.needsUpdate=true
+    poster.visible=true
+  }
+  image.src=new URL('./avec-januar-2027.jpg',import.meta.url).href
 }
 
 function kiosk() {
@@ -201,7 +201,7 @@ export function shopfront(scene,b,world,sign,label) {
     box(-1.853+s*.357,.04,.89,.116,.08,.584,frame)
   }
   box(-1.853,1.315,.89,.903,1.95,.192,frame)
-  sign(-1.853,1.315,.997,.813,1.82,advert())
+  advert(scene)
   world.box(-1.853,.89,.903,.2,2.29)
   world.box(-1.853,.89,.833,.584,.08)
 

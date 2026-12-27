@@ -16,6 +16,8 @@ Für den [V8-Klang](src/engineSound.js) werden Zündimpulse, zwei Auspuffwege un
 
 ## avec-Shop an der Konstanzerstrasse 35
 
+Der [Flyer «Januar-Special 2027»](src/avec-januar-2027.jpg) auf dem [Werbeaufsteller vor dem Eingang](src/shopfront.js) ist die unveränderte, bereitgestellte Datei `7BF6946E-AFD2-40D5-BCA8-FBFA338311F7.JPEG` (1’728 × 2’304 Pixel). Die Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Eine separate Lizenz wurde nicht mitgeliefert.
+
 Die 18 bereitgestellten Fotos `IMG_0320.HEIC` bis `IMG_0337.HEIC`, ihre JPG-Ansichten und die Grundrissskizze im Bildatlas dienten als private Zeichenvorlagen. Die Bildrechte verbleiben bei den jeweiligen Rechteinhabern. Keine Bildausschnitte, Personen aus den Aufnahmen, internen Aushänge, Belege oder Codes wurden übernommen. Die Vorlagen und Vergleichsbilder bleiben lokal ausserhalb von Git und Spielausgabe.
 
 Die Modelle für [Eingang, Kaffee und Bakery](src/shopEntrance.js), [Kühlwand](src/shopCooling.js), [Regale, Früchte und Glacétruhe](src/shopShelves.js) sowie [Kasse, Spüle und Ofen](src/shopCheckout.js) sind eigene Low-Poly-Arbeiten. [Decke und Ladenatlas](src/shopInterior.js) sowie [Bodenplatten, Matte und Aufkleber](src/ground.js) entstehen im Spiel aus Geometrie und selbst gezeichneten Motiven. Die Schriftzüge dienen der Ortsdarstellung. Verpackungen, Etiketten und Bildschirminhalte sind vereinfacht und frei gestaltet. Es kamen keine externen Modelle, Texturen oder Lizenzabhängigkeiten hinzu.
