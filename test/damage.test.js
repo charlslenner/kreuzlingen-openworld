@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group, Raycaster, Scene, Vector3} from 'three'
+import {Box3, Group, Raycaster, Scene, Vector3} from 'three'
 import {Car} from '../src/car.js'
 import {CollisionWorld} from '../src/collision.js'
-import {FLEET_SPECS} from '../src/config.js'
+import {CAR, FLEET_SPECS} from '../src/config.js'
 import {Scooter} from '../src/scooter.js'
 import {Session} from '../src/session.js'
 import {loadVehicleModels,detailedCar,detailedBike} from '../src/vehicleModels.js'
@@ -18,6 +18,109 @@ await loadVehicleModels(model.buffer.slice(model.byteOffset,model.byteOffset+mod
 function front(v,speed,x=0) {
   damageContact(v,x,-v.spec.halfLength,speed,speed*v.spec.mass,0,'wall')
 }
+
+function crash(spec,hz,angle,kmh=200,height=3) {
+  const v=new Car(spec),world=new CollisionWorld()
+  world.box(0,-13,130,.04,height)
+  v.position.set(0,0,0)
+  v.yaw=angle*Math.PI/180
+  v.speed=kmh/3.6
+  for(let i=0;i<hz && !v.impact;i++) v.update(1/hz,{},world)
+  return v
+}
+
+test('Breite Fronttreffer bleiben über die frühere Winkelschwelle und bei tiefen Mauern wirksam',()=>{
+  for(const spec of [CAR,FLEET_SPECS.find(s=>s.model==='gt')]) for(const hz of [30,60,120]) {
+    const frontal=crash(spec,hz,0)
+    for(const angle of [-5,-.1,0,.05,.06,.1,1,5]) {
+      const v=crash(spec,hz,angle,200,angle===0?.46:3)
+      assert.ok(v.impact>50 && !v.speed && v.disabled)
+      assert.equal(v.rpm+v.gear+v.load,0)
+      assert.equal(v.damage.level,4)
+      assert.ok('hood' in v.damage.detached && 'frontBumper' in v.damage.detached)
+      assert.ok(Math.abs(v.powerFactor-frontal.powerFactor)<.02)
+      assert.ok(v.damage.wheelDamage[0] && v.damage.wheelDamage[1])
+      assert.equal(v.damage.zones.rearBumper,undefined)
+    }
+    const graze=crash(spec,hz,75)
+    assert.ok(graze.impact>0 && graze.speed>40 && !graze.disabled)
+    assert.equal(graze.powerFactor,1)
+  }
+})
+
+test('Schwerer Frontschaden staucht die Front weiter und blockiert Vorwärts- und Rückwärtsantrieb',()=>{
+  const world=new CollisionWorld()
+  const frontZ=v=>{
+    const {draw,parts}=detailedCar(new Group())
+    v.bodyPitch=v.bodyRoll=0
+    draw(v)
+    return new Box3().setFromObject(parts.body,true).min.z
+  }
+  const medium=crash(CAR,60,0,100),heavy=crash(CAR,60,0)
+  assert.ok(!medium.disabled && heavy.disabled)
+  assert.ok(frontZ(heavy)>frontZ(medium)+.1)
+  heavy.stop()
+  for(const input of [{gas:true},{brake:true}]) {
+    for(let i=0;i<60;i++) heavy.update(1/60,input,world)
+    assert.ok(heavy.disabled && !heavy.speed && !heavy.rpm)
+  }
+  heavy.speed=-4
+  for(let i=0;i<30;i++) heavy.update(1/60,{brake:true},world)
+  assert.ok(!heavy.speed && !heavy.gear && !heavy.rpm)
+  resetDamage(heavy)
+  heavy.update(1/60,{gas:true},world)
+  assert.ok(!heavy.disabled && heavy.speed>0)
+})
+
+test('Radschaden bleibt am getroffenen Rad, Türkontakt und mittiger Pfosten verstellen die Spur nicht',()=>{
+  for(const side of [-1,1]) {
+    const v=new Car(),{group,draw}=detailedCar(new Group())
+    v.yaw=0
+    damageContact(v,side*CAR.halfWidth,0,16,16*CAR.mass,0,'wall')
+    assert.ok(!v.damage.steeringPull && !v.damage.rollingDrag)
+    damageContact(v,side*CAR.halfWidth,-CAR.wheelbase/2,16,16*CAR.mass,0,'vehicle')
+    const damage=v.damage
+    assert.ok(side*damage.steeringPull>0 && damage.rollingDrag>0)
+    assert.equal(damage.wheelDamage.filter(n=>n>0).length,1)
+    draw(v)
+    const pivot=group.getObjectByName(side<0?'FrontLeft':'FrontRight')
+    assert.ok(Math.abs(pivot.rotation.z)>.04)
+    resetDamage(v)
+    draw(v)
+    assert.ok(!pivot.rotation.z)
+    damageContact(v,0,-CAR.halfLength,29,29*CAR.mass,0,'post')
+    assert.ok(!v.damage.steeringPull && !v.damage.rollingDrag)
+  }
+})
+
+test('Dachkontakt verformt nur das eigene Dach und den Scheibenrahmen, ohne Reifenspuren',()=>{
+  for(const spec of [CAR,FLEET_SPECS[0],FLEET_SPECS.find(s=>s.model==='gt')]) {
+    const v=new Car(spec),{draw,parts}=detailedCar(new Group(),spec)
+    const fx=new VehicleEffects(new Scene(),new CollisionWorld())
+    const glass=parts.windshield.geometry
+    const height=()=>new Box3().setFromObject(parts.windshield,true).max.y
+    const intact=height()
+    v.yaw=0
+    v.speed=9
+    v.tyreSlip=1
+    v.wheels[0].slide=1
+    v.rollover={offsetX:.31,offsetZ:.03}
+    damageContact(v,0,0,16,16*spec.mass,0,'landing',{roof:true})
+    assert.ok(v.damage.zones.roof && !v.damage.zones.engine && !v.damage.zones.doorRight)
+    draw(v)
+    assert.ok(height()<intact-.03)
+    assert.notEqual(parts.windshield.geometry,glass)
+    fx.emit(v,.02)
+    v.position.z-=.3
+    fx.emit(v,.02)
+    assert.equal(fx.track,0)
+    assert.ok(fx.particles.some(p=>p.gravity===10 && Math.abs(p.x-v.position.x-.31)<.001))
+    assert.equal(detailedCar(new Group(),spec).parts.windshield.geometry,glass)
+    resetDamage(v)
+    assert.equal(parts.windshield.geometry,glass)
+    fx.dispose()
+  }
+})
 test('Ein Kontakt schädigt nur die getroffenen Zonen und lässt sich nicht durch Teilschritte vervielfachen',()=>{
   const car=new Car()
   car.yaw=0

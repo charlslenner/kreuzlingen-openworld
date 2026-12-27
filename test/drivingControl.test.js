@@ -41,12 +41,12 @@ test('Kurze Lenkeingaben korrigieren die Spur sofort und drehen nach dem Loslass
         const {v,run,heading}=setup(spec,kmh,hz)
         run(duration,right)
         const initial=heading()
-        assert.ok(initial>.14 && v.steer<0)
+        assert.ok(initial>(spec===CAR && kmh>=90?.10:.14) && v.steer<0)
         run(1-duration)
         // Die neue Kennlinie setzt sanfter ein und lässt die Räder auslaufen.
         const bike=spec===SCOOTER
         assert.ok(heading()>initial && heading()<initial*(duration===.1?5.6:2.6))
-        const limit=duration===.1?(bike?.55:.36):(bike?1.54:1.15)
+        const limit=duration===.1?(bike?.55:.26):(bike?1.54:.76)
         assert.ok(v.position.x>.07 && v.position.x<limit)
         assert.ok(Math.abs(v.steer)<.0001)
       }
@@ -59,7 +59,7 @@ test('Unter Last bleibt das Auto dosierbar, langes Halten lenkt voll ein, Gegenl
     const tap=setup(CAR,60,hz)
     tap.run(.2,{gas:true,steer:1})
     tap.run(.8,gas)
-    assert.ok(tap.v.position.x>1.12 && tap.v.position.x<1.37)
+    assert.ok(tap.v.position.x>.74 && tap.v.position.x<.94)
     const {v,run,heading}=setup(CAR,60,hz)
     run(.1,right)
     const initial=v.steer

@@ -149,14 +149,15 @@ export function setupInput(canvas, camera, reset, sound) {
         if(label.textContent!==text) label.textContent=text
         return
       }
-      const speed=session.subject.speed
-      const action=session.twoWheels || session.scootering?'Absteigen':'Aussteigen'
-      if(label.textContent!==action) label.textContent=action
-      const value=String(Math.round(Math.abs(speed)*3.6))
-      if(kmh.textContent!==value) kmh.textContent=value
-      const direction=speed<-.01 ? 'R' : 'D'+(session.subject.gear>0?session.subject.gear:'')
-      if(gear.textContent!==direction) gear.textContent=direction
+      const {speed,rollover,disabled}=session.subject
       const canExit=!!session.exitPoint()
+      const action=rollover ? rollover.settled ? canExit?'Aussteigen':'Ausstieg blockiert':'Überschlag' :
+        disabled ? canExit?'Aussteigen':'Motor aus' : session.twoWheels || session.scootering?'Absteigen':'Aussteigen'
+      if(label.textContent!==action) label.textContent=action
+      const value=String(Math.round(Math.hypot(speed,session.subject.lateral??0)*3.6))
+      if(kmh.textContent!==value) kmh.textContent=value
+      const direction=disabled||rollover?'Aus':speed<-.01 ? 'R' : 'D'+(session.subject.gear>0?session.subject.gear:'')
+      if(gear.textContent!==direction) gear.textContent=direction
       if(interact.disabled===canExit) interact.disabled=!canExit
     },
     get paused() { return menu.open },

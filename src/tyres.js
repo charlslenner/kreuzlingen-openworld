@@ -19,7 +19,8 @@ export function tyreStep(car,road,h) {
   const transfer=clamp(speed*spin*centreHeight/(halfTrack*34),-.39,.39)
   const capacity=spec.lateralGrip*mass*(1-.25*transfer**2)
   const stiffness=DYNAMICS.tyreStiffness*mass/Math.max(7,u)
-  const sin=Math.sin(steer),cos=Math.cos(steer)
+  const pull=(car.damage?.steeringPull??0)*spec.lock/(1+(u/spec.cornerSpeed)**2)
+  const sin=Math.sin(steer-pull),cos=Math.cos(steer-pull)
   const rear=wheelbase*frontWeight
   const inertia=mass*(spec.halfLength**2+spec.halfWidth**2)/3
   const brake=Math.sign(speed)*car.brakeAccel
@@ -57,7 +58,17 @@ export function tyreStep(car,road,h) {
     const available=reserve*gripAfterSlip*(nose?1:lerp(1,spec.driftGrip,lockup))
     wheel.locked=ground && !nose && car.handbrake && Math.abs(long)>.05
     const demand=-cross*stiffness*load*(nose?1:1.18)
-    const force=clamp(demand,-available,available)
+    // An der Haftgrenze beide Kraftanteile begrenzen. So verdrängt
+    // Vollgas nicht schlagartig die gesamte Führung der angetriebenen Achse.
+    // Dem Motor bleibt ein Anteil der Längskraft. Der Rest steht an der
+    // angetriebenen Achse wieder als Seitenführung zur Verfügung.
+    let combined=1,force=clamp(demand,-available,available)
+    if(motor>0 && limit>0 && lockup<.01 && Math.abs(demand)>reserve) {
+      const factor=1/Math.hypot(used,Math.min(1,Math.abs(demand)/limit))
+      const balance=nose?.58:.34
+      combined=lerp(1,factor,balance)
+      force=lerp(force,clamp(demand,-limit,limit)*factor*gripAfterSlip,balance)
+    }
     wheel.sideForce=force
     const excess=ground && Math.abs(demand)>available+.01
     const spinning=ground && motor>0? smoothstep(driveUse,.68,1)*smoothstep(Math.abs(cross),.18,1.8):0
@@ -68,7 +79,7 @@ export function tyreStep(car,road,h) {
     // Entlastet eine Kuppe nur ein Rad, baut die Bremse auf der Gegenseite
     // weniger Druck auf. Unterschiedliche Beläge bleiben dennoch spürbar.
     const paired=wheels[i^1].grounded
-    const push=(paired?nominal:(motor-stop*.28)*mass)*contact
+    const push=(paired?nominal:(motor-stop*.28)*mass)*contact*combined
     tractionDelta+=push-nominal
     const fy=nose?force*cos-push*sin:force
     const fx=nose?force*sin+push*cos:push
@@ -76,7 +87,7 @@ export function tyreStep(car,road,h) {
     forward+=fx-nominal
     // Das Differential gleicht einen Teil des einseitigen Antriebs aus.
     // Beim Bremsen bleibt das Drehmoment durch Belagwechsel voll wirksam.
-    torque+=z*fy+x*(fx-.9*motor*mass*contact)
+    torque+=z*fy+x*(fx-.9*motor*mass*contact*combined)
   }
   car.wallTime=Math.max(0,car.wallTime-h)
   const supported=contacts>0
@@ -84,7 +95,7 @@ export function tyreStep(car,road,h) {
   const friction=car.wallTime?1.75:slide*lerp(8,.85,lockup)
   const angular=(spin+h*torque/inertia)*Math.exp(-h*friction)
   // Bei Schrittgeschwindigkeit den geometrischen Wendekreis erhalten.
-  const kinematic=speed*Math.tan(steer)/wheelbase
+  const kinematic=speed*Math.tan(steer-pull)/wheelbase
   const collision=car.collisionTime || car.wallTime
   const decay=collision?DYNAMICS.spinFriction:32
   let omega=supported?lerp(damp(spin,kinematic,decay,h),angular,dynamic):spin

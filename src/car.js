@@ -4,6 +4,7 @@ import { alignVehicle } from './roadSurface.js'
 import { advance, steerWheel, beginMotion, motionSteps, sampleWheels, finishMotion, resetMotion, driveSpeed } from './driving.js'
 import { roadGrip } from './surfaceType.js'
 import { tyreStep, createWheel } from './tyres.js'
+import { rollTick, wheelTrip } from './rollover.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 
@@ -19,6 +20,8 @@ export class Car {
   }
 
   reset() {
+    this.rollover=null
+    this.disabled=false
     const {x,z,yaw}=this.spec.parking??CAR.parking
     this.position.set(x,0,z)
     this.yaw=yaw
@@ -33,6 +36,7 @@ export class Car {
     for(const wheel of this.wheels) Object.assign(wheel,createWheel())
     if(preserve) { this.rpm=rpm; this.load=load }
     else this.wheelRoll=null
+    if(this.disabled || this.rollover) this.rpm=this.load=this.gear=0
     this.velocity.set(0,0,0)
     this.speed=this.reverseDelay=this.pitchRate=this.rollRate=0
     this.steer=preserve?steer:0
@@ -80,7 +84,7 @@ export class Car {
   }
 
   footprint() {
-    const {halfWidth:w,halfLength:d}=this.spec
+    const {halfWidth:w,halfLength:d}=this.rollover??this.spec
     return [this.point(-w,-d),this.point(w,-d),this.point(w,d),this.point(-w,d)]
   }
 
@@ -89,17 +93,22 @@ export class Car {
   syncFootprint(world) {
     const {position:p,spec}=this
     const ring=this.ring??=this.footprint()
+    const dims=this.rollover??spec
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw)
     for(let i=0;i<4;i++) {
-      const u=(i===0 || i===3?-1:1)*spec.halfWidth,v=(i<2?-1:1)*spec.halfLength
+      const u=(i===0 || i===3?-1:1)*dims.halfWidth,v=(i<2?-1:1)*dims.halfLength
       ring[i][0]=p.x+c*u+s*v
       ring[i][1]=p.z-s*u+c*v
     }
-    if(!this.removeFootprint || this.indexedAt.distanceToSquared(p)>1 || Math.abs(this.indexedAt.y-p.y)>.12) {
+    const base=p.y+(dims.bottom??0)
+    if(!this.removeFootprint || this.indexedAt.distanceToSquared(p)>1 || Math.abs(this.indexedAt.y-p.y)>.12 ||
+       this.indexedHeight!==dims.height || this.indexedBase!==base && this.rollover) {
       this.release?.()
       this.indexedAt??=new Vector3()
       this.indexedAt.copy(p)
-      this.release=world.add(ring,p.y+spec.height,p.y,this)
+      this.indexedHeight=dims.height
+      this.indexedBase=base
+      this.release=world.add(ring,base+dims.height,base,this)
       this.removeFootprint=this.detach
     }
     return this.removeFootprint
@@ -114,12 +123,17 @@ export class Car {
     if(dt<=0) return
     const spec=this.spec
     beginMotion(this,dt)
+    if(this.rollover?.settled) return
     const oldSpeed=this.speed,oldYaw=this.yaw
-    this.throttle=!!(gas && !brake && !handbrake)
-    this.handbrake=handbrake
+    this.throttle=!!(gas && !brake && !handbrake && !this.disabled && !this.rollover)
+    this.handbrake=handbrake && !this.rollover
     const tick=1/DYNAMICS.frequency
     motion: for(let t=0;t<dt-1e-9;t+=tick) {
       const span=Math.min(tick,dt-t)
+      if(this.rollover) {
+        rollTick(this,span,world,chunks)
+        continue
+      }
       const steps=motionSteps(this,span),h=span/steps
       for(let i=0;i<steps;i++) {
         const road=roadGrip(this,chunks)
@@ -130,10 +144,21 @@ export class Car {
         const turn=tyreStep(this,road,h)
         if(!this.speed && !this.lateral && !this.spin && !this.rebound) continue
         const travel=this.speed*h
-        if(!advance(this,world,chunks,spec,-travel,turn,null,h)) break motion
+        const proceed=advance(this,world,chunks,spec,-travel,turn,null,h)
+        if(this.rollover) break
+        if(!proceed) break motion
         this.rollWheels(travel,turn,this.lateral*h)
       }
-      sampleWheels(this,world)
+      if(!this.rollover) {
+        sampleWheels(this,world)
+        wheelTrip(this)
+      }
+    }
+    if(this.rollover) {
+      this.yawRate=(this.yaw-oldYaw)/dt
+      this.velocity.set(Math.cos(this.yaw)*this.lateral-Math.sin(this.yaw)*this.speed,
+        this.rollover.vy,-Math.sin(this.yaw)*this.lateral-Math.cos(this.yaw)*this.speed)
+      return
     }
     this.braking=!!(handbrake || brake && this.speed>=0 || gas && this.speed<0)
     finishMotion(this,dt,oldYaw,world)

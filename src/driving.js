@@ -2,6 +2,7 @@ import { MathUtils } from 'three'
 import { floorHeight, alignVehicle } from './roadSurface.js'
 import { DYNAMICS, GEARS } from './config.js'
 import { damageContact } from './vehicleDamage.js'
+import { tripCar } from './rollover.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 
@@ -40,11 +41,16 @@ export function steerWheel(v,input,dt) {
   // Touch kommt bereits mit Totzone und progressiver Kennlinie aus input.js.
   // Die inverse Potenz erhält den vollen analogen Bereich im Dauerzustand.
   const exponent=1+pace*(DYNAMICS.steerExponent-1)
-  const target=-Math.sign(demand)*Math.abs(demand)**(1/exponent)
+  // Der kurze erste Ausschlag dämpft vor allem die digitalen Tasten.
+  // Kleine analoge Korrekturen und bewusstes Gegenlenken bleiben direkt.
+  const counter=demand*v.steerAxis>0 || demand*v.spin*Math.sign(speed)>0
+  const tap=spec.riderHeight||v.handbrake||counter?0:
+    pace*smoothstep(Math.abs(demand),.35,1)*(1-smoothstep(v.steerTime,DYNAMICS.tapDuration,spec.progression))
+  const target=-Math.sign(demand)*(Math.abs(demand)*(1-tap*(1-DYNAMICS.tapLock)))**(1/exponent)
   const response=demand?DYNAMICS.steeringResponse*(.75+.25*spec.steering/21):
     DYNAMICS.steeringReturn*(.75+.25*spec.returnRate/22)
   const rate=MathUtils.lerp(demand?spec.steering:spec.returnRate,response,pace)
-  v.steerAxis=damp(v.steerAxis,target,rate,dt)
+  v.steerAxis=damp(v.steerAxis,target,rate*(counter&&!spec.riderHeight?DYNAMICS.counterRate:1),dt)
   if(Math.abs(v.steerAxis)<1e-5) v.steerAxis=0
   const value=Math.sign(v.steerAxis)*Math.abs(v.steerAxis)**exponent
   if(spec.riderHeight) {
@@ -61,7 +67,7 @@ export function steerWheel(v,input,dt) {
 
 export function resetMotion(v) {
   v.contactInfo={depth:0}
-  v.steerAxis=v.bikeTurn=v.driveAccel=v.brakeAccel=0
+  v.steerAxis=v.bikeTurn=v.driveAccel=v.brakeAccel=v.tractionControl=0
   v.roadGrip=1
   v.lastContactX=v.lastContactZ=v.stepX=v.stepZ=undefined
   v.spin=v.lateral=v.rebound=v.collisionTime=0
@@ -140,7 +146,11 @@ function wallImpulse(vehicle,hit) {
     vehicle.wallTime=.28
     recordImpulse(vehicle,nx*impulse/mass,nz*impulse/mass)
     vehicle.rollKick=MathUtils.clamp(vehicle.rollKick+kick*.018,-.044,.044)
-    damageContact(vehicle,dx,dz,closing,impulse,along,hit.material)
+    damageContact(vehicle,dx,dz,closing,impulse,along,hit.material,hit)
+    if(vehicle.wheels) {
+      const side=nx*Math.cos(yaw)-nz*Math.sin(yaw)
+      if(Math.abs(side)>.64) tripCar(vehicle,side*impulse/mass,dx*Math.sin(yaw)+dz*Math.cos(yaw),hit.rise)
+    }
   }
   if(incidence>DYNAMICS.headOn || Math.abs(along)<.035) {
     if(closing>3) {

@@ -23,13 +23,13 @@ test('Lenkachse bei 60 km/h folgt der progressiven Kennlinie und bleibt analog d
     const v=rig(60)
     const lock=-steerWheel(v,1,4)
     assert.ok(lock>.14 && lock<.15)
-    v.steerAxis=0
+    v.steerAxis=v.steerTime=v.steerDemand=0
     const step=(n,demand)=>{
       for(let i=0;i<n;i++) v.steer=steerWheel(v,demand,1/hz)
       return -v.steer/lock
     }
-    assert.ok(Math.abs(step(.1*hz,1)-.441)<.004)
-    assert.ok(Math.abs(step(.1*hz,1)-.787)<.004)
+    assert.ok(Math.abs(step(.1*hz,1)-.291)<.004)
+    assert.ok(Math.abs(step(.1*hz,1)-.526)<.009)
     assert.ok(step(.8*hz,1)>.99)
     assert.ok(Math.abs(step(.1*hz,0)-.115)<.004)
     const touch=steeringValue(.5)
@@ -83,8 +83,28 @@ test('Heckantrieb lässt das Heck unter Last stärker ausbrechen als Allrad oder
     return {slip,angle:-v.yaw}
   }
   const rear=corner(0),all=corner(.4),front=corner(1)
-  assert.ok(rear.slip>all.slip+.08 && rear.slip>front.slip+.08)
-  assert.ok(rear.angle>all.angle && all.angle>front.angle)
+  // Lastwechsel bleiben spürbar, auch wenn der Regler das Ausbrechen begrenzt.
+  assert.ok(rear.slip>all.slip+.02 && rear.slip>front.slip+.02 && rear.slip<.12)
+  assert.ok(rear.angle>all.angle && rear.angle>front.angle)
+  assert.ok(front.angle>.5 && all.angle>.5)
+})
+
+test('Unter Vollgas lenken alle Autos ein, ohne in der ersten Sekunde wegzurutschen',()=>{
+  for(const hz of rates) for(const spec of [CAR,...FLEET_SPECS]) for(const speed of [50,90]) {
+    const v=rig(speed,spec),world=new CollisionWorld()
+    let beta=0
+    for(let n=0;n<hz;n++) {
+      v.update(1/hz,{gas:true,steer:1},world)
+      beta=Math.max(beta,Math.abs(Math.atan2(v.lateral,v.speed))*180/Math.PI)
+    }
+    const turn=-v.yaw*180/Math.PI
+    const context=[spec.model??spec.kind,hz,speed,beta,turn].join(' ')
+    assert.ok(beta<6,context)
+    assert.ok(turn>(spec.kind==='van'?.65:1)*(speed===50?27:16),context)
+    assert.ok(v.speed>=speed/3.6 && !v.handbrake,context)
+    for(let n=0;n<hz;n++) v.update(1/hz,{gas:true},world)
+    assert.ok(v.tractionControl<.01,context)
+  }
 })
 
 test('Handbremse blockiert nur hinten, Viertel- und Halbwendung bleiben reproduzierbar',()=>{

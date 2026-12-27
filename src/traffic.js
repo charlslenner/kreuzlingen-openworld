@@ -1,11 +1,12 @@
 import { MathUtils } from 'three'
-import { BUS, CAR, SCOOTER, TRAFFIC_DETAIL } from './config.js'
+import { BUS, CAR, SCOOTER, TRAFFIC_AI, TRAFFIC_DETAIL } from './config.js'
 import { alignVehicle, floorHeight } from './roadSurface.js'
 import { updateCoasting } from './vehicleContacts.js'
 import { transmission } from './driving.js'
 import { angleDelta, trafficRoutes } from './trafficRoutes.js'
-import { planRecovery, separation } from './trafficRecovery.js'
+import { planOffset, planRecovery, separation, shifted } from './trafficRecovery.js'
 import { hearHorn } from './attention.js'
+import { personalities } from './personality.js'
 
 // Startstationen in Metern ab dem Beginn der jeweiligen Rechtsfahrspur.
 const starts=[
@@ -16,8 +17,22 @@ const starts=[
 const clamp=MathUtils.clamp
 const pedestrian={halfWidth:.28,halfLength:.28}
 const gridSize=48
+const brakeResponse=2.1
 const key=(i,j)=>i*256+j
-const limitToStop=(d,brake=3.6)=>Math.sqrt(2*brake*Math.max(0,d))
+const limitToStop=(d,brake=TRAFFIC_AI.comfortBrake)=>Math.sqrt(2*brake*Math.max(0,d))
+const navigating=car=>car.ai && !car.disabled && !car.rollover
+
+// Dieselbe feste Zuordnung wie bei den Lenkern nach den 20 Passanten.
+// Auch ungeduldige Lenker halten den Mindestabstand und den Vortritt ein.
+function drivingStyle(id) {
+  const {temper,fear}=personalities.citizens[20+id]
+  const calm=clamp((100-temper+fear)/200,0,1)
+  return {
+    gap:MathUtils.lerp(TRAFFIC_AI.minGap,TRAFFIC_AI.maxGap,calm),
+    restart:.16+.54*calm,patience:2.2+3*calm,
+    hornPause:12+13*calm,throttle:.46-.1*calm
+  }
+}
 
 class Driver {
   nearby=[]
@@ -28,10 +43,12 @@ class Driver {
   travelled=0
   hornDelay=0
   relocations=0
+  restart=0
 
   constructor(car,id,routes,seed) {
     this.car=car
     this.id=id
+    this.style=drivingStyle(id)
     this.seed=seed+id*21773
     this.pace=.79+.21*this.random()
     this.choose(routes.get(starts[id][0]),starts[id][1])
@@ -69,15 +86,57 @@ class Driver {
 
   at(offset,out={}) {
     const d=this.distance+offset
-    if(d<=this.road.length) return this.road.at(d,out)
+    if(d<=this.road.length) {
+      const p=this.road.at(d,out)
+      return this.offset?shifted(p,this.offset,d-this.offset.start):p
+    }
     const t=d-this.road.length
     return t<=this.link.length ? this.link.at(t,out) : this.link.next.at(t-this.link.length,out)
   }
 
   advance(distance) {
     this.distance+=distance
+    if(this.offset && this.distance>=this.offset.start+this.offset.length) this.offset=null
     const left=this.distance-this.road.length-this.link.length
     if(left>=0) this.choose(this.link.next,left)
+  }
+
+  // Bewegte Fahrzeugumrisse zum selben Zeitpunkt vergleichen. Bei einem
+  // querenden Wagen kann die Strecke jetzt leer sein und in einer Sekunde
+  // blockiert. Ein einscherender Wagen fährt dagegen vor uns weiter.
+  crossingLimit(other,dx,dz,cruise) {
+    const {car,sample}=this,{spec,yaw,speed}=car
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    const lateral=other.vx*c-other.vz*s,across=dx*c-dz*s
+    if(Math.abs(lateral)<.45) return
+    const distance=-dx*s-dz*c
+    const lead=-other.vx*s-other.vz*c
+    const crossing=Math.abs(lateral)>Math.max(2,Math.abs(lead))
+    if(!crossing && across*lateral>=0) return
+    const probe=Math.max(speed,Math.min(cruise,speed+2.5))
+    const closing=probe-lead
+    const reach=spec.halfLength+other.d+other.w+.55
+    if(distance>reach+Math.max(0,closing)*TRAFFIC_AI.forecast) return
+    const first=closing>0?Math.max(0,(distance-reach)/closing):0
+    const step=Math.min(.12,1.5/Math.hypot(closing,lateral))
+    for(let t=first;t<=TRAFFIC_AI.forecast;t+=step) {
+      this.at(t*probe,sample)
+      if(separation(sample,spec,other,t)>.65) continue
+      const a=Math.abs(c*other.c+s*other.s),b=Math.abs(c*other.s-s*other.c)
+      const space=distance-spec.halfLength-a*other.d-b*other.w
+      if(crossing) {
+        // Bis auch das Heck die Spur freigibt, einen Meter Reserve lassen.
+        // s = v*t - a*t²/2 liefert die dafür nötige Verzögerung.
+        const width=spec.halfWidth+a*other.w+b*other.d
+        const clear=Math.max(.15,(width-Math.sign(lateral)*across)/Math.abs(lateral)+.12)
+        const brake=2*((speed-lead)*clear-space+1)/(clear*clear)
+        return Math.max(0,speed-brake/brakeResponse)
+      }
+      return Math.max(0,lead+(space-2-Math.max(0,lead)*this.style.gap)*.82)
+    }
+    // Eine rasche, vor unserer Ankunft abgeschlossene Querung ist
+    // kein stehendes Hindernis. Die Prüfung beim Fahren bleibt aktiv.
+    if(crossing) return Infinity
   }
 
   velocity() {
@@ -132,12 +191,26 @@ class Driver {
     if(this.yielding) limit=Math.min(limit,limitToStop(remaining-(this.busApproaching?12:3)))
     this.blocker=null
     const speed=car.speed
-    const horizon=5+speed*.82+speed*speed/7.2
+    const cruise=limit
+    const horizon=5+speed*this.style.gap+speed*speed/(2*TRAFFIC_AI.comfortBrake)
     for(const obstacle of nearby) {
       const dx=obstacle.p.x-car.position.x,dz=obstacle.p.z-car.position.z
       const d=Math.hypot(dx,dz)
-      if(d>horizon+obstacle.d+4) continue
       if(-dx*Math.sin(car.yaw)-dz*Math.cos(car.yaw)<0 && remaining>horizon) continue
+      // Auf den fest verbundenen Linien regeln Vortritt und Spurvorschau
+      // den Verkehr. Beim Einfädeln und ausserhalb der Spur frei projizieren.
+      if(obstacle.mobile && !obstacle.person && !obstacle.bus && obstacle.body.state!=='NPC_DRIVING' &&
+        (!obstacle.nav || obstacle.nav.visit || obstacle.nav.path || obstacle.nav.offset)) {
+        const target=this.crossingLimit(obstacle,dx,dz,cruise)
+        if(target!==undefined) {
+          if(target<limit) {
+            this.blocker=obstacle.body
+            limit=target
+          }
+          continue
+        }
+      }
+      if(d>horizon+obstacle.d+4) continue
       // Der Motorradfahrer quert beim Verlassen der Tamoil beide Spuren.
       // Die Einfahrt freihalten, bevor sein Vorderrad die Linie berührt.
       if(obstacle.body.state==='NPC_DRIVING' && obstacle.body.owner?.route && !obstacle.body.owner.yielding) {
@@ -164,8 +237,8 @@ class Driver {
         const ahead=-obstacle.vx*Math.sin(sample.yaw)-obstacle.vz*Math.cos(sample.yaw)
         const lead=obstacle.person?0:Math.max(0,ahead)
         const space=s-(obstacle.person?1.8:3.45)
-        const target=Math.min(Math.sqrt(lead*lead+7.2*Math.max(0,space)),
-          Math.max(0,lead+.91*(space-lead*.91)))
+        const target=Math.min(Math.sqrt(lead*lead+2*TRAFFIC_AI.comfortBrake*Math.max(0,space)),
+          Math.max(0,lead+.91*(space-lead*this.style.gap)))
         if(target<limit) {
           this.blocker=obstacle.body
           limit=target
@@ -222,6 +295,7 @@ class Driver {
   }
 
   recover(wait) {
+    this.offset=null
     this.path=null
     this.retry=wait
     this.car.state='COLLISION_RECOVERY'
@@ -232,7 +306,7 @@ class Driver {
   // unsichtbaren Endpunkten. Die Figur kann kein KI-Fahrzeug verlieren.
   relocate(world,visible,subject) {
     const {car}=this
-    if(!car.ai || !visible || visible(car.position) || car.position.distanceToSquared(subject)<80**2) return false
+    if(!navigating(car) || !visible || visible(car.position) || car.position.distanceToSquared(subject)<80**2) return false
     const target=this.at(26)
     if(visible(target) || Math.hypot(target.x-subject.x,target.z-subject.z)<80) return false
     if(this.nearby.some(o=>Math.hypot(o.p.x-target.x,o.p.z-target.z)<13)) return false
@@ -248,9 +322,30 @@ class Driver {
     return true
   }
 
+  // Bis zum Ausstieg bleibt die Sitzbelegung bei derselben Person.
+  // Keine Rückkehr auf die Route und keine Versetzung des Unfallwagens.
+  coast(dt,world,chunks) {
+    const {car}=this
+    if(this.visit) {
+      if(car.driver) car.driver.exit=null
+      car.doorAngle=0
+      this.visit=null
+    }
+    this.signal=this.offset=this.retry=this.path=null
+    car.indicator=car.horn=0
+    if(car.rollover && (!car.rollover.settled || car.collisionTime>0)) {
+      car.update(dt,{},world,chunks)
+      // Wieder auf allen Rädern: von der Landestelle zur Spur rangieren.
+      if(!car.rollover && !car.disabled) return this.recover(.38+this.id*.09)
+    } else updateCoasting(car,dt,world,chunks)
+    const rolling=car.rollover && !car.rollover.settled
+    const motion=Math.abs(car.speed)+Math.abs(car.lateral)+Math.abs(car.spin)+Math.abs(car.rebound)
+    car.state=rolling || motion>.025 || car.collisionTime>0?'COLLISION_RECOVERY':'PARKED'
+  }
+
   resume() {
     this.retry=this.path=null
-    this.delay=this.stopped=this.attempts=0
+    this.delay=this.stopped=this.attempts=this.restart=0
     this.car.state='NORMAL_DRIVING'
     this.car.indicator=0
   }
@@ -319,6 +414,7 @@ class Driver {
     car.look=MathUtils.damp(car.look??0,car.caution>0?car.watchAngle:alert?signal.look:0,7,dt)
     this.hornDelay=Math.max(0,this.hornDelay-dt)
     if(car.collisionTime>0 || this.stabilising) {
+      this.offset=null
       car.state='COLLISION_RECOVERY'
       // Erst den Stoss auslaufen lassen. Danach bremsen, bis auch die
       // Querbewegung abgeklungen ist. Die Spurführung bleibt ausgesetzt.
@@ -329,6 +425,7 @@ class Driver {
         car.update(dt,{handbrake:true},world,chunks)
         this.stabilising+=dt
       }
+      if(!navigating(car)) return
       if(car.collisionTime<=0 && (Math.abs(car.speed)+Math.abs(car.lateral)+
         Math.abs(car.spin)+Math.abs(car.rebound)<.12 || this.stabilising>3.4)) {
         this.stabilising=0
@@ -341,6 +438,8 @@ class Driver {
     if(this.retry!=null) return this.manoeuvre(dt,world,chunks,visible,subject)
     this.delay-=dt
     if(this.delay<=0) {
+      if(d<TRAFFIC_DETAIL.near**2 && !this.offset && !this.yielding)
+        this.offset=planOffset(this,world,chunks)
       this.scan()
       this.delay=(d<TRAFFIC_DETAIL.near**2 ? .055 : near ? .11 : .21)*(1+this.id*.01)
     }
@@ -351,7 +450,13 @@ class Driver {
     let target=this.limit
     if(car.caution) target=Math.min(target,3.5)
     else if(alert && signal.slow) target=Math.min(target,Math.max(6.8,car.speed-1.9*dt))
-    const speed=car.speed+clamp(target-car.speed,-5.8*dt,car.spec.acceleration*.42*(car.powerFactor??1)*dt)
+    if(this.limit===0 && car.speed<.1) this.restart=this.style.restart
+    else if(this.restart>0) {
+      this.restart-=dt
+      target=0
+    }
+    const braking=clamp((car.speed-target)*brakeResponse,TRAFFIC_AI.comfortBrake,TRAFFIC_AI.emergencyBrake)
+    const speed=car.speed+clamp(target-car.speed,-braking*dt,car.spec.acceleration*this.style.throttle*(car.powerFactor??1)*dt)
     const step=dt*speed
     if(!this.move(this.at(step,this.sample),speed,step,dt,world,near)) {
       this.halt()
@@ -361,11 +466,11 @@ class Driver {
     this.stopped=car.speed<.1 && this.limit<.1?this.stopped+dt:0
     car.state=this.yielding?'YIELDING':car.braking?'BRAKING':this.blocker?'FOLLOWING':'NORMAL_DRIVING'
     const normal=this.yielding || this.blocker?.wait>0 || this.blocker?.state==='YIELDING'
-    if(!normal && this.stopped>3) {
+    if(!normal && this.stopped>this.style.patience) {
       car.state='BLOCKED'
-      if(!this.hornDelay && this.blocker && !this.blocker.ai) {
+      if(!this.hornDelay && this.blocker?.spec && !this.blocker.ai && !this.blocker.disabled && !this.blocker.rollover) {
         car.horn=.16
-        this.hornDelay=18
+        this.hornDelay=this.style.hornPause
       }
     }
     if(this.stopped>(normal?24:6)+this.id*.32) this.recover(.32+this.id*.08)
@@ -402,7 +507,7 @@ export class Traffic {
         const east=x>318 && x<352 && z>51 && Math.sin(bus.yaw)>.68
         if(!west && !east) continue
         for(const nav of this.drivers) {
-          if(!nav.car.ai || nav.road.to!==(west?'K':'R')) continue
+          if(!navigating(nav.car) || nav.road.to!==(west?'K':'R')) continue
           if(nav.distance>=nav.road.length-3) bus.trafficClearance=Math.max(0,west?x+224:350-x)
         }
         continue
@@ -412,7 +517,7 @@ export class Traffic {
       if(d<10 || d>(north?113:119)) continue
       const beforeMerge=(north?24:31)-d
       for(const nav of this.drivers) {
-        if(!nav.car.ai) continue
+        if(!navigating(nav.car)) continue
         const {road,distance}=nav
         const node=north?'L':'B'
         if(road.to===node) nav.busApproaching=true
@@ -442,8 +547,8 @@ export class Traffic {
     entry.vx=body.velocity?.x??p.vx??0
     entry.vz=body.velocity?.z??p.vz??0
     entry.mobile=Math.abs(entry.vx)+Math.abs(entry.vz)>.2
-    entry.w=spec===BUS?1.31:spec.halfWidth
-    entry.d=spec===BUS?6:spec.halfLength
+    entry.w=spec===BUS?1.31:body.rollover?.halfWidth??spec.halfWidth
+    entry.d=spec===BUS?6:body.rollover?.halfLength??spec.halfLength
     entry.person=spec===pedestrian
     entry.bus=spec===BUS
     cell.push(entry)
@@ -475,7 +580,7 @@ export class Traffic {
     this.reserveJunctions(session.buses)
     this.grid.clear()
     this.count=0
-    for(const nav of this.drivers) this.add(nav.car,nav.car.spec,nav.car.ai?nav:null)
+    for(const nav of this.drivers) this.add(nav.car,nav.car.spec,navigating(nav.car)?nav:null)
     if(!session.vehicle) this.add(session.player,pedestrian)
     this.add(session.car,CAR)
     this.add(session.bike,SCOOTER)
@@ -486,6 +591,10 @@ export class Traffic {
       const {car,nearby}=nav
       if(nav.signal && (!car.ai || nav.visit || (nav.signal.age+=dt)>3.5)) nav.signal=null
       if(!car.ai) continue
+      if(!navigating(car)) {
+        nav.coast(dt,this.world,chunks)
+        continue
+      }
       const {x,z,y}=car.position
       nearby.length=0
       const a=Math.floor(x/gridSize),b=Math.floor(z/gridSize)
@@ -493,10 +602,15 @@ export class Traffic {
         const cell=this.grid.get(key(i,j))
         if(cell) for(const entry of cell) {
           if(entry.body===car || Math.abs(y-(entry.p.y??0))>2.4) continue
+          if(entry.body.rollover) {
+            const {bottom=0,height}=entry.body.rollover
+            const base=entry.p.y+bottom
+            if(base+height<=y || y+car.spec.height<=base) continue
+          }
           if((entry.p.x-x)**2+(entry.p.z-z)**2<gridSize**2) nearby.push(entry)
         }
       }
-      if(this.parking?.(nav,dt,this.world,chunks,visible,session)) continue
+      if(!nav.offset && this.parking?.(nav,dt,this.world,chunks,visible,session)) continue
       nav.drive(dt,this.world,chunks,visible,session.subject.position)
       if(car.state!=='COLLISION_RECOVERY') transmission(car,dt)
     }

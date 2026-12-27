@@ -6,15 +6,13 @@ import { worldY, terrain } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { angle } from './scooterRoute.js'
 import { PEOPLE_DETAIL } from './config.js'
+import { citizenStyle } from './citizenStyle.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 import { impactPose } from './impactPose.js'
 import { counterHand, counterLeg, fightingStance, sideStep } from './counterPose.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
 const tau=Math.PI*2
-// Lenker tragen im Sitz keine Taschen. Das zugeteilte Modell bleibt beim
-// Aussteigen und späteren Zurückkehren auf dem Trottoir dasselbe.
-const driverStyles=[5,4,3,10,0,9,6,8,3,4,8,0]
 const jackets=[0x9c604d,0x756087,0x347478,0x445369,0x883540,0x455b42,0xcfaa72,0xa94937,
   0x4a655b,0x697b91,0x973543,0xb5783c,0x535c7a,0x357285,0x815744,0xb49c7e,0x315853,0x5f5459,
   0xb45c35,0x57859a]
@@ -66,7 +64,7 @@ function outfit(source,id) {
 }
 
 function createRig(id,styles,material) {
-  const style=driverStyles[id-20]??id%12
+  const style=citizenStyle(id)
   const [close,medium]=styles[style]
   const hips=close.skeleton.getBoneByName('Hips').clone()
   const joints={}
@@ -130,9 +128,10 @@ function place(rig,person,stance,shift,hit) {
     // Auch im Sitz bleibt die Körpergrösse gleich. Grosse Lenker sitzen
     // tiefer im Polster und lehnen sich leicht nach vorne.
     const sink=Math.max(0,height-.96)*.66
-    pos.set(seatX,seatY-sink,seatZ).applyEuler(rotation.set(pitch,car.yaw,bank,'YXZ'))
-    pos.x+=car.position.x
-    pos.z+=car.position.z
+    const wreck=car.rollover
+    pos.set(seatX,seatY-sink,seatZ).applyEuler(rotation.set(wreck?car.pitch:pitch,car.yaw,wreck?car.bank:bank,'YXZ'))
+    pos.x+=car.position.x+(wreck?.offsetX??0)
+    pos.z+=car.position.z+(wreck?.offsetZ??0)
     pos.y+=car.contact
     let yaw=car.yaw+Math.PI
     if(exit) {
@@ -142,7 +141,7 @@ function place(rig,person,stance,shift,hit) {
       const back=((q.x-car.position.x)*s+(q.z-car.position.z)*c-seatZ)*(smoothstep(t,.42,.97)-leaving)
       pos.x=lerp(pos.x,q.x,leaving)+s*back
       pos.z=lerp(pos.z,q.z,leaving)+c*back
-      pos.y=lerp(pos.y,worldY(q)+stance*height,smoothstep(t,.407,.95))
+      pos.y=lerp(pos.y,worldY(q)+stance*height,smoothstep(t,wreck?.12:.407,.95))
     }
     mesh.rotation.set(-pitch,yaw,-bank)
     mesh.scale.set(width,height,1)
@@ -153,7 +152,7 @@ function place(rig,person,stance,shift,hit) {
   else if(impactYaw!=null) yaw+=angle(impactYaw-yaw)*fall
   const pitch=hit?.pitch??-Math.PI*.5*fall
   const y=stance*height*Math.cos(pitch)-rig.back*Math.sin(pitch)
-  pos.set(p.x+Math.cos(yaw)*shift,worldY(p)+y+lift,p.z-Math.sin(yaw)*shift)
+  pos.set(p.x+Math.cos(yaw)*shift,worldY(p)+y+lift+(p.evadeLift??0),p.z-Math.sin(yaw)*shift)
   if(hit) {
     pos.x+=hit.dx
     pos.z+=hit.dz

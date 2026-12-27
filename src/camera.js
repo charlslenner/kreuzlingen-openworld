@@ -235,12 +235,14 @@ export class FollowCamera {
   // verkürzen. Die acht Ecken im Kameraraum prüfen, ohne den gewählten
   // Blickwinkel zu verändern oder die Kamera durch die Wand zu schieben.
   orbitTangent(subject,orbit,horizontal) {
-    const {halfWidth,halfLength,riderHeight,height}=subject.spec
+    const roll=subject.rollover
+    const {halfWidth,halfLength,riderHeight,height}=roll??subject.spec
     const c=Math.cos(subject.yaw-orbit),s=Math.sin(subject.yaw-orbit)
     const p=subject.position,dx=p.x-this.focus.x,dz=p.z-this.focus.z
     const right=dx*Math.cos(orbit)-dz*Math.sin(orbit)
     const along=dx*Math.sin(orbit)+dz*Math.cos(orbit)
-    const base=worldY(p)-this.focus.y,grade=Math.sin(subject.pitch||0)
+    const base=(roll?roll.cy-height*.5:worldY(p))-this.focus.y
+    const grade=roll?0:Math.sin(subject.pitch||0)
     const dy=this.direction.y
     let tangent=0
     for(const u of [-halfWidth,halfWidth]) for(const v of [-halfLength,halfLength]) {
@@ -254,6 +256,38 @@ export class FollowCamera {
     return tangent
   }
 
+  // Bei einem gestürzten Auto auch die Sicht von den vier Ecken zur
+  // Kamera prüfen. Eine Gebäudeecke kann das Heck verdecken, während
+  // der mittlere Strahl noch frei ist. Den gewählten Winkel beibehalten.
+  wreckDistance(subject,distance) {
+    const {halfWidth:w,halfLength:d,cy}=subject.rollover
+    const {position:p,yaw}=subject,c=Math.cos(yaw),s=Math.sin(yaw)
+    const minimum=Math.hypot(w,d)+.55
+    if(distance<=minimum) return distance
+    const clear=depth=>{
+      this.candidate.copy(this.focus).addScaledVector(this.direction,depth)
+      this.probe.subVectors(this.candidate,this.offset)
+      const length=this.probe.length()
+      return length<.01 || this.world.sight(this.offset,this.probe.divideScalar(length),
+        length,subject,false)>=length
+    }
+    let limit=distance
+    for(const u of [-w,w]) for(const v of [-d,d]) {
+      this.offset.set(p.x+c*u+s*v,cy,p.z-s*u+c*v)
+      if(clear(limit)) continue
+      // An der Kante reicht oft ein kurzer Weg nach vorn. Zu nah am
+      // Fahrzeug passen im Hochformat nicht mehr beide Enden ins Bild.
+      let far=limit,near=minimum
+      for(let i=0;i<4;i++) {
+        const mid=(near+far)*.5
+        if(clear(mid)) near=mid
+        else far=mid
+      }
+      limit=Math.max(minimum,near-.1)
+    }
+    return limit
+  }
+
   setFov(fov) {
     if(Math.abs(this.camera.fov-fov)>.01) {
       this.camera.fov=fov
@@ -264,7 +298,8 @@ export class FollowCamera {
   update(dt,subject,inside=false,driving=false,transition=null,opponent=null,lift=false,session=null) {
     const damp=(from,to)=>MathUtils.damp(from,to,CAMERA.focusRate,dt)
     this.delay=Math.max(0,this.delay-dt)
-    const speed=Math.abs(subject.speed)
+    const roll=driving && subject.rollover
+    const speed=roll?Math.hypot(subject.speed,subject.lateral):Math.abs(subject.speed)
     const moving=speed>.1
     const scooter=subject.cameraYaw!==undefined
     // Dasselbe Strassentempo vermittelt in allen Fahrzeugen denselben
@@ -278,8 +313,8 @@ export class FollowCamera {
     if(pilot || subject.parachute) return this.followAir(dt,subject,pilot)
     const fov=(this.camera.aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
     const highSpeed=driving ? MathUtils.smoothstep(speed,CAMERA.cruiseSpeed,CAMERA.maxAhead/CAMERA.driveAhead) : 0
-    const fit=highSpeed && subject.spec && !transition && !this.passenger && !lift &&
-      (this.looking || this.delay || this.orbitBoost)
+    const fit=subject.spec && !transition && !this.passenger && !lift &&
+      (roll || highSpeed && (this.looking || this.delay || this.orbitBoost))
     if(!fit) {
       this.orbitBoost=0
       this.setFov(fov)
@@ -287,7 +322,7 @@ export class FollowCamera {
     if(this.passenger) return this.followBus(dt,subject)
     if(!this.looking && !this.delay && (moving || this.alignCar || transition)) {
       // Beim kurzen Vor- und Zurücksetzen bleibt die Perspektive ruhig.
-      const change=driving && !scooter && speed>CAMERA.reverseThreshold &&
+      const change=driving && !roll && !scooter && speed>CAMERA.reverseThreshold &&
         this.reversing!==(subject.speed<0)
       this.reverseTime=change?this.reverseTime+dt:0
       if(this.reverseTime>=CAMERA.reverseDelay) {
@@ -300,7 +335,7 @@ export class FollowCamera {
       // der Blick vorwiegend der Bahn, ohne bei einem Dreher umzuschlagen.
       const forward=subject.cameraYaw??subject.yaw
       const travel=subject.velocity
-      const trailing=driving && !this.reversing && !transition && subject.speed>2
+      const trailing=driving && !roll && !this.reversing && !transition && subject.speed>2
       const drift=trailing && travel && (travel.x || travel.z) ?
         angle(Math.atan2(-travel.x,-travel.z)-forward)*CAMERA.driftFollow : 0
       const lead=MathUtils.clamp(drift,-.49,.49)
@@ -315,6 +350,7 @@ export class FollowCamera {
         const pull=MathUtils.clamp(speed/Math.max(1,this.distance),1.8,CAMERA.followVehicle)
         rate=MathUtils.lerp(rate,pull,CAMERA.trail*corner)
       }
+      if(roll) rate=1.45
       const step=MathUtils.clamp(delta*(1-Math.exp(-rate*dt)),-CAMERA.maxTurn*dt,CAMERA.maxTurn*dt)
       this.targetYaw=this.yaw+=step
       if(Math.abs(delta)<.002 && !transition) this.alignCar=false
@@ -390,7 +426,8 @@ export class FollowCamera {
     // Auch im Gefälle die Verzögerung der Höhenfeder ausgleichen.
     const climb=highSpeed && dt>0 ? highSpeed*MathUtils.clamp((subject.velocity?.y||0)*dt/Math.expm1(14*dt),
       -CAMERA.maxClimb,CAMERA.maxClimb) : 0
-    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+this.kick+climb,14,dt)
+    const targetY=roll?roll.cy+.29:worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+climb
+    this.focus.y=MathUtils.damp(this.focus.y,targetY+this.kick,roll?7:14,dt)
     if(fighting && !this.looking && !this.delay) {
       if((this.checkIn-=dt)<=0) this.chooseShoulder(q)
     } else this.goal=this.checkIn=0
@@ -423,14 +460,15 @@ export class FollowCamera {
     let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-
       this.kick+this.lookAhead*CAMERA.speedDistance+this.fast*CAMERA.fastDistance-this.brakeDive*CAMERA.brakeDistance
     if(transition) desired=CAMERA.walk+.54
+    if(roll) desired+=CAMERA.rollDistance
     // Im Hochformat kann beim Driften eine Ecke seitlich aus dem Bild
     // ragen. Das Fahrzeugrechteck auf beide seitlichen Frustum-Ebenen
     // projizieren und Platz für die gedämpfte Kamerabewegung lassen.
     if(portrait && driving && subject.spec) {
-      const {halfWidth,halfLength,riderHeight,height}=subject.spec
+      const {halfWidth,halfLength,riderHeight,height}=roll||subject.spec
       const {x:dx,y:dy,z:dz}=this.direction
       const c=Math.cos(subject.yaw),s=Math.sin(subject.yaw)
-      const up=worldY(p)-this.focus.y+(dy>0?(riderHeight??height):0)
+      const up=(roll?roll.cy-height*.5:worldY(p))-this.focus.y+(dy>0?(riderHeight??height):0)
       const scale=1/((transition?.92:.82)*this.camera.aspect*Math.tan(fov*Math.PI/360))
       for(const side of [-scale,scale]) {
         const nx=dx+side*Math.cos(orbit),nz=dz-side*Math.sin(orbit)
@@ -453,6 +491,7 @@ export class FollowCamera {
       this.offset.set(Math.cos(orbit)*width*sign,0,-Math.sin(orbit)*width*sign).add(this.focus)
       limit=Math.min(limit,this.world.cameraDistance(this.offset,this.direction,limit+.18))
     }
+    if(roll) limit=Math.min(limit,this.wreckDistance(subject,Math.min(desired,limit)))
     // Im Hochformat braucht der Querschwenk früher etwas mehr Platz,
     // damit die zweite Person bereits beim Kontakt im Bild bleibt.
     const recovery=portrait && fighting && Math.abs(this.goal)>1?FIGHT_CAMERA.portraitReturn:CAMERA.returnRate
@@ -461,7 +500,7 @@ export class FollowCamera {
       // Mit etwas Reserve sanft öffnen. Nur wenn die Wand die Kamera
       // abrupt verkürzt, hat der vollständige Umriss sofort Vorrang.
       const tangent=this.distance<desired-.05 ? this.orbitTangent(subject,orbit,horizontal) : 0
-      const extra=margin=>highSpeed*MathUtils.clamp(Math.atan(tangent/margin)*360/Math.PI-fov,0,CAMERA.orbitFov-fov)
+      const extra=margin=>(roll?1:highSpeed)*MathUtils.clamp(Math.atan(tangent/margin)*360/Math.PI-fov,0,CAMERA.orbitFov-fov)
       const target=extra(.82)
       const smooth=MathUtils.damp(this.orbitBoost,target,target>this.orbitBoost?CAMERA.focusRate:CAMERA.returnRate,dt)
       this.orbitBoost=Math.min(CAMERA.orbitFov-fov,Math.max(smooth,extra(.96)))

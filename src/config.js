@@ -117,7 +117,8 @@ export const CAMERA = Object.freeze({
   maxAhead: 1.85,
   maxClimb: .36,
   orbitFov: 115,
-  trail: .68,
+  trail: .44,
+  rollDistance: 1.05,
   focusRate: 22,
   driftFollow: .78,
   speedDistance: .79,
@@ -127,7 +128,7 @@ export const CAMERA = Object.freeze({
   bikeLean: .14,
   impactSpring: 20,
   follow: 5.2,
-  followVehicle: 3.35,
+  followVehicle: 4.15,
   followStraight: 5.6,
   returnRate: 5.8,
   maxTurn: 4.1
@@ -251,6 +252,21 @@ export const BUS = Object.freeze({
   axleCentre: -.08,
   halfWidth: 1.55,
   halfLength: 6.1
+})
+
+// Zurufe in Hörweite. Abstände in Metern, Zeiten in Sekunden.
+export const NPC_VOICE = Object.freeze({
+  triggers: Object.freeze({hit:true,pass:true,horn:true,crowd:true}),
+  silent: Object.freeze([]), // Bei Bedarf Personen-IDs aus personality.js ausnehmen.
+  passSpeed: 12/3.6,
+  passGap: .95, // Von der Fahrzeugseite bis zur Körpermitte
+  hornDistance: 5,
+  crowdDistance: .72,
+  crowdTime: .85,
+  cooldown: 5,
+  personCooldown: 16,
+  radius: 38,
+  volume: .9
 })
 
 export const COMBAT = Object.freeze({
@@ -378,6 +394,11 @@ export const TRAFFIC_DETAIL=Object.freeze({
   near:46,medium:105,view:188,takeoverSpeed:1.35,
   carModel:36,fittings:19,margin:6
 })
+// Vorausschau und Zeitlücken in s, Beschleunigungen in m/s², Versatz in m.
+export const TRAFFIC_AI=Object.freeze({
+  forecast:2.3, comfortBrake:3.6, emergencyBrake:5.8, maxOffset:.48,
+  sideAcceleration:2.35, minGap:.92, maxGap:1.4
+})
 // Türbewegungen und Sitzwechsel in Sekunden, kurze Wege in m/s.
 export const BOARDING=Object.freeze({
   entry:1.54,exit:1.45,release:.86,cross:.38,highSeat:.13,approach:3.25,stepAway:2.17
@@ -386,6 +407,15 @@ export const PEOPLE_DETAIL=Object.freeze({near:15,medium:35,far:70,margin:2,medi
 
 // Gemeinsame Parameter für Sportwagen, Verkehr und Motorrad.
 export const DYNAMICS = Object.freeze({
+  engineCutoff: 43,
+  wheelDrag: 1.65,
+  wheelPull: .095,
+  tapLock: .66,
+  tapDuration: .16,
+  counterRate: 1.72,
+  tractionCut: .265,
+  tractionRise: 28,
+  tractionReturn: 7,
   frequency: 120,
   step: .068,
   wheelStep: .165,
@@ -432,6 +462,13 @@ export const DYNAMICS = Object.freeze({
   easyStep: .12,
   mediumStep: .20,
   maxStep: .30
+})
+
+// Kippgrenze über Spurweite und Schwerpunkthöhe, Impulse in m/s.
+export const ROLLOVER=Object.freeze({
+  sideImpact: 14.5, trip: 8.5, landing: 5.8, minStep: .14,
+  maxRate: 8.3, slideDrag: 7.4, bounce: .19, angularLoss: .69,
+  settleTime: .32, maxPitch: .38, exitGap: .58
 })
 
 // Ganggrenzen bis zur Nenndrehzahl in km/h, intern m/s. Der höchste Gang

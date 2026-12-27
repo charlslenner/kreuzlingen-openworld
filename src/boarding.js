@@ -70,7 +70,7 @@ export function doorPoint(session,car,side,entry,driver=false) {
 
 export function access(session,car) {
   const {player,driving}=session, p=player.position
-  if(driving || !player.grounded || car.state==='PARKING' || car.state==='RETURNING' ||
+  if(driving || car.rollover || car.disabled || !player.grounded || car.state==='PARKING' || car.state==='RETURNING' ||
     p.distanceToSquared(car.position)>13 || boardingSpeed(car)>TRAFFIC_DETAIL.takeoverSpeed ||
     session.aboveFloor()>.2 ||
     Math.abs(worldY(p)-worldY(car.position))>.45) return null
@@ -132,6 +132,10 @@ export function carPose(car,point,blend,handle,phase=null) {
   rotation.set(pitch,car.yaw,bank,'YXZ')
   origin.set(seatX*(1-2*cross),0,seatZ).applyEuler(rotation)
   let x=origin.x+car.position.x,z=origin.z+car.position.z,y=origin.y+car.contact
+  if(car.rollover) {
+    x+=car.rollover.offsetX
+    z+=car.rollover.offsetZ
+  }
   let yaw=car.yaw
   if(phase) {
     const outward=side*(.18*arc+.09*wait),rear=-.235*arc+.617*wait

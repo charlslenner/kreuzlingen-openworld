@@ -248,7 +248,9 @@ function model(root,spec,near) {
     for(const {pivot,mesh,front} of wheels) {
       pivot.position.y=wheelHeight(car,pivot.position,spec.tyreRadius)
       pivot.rotation.y=front?car.steer:0
-      mesh.rotation.x=car.wheelRoll?.[(front?0:2)+(pivot.position.x>0?1:0)]??car.roll
+      const i=(front?0:2)+(pivot.position.x>0?1:0)
+      pivot.rotation.z=(i%2?1:-1)*(car.damage?.wheelDamage?.[i]??0)*.12
+      mesh.rotation.x=car.wheelRoll?.[i]??car.roll
     }
   }}
 }
@@ -269,12 +271,12 @@ export function trafficModels(parent,fleet) {
       const distance=position.distanceToSquared(car.position)
       root.visible=distance<view*view
       if(!root.visible) continue
-      moving ||= car.ai || !!car.speed || !!car.collisionTime
+      moving ||= car.ai || !!car.speed || !!car.collisionTime || !!car.settling
       const full=distance<((car.damage?medium:carModel)+(entry.high?.group.visible?margin:0))**2
       const current=full?(entry.high??=model(root,car.spec,true)):(entry.low??=model(root,car.spec,false))
       if(entry.high) entry.high.group.visible=full
       if(entry.low) entry.low.group.visible=!full
-      root.position.set(car.position.x,car.contact,car.position.z)
+      root.position.set(car.position.x+(car.rollover?.offsetX??0),car.contact,car.position.z+(car.rollover?.offsetZ??0))
       root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
       current.draw(car,time,distance)
     }

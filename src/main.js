@@ -201,6 +201,7 @@ async function start(intro) {
     for(const house of houses) house.reset()
     session.reset()
     combat.reset()
+    sound.resetVoice()
     chunks.warmStart(session.subject.position)
     shadows.invalidate()
     idleSeconds=0

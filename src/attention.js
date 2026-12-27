@@ -6,7 +6,7 @@ const {clamp,damp,smoothstep}=MathUtils
 
 // Nur bei einem neuen Ereignis prüfen. Das auslösende Fahrzeug darf
 // den Strahl zur eigenen Hupe nicht abschneiden.
-function sees(world,p,source,d,owner,height=1.49) {
+export function sees(world,p,source,d,owner,height=1.49) {
   if(!d || Math.abs((p.y??0)-(source.y??0))>2) return false
   const eye={x:p.x,y:worldY(p)+height,z:p.z}
   const direction={x:(source.x-p.x)/d,y:(worldY(source)+1.37-eye.y)/d,z:(source.z-p.z)/d}
@@ -56,16 +56,24 @@ export function notice(world,health,id,kind,source,strength,owner) {
   if(!sees(world,p,source,d,owner,health.seated?1.17:1.49)) return
   const variation=(id*7%11)/11
   const delay=.044+variation*.21+.009*d+.077*smoothstep(Math.abs(bearing),1.62,3.1)
-  const duration=(kind==='horn'?1.35:kind==='punch'?2.12:2.53)+variation*1.06
-  const back=kind==='punch'?d<2.8 || id%3===1:kind==='impact'?d<4.6 || id%4===2:id%4===1
+  // Bei schweren Unfällen weichen ängstliche Zeugen früher zurück.
+  // Wer sich sicher fühlt, verfolgt das Fahrzeug noch etwas mit dem Blick.
+  const serious=kind==='impact' && strength>=7
+  const {fear,courage}=health.personality
+  const watch=serious && courage>55 && d>3.2
+  const duration=(kind==='horn'?1.35:kind==='punch'?2.12:watch?3.48:2.53)+variation*1.06
+  const back=serious?d<3.2 || fear>44:kind==='punch'?d<2.8 || id%3===1:
+    kind==='impact'?d<4.6 || id%4===2:id%4===1
   const gesture=kind==='horn' && id%4===3
   health.notice={x:source.x,z:source.z,kind,age:-delay,duration,
-    cooldown:duration+delay+1.03,back,gesture,pause:back?.32:gesture?.58:.22+duration*variation*.56,
+    cooldown:duration+delay+1.03,back,gesture,watch,
+    pause:back?(serious?.32+fear*.005:.32):gesture?.58:watch?.8+courage*.009:.22+duration*variation*.56,
     level:clamp(1.19-d/range*.66,.38,1),look:0,alarm:0,wave:0}
+  if(watch && owner?.position) health.notice.vehicle=owner
   return health.notice
 }
 
-export function attend(health,dt) {
+export function attend(health,dt,world) {
   const n=health.notice
   if(!n) return
   n.age+=dt
@@ -76,6 +84,15 @@ export function attend(health,dt) {
   }
   if(n.age<0) return
   const p=health.pose,t=n.age
+  if(world && n.vehicle && t>=(n.check??0)) {
+    const q=n.vehicle.position,d=Math.hypot(q.x-p.x,q.z-p.z)
+    if(d>19 || !sees(world,p,q,d,n.vehicle)) n.vehicle=null
+    else {
+      n.x=q.x
+      n.z=q.z
+      n.check=t+.19
+    }
+  }
   const look=clamp(angle(Math.atan2(n.x-p.x,n.z-p.z)-p.yaw),-1.12,1.12)
   const weight=n.level*(1-smoothstep(t,n.duration-.55,n.duration))
   n.look=damp(n.look,look*weight,11,dt)

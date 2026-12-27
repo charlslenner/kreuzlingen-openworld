@@ -3,6 +3,7 @@ import { worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
 import { TRAFFIC_DETAIL, WORLD, PEOPLE_DETAIL } from './config.js'
 import { citizenRigs, handPose } from './citizenRig.js'
+import { citizenStyle } from './citizenStyle.js'
 import { impactPose } from './impactPose.js'
 import { punchWeight } from './strike.js'
 import { counterLeg, fightingStance, sideStep } from './counterPose.js'
@@ -37,7 +38,12 @@ function upperBody(out,person,friend,time) {
     out.look=p.look*(1-guard)-out.turn*.5
     return
   }
-  if(!relaxed(person)) return
+  if(p.gesture && !health.active) {
+    out.gesture=p.gesture
+    out.turn=.19*p.gesture
+    return
+  }
+  if(!relaxed(person) || person.bus || person.glance || person.departure) return
   // Kurz vor dem Weitergehen an einer Haltestelle oder dem Rückweg
   // zum parkierten Wagen den linken Unterarm heben und aufs Handgelenk sehen.
   const wait=walkBack&&!walkBack.returning?walkBack.pause:
@@ -128,7 +134,7 @@ export function citizenModel(actors,count) {
   function drawPerson(person,distance,time) {
     const {id,pose:p,health,car,exit}=person
     const near=!rigs && distance<WORLD.npcRange
-    const profile=rigs?.profile(id),palette=profile?.palette,style=profile?.style??id
+    const profile=rigs?.profile(id),palette=profile?.palette,style=profile?.style??citizenStyle(id)
     const tint=palette?.[0]??tops[id%tops.length],denim=palette?.[1]??trousers[(id*5)%trousers.length]
     const skin=palette?.[2]??tones[(id*3)%tones.length],locks=palette?.[3]??hair[id%hair.length]
     const shoe=palette?.[4]??shoes[id%5]
@@ -149,10 +155,11 @@ export function citizenModel(actors,count) {
       const {seatX,seatY,seatZ}=car.spec
       bank=-(car.bank+(car.bodyRoll||0))*seated
       pitch=-(car.pitch+(car.bodyPitch||0))*seated
-      seat.makeRotationFromEuler(euler.set(-pitch,car.yaw,-bank))
+      const wreck=car.rollover
+      seat.makeRotationFromEuler(euler.set(wreck?car.pitch:-pitch,car.yaw,wreck?car.bank:-bank))
       pivot.set(seatX,seatY,seatZ).applyMatrix4(seat)
-      pivot.x+=car.position.x
-      pivot.z+=car.position.z
+      pivot.x+=car.position.x+(wreck?.offsetX??0)
+      pivot.z+=car.position.z+(wreck?.offsetZ??0)
       pivot.y+=car.contact
       yaw=car.yaw+Math.PI
       if(exit) {
@@ -165,12 +172,12 @@ export function citizenModel(actors,count) {
         pivot.x=lerp(pivot.x,q.x,leaving)+s*back
         pivot.z=lerp(pivot.z,q.z,leaving)+c*back
         ground=worldY(q)
-        pivot.y=lerp(pivot.y,ground+stance*height,smoothstep(t,.32,.97))
+        pivot.y=lerp(pivot.y,ground+stance*height,smoothstep(t,wreck?.12:.32,.97))
       }
     } else {
       const away=health.impactYaw
       const offset=.022*weightShift
-      pivot.set(p.x+Math.cos(yaw)*offset,worldY(p)+lerp(stance*height,.192,fall)+lift,p.z-Math.sin(yaw)*offset)
+      pivot.set(p.x+Math.cos(yaw)*offset,worldY(p)+lerp(stance*height,.192,fall)+lift+(p.evadeLift??0),p.z-Math.sin(yaw)*offset)
       if(hit) yaw=hit.yaw
       else if(away!==null) yaw+=angle(away-yaw)*fall
       pitch=hit?.pitch??-1.525*fall

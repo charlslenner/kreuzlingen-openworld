@@ -1,5 +1,5 @@
 import { MathUtils, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3, Raycaster, Mesh } from 'three'
-import { CAR } from './config.js'
+import { CAR, DYNAMICS } from './config.js'
 
 // Nur der erste Stoss pro Zone zählt. Der Zeitbezug ist die Simulationszeit,
 // auch wenn ein Wagen ausser Sicht weiterfährt oder der Tab pausiert wird.
@@ -7,9 +7,28 @@ export function resetDamage(v) {
   if(v.damageView) restore(v.damageView)
   v.damage=null
   v.powerFactor=1
+  v.disabled=false
 }
 
-export function damageContact(v,dx,dz,closing,impulse,along,material) {
+// Ein harter Treffer am Radlauf verstellt die Spur. Ein mittiger Pfosten
+// zwischen den Rädern oder ein Treffer an der Tür erreicht die Achse nicht.
+function damageWheels(d,spec,x,forward,edge,width,loss) {
+  const axis=forward>0?0:2
+  const distance=Math.abs(Math.abs(forward)-spec.wheelbase/2)
+  const reach=edge?1:1-MathUtils.smoothstep(distance,.17,.6)
+  const force=reach*MathUtils.smoothstep(loss,edge?13:7,edge?32:19)
+  if(!force) return
+  const wheels=d.wheelDamage??=[0,0,0,0]
+  for(let i=0;i<2;i++) {
+    const offset=Math.abs(x-(i?1:-1)*spec.halfTrack/spec.halfWidth)
+    const weight=1-MathUtils.smoothstep(offset-width,.15,.6)
+    wheels[axis+i]=Math.min(1,wheels[axis+i]+weight*force)
+  }
+  d.steeringPull=DYNAMICS.wheelPull*(wheels[1]-wheels[0])
+  d.rollingDrag=DYNAMICS.wheelDrag*Math.min(1,wheels[0]+wheels[1]+wheels[2]+wheels[3])
+}
+
+export function damageContact(v,dx,dz,closing,impulse,along,material,hit) {
   if(!v.spec?.mass || v.spec.electric || closing<.85 || impulse/v.spec.mass<.38 || material==='kerb') return
   const {spec,yaw}=v, bike=!!spec.riderHeight
   const c=Math.cos(yaw),s=Math.sin(yaw)
@@ -24,8 +43,13 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
   // am Kotflügel darf eine ältere Delle im Türblatt nicht verschieben.
   const forward=z*spec.halfLength
   const fender=spec===CAR && (forward>.535 || forward<-.79)
-  const zone=edge?end+(centre?'Centre':side):fender?end+'Fender'+side:'side'+side
+  const roof=!bike && !!hit?.roof
+  const zone=roof?'roof':edge?end+(centre?'Centre':side):fender?end+'Fender'+side:'side'+side
   const dv=impulse/spec.mass
+  const loss=Math.min(dv,closing)
+  const width=(hit?.frontCoverage??0)*MathUtils.smoothstep(hit?.frontAlignment??0,.85,1)
+  // Schmale Treffer und breite Überdeckung gehen stufenlos ineinander über.
+  const middle=Math.max(width,1-MathUtils.smoothstep(Math.abs(x),.12,.85))
   const severity=Math.sqrt(dv*closing)*(material==='post'?1.17:1)+Math.min(1.4,Math.abs(along)*.11)
   if(severity<1.35) return
   const d=v.damage??={zones:{},dents:{},revision:0,detached:{},time:0}
@@ -37,7 +61,10 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
     d.zones[part]=Math.min(4,value+weight*amount)
   }
   add(zone)
-  if(edge) {
+  if(roof) {
+    // Beim Cabrio hält nur der Scheibenrahmen den Kontakt zum Boden.
+    if(severity>4) add('windshield',.83)
+  } else if(edge) {
     add(end+'Bumper')
     if(!centre) add(end+'Fender'+side)
     const lamp=end==='front'?'head':'tail'
@@ -49,14 +76,21 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
       if(spec===CAR && z<0) add('tailCentre')
     } else add(lamp+side)
     if(z>0) {
-      add('hood',centre?1:.78)
+      add('hood',bike?(centre?1:.78):.78+.22*middle)
       if(severity>6) {
-        add('engine',centre?1:.63)
+        const reach=Math.max(middle,.72*MathUtils.smoothstep(loss,16,35))
+        add('engine',bike?(centre?1:.63):.63+.37*reach)
         // Auch nach der letzten sichtbaren Schadensstufe kann ein
         // besonders harter Fronttreffer weitere Motorleistung kosten.
         // Massgebend ist der eigene Geschwindigkeitsverlust, kein Streifen.
-        d.engineLoss=Math.max(d.engineLoss??0,.26*MathUtils.smoothstep(Math.min(dv,closing),28,68))
-        if(spec===CAR) d.engineTime=d.time
+        const load=bike?loss:loss*(.6+.4*middle)
+        d.engineLoss=Math.max(d.engineLoss??0,.26*MathUtils.smoothstep(load,28,68))
+        if(!bike && load>=DYNAMICS.engineCutoff) {
+          v.disabled=true
+          v.throttle=false
+          v.rpm=v.load=v.gear=v.driveAccel=0
+        }
+        d.engineTime=d.time
       }
       if(severity>7) add('windshield',centre?.82:.52)
     }
@@ -74,13 +108,16 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
     if(z>.26 && severity>7) add('windshield',.56)
   }
   if(bike && !centre && z>-.2) add('mirror'+side)
+  if(!bike && !roof) damageWheels(d,spec,x,forward,edge,edge?width:0,loss)
   d.level=Math.min(4,Math.ceil(Math.max(...Object.values(d.zones))))
   // Die Kontaktfläche schliesst die Spiegel ein und reicht vorne bis zum
   // längeren Überhang des Hecks. Delle und Funken direkt aufs Blech legen.
   const px=spec===CAR?MathUtils.clamp(x*spec.halfWidth,-.86,.86):x*spec.halfWidth
   const pz=spec===CAR?Math.max(-2.235,-forward):bike?forward:-forward
-  const arch=spec===CAR && !edge && Math.abs(Math.abs(pz)-spec.wheelbase/2)<.38
-  d.last=d.dents[zone]={x,z,px,pz,arch,zone,material,severity,time:d.time,depth:d.zones[zone]}
+  const arch=spec===CAR && !edge && !roof && Math.abs(Math.abs(pz)-spec.wheelbase/2)<.38
+  const crush=!bike && edge && !roof?MathUtils.smoothstep(loss,21,55):0
+  d.last=d.dents[zone]={x,z,px,pz,arch,zone,material,severity,time:d.time,depth:d.zones[zone],
+    roof,crush:Math.max(old?.crush??0,crush),width:Math.max(old?.width??0,width)}
   if(spec===CAR && !d.crack && d.zones.windshield>=1.4) {
     // Mitte der geneigten, leicht gewölbten Scheibe in lokalen Metern.
     // Sprung und Splitter bleiben am ersten Bruch, auch bei Folgetreffern.
@@ -177,10 +214,27 @@ function crease(mesh,base,dents,spec,parent) {
     const contactY=MathUtils.lerp(a.y,front?.443:.685,mount)
     const contactZ=MathUtils.lerp(a.z,front?-2.23:2.225,mount)
     for(const dent of dents) {
-      const {x,z,px,pz,depth}=dent
+      const {x,z,px,pz,depth,crush}=dent
+      if(dent.roof) {
+        // Dachhaut und oberer Scheibenrahmen bleiben miteinander verbunden.
+        const top=MathUtils.smoothstep(a.y/spec.height,.69,.94)
+        const fold=.76+.18*Math.cos(6*a.z-2*a.x)+.06*Math.sin(15*a.x)
+        p.y-=depth*.027*top*fold
+        continue
+      }
       const flank=cabrio && Math.abs(z)<=.79
       const u=contactX-px,v=contactZ-pz
       const y=contactY-(spec.riderHeight?.72:.51)
+      if(crush) {
+        // Selbst bei bereits abgerissener Schürze staucht ein sehr harter
+        // Stoss die tragende Front. Der Innenraum bleibt unverändert.
+        const spread=spec.halfWidth*dent.width
+        const strip=1-MathUtils.smoothstep(Math.abs(u)-spread,.12,.86)
+        const end=MathUtils.smoothstep(-a.z*Math.sign(z),spec.wheelbase/2+.08,spec.halfLength)
+        const buckle=crush*strip*end
+        p.z+=Math.sign(z)*buckle*.21
+        p.y+=buckle*(.042*Math.sin(23*a.z+8*a.x)+.055*Math.sign(y))
+      }
       const r=cabrio?.46+.15*depth:(spec.riderHeight?.33:.55)+.21*depth
       let weight=1-MathUtils.smoothstep(Math.sqrt(u*u+v*v+y*y*.92),0,r)
       if(weight===0) continue
@@ -195,7 +249,8 @@ function crease(mesh,base,dents,spec,parent) {
       if(!flank) p.z-=dir*z*push
       p.y+=push*(fold+(y>.04?.39:-.14))
     }
-    if(mount===1) p.z=front?Math.min(p.z,a.z+.081):Math.max(p.z,a.z-.058)
+    if(mount===1 && !dents.some(d=>d.crush && (d.z>0)===front))
+      p.z=front?Math.min(p.z,a.z+.081):Math.max(p.z,a.z-.058)
     p.applyMatrix4(inverse)
     g.attributes.position.setXYZ(i,p.x,p.y,p.z)
   }
@@ -297,12 +352,22 @@ export function updateDamageVisuals(v,parts) {
       if(lamps.includes(key)) {
         m.visible=(d.zones[key]??0)<1.65
         if(v.spec===CAR && m.visible && d.zones[key] && !key.startsWith('mirror')) crease(m,saved,dents,v.spec)
-      } else if(key==='body' || d.zones[key]) crease(m,saved,dents,v.spec)
+      } else if(key==='body' || d.zones[key] || d.zones.roof && key.startsWith('door')) crease(m,saved,dents,v.spec)
       if(key in d.detached) {
         if(d.time-d.detached[key]<.12 && !d['released'+key]) v.effects?.release(v,m)
         d['released'+key]=true
         m.visible=false
       }
+    }
+    if(d.zones.roof) {
+      const roof=[d.dents.roof]
+      for(const key of ['glass','frameGlass','windshield','windowLeft','windowRight']) {
+        const mesh=parts[key]
+        if(mesh) crease(mesh,remember(view,mesh),roof,v.spec,key.startsWith('window')?mesh.parent:null)
+      }
+    }
+    if(d.zones.roof || dents.some(dent=>dent.crush)) {
+      for(const mesh of [parts.trim,parts.engine]) if(mesh) crease(mesh,remember(view,mesh),dents,v.spec)
     }
     if(parts.reverse) for(const pair of sharedLights) filterLights(parts,v,dents,pair)
     // Die Kontrollschilder sitzen vorn am Stossfänger, hinten am Heckblech.
@@ -312,7 +377,7 @@ export function updateDamageVisuals(v,parts) {
       if(plate?.parent.visible && d.zones[end+'Bumper'])
         crease(plate,remember(view,plate,false),dents,v.spec,plate.parent)
     }
-    for(const dent of dents) scratches(parts,v.spec,dent,false)
+    for(const dent of dents) if(!dent.roof) scratches(parts,v.spec,dent,false)
     if(d.zones.windshield>=1.4) scratches(parts,v.spec,d.dents.frontCentre??d.last,true,d.crack)
   }
   for(const key of ['doorLeft','doorRight','frontBumper','rearBumper','hood']) {

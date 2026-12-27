@@ -122,6 +122,35 @@ test('Lenker bleiben unter der Dachlinie und die Hände am Lenkrad aller zwölf 
   people.dispose()
 })
 
+test('Kippbewegung hält Sitz und Hände am gedrehten Wagen aller zwölf Lenker',async()=>{
+  const {people,fleet,person,draw}=await setup()
+  for(const car of fleet) {
+    car.position.set(0,0,8)
+    car.contact=car.yaw=car.pitch=car.bank=0
+    draw()
+    const mesh=person(car.driver.id),h=car.spec.height*.5
+    const joints=['Hips','HandL','HandR'].map(name=>mesh.skeleton.getBoneByName(name))
+    const local=joints.map(j=>j.getWorldPosition(new Vector3()).sub(car.position))
+    for(const bank of [Math.PI/2,Math.PI,-Math.PI/2]) {
+      car.bank=bank
+      car.yaw=.52
+      car.contact=Math.abs(Math.sin(bank))*car.spec.halfWidth+h*(Math.abs(Math.cos(bank))-Math.cos(bank))
+      const offset=new Vector3(h*Math.sin(bank),0,0).applyAxisAngle(new Vector3(0,1,0),car.yaw)
+      car.rollover={offsetX:offset.x,offsetZ:offset.z}
+      draw()
+      assert.equal(person(car.driver.id),mesh)
+      for(const [i,joint] of joints.entries()) {
+        const expected=local[i].clone().applyAxisAngle(new Vector3(0,0,1),bank)
+          .applyAxisAngle(new Vector3(0,1,0),car.yaw).add(offset).add(car.position)
+        expected.y+=car.contact
+        assert.ok(expected.distanceTo(joint.getWorldPosition(new Vector3()))<.003,car.spec.plate)
+      }
+    }
+    car.position.x=400
+  }
+  people.dispose()
+})
+
 test('Schrittklang, Fusskontakt und Wegphase stimmen bei 30, 60 und 120 Hz überein',async()=>{
   const {world,people,observer,draw,person}=await setup()
   const walker=people.people[0],p=walker.pose

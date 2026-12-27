@@ -69,7 +69,7 @@ export function returningDrivers(session) {
     const trip=nav.visit,car=nav.car
     if(!trip || trip.phase!=='walk') continue
     const driver=car.returningDriver
-    if(!driver || car.state!=='PARKED') {
+    if(!driver || car.disabled || car.rollover || car.state!=='PARKED') {
       nav.visit=null
       continue
     }

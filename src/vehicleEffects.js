@@ -60,6 +60,8 @@ export class VehicleEffects {
   index=0
   track=0
   states=new WeakMap()
+  rotation=new T.Euler()
+  point=new T.Vector3()
 
   constructor(scene,world) {
     this.scene=scene
@@ -152,6 +154,18 @@ export class VehicleEffects {
       vx:jitter()*power,vz:jitter()*power,vy:(.3+Math.random())*power*.55})
   }
 
+  // Dasselbe Bezugssystem wie beim Nahmodell, auch auf der Seite und
+  // auf dem Dach. Drei Effekte teilen sich den temporären Vektor.
+  location(v,x,y,z) {
+    const roll=v.rollover
+    const point=this.point.set(x,y,z)
+    point.applyEuler(this.rotation.set(v.pitch??0,v.yaw,v.bank??0,'YXZ'))
+    point.x+=v.position.x+(roll?.offsetX??0)
+    point.z+=v.position.z+(roll?.offsetZ??0)
+    point.y+=v.contact
+    return point
+  }
+
   emit(v,dt) {
     const {position:p,yaw,spec,damage:d}=v
     const c=Math.cos(yaw),s=Math.sin(yaw)
@@ -164,15 +178,16 @@ export class VehicleEffects {
     if(d && state.revision!==d.revision) {
       state.revision=d.revision
       const {last}=d
-      const x=p.x+c*last.px+s*last.pz,z=p.z-s*last.px+c*last.pz
       if(d.time-last.time<.13 && last.severity>5.7) {
-        const y=v.contact+(last.arch?.71:.44)
-        for(let i=0;i<8;i++) this.spawn(x,y,z,1,.52,.06,.12+Math.random()*.19,.047,10,4)
+        const h=last.roof?spec.height:last.arch?.71:.44
+        const {x,y,z}=this.location(v,last.px,h,last.pz)
+        const count=8+Math.round(last.crush*10)
+        for(let i=0;i<count;i++) this.spawn(x,y,z,1,.52,.06,.12+Math.random()*.19,.047,10,4+last.crush*2)
         const q=d.crack
         if(!state.glass && d.zones.windshield>=1.4 && (!q || d.time-q.time<.13)) {
           // Am offenen Wagen fällt Glas nur an der Windschutzscheibe an.
-          const gx=q?p.x+c*q.x+s*q.z:x,gz=q?p.z-s*q.x+c*q.z:z
-          for(let i=0;i<9;i++) this.spawn(gx,v.contact+(q?.y??1),gz,.71,.91,1,.36,.055,12,3)
+          const glass=this.location(v,q?.x??last.px,q?.y??spec.height*.78,q?.z??last.pz)
+          for(let i=0;i<9;i++) this.spawn(glass.x,glass.y,glass.z,.71,.91,1,.36,.055,12,3)
           state.glass=true
         }
       }
@@ -180,16 +195,16 @@ export class VehicleEffects {
     // Direkt nach dem Treffer kurz ausdampfen. Danach gibt es nur einzelne
     // Stösse unter Last, auch wenn die KI lange an einem Vortritt wartet.
     const engineAge=d && d.time-(d.engineTime??d.last.time)
-    if(d?.zones.engine>=3 && (engineAge<2.5 ||
-       (v.throttle || Math.abs(v.speed)>1) && engineAge%6<.9) &&
+    if(d?.zones.engine>=3 && (engineAge<(v.disabled?6:2.5) ||
+       !v.disabled && (v.throttle || Math.abs(v.speed)>1) && engineAge%6<.9) &&
        (state.smoke-=dt)<=0) {
-      const offset=dir*spec.halfLength*.66
-      this.spawn(p.x+s*offset,v.contact+.87,p.z+c*offset,.105,.114,.13,1.05,.55,-.42,.8)
+      const {x,y,z}=this.location(v,0,.87,dir*spec.halfLength*.66)
+      this.spawn(x,y,z,.105,.114,.13,1.05,v.disabled?.81:.55,-.42,.8)
       state.smoke=.17+Math.random()*.3
     }
     const loose=v.surface==='grass' || v.surface==='gravel'
     const sliding=v.tyreSlip>.47 || v.lockup>.5
-    if(v.airborne || !(sliding || loose || v.wheels?.some(w=>w.surface?.drag>2)) || Math.abs(v.speed)<3.4) {
+    if(v.rollover || v.airborne || !(sliding || loose || v.wheels?.some(w=>w.surface?.drag>2)) || Math.abs(v.speed)<3.4) {
       state.tracing=false
       return
     }

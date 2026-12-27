@@ -70,7 +70,9 @@ export class CollisionWorld {
       const delta=obj.anchor===undefined?0:obj.anchor-ground
       const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(base>=y+height || top<=y || (ignore && owner===ignore)) continue
-      const low=motion && !owner && base-y<=.04 && top-y<=DYNAMICS.maxStep
+      // Ein kippender Wagen hat keine rollenden Räder am untersten Punkt.
+      // Seine Bodenfreiheit darf eine massive Wand nicht zum Randstein machen.
+      const low=motion && !motion.rollover && !owner && base-y<=.04 && top-y<=DYNAMICS.maxStep
       if(low && top-y<=DYNAMICS.easyStep) continue
       const last=p[p.length-1]
       let a=(last[0]-x)*c-(last[1]-z)*s, b=(last[0]-x)*s+(last[1]-z)*c
@@ -266,8 +268,15 @@ function contactEdge(hit,a,b,u,v,w,d,c,s,x,z,motion,low,rise) {
     if(depth>.11 || rise<=limit && (speed<.5 || across>.17*speed || across>.8)) return false
   }
   if(!hit.depth || depth<hit.depth) {
-    // Nächster Punkt auf der endlichen Kante zum Stützpunkt der Karosserie.
-    const cx=Math.abs(nx)>.001?-Math.sign(nx)*w:0
+    // Eine fast quer stehende Wand belastet die ganze überdeckte Front.
+    // Mit zunehmendem Tiefenunterschied wandert der Hebel zur ersten Ecke.
+    // Bei einem Pfosten bleibt er auf dessen schmaler Kontaktfläche.
+    const left=Math.max(-w,Math.min(a,u)),right=Math.min(w,Math.max(a,u))
+    const span=Math.max(0,right-left)
+    const spread=span>0?Math.abs(dv/du)*span:Infinity
+    const taper=Math.max(0,1-spread/.65)
+    const share=taper*taper*(3-2*taper)*Math.abs(nz)
+    const cx=share*(left+right)/2-(1-share)*Math.sign(nx)*w
     const cz=Math.abs(nz)>.001?-Math.sign(nz)*d:0
     const fraction=Math.max(0,Math.min(1,((cx-a)*du+(cz-b)*dv)/(len*len)))
     const q=a+fraction*du,r=b+fraction*dv
@@ -276,8 +285,11 @@ function contactEdge(hit,a,b,u,v,w,d,c,s,x,z,motion,low,rise) {
     hit.nz=nz*c-nx*s
     hit.x=x+q*c+r*s
     hit.z=z+r*c-q*s
-    hit.restitution=rise<.5?.03:len<.7?.048:DYNAMICS.wallBounce
-    hit.material=rise<.5?'kerb':len<.7?'post':'wall'
+    hit.rise=rise
+    hit.frontAlignment=Math.abs(nz)
+    hit.frontCoverage=span/(2*w)
+    hit.restitution=low?.03:len<.7?.048:DYNAMICS.wallBounce
+    hit.material=low?'kerb':len<.7?'post':'wall'
   }
   return true
 }

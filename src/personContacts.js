@@ -51,7 +51,7 @@ export class PersonContacts {
     const {position:p,yaw}=vehicle
     let old=this.cars.get(vehicle)
     if(!old) {
-      this.cars.set(vehicle,{x:p.x,z:p.z,yaw,contacts:new Map()})
+      this.cars.set(vehicle,{x:p.x,z:p.z,yaw,bottom:vehicle.rollover?.bottom??0,contacts:new Map()})
       return
     }
     const dx=p.x-old.x,dz=p.z-old.z,turn=angle(yaw-old.yaw)
@@ -73,17 +73,22 @@ export class PersonContacts {
     old.x=p.x
     old.z=p.z
     old.yaw=yaw
+    old.bottom=vehicle.rollover?.bottom??0
   }
 
   contact(state,old,vehicle,spec,dx,dz,turn,dt,world,onSound) {
     const {health,x,z}=state,p=health.pose
-    if(Math.abs(worldY(vehicle.position)-worldY(p))>1.25) return
+    const floor=worldY(vehicle.position)-worldY(p)
+    if(Math.abs(floor)>1.25) return
+    const bottom=vehicle.rollover?.bottom??0
+    const top=health.lift+(health.seated && !health.stand?1.25:1.78-1.38*health.fall)
     const w=spec.halfWidth,l=spec.halfLength
     const rx=dx-state.dx,rz=dz-state.dz
     const steps=Math.max(1,Math.ceil((Math.hypot(rx,rz)+Math.abs(turn)*(w+l))/.18))
     const held=old.contacts.has(health)
     for(let i=0;i<=steps;i++) {
       const t=i/steps,a=old.yaw+turn*t,c=Math.cos(a),s=Math.sin(a)
+      if((bottom || old.bottom) && floor+old.bottom+(bottom-old.bottom)*t>top) continue
       const px=x-state.dx-old.x-rx*t,pz=z-state.dz-old.z-rz*t
       const u=px*c-pz*s,v=px*s+pz*c
       const edgeU=Math.abs(u)-w,edgeV=Math.abs(v)-l

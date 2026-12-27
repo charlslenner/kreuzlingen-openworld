@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => ({
     // als klassisches Skript und hebt lokale Blockfunktionen global an.
     rollupOptions: { output: { banner: '"use strict";' } },
     assetsInlineLimit: mode==='standalone'
-      ? file => /\.(glb|mp4|jpg)$/.test(file) ? true : undefined
+      ? file => /\.(glb|mp4|jpg|mp3)$/.test(file) ? true : undefined
       : undefined
   }
 }))

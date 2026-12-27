@@ -118,6 +118,7 @@ function simpleCabrio(root) {
       const {pivot,wheel}=wheels[i]
       pivot.position.y=wheelHeight(car,pivot.position,r)
       pivot.rotation.y=i<2?car.steer:0
+      pivot.rotation.z=(i%2?1:-1)*(car.damage?.wheelDamage?.[i]??0)*.12
       wheel.rotation.x=car.wheelRoll?.[i]??car.roll
     }
   }
@@ -135,7 +136,7 @@ export function createCarModel(scene) {
   return (car,visible,distanceSq=0,time=0)=>{
     root.visible=visible
     if(!visible) return
-    root.position.set(car.position.x,car.contact,car.position.z)
+    root.position.set(car.position.x+(car.rollover?.offsetX??0),car.contact,car.position.z+(car.rollover?.offsetZ??0))
     root.rotation.set(car.pitch,car.yaw,car.bank,'YXZ')
     // Beschädigte Bleche und laufende Einstiege behalten ihre Geometrie.
     const radius=TRAFFIC_DETAIL.near+(close.visible?TRAFFIC_DETAIL.margin:0)
@@ -178,9 +179,9 @@ export function createCarShadow(scene) {
   shade.name='Fahrzeug-Kontaktschatten'
   scene.add(shade)
   let lastYaw
-  return ({position,yaw},visible)=>{
-    shade.visible=visible
-    if(!visible) return
+  return ({position,yaw,rollover,airborne},visible)=>{
+    shade.visible=visible && !airborne && !rollover
+    if(!shade.visible) return
     const {x,z}=position,base=worldY(position)
     if(lastYaw===yaw && shade.position.x===x && shade.position.z===z && shade.position.y===base) return
     shade.position.set(x,base,z)

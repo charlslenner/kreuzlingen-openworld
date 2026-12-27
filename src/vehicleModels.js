@@ -200,6 +200,7 @@ export function detailedCar(group,spec=CAR) {
       const {pivot,wheel,front}=axles[i]
       pivot.position.y=wheelHeight(car,pivot.position,spec.tyreRadius)
       pivot.rotation.y=front?car.steer:0
+      pivot.rotation.z=(i%2?1:-1)*(car.damage?.wheelDamage?.[i]??0)*.12
       wheel.rotation.x=car.wheelRoll?.[i]??car.roll
     }
   }}

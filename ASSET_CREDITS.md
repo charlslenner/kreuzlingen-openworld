@@ -1,5 +1,18 @@
 # Herkunft der Spielressourcen
 
+## NPC-Stimmen
+
+Für die männlichen NPCs wurden sechs Originalaufnahmen bereitgestellt und unverändert übernommen. Eine separate Lizenz zur Weiterverwendung wurde nicht mitgeliefert.
+
+- [Stimme-bereinigt.mp3](src/Stimme-bereinigt.mp3)
+- [Stimme-1828-bereinigt.mp3](src/Stimme-1828-bereinigt.mp3)
+- [Stimme-1829-bereinigt.mp3](src/Stimme-1829-bereinigt.mp3)
+- [Stimme-1837-bereinigt.mp3](src/Stimme-1837-bereinigt.mp3)
+- [Stimme-1839-bereinigt.mp3](src/Stimme-1839-bereinigt.mp3)
+- [Stimme-1845-bereinigt.mp3](src/Stimme-1845-bereinigt.mp3)
+
+[npcVoices.js](src/npcVoices.js) wählt den Zuruf zufällig aus. [Web Audio](src/audio.js) passt bei der Wiedergabe Lautstärke und Stereoposition an die Entfernung und Blickrichtung an.
+
 ## Kampfentscheidungen und Posen
 
 Die [Kampf-KI](docs/Kampf-KI.md) überträgt Entscheidungsabläufe aus der lokal bereitgestellten reVC-Referenz in die vorhandene JavaScript-Simulation. Der Bericht nennt Referenzdateien, eigene Ergänzungen und die offenen Fragen zur dortigen Lizenz «MIT-PoU». Die Posen in [counterPose.js](src/counterPose.js) verwenden die bestehenden Skelette und die berechneten Bahnen des Spiels. Aus reVC wurden keine Modelle, Texturen, Tonaufnahmen oder Animationsdateien übernommen.
@@ -52,7 +65,7 @@ Die elf Autos, das Motorrad und die Figuren verwenden die bestehenden Modelle. D
 | --- | --- | --- |
 | Elf Autos und Sportmotorrad | Projekt Kreuzlingen Open World, [Fahrzeugaufbereitung](scripts/vehicles.mjs), [Blender-Modellierung](scripts/vehicles.py), [Motorrad](src/motorcycle.js) | [fahrzeuge.glb](src/models/fahrzeuge.glb) enthält neu konstruierte Karosserien und die weiterbearbeitete eigene Maschine. Einzelteile mit lokalen Drehpunkten, Vertexfarben, vereinfachte Karosserien und Meshopt-Kompression. |
 | Passanten und Lenker | Projekt Kreuzlingen Open World, [Blender-Modellierung](scripts/passanten.py) und [Posen](src/citizenRig.js) | [passanten.glb](src/models/passanten.glb) enthält zwölf selbst konstruierte Körper mit Skelett, Kleidung und zwei geometrischen Detailstufen. Das Spiel ergänzt Gang, Gestik, Sitz- und Sturzbewegungen. |
-| Motoren und Geräusche | Projekt Kreuzlingen Open World, [engineSound.js](src/engineSound.js) und [audio.js](src/audio.js) | Eigene Synthese über Web Audio. Neun Gruppen mit je vier Drehzahlbereichen, dazu lokale Fahr-, Personen-, Kontakt- und Umgebungsgeräusche. Keine externen Audiodateien oder Musik. |
+| Motoren und Geräusche | Projekt Kreuzlingen Open World, [engineSound.js](src/engineSound.js) und [audio.js](src/audio.js) | Eigene Synthese über Web Audio. Neun Gruppen mit je vier Drehzahlbereichen, dazu lokale Fahr-, Schritt-, Kontakt- und Umgebungsgeräusche. Die Sprachaufnahmen sind unter «NPC-Stimmen» aufgeführt. Keine Musik. |
 | Spielfigur | Eigene Modellierung in Blender nach der bereitgestellten Bildvorlage. Das Standmodell `.tools/Figur/Spielfigur.blend` bleibt lokal. | [Blender-Aufbereitung](scripts/player.py), [Körper](scripts/playerSkin.mjs), [Finger](scripts/playerHands.mjs) und [Export](scripts/player.mjs) nach [spielfigur.glb](src/models/spielfigur.glb). Gesicht, Kurzhaarfrisur, Hände, T-Shirt, Jeans und Schuhe mit Eckpunktfarben. Skelett und Bewegungen siehe unten. |
 | Bewegungen und Reaktionen | Projekt Kreuzlingen Open World, [playerPose.js](src/playerPose.js), [strike.js](src/strike.js), [bodyReaction.js](src/bodyReaction.js) und [motorcycleCrash.js](src/motorcycleCrash.js) | Prozedurale Bewegungen auf den vorhandenen und neuen Figuren. |
 

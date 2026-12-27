@@ -11,6 +11,7 @@ import { riderSeatZ } from './scooterModel.js'
 import { worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { resetDamage } from './vehicleDamage.js'
+import { resetRoll, wreckExit } from './rollover.js'
 import { startBikeCrash,advanceBikeCrash } from './motorcycleCrash.js'
 import { A7Progress } from './a7Race.js'
 import { Helicopter } from './helicopter.js'
@@ -113,7 +114,13 @@ export class Session {
     this.exitRequested=false
     this.player.reset(spawn)
     this.car.reset()
-    for(const v of [this.car,this.bike,...this.fleet]) if(v) resetDamage(v)
+    for(const v of [this.car,this.bike,...this.fleet]) if(v) {
+      resetDamage(v)
+      if(v.rollover) {
+        resetRoll(v,this.world)
+        v.syncFootprint(this.world)
+      }
+    }
     this.effects?.reset()
     this.park()
     this.vehicle=null
@@ -221,7 +228,9 @@ export class Session {
     }
     const car=this.vehicle
     if(boardingSpeed(car)>car.spec.exitSpeed) return null
-    return doorPoint(this,car,-1,false) ?? doorPoint(this,car,1,false)
+    if(car.rollover) return wreckExit(car,this.world,this.chunks,p=>this.occupied(p))
+    return doorPoint(this,car,-1,false) ?? doorPoint(this,car,1,false) ??
+      (car.disabled?wreckExit(car,this.world,this.chunks,p=>this.occupied(p)):null)
   }
 
   interact() {
@@ -263,6 +272,16 @@ export class Session {
         this.vehicle=null
         this.exitRequested=false
         this.input.setMode(false)
+        this.follow.reset(this.player)
+        return true
+      }
+      if(point.wreck) {
+        // Die Türanimation setzt ein aufrechtes Auto voraus.
+        this.park(this.vehicle)
+        this.player.reset(point)
+        this.vehicle=null
+        this.input.setMode(false)
+        // Der bisherige Fokus liegt innerhalb des nun festen Wracks.
         this.follow.reset(this.player)
         return true
       }
@@ -368,11 +387,13 @@ export class Session {
   }
 
   updateProgress(dt) {
-    const driving=this.driving&&!this.piloting&&!this.passenger&&!this.transition&&!this.kicking&&!this.player.crash
+    const driving=this.driving&&!this.piloting&&!this.passenger&&!this.transition&&!this.kicking&&!this.player.crash&&
+      !this.vehicle.disabled&&!this.vehicle.rollover
     this.a7Progress.update(dt,driving?this.vehicle:null)
   }
 
   update(dt,chunks) {
+    this.chunks=chunks
     this.helicopter.update(dt,this,chunks)
     this.move(dt,chunks)
     this.updateProgress(dt)
@@ -410,7 +431,7 @@ export class Session {
       if(Math.hypot(x-p.x,z-p.z)<BODY+.26) return true
       if(!this.twoWheels && inDoorway(this.vehicle,p.side,x,z,.26,!!this.vehicle.driver)) return true
     }
-    const {position,yaw}=this.vehicle, dims=this.vehicle.spec
+    const {position,yaw}=this.vehicle, dims=this.vehicle.rollover??this.vehicle.spec
     const dx=x-position.x,dz=z-position.z
     if(dx*dx+dz*dz>9) return false
     const c=Math.cos(yaw),s=Math.sin(yaw)

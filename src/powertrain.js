@@ -49,8 +49,10 @@ function handbrakeGrip(wheels,road) {
 
 export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   const {spec,speed}=v,bike=!!spec.riderHeight
-  const stopping=brake && (speed>0 || gas) || gas && speed<0
-  const reversing=brake && !gas && speed<=0 && !handbrake
+  if(v.disabled) v.throttle=gas=false
+  // Auch rückwärts rollend bleibt die Betriebsbremse ohne Motor verfügbar.
+  const stopping=brake && (speed>0 || gas || v.disabled) || gas && speed<0
+  const reversing=!v.disabled && brake && !gas && speed<=0 && !handbrake
   const throttleRise=spec.throttleRise??DYNAMICS.throttleRise
   const brakeRise=spec.brakeRise??DYNAMICS.brakeRise
   v.reverse=!!(reversing && v.reverseDelay<=0 && speed>=-spec.reverseSpeed)
@@ -59,13 +61,27 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   v.throttleTime=gas && !stopping && !handbrake?Math.min(throttleRise,v.throttleTime+dt):0
   const launch=smoothstep(v.throttleTime,0,throttleRise)
   v.throttlePressure=MathUtils.lerp(.27+.73*launch,1,smoothstep(speed,1,7))
-  if(!spec.electric) transmission(v,dt)
+  if(v.wheels && !bike) {
+    // Die Seitenführung hat in der Kurve Vorrang. Die bereits gemessene
+    // Querbewegung hält die Regelung beim Zurücklenken noch kurz aktiv.
+    const request=Math.abs(Math.tan(v.steer))*speed**2/spec.wheelbase
+    const lateral=Math.max(request,Math.abs(speed*v.spin))
+    const fraction=lateral/(road.grip*spec.lateralGrip)
+    const single=Math.abs(1-2*spec.driveFront)
+    const need=handbrake?0:smoothstep(speed,3,8)*smoothstep(fraction,.12,.82)*
+      (.16+.84*single)*DYNAMICS.tractionCut
+    v.tractionControl=damp(v.tractionControl,need,need>v.tractionControl?DYNAMICS.tractionRise:DYNAMICS.tractionReturn,dt)
+    v.throttlePressure*=1-v.tractionControl
+  }
+  if(v.disabled) {
+    v.rpm=v.load=v.gear=0
+  } else if(!spec.electric) transmission(v,dt)
 
   // Längskräfte in m/s² für die Verteilung auf die Reifen. Der Luftwiderstand
   // wirkt auf die Karosserie und beansprucht keine Bodenhaftung.
   const rolling=(bike?.66:.82)*road.drag
   const air=spec.electric?.0018:spec.aero*2*spec.halfWidth*(spec.riderHeight??spec.height)/spec.mass
-  const resistance=rolling+air*speed*speed
+  const resistance=rolling+air*speed*speed+(v.damage?.rollingDrag??0)
   v.driveAccel=v.brakeAccel=0
   let change=0
   if(!v.airborne) {
@@ -117,6 +133,6 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
   }
   v.speed+=change
   // Richtungswechsel bereits am Ende desselben Teilschritts anzeigen.
-  if(!spec.electric && (speed<-.01)!==(v.speed<-.01)) v.gear=v.speed<-.01?-1:1
+  if(!spec.electric && !v.disabled && (speed<-.01)!==(v.speed<-.01)) v.gear=v.speed<-.01?-1:1
   v.accel=damp(v.accel,change/dt,22,dt)
 }

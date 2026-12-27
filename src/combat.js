@@ -510,8 +510,11 @@ export class Combat {
     this.buffer=false
   }
 
+  get struck() { return this.struckNpc!==null }
+
   clearSequence() {
-    this.struck=this.swung=false
+    this.swung=false
+    this.struckNpc=null
     this.age=this.cooldown=COMBAT.cooldown
     this.side=1
     this.variant=-1
@@ -739,7 +742,8 @@ export class Combat {
   }
 
   update(dt,player,requested,driving) {
-    this.struck=this.swung=false
+    this.swung=false
+    this.struckNpc=null
     const {range}=COMBAT
     player.hurt=Math.max(0,(player.hurt||0)-dt)
     if(player.down) {
@@ -845,8 +849,8 @@ export class Combat {
       offset=hit
       height=this.touchY-y
     }
-    this.struck=best?.hit(p,this.variant,offset,yaw,height,{group:this.melee,player,target:selected})??false
-    if(this.struck) {
+    if(best?.hit(p,this.variant,offset,yaw,height,{group:this.melee,player,target:selected})) {
+      this.struckNpc=best
       best.neighbours=this.targets
       if(best===this.opponent?.()) this.hits++
       if(!best.hp) {

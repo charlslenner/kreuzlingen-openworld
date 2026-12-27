@@ -2,7 +2,9 @@ import { MathUtils } from 'three'
 import { contains } from './collision.js'
 import { shop } from './area.js'
 import { surfaceType } from './surfaceType.js'
-import { MOVEMENT,WORLD } from './config.js'
+import { MOVEMENT,NPC_VOICE,WORLD } from './config.js'
+import { NpcReactions,canSpeak } from './npcReactions.js'
+import { voiceFiles,VoicePool } from './npcVoices.js'
 import { attacks } from './strike.js'
 import { EngineSound } from './engineSound.js'
 import { RotorSound } from './rotorSound.js'
@@ -34,6 +36,8 @@ export class GameAudio {
   nearest=[]
   shots=0
   events=new WeakMap()
+  reactions=new NpcReactions()
+  voicePools={}
   wave={}
   nextBird=6
   lastStep=0
@@ -59,8 +63,14 @@ export class GameAudio {
     this.mix()
   }
 
+  get voiceMuted() {
+    const {muted,master,effects}=this.controls
+    return muted.checked || Number(master.value)===0 || Number(effects.value)===0
+  }
+
   mix() {
     if(!this.ctx) return
+    if(this.voiceMuted) this.stopVoice()
     for(const key of levels) {
       const mute=key==='master' && this.controls.muted.checked
       this[key].gain.setTargetAtTime(mute?0:Number(this.controls[key].value)*.01,this.ctx.currentTime,.023)
@@ -109,6 +119,70 @@ export class GameAudio {
     this.leaves=this.loop(this.ambience,3400,'bandpass')
     this.hum=this.loop(this.ambience,147,'bandpass')
     this.hum.filter.Q.value=4
+    this.loadVoices(ctx)
+  }
+
+  async loadVoices(ctx) {
+    await Promise.all(Object.entries(voiceFiles).map(([group,files])=>{
+      const pool=this.voicePools[group]=new VoicePool()
+      return pool.load(ctx,files)
+    }))
+    if(!Object.values(this.voicePools).some(pool=>pool.buffers.length)) {
+      this.voiceFailed=true
+      this.stopVoice()
+    }
+  }
+
+  stopVoice() {
+    this.voice?.source?.stop()
+    this.voice=null
+  }
+
+  resetVoice() {
+    this.stopVoice()
+    this.reactions=new NpcReactions()
+  }
+
+  updateVoice(dt,session,yaw,combat) {
+    if(!session.people || this.voiceFailed || this.voiceMuted) return
+    const {ctx}=this,t=ctx.currentTime
+    if(!this.voice) {
+      const npc=this.reactions.update(dt,session,combat)
+      if(!npc) return
+      // Die erste Eingabe kann zugleich der erste Schlag sein. Nur kurz
+      // auf den Decoder warten und niemals einen alten Zuruf nachholen.
+      this.voice={npc,expires:t+.35}
+    }
+    const voice=this.voice,{npc}=voice
+    if(!canSpeak(npc) || !session.people.bodies.includes(npc) || !voice.source && t>voice.expires)
+      return this.stopVoice()
+    const listener=session.subject.position,p=npc.pose,x=p.x-listener.x,z=p.z-listener.z
+    const d=Math.hypot(x,z,worldY(p)-worldY(listener))
+    if(d>=NPC_VOICE.radius) return this.stopVoice()
+    const volume=NPC_VOICE.volume*attenuation(d,NPC_VOICE.radius)
+    const pan=(x*Math.cos(yaw)-z*Math.sin(yaw))/(d+1)
+    if(!voice.source) {
+      const buffer=this.voicePools[npc.personality.voice].take()
+      if(!buffer) return
+      const source=voice.source=ctx.createBufferSource()
+      const gain=ctx.createGain(),stereo=ctx.createStereoPanner()
+      source.buffer=buffer
+      source.connect(gain).connect(stereo).connect(this.effects)
+      voice.level=gain.gain
+      voice.pan=stereo.pan
+      voice.level.value=volume
+      voice.pan.value=pan
+      source.onended=()=>{
+        source.disconnect()
+        gain.disconnect()
+        stereo.disconnect()
+        if(this.voice===voice) this.voice=null
+      }
+      source.start(t+.08)
+    } else {
+      voice.level.setTargetAtTime(volume,t,.025)
+      voice.pan.setTargetAtTime(pan,t,.025)
+    }
   }
 
   loop(output,frequency,type) {
@@ -279,12 +353,13 @@ export class GameAudio {
       shot(.177,.17*strength,566,373)
       shot(.087,.062*strength,1357*colour,1541,true,.044)
     } else if(kind==='crash') {
-      shot(.1+.16*strength,.54*strength,380*colour,60)
-      shot(.15,.31*strength,122*colour,36,true)
+      const crush=profile==='heavy'
+      shot(crush?.42:.1+.16*strength,.54*strength,(crush?263:380)*colour,60)
+      shot(crush?.26:.15,.31*strength,(crush?87:122)*colour,36,true)
       if(strength>.28) shot(.133,.31*strength,2100*colour,480,false,.025)
       if(strength>.67) {
-        shot(.37,.36*strength,710,216,false,.069)
-        shot(.24,.18*strength,177*colour,95,true,.11)
+        shot(crush?.55:.37,.36*strength,crush?1280:710,216,false,.069)
+        shot(.24,.18*strength,177*colour,95,true,crush?.22:.11)
       }
     } else if(kind==='glass') {
       shot(.21,.43,5430,1990)
@@ -325,7 +400,7 @@ export class GameAudio {
       }
       if(body.impact>1.1 && t>=entry.nextImpact) {
         entry.nextImpact=t+.32
-        this.event('crash',body.position,Math.min(1,.07+body.impact/15),p,yaw)
+        this.event('crash',body.position,Math.min(1,.07+body.impact/18),p,yaw,body.impact>23?'heavy':null)
       }
       if(body.scrape>.8 && t>=entry.nextScrape) {
         entry.nextScrape=t+.145
@@ -359,7 +434,8 @@ export class GameAudio {
       if(body.spec?.electric) continue
       const bus=session.buses.includes(body),bike=body===session.bike
       const running=bike ? body.state!=='PARKED' && body.riderBlend>=.75 :
-        bus || body.ai || session.vehicle===body && (!session.transition || session.transition.exiting || session.transition.running)
+        !body.disabled && !body.rollover && (bus || body.ai ||
+          session.vehicle===body && (!session.transition || session.transition.exiting || session.transition.running))
       if(entry.running && !running) this.event('off',body.position,1,p,yaw)
       if(bike && entry.running!==undefined && entry.running!==running)
         this.event('stand',body.position,.85,p,yaw)
@@ -421,6 +497,7 @@ export class GameAudio {
       this.airborne=true
     } else if(!driving && combat) this.actorSounds(player,combat,index)
     this.deployed=chute?.open>.16
+    this.updateVoice(dt,session,yaw,combat)
     this.motors(session,p,yaw,dt,inside)
 
     const distance=Math.hypot(p.x,p.z,flying?p.y:0),station=attenuation(distance,34)

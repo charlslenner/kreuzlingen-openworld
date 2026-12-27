@@ -3,12 +3,13 @@ import { DYNAMICS } from './config.js'
 import { alignVehicle, floorHeight } from './roadSurface.js'
 import { damageContact } from './vehicleDamage.js'
 import { recordImpulse } from './driving.js'
+import { tripCar } from './rollover.js'
 
 // Nachlauf nach einem Stoss nutzt dieselben Teilschritte und dieselben
 // statischen Hindernisse wie die Spielerfahrt.
 const parking={handbrake:true},coast={}
 export function updateCoasting(vehicle,dt,world,chunks) {
-  if(!vehicle.speed && !vehicle.lateral && !vehicle.spin && !vehicle.rebound && !vehicle.collisionTime && !vehicle.settling) {
+  if(vehicle.rollover?.settled || !vehicle.speed && !vehicle.lateral && !vehicle.spin && !vehicle.rebound && !vehicle.collisionTime && !vehicle.settling) {
     vehicle.impact=vehicle.scrape=vehicle.bump=0
     vehicle.braking=vehicle.throttle=false
     return false
@@ -29,11 +30,13 @@ function prepare(b,v,locked) {
   b.vehicle=v
   b.spec=spec
   b.p=v.position
-  b.w=v.fall && spec.fallenHalfWidth || spec.halfWidth
-  b.d=spec.halfLength
+  b.w=v.rollover?.halfWidth??(v.fall && spec.fallenHalfWidth || spec.halfWidth)
+  b.d=v.rollover?.halfLength??spec.halfLength
+  b.base=b.p.y+(v.rollover?.bottom??0)
+  b.top=b.base+(v.rollover?.height??spec.height)
   b.s=Math.sin(v.yaw)
   b.c=Math.cos(v.yaw)
-  b.massInv=spec===bus || v===locked || v.state==='NPC_DRIVING'?0:1/spec.mass
+  b.massInv=spec===bus || v===locked || v.rollover?.settled || v.state==='NPC_DRIVING'?0:1/spec.mass
   b.inertiaInv=1.36*b.massInv/(b.w*b.w+b.d*b.d)
   b.direction=spec.riderHeight || spec===bus?1:-1
   const forward=v.speed*b.direction
@@ -60,7 +63,7 @@ function extent(b,x,z) {
 function intersect(a,b,h) {
   let x=b.p.x-a.p.x,z=b.p.z-a.p.z
   const dx=b.dx-a.dx,dz=b.dz-a.dz
-  if(Math.abs(z)>a.rz+b.rz+Math.abs(dz) || a.p.y>=b.p.y+b.spec.height || b.p.y>=a.p.y+a.spec.height) return false
+  if(Math.abs(z)>a.rz+b.rz+Math.abs(dz) || a.base>=b.top || b.base>=a.top) return false
   // Zeitintervalle der Überlappung aller vier Trennachsen schneiden.
   // Dadurch treffen sich auch zwei Ecken, die im folgenden Bild bereits
   // wieder auseinanderliegen. Die Drehung ist je Schritt angenähert.
@@ -127,6 +130,7 @@ function kick(b,x,z,jx,jz,closing) {
   const {vehicle:v,spec}=b
   const spin=(z*jx-x*jz)*b.inertiaInv
   recordImpulse(v,jx*b.massInv,jz*b.massInv)
+  if(v.wheels) tripCar(v,(b.c*jx-b.s*jz)*b.massInv,b.s*x+b.c*z)
   v.spin=clamp(v.spin+spin,spec.riderHeight?.76:1.25)
   v.rollKick=clamp(v.rollKick+spin*.022,.055)
   v.yawRate=v.spin
@@ -184,12 +188,12 @@ function separate(b,nx,nz,distance,world,chunks) {
   for(let i=0;i<count;i++) {
     const x=p.x+nx*step,z=p.z+nz*step,y=floorHeight(x,z,p.y)
     if(Math.abs(y-p.y)>.32 || chunks && !chunks.ready(x,z,radius) ||
-      !world.clearBox(x,z,v.yaw,w,d,spec.riderHeight??spec.height,v.owner,y,true,v)) break
+      !world.clearBox(x,z,v.yaw,w,d,v.rollover?.height??spec.riderHeight??spec.height,v.owner,y+(v.rollover?.bottom??0),true,v)) break
     p.set(x,y,z)
     moved+=step
   }
   if(moved) {
-    alignVehicle(v,spec,world)
+    if(!v.rollover) alignVehicle(v,spec,world)
     if(v.ai && !v.collisionTime) v.collisionTime=.15
   }
   return moved

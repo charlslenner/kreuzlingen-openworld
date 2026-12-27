@@ -8,7 +8,7 @@ Im Auto zum Driften einlenken und die Handbremse kurz halten. Beim Loslassen gew
 
 ### Ausprobieren im Spiel
 
-Für kleine Korrekturen die Taste kurz antippen. Nach einer Zehntelsekunde erreicht der Mustang in Fahrt rund 44 % des verfügbaren Radwinkels, nach zwei Zehntelsekunden 79 %. Beim Loslassen stellen sich die Räder kontinuierlich zurück. Die Touchfläche behält ihre Totzone und ihren analogen Bereich. Beim Rangieren bleibt die Lenkung direkt. Die Regeln zum Ein- und Aussteigen bleiben erhalten.
+Bei 60 km/h erreicht der Mustang mit einem kurzen Tastendruck nach einer Zehntelsekunde rund 29 % des verfügbaren Radwinkels, nach zwei Zehntelsekunden 53 %. Hältst du die Taste, steht der volle Winkel für dieses Tempo zur Verfügung. Beim Loslassen stellen sich die Räder kontinuierlich zurück. Die Touchfläche behält ihre Totzone und ihren analogen Bereich. Beim Rangieren bleibt die Lenkung direkt.
 
 - **Mustang** – Beim Herausbeschleunigen aus einer Kurve kann die Hinterachse nach aussen rutschen. Gas wegnehmen und kurz gegenlenken fängt sie ab.
 - **Drift** – Einlenken und die Handbremse ziehen. Die Hinterräder blockieren, die Vorderräder rollen weiter. Nach dem Loslassen kommt die Haftung schrittweise zurück. Auf der freien Prüffläche ergeben 0,35 s Lenken und anschliessend 1,4 s mit Handbremse bei anfangs 65 km/h ungefähr eine Viertelwendung. Mit 150 km/h und 2,5 s Handbremse gelingt eine halbe Drehung. Belag und Stösse verändern die Bahn.
@@ -34,26 +34,59 @@ Alle Werte sind Spielwerte. Simulation in [drivingCheck.mjs](../scripts/drivingC
 
 Der Mustang erreicht 98 % seines Nenntempos nach rund 443 m, die Maschine nach 660 m, der Audi nach 672 m und der AMG nach 764 m. Aus vollem Nenntempo stiegen die Bremswege im gleichen Geländetest auf 125,68 m, 239,94 m, 196,45 m und 267,25 m. Beim Bremsen vor dem Kreisel an der Konstanzerstrasse bestimmt der Test den Bremspunkt deshalb aus der momentanen Geschwindigkeit.
 
-| Mustang bei 60 Hz | Bisher | Jetzt |
+| Mustang bei 60 Hz | Vor Version 1.0.0 (0fd3f35) | Version 1.0.0 |
 | --- | ---: | ---: |
-| 0–100 km/h | 3,92 s | 3,30 s |
-| Bremsweg ab 100 km/h | 27,09 m | 26,23 m |
-| Seitenversatz nach 1 s, ab 60 km/h 0,1 s rechts ohne Gas | 25,32 cm | 32,54 cm |
-| Seitenversatz nach 1 s, ab 60 km/h 0,2 s rechts ohne Gas | 64,81 cm | 104,81 cm |
-| Wartezeit nach Abbremsen aus 60 km/h bis rückwärts | 0,35 s | 0,12 s |
-| Drehung nach 0,3 s Handbremse und Lenken, dann 1,3 s frei | 13,59° | 12,80° |
-| Gleiches Manöver mit 0,2 s Gegenlenken | 8,50° | 8,05° |
-| Rückstand der Kamera nach 1,25 s Gas und 0,65 s Lenken | 6,62° | 13,31° |
+| 0–100 km/h | 3,30 s | 3,30 s |
+| Bremsweg ab 100 km/h | 26,23 m | 26,23 m |
+| Seitenversatz nach 1 s, ab 60 km/h 0,1 s rechts ohne Gas | 32,54 cm | 21,49 cm |
+| Seitenversatz nach 1 s, ab 60 km/h 0,2 s rechts ohne Gas | 104,81 cm | 69,48 cm |
+| Seitenversatz nach 1 s, ab 60 km/h 0,2 s rechts mit durchgehendem Gas | 125,98 cm | 83,01 cm |
+| Weitere Drehung während 0,2 s Gegenlenken nach 0,6 s rechts ab 60 km/h | 1,21° | 0,10° |
+| Wartezeit nach Abbremsen aus 60 km/h bis rückwärts | 0,12 s | 0,12 s |
+| Drehung nach 0,3 s Handbremse und Lenken, dann 1,3 s frei | 12,80° | 12,80° |
+| Gleiches Manöver mit 0,2 s Gegenlenken | 8,05° | 6,22° |
+| Rückstand der Kamera nach 1,25 s Gas und 0,65 s Lenken | 13,31° | 9,17° |
 
 Bei 30, 60 und 120 Hz betrug der Bremsweg des Mustang aus 100 km/h jeweils 26,23 m. Der Kreis des Fahrzeugmittelpunkts bei 6 km/h misst weiterhin 9,48 m im Durchmesser. Nach dem Handbremsimpuls aus 60 km/h dreht der Wagen von 6,52° beim Loslassen auf 12,80° weiter. Dies misst die Änderung der Fahrzeugrichtung. Der Winkel zwischen Fahrtrichtung und Karosserie ist eine andere Grösse.
+
+### Kurven unter Last
+
+Der Schwimmwinkel ist der Winkel zwischen der Fahrzeugnase und der tatsächlichen Bewegung. Die Drehung gibt an, wie weit das Auto insgesamt eingelenkt hat. Für den Vergleich beginnt die Fahrt mit 50 km/h. Dann folgen eine Sekunde Vollgas und maximaler Lenkeinschlag nach rechts bei 60 Hz auf freiem Asphalt. Die Endgeschwindigkeiten können sich durch die Regelung unterscheiden. Die Messung steht unter `checks[50].poweredTurn` im Fahrbericht des Skripts.
+
+| Auto | Maximaler Schwimmwinkel vorher | Version 1.0.0 | Drehung vorher | Version 1.0.0 |
+| --- | ---: | ---: | ---: | ---: |
+| Mustang, Heckantrieb | 13,9° | 1,7° | 42,6° | 33,1° |
+| AMG GT, Heckantrieb | 18,6° | 4,4° | 41,6° | 33,8° |
+| Erste Limousine, Heckantrieb | 19,6° | 3,0° | 44,3° | 35,2° |
+| Erstes Schrägheck, Frontantrieb | 0,6° | 1,3° | 16,8° | 32,4° |
+| S6 Avant, Allrad | 1,7° | 1,3° | 32,9° | 29,5° |
+
+Das Schrägheck kommt unter Gas enger um die Kurve. Beim Mustang und beim GT rutscht das Heck deutlich weniger nach aussen. [Die Reifenprüfung](../test/wheelHandling.test.js) erfasst alle 13 Autos bei 50 und 90 km/h mit 30, 60 und 120 Hz. Sie prüft auch, ob nach dem Geradeziehen wieder Leistung zur Verfügung steht.
+
+### Aufprall, Schäden und Überschlag
+
+Die [Kontaktprüfung](../src/collision.js) ermittelt, wie viel der Front tatsächlich auf ein Hindernis trifft. Im Wandversuch fährt der Mustang mit 200 km/h los und prallt mit rund 197 km/h auf eine 13 m entfernte Testwand. Früher konnte der Wagen nach zwei Sekunden Gas wieder 22,1 km/h bei 0,05° Abweichung und 60,4 km/h bei 0,06° erreichen. In Version 1.0.0 stehen beide Versuche nach zwei Sekunden bei **0 km/h**. Auch die blockierende 49 cm hohe Mauer verursacht jetzt Schaden. Ein überfahrbarer Randstein bleibt Teil der Federung.
+
+Für den [Motorausfall](../src/vehicleDamage.js) zählt der auf die Front wirkende Geschwindigkeitsverlust des getroffenen Wagens, gewichtet nach Trefferlage und Überdeckung. Die Schwelle von 43 m/s ist ein Spielwert. Beim Streifen bleibt die Bewegung entlang der Wand erhalten. Ein einseitig beschädigtes Vorderrad kann die Lenkung verziehen. Verformung, Scheiben, abgelöste Teile, Rauch und Aufprallton folgen der Art und Stärke des Kontakts. Die sichtbare Stufe 4 allein bedeutet keinen Motorausfall.
+
+Bei einem starken Seitenstoss oder wenn ein seitlich rutschendes Rad an einer Kante hängen bleibt, kann das Auto [kippen](../src/rollover.js). Spurweite und Schwerpunkthöhe beeinflussen die Kippgrenze. Ein vereinfachter gedrehter Kasten liefert Auflagepunkte und Kollisionsmasse. Die Simulation berücksichtigt Schwerkraft, Drehimpuls bei der Landung und Reibung. Die Nickbewegung ist begrenzt. Ein gerader Frontstoss auf ebener Strasse löst für sich allein keinen Überschlag aus. Die Kamera hält den Horizont und prüft die Sicht bis zu den Fahrzeugecken.
+
+Erst nach Stillstand prüft das Spiel bei Dach- oder Seitenlage den Ausstieg beidseits, am Heck und an der Front. Ist alles blockiert, bleibt **Zurück zur Tankstelle** im Menü verfügbar. Die vorhandenen Insassen behalten ihren Schutz. Die [Schadenstests](../test/damage.test.js) und [Überschlagtests](../test/rollover.test.js) decken auch den blockierten Ausstieg, niedrige Decken und den Reset ab.
+
+### Verkehr und Personen
+
+Die [Lenker](../src/traffic.js) vergleichen die vorausberechneten Fahrzeugflächen bei Querverkehr und beim Einscheren bis zu 2,3 s im Voraus. Im Test mit zwei Autos bei je 36 km/h und 15 m bis zum Schnittpunkt beginnt die KI innerhalb von 0,1 s zu bremsen. Bei einer zeitlich versetzten, freien Querung fährt sie weiter. Abstand, Geduld beim Hupen und Anfahrpause hängen von der Person ab. Die Autos folgen weiterhin ihren Routen. Für das Vorbeifahren an einem in die Spur ragenden parkierten Fahrzeug sind bis zu 48 cm Korrektur bei freiem Weg vorgesehen.
+
+[Passanten](../src/pedestrianSafety.js) berücksichtigen die tatsächliche Bewegungsrichtung einschliesslich Rutschen und Rückstoss. Sie schauen hin, warten oder weichen auf eine geprüfte freie Fläche aus und schauen dem Wagen nach. Wer die Strasse bereits überquert, beschleunigt in derselben Richtung. Sichtlinie und Persönlichkeit beeinflussen die Reaktion auf Unfälle. Nach Stillstand suchen Lenker eines ausgefallenen oder gekippten Autos einen freien Ausstieg. Das Wrack bleibt vor Ort. Weder ein Unfall noch eine Übernahme startet einen Kampf.
 
 ### Technische Umsetzung und Referenz
 
 Als Referenz dient der lokale reVC-Stand `a26fff4a`. Die Regelung wurde für das vorhandene JavaScript-Spiel eigenständig umgesetzt. Fahrzeugdaten, Kennlinien und Antriebseinteilung sind für Kreuzlingen abgestimmt. Die externen reVC-Fahrzeugdaten aus `HANDLING.CFG` lagen nicht vor. Die Referenz blieb unverändert. Die Umsetzung enthält keine C++-Dateien oder Assets von reVC. Die Hinweise zur lokalen Referenz und zu offenen Rechtefragen vor einer Veröffentlichung stehen auch in [Kampf-KI.md](Kampf-KI.md).
 
-- **Eingabe** – Wie in `CAutomobile::ProcessControlInputs` folgt eine normierte Achse der Eingabe, danach bestimmt eine quadratische Kennlinie den Winkel. [driving.js](../src/driving.js) verwendet eine zeitstabile Exponentialfunktion. Eine reduzierte Geschwindigkeitsbegrenzung des Radwinkels bleibt für enge Strassen aktiv. Einlenkhilfe, Rückstellung und Gegenlenkhilfe sind schwächer. [scooter.js](../src/scooter.js) berücksichtigt wie die Motorradsteuerung von reVC zusätzlich Tempo und Neigung.
+- **Eingabe** – Wie in `CAutomobile::ProcessControlInputs` folgt eine normierte Achse der Eingabe, danach bestimmt eine quadratische Kennlinie den Winkel. [driving.js](../src/driving.js) dämpft kurze grosse Ausschläge bei Fahrt und erleichtert das Gegenlenken. [scooter.js](../src/scooter.js) berücksichtigt wie die Motorradsteuerung von reVC zusätzlich Tempo und Neigung.
 - **Antrieb** – Nach den Grundideen von `HandlingMgr.cpp` und `Transmission.cpp` bestimmen Gang, Drehmoment, Luftwiderstand, Stirnfläche, Masse, Belag und Motorschaden das Endtempo. In [powertrain.js](../src/powertrain.js) dient `topSpeed` zur Auslegung der Übersetzungen. Oberhalb des Nenntempos kann der Wagen ausrollen. Der Mustang schaltet bei rund 54, 91, 132 und 176 km/h hoch. Motorgeräusch und Physik verwenden dieselben Schaltschwellen. Bei den Autos dauert der Gasaufbau beim Anfahren 0,25 s, der Bremsdruckaufbau 0,09 s, die Pause vor dem Rückwärtsgang 0,10 s.
-- **Kontakt** – [tyres.js](../src/tyres.js) berechnet wie `CVehicle::ProcessWheel` den Kontakt jedes Rads getrennt. Radlast, Untergrund, Längskraft, Seitenführung, Blockieren und Erholung wirken auf Kraft und Drehmoment. Das Modell bleibt eine ebene Fahrdynamik mit separater Federung. Bei einer Kuppe reduziert die Betriebsbremse auf der Gegenseite eines abgehobenen Rads den Druck. Das verhindert ein einseitiges Überbremsen. Der Handbremshebel greift ausschliesslich hinten.
+- **Kontakt** – [tyres.js](../src/tyres.js) berechnet wie `CVehicle::ProcessWheel` den Kontakt jedes Rads getrennt. Radlast, Untergrund, Längskraft, Seitenführung, Blockieren und Erholung wirken auf Kraft und Drehmoment. Bei hoher Querlast nimmt die Traktionsregelung Schub zurück. Die Betriebsbremse reduziert auf der Gegenseite eines abgehobenen Rads den Druck. Der Handbremshebel greift ausschliesslich hinten.
+- **Weitere Vergleichsstellen** – In der lokalen reVC-Referenz beschreiben `Physical.cpp` die Wirkung versetzter Stösse, `DamageManager.cpp` und `Automobile.cpp` den Bauteilschaden sowie `CarCtrl.cpp`, `CarAI.cpp`, `Ped.cpp` und `PedAI.cpp` die Entscheidungen im Verkehr. Alle Zahlen in diesem Bericht stammen aus Kreuzlingen.
 - **Welt und Darstellung** – Pro 120-Hz-Takt wird die Strecke weiter unterteilt. Kollisionen berücksichtigen auch bei langen Bildern die zurückgelegte Strecke. Die [Kamera](../src/camera.js) kombiniert den Nachlauf der klassischen reVC-Fahrzeugkamera mit der freien Sicht. [chunks.js](../src/chunks.js) lädt bei 320 km/h bis zu 128 m zusätzlich in Fahrtrichtung vor. Die Spielgrenze bleibt gleich.
 - **Fahrzeugwahl** – Die Antriebsanteile und Übersetzungen sind in [config.js](../src/config.js) hinterlegt. Die neuen Geschwindigkeiten gelten bei Spielerfahrt. Verkehrsplanung, Linienbusse und E-Scooter behalten ihre eigenen Vorgaben.
 
@@ -67,7 +100,7 @@ npm run build
 npm run standalone
 ```
 
-Der Verkehrstest mit den drei Startwerten umfasste 162’000 Schritte. Die Spielfigur blieb bei der Station. Es gab keine Fahrzeug- oder Personenkontakte und keine Umplatzierungen. Der längste einzelne Halt dauerte 54 s. Unfälle und Schäden wurden separat geprüft. Die Browserprüfungen auf Windows mit Edge und Touch-Emulation decken keine echte iPhone-Hardware und kein Safari ab.
+Der Verkehrstest mit den drei Startwerten umfasste 162’000 Schritte. Die Spielfigur blieb bei der Station. Es gab keine Fahrzeug- oder Personenkontakte und keine Umplatzierungen. Die längsten Halte dauerten je Lauf 51, 27 und 27 s. Unfälle und Schäden wurden separat geprüft. Die Browserprüfungen auf Windows mit Edge und Touch-Emulation decken keine echte iPhone-Hardware und kein Safari ab.
 
 ## Früherer Stand mit Mustang und 100-km/h-Limit
 

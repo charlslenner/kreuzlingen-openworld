@@ -1,4 +1,4 @@
-# Kreuzlingen Open World 0.9.0
+# Kreuzlingen Open World 1.0.0
 
 Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Du kannst dich im Schweizer Teil des 1’000-m-Kreises frei bewegen. Hinter den geschlossenen Zollschranken sind Strassen und Häuser von Konstanz sichtbar. Links vom Startpunkt steht der silbergraue Ford Mustang Foxbody 5.0 V8 von 1989 mit geöffnetem Verdeck. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
@@ -53,9 +53,34 @@ Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbec
 
 **Hupen.** Drücke im Auto oder auf dem Motorrad **H** oder tippe auf die Huptaste über der Lenkung. Ein Druck löst einen kurzen Ton aus. Nahe Passanten schauen her, weichen zurück oder heben die Hand. Lenker können kurz vom Gas gehen, wenn du vor ihnen bist. Hupst du von hinten, schauen sie in den Spiegel. Busfahrgäste können nicht hupen.
 
+**Zurufe.** Wer einen Schlag oder Tritt abbekommt, kann sich hörbar beschweren. Das gilt auch, wenn ein Auto zu knapp vorbeifährt, jemand in der Nähe hupt oder du länger gegen eine Person läufst. Zum Ausprobieren kannst du knapp eine Sekunde gegen den stehenden Mitarbeiter laufen. Blosses Danebenstehen reicht nicht. Insassen und Bewusstlose bleiben still. Der Zuruf allein löst keinen Kampf aus.
+
+Die männlichen NPCs teilen sich sechs Aufnahmen. Das Spiel wählt bei jedem Zuruf zufällig einen noch ungespielten Spruch. Sobald alle sechs zu hören waren, beginnt eine neue Runde ohne direkte Wiederholung. Weibliche NPCs reagieren vorerst nur mit ihren gewohnten Bewegungen. Für ihre Aufnahmen ist in [npcVoices.js](src/npcVoices.js) die Gruppe `female` vorgesehen. Die [Stimmgruppe](src/personality.js) bleibt beim Ein- und Aussteigen erhalten.
+
+Unter `NPC_VOICE` in [config.js](src/config.js) kannst du die vier Auslöser in `triggers` einzeln abschalten und über `silent` einzelne [Personen-IDs](src/personality.js) ausnehmen. Mit `silent: Object.freeze([31])` bleibt zum Beispiel der Tamoil-Mitarbeiter still.
+
+| Auslöser | Voreinstellung |
+| --- | --- |
+| `hit` | Nur die tatsächlich im Nahkampf getroffene Person kann rufen. |
+| `pass` | Ab 12 km/h und höchstens 95 cm von der Fahrzeugseite bis zur Körpermitte. Gilt auch für Verkehrsautos und Rückwärtsfahrt. |
+| `horn` | Wahrgenommenes Hupen oder Klingeln aus höchstens 5 m Entfernung. |
+| `crowd` | Mindestens 0,85 s auf dieselbe Person zudrängen, höchstens 72 cm zwischen den Körpermitten. |
+
+Die [Auswahl](src/npcReactions.js) lässt jeweils eine Person sprechen. Zwischen zwei Zurufen liegen mindestens 5 s, für dieselbe Person mindestens 16 s. Die Stimme folgt der Person, wird mit dem Abstand leiser und verstummt bei 38 m. Zum Regeln der Lautstärke dient **Effekte** im Pausenmenü.
+
 **Ausweichen.** Sobald jemand zum Schlag oder Tritt ausholt, bleibt die Richtung fest. Weiche zur Seite oder nach hinten aus. Wer die Hände wieder hebt, kann erneut angreifen. Auch mehrere direkt getroffene Personen können sich gleichzeitig wehren. Insassen bleiben geschützt. Eine Hupe, ein Unfall, das Beobachten eines Kampfes oder ein verfehlter Schlag lösen keine Gegenwehr aus.
 
 **Lebenspunkte.** Du startest mit 100 HP. Jeder Gegentreffer kostet 20 HP. Die Anzeige erscheint unter dem Strassennamen. Bei 0 HP geht die Figur kurz in die Knie. Nach 2,5 Sekunden steht sie mit 100 HP am selben Ort wieder auf. Ein Fahrzeugwechsel erhält die HP. «Zurück zur Tankstelle» stellt sie vollständig wieder her.
+
+## Neu in Version 1.0.0
+
+**Entspannter fahren.** Tippe bei Stadttempo kurz auf **A** oder **D** oder bewege den Daumen leicht zur Seite. Wenn du länger lenkst, steht dir weiterhin der volle Lenkeinschlag für das jeweilige Tempo zur Verfügung. Unter Gas nehmen die Autos in engen Kurven etwas Leistung zurück, damit die Reifen die Spur besser halten. Zum Driften lenkst du ein und ziehst die Handbremse. Gegenlenken wirkt schneller. Die Kamera folgt früher in die Kurve.
+
+**Unfälle.** Ein seitlicher Treffer am Rad kann den Wagen zur Seite ziehen lassen. Nach einem sehr schweren Frontaufprall kann der Motor ausfallen. Die Ganganzeige zeigt dann **Aus**. Wenn das Auto an einer Kante hängen bleibt oder seitlich gerammt wird, kann es sich überschlagen. Warte, bis es ruhig liegt, und drücke **E** oder tippe auf **Aussteigen**. Das Spiel sucht einen freien Weg neben dem Wagen. Sind alle Wege versperrt, kannst du im Pausenmenü **Zurück zur Tankstelle** wählen. Dabei werden die Fahrzeuge repariert.
+
+**Verkehr und Passanten.** Die Lenker bremsen früher, wenn du ihre Spur kreuzt oder einscherst. Sie halten unterschiedlich viel Abstand und fahren nach einem Halt zeitversetzt an. Passanten können einem rutschenden Auto ausweichen und ihm nachschauen. Nach einem Unfall steigen Lenker bei freiem Ausweg aus dem liegen gebliebenen Wagen und gehen auf Abstand. An Haltestellen wenden sich wartende Personen dem Bus zu.
+
+Der [Fahrbericht](docs/Fahrphysik.md) enthält die Vergleichsfahrten, die Grenzen der Simulation und die Prüfungen für Unfälle und Verkehr.
 
 ## Neu in Version 0.9.0
 
@@ -77,7 +102,7 @@ Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbec
 
 ### Wie die Fahrphysik arbeitet
 
-Die [Lenkung](src/driving.js) reagiert beim Rangieren direkt und in Fahrt progressiv. Die [Reifenphysik](src/tyres.js) berechnet die Kräfte an allen vier Rädern einzeln. Lastwechsel, Schlupf, Gang, Drehzahl und Lenkung entwickeln sich in kleinen Zeitschritten. [Bodenkontakte](src/roadSurface.js) steuern jedes Rad einzeln. Der Reibwert hängt vom Belag unter dem jeweiligen Rad ab. Die vorhandene Physik nutzt weiter die Höhenraster, Brücken, Fahrzeuge und Kollisionsflächen der Stadt. Dadurch entfallen eine zweite Abbildung derselben Welt und ein zusätzlicher Physik-Download. Überschläge und eine vollständige Simulation einzelner Blechteile gibt es nicht.
+Die [Lenkung](src/driving.js) reagiert beim Rangieren direkt und in Fahrt progressiv. Die [Reifenphysik](src/tyres.js) berechnet die Kräfte an allen vier Rädern einzeln. Lastwechsel, Schlupf, Gang, Drehzahl und Lenkung entwickeln sich in kleinen Zeitschritten. [Bodenkontakte](src/roadSurface.js) steuern jedes Rad einzeln. Der Reibwert hängt vom Belag unter dem jeweiligen Rad ab. Die vorhandene Physik nutzt weiter die Höhenraster, Brücken, Fahrzeuge und Kollisionsflächen der Stadt. Bei einem [Überschlag](src/rollover.js) drehen sich Karosserie und Sitz zusammen. Ein vereinfachter Kollisionskörper erfasst Seiten, Dach und Unterboden.
 
 [Kontaktpunkt und Impuls](src/vehicleContacts.js) bestimmen zusammen mit Masse und Relativbewegung den [lokalen Schaden](src/vehicleDamage.js). Die Darstellung verändert private Kopien der betroffenen Geometrien und projiziert Kratzer und Glassprünge auf deren Oberfläche. [Fahrspuren, Partikel und lose Teile](src/vehicleEffects.js) haben feste Obergrenzen. Die vereinfachten Fernmodelle zeigen die Dellen nicht. Beim Annähern erscheint wieder der gespeicherte Zustand.
 
@@ -87,7 +112,7 @@ Die [Lenkung](src/driving.js) reagiert beim Rangieren direkt und in Fahrt progre
 
 **Audi und Mercedes.** Der kobaltblaue Audi S6 Avant (TG 670931) und der silberne Mercedes-AMG GT Black Series (TG 813752) starten mit je einem eigenen Lenker auf der Konstanzerstrasse in entgegengesetzter Richtung.
 
-**Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Ein bisheriger Lenker steigt aus, weicht zurück und flieht zu Fuss. Erst danach setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
+**Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Der bisherige Lenker steigt aus und weicht zurück. Je nach Persönlichkeit eilt er weg oder gestikuliert aus sicherer Entfernung. Erst nach dem Ausstieg setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
 
 **Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Auf freier Strecke erreicht das Motorrad rund 290 km/h, der Mustang 220 km/h. Bei einer Übernahme kannst du den Audi bis etwa 270 km/h und den AMG bis etwa 320 km/h ausfahren. Die KI hält sich weiterhin an ihre Streckenvorgaben. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
 
@@ -500,7 +525,7 @@ Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sic
 - [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Beim Übernehmen behält der laufende Motor seine Audioquelle. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
 - Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
 
-Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Auch die weiteren Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Während des Spiels läuft keine Musik. Die optionale Tonspur des Intros endet vor dem Spielstart.
+Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Für die Zurufe lädt Web Audio nach der ersten Spieleingabe jede lokale MP3 einmal. In der Einzeldatei sind alle Aufnahmen eingebettet. Die übrigen Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Während des Spiels läuft keine Musik. Die optionale Tonspur des Intros endet vor dem Spielstart.
 
 ## iPhone und Homescreen
 

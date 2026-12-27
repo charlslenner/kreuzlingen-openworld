@@ -68,6 +68,19 @@ function curves(spec,hz,kmh) {
   return {turn,lean,counter,change,settled:angle(),leanEnd:(v.lean??0)*degrees}
 }
 
+// Wie weit dreht die Nase ein und wie weit weicht dabei die tatsächliche
+// Fahrt vom Wagen ab? Eine Sekunde Vollgas und Vollanschlag ohne Handbremse.
+function poweredTurn(spec,hz,kmh) {
+  const {v,tick,angle}=rig(spec,hz,kmh)
+  const input={gas:true,steer:1}
+  let maxSlipAngle=0
+  for(let i=0;i<hz;i++) {
+    tick(input)
+    maxSlipAngle=Math.max(maxSlipAngle,Math.abs(Math.atan2(v.lateral,v.speed))*degrees)
+  }
+  return {maxSlipAngle,turn:angle(),kmhEnd:Math.hypot(v.speed,v.lateral)*3.6}
+}
+
 function handbrake(spec,hz,kmh,correct) {
   const {v,run,angle}=rig(spec,hz,kmh)
   run(.3,drift)
@@ -111,6 +124,7 @@ function model(spec,hz) {
       tap:steering(spec,hz,s,.1),press:steering(spec,hz,s,.2),
       gas:steering(spec,hz,s,.2,true),brake:stop(spec,hz,s),curve:curves(spec,hz,s)}
     if(spec!==SCOOTER) {
+      checks[s].poweredTurn=poweredTurn(spec,hz,s)
       checks[s].drift=handbrake(spec,hz,s,false)
       checks[s].correct=handbrake(spec,hz,s,true)
     }
