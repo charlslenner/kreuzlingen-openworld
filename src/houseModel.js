@@ -34,6 +34,7 @@ export function houseModel(parent,url,visibility,options={}) {
     }
     for(const material of materials) material.dispose()
     if(disposed) { release();return }
+    options.prepare?.(scene)
     update(px,py,pz)
     parent.add(scene)
     parent.userData.shadowRevision=(parent.userData.shadowRevision??0)+1

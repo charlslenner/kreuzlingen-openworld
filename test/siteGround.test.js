@@ -5,10 +5,11 @@ import { buildings, schuetzen34, kreisel, bruecken, bahnhof, country } from '../
 import { hall } from '../src/bahnhofStreet.js'
 import { elevation } from '../src/landmarks.js'
 import { createIndex } from '../src/spatial.js'
-import { CollisionWorld, contains } from '../src/collision.js'
+import { CollisionWorld } from '../src/collision.js'
 import { neighbourhood, registerObstacles } from '../src/neighbourhood.js'
 import { conform } from '../src/conform.js'
 import { terrain, foundation } from '../src/terrain.js'
+import { UNUS } from '../src/unusSite.js'
 import { floorHeight, alignVehicle, wheelHeight } from '../src/roadSurface.js'
 import { groundTile, releaseGround } from '../src/groundTiles.js'
 import { CAR, SCOOTER, WORLD } from '../src/config.js'
@@ -40,7 +41,9 @@ test('Alle individuellen Standorte behalten Sockel, endliche Geometrie und Kolli
     const p=b.frontage?.footprint??b.p,h=foundation(b)
     const id=b.egid??b.frontage?.id??p[0].join()
     const objects=new Set([...world.cells.values()].flat())
-    assert.equal([...objects].find(o=>o.p===p)?.anchor,h,id)
+    const solid=[...objects].find(o=>o.p===p)
+    if(b===schuetzen34) assert.equal(solid,undefined,'Kein geschlossener Block im begehbaren Haus')
+    else assert.equal(solid?.anchor,h,id)
     if(!b.frontage?.base) {
       for(let i=0;i<p.length;i++) {
         const [x,z]=p[i],[u,v]=p[(i+1)%p.length]
@@ -80,15 +83,15 @@ test('Schützenstrasse 34 – Treppen sind begehbar und Hecken reichen bis ins G
     [5.05,25.8,.78,22,1.26],[5.8,40.7,1.36,6.9,1.25],[-1.23,4.75,.72,10.5,.72]]
   for(const lod of [0,1,2]) {
     const mesh=build(c,lod)
-    if(!lod) for(const [u,v,du,dv,count] of [[-.04,10.62,-.28,0,3],[44.69,10.53,.28,0,3],[25.72,38.335,0,.319,6]]) {
+    if(!lod) for(const [u,v,du,dv,count] of [[-.15,10.62,-.30,0,3],[44.77,10.53,.30,0,3],[25.72,37.24,0,2.14/6,6]]) {
       const approach=point(u+du*count,v+dv*count)
       let previous=terrain(...approach),y=0
       for(let i=count-1;i>=0;i--) {
         const [x,z]=point(u+du*i,v+dv*i)
-        const obj=world.nearby({x,z}).find(o=>o.step&&contains(o.p,x,z))
-        const top=obj.top+obj.anchor
+        const top=terrain(x,z)+floorHeight(x,z,y)
         assert.ok(top>previous && top-previous<.22,[u,v,i,top-previous].join())
-        close(hits(mesh,x,z,top+.015)[0]?.point.y,top,[u,v,i])
+        const rise=count===3?.32:.82
+        close(top,UNUS.y+.32-rise*(i+.5)/count,[u,v,i],.002)
         const pos={x,z,y:y-.01}
         assert.ok(world.resolve(pos,y,{y:-.1},true))
         close(pos.y+terrain(pos.x,pos.z),top,[u,v,i])

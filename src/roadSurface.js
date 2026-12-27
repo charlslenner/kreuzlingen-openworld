@@ -1,4 +1,5 @@
 import { haldenFloor } from './haldenLevels.js'
+import { unusFloor } from './unusLevels.js'
 import { egelseeFloor } from './egelseeLevels.js'
 import { siteOffset } from './siteGround.js'
 import { doldenFloor } from './doldenLevels.js'
@@ -10,7 +11,7 @@ import { kerbProfile } from './kerbProfile.js'
 import { DYNAMICS, SURFACES } from './config.js'
 
 export function floorHeight(x,z,y=0) {
-  const house=doldenFloor(x,z,y)??haldenFloor(x,z,y)??egelseeFloor(x,z,y)
+  const house=doldenFloor(x,z,y)??haldenFloor(x,z,y)??unusFloor(x,z,y)??egelseeFloor(x,z,y)
   if(house!==undefined) return house
   const deck=deckOffset(x,z)
   return deck>0 && y>=deck-.38 ? deck : passageOffset(x,z,y)||roadHeight(x,z,y)||siteOffset(x,z)

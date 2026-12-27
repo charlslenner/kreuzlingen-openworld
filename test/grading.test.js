@@ -1,4 +1,5 @@
 import { haldenFootprints } from '../src/haldenSite.js'
+import { unusFootprints } from '../src/unusSite.js'
 import { egelseeFootprints } from '../src/egelseeSite.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -84,7 +85,10 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
     }
     const [x,z]=p[0]
     const body=world.nearby({x,z}).find(o=>o.p===p)
-    assert.equal(body?.anchor,h)
+    if(b.egid==='191660695') {
+      assert.ok(b.site.enterable)
+      assert.equal(body,undefined,'Der massive Grundriss würde die Wohnungen versperren')
+    } else assert.equal(body?.anchor,h)
     if(b.piers) {
       open++
       assert.ok(!b.site&&!b.frontage&&!b.v&&body.base>2.6)
@@ -138,7 +142,9 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   assert.equal(doldenFootprints.length,2)
   assert.equal(haldenFootprints.length,5)
   assert.equal(egelseeFootprints.length,4)
-  assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length+egelseeFootprints.length,
+  assert.equal(unusFootprints.length,1)
+  assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length+
+    egelseeFootprints.length+unusFootprints.length,
     3903-district.replaced.length+district.models.length)
   assert.equal(open+passage.length,31)
 })

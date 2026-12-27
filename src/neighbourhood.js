@@ -175,7 +175,10 @@ export function registerObstacles(cell,world) {
     const {p,h,site,frontage}=building
     const supports=opening(building)
     const base=supports?clearance:frontage?.base??0
-    release.push(world.add(frontage?.footprint??p,frontage?.top??h,base,null,false,foundation(building)))
+    // Beim begehbaren Haus kommen Wände, Türen und Geschossdecken aus
+    // dem Innenausbau. Die Hofelemente bleiben beim Kartenabschnitt.
+    const ground=foundation(building)
+    if(!site?.enterable) release.push(world.add(frontage?.footprint??p,frontage?.top??h,base,null,false,ground))
     if(supports) for(const part of supports) release.push(world.add(part,clearance,0,null,false,building.ground))
     const add=(p,top,base,local=false,step=false,tread)=>world.add(p,top,base,null,step,
       local ? undefined : tread?.foot ? stairDatum(building.ground,tread) : building.ground)
@@ -257,7 +260,7 @@ export function* drawBuildings(b,cell,lod,siteLod=lod) {
     }
     b.groundRanges=undefined
     fixed(b.positions.length)
-    if(supported && building.foot<h-.15) {
+    if(supported && !building.site?.enterable && building.foot<h-.15) {
       // Geschlossener, leicht vorspringender Sockel auch unter langen
       // Fassaden, deren tiefster Punkt zwischen zwei Ecken liegt.
       const p=building.frontage?.footprint??building.p

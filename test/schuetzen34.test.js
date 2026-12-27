@@ -8,6 +8,8 @@ import { ChunkManager } from '../src/chunks.js'
 import { neighbourhood } from '../src/neighbourhood.js'
 import { CollisionWorld,contains } from '../src/collision.js'
 import { CAR } from '../src/config.js'
+import { unusColliders } from '../src/unusCollision.js'
+import { unusWorld } from '../src/unusSite.js'
 
 const {site,p,h}=schuetzen34
 function position(u,v) {
@@ -32,6 +34,8 @@ test('Schützenstrasse 34 matches the LV95 address and retains one complete T fo
   for(const [i,u,v] of [[0,0,0],[5,15.09,37.06],[9,33.16,34.16],[14,44.62,0]]) {
     const [a,b]=site.point(u,v)
     assert.ok(Math.hypot(p[i][0]-a,p[i][1]-b)<.015)
+    const [x,z]=unusWorld(u,-v)
+    assert.ok(Math.hypot(x-a,z-b)<1e-7)
   }
   const cells=[...createIndex().cells.values()]
   const owners=cells.filter(cell=>cell.buildings.includes(schuetzen34))
@@ -44,17 +48,19 @@ test('Schützenstrasse 34 matches the LV95 address and retains one complete T fo
 test('Courtyard, stairs and street collisions are ready before drawing the house',()=>{
   const {world,chunks}=setup()
   chunks.plan(position(40,16))
+  const walls=unusColliders(world)
   const clear=(u,v,car=false)=>{
     const [x,z]=site.point(u,v)
     return world.clearBox(x,z,0,car?CAR.halfWidth:.23,car?CAR.halfLength:.23,car?CAR.height:1.78)
   }
-  for(const pt of [[1,1],[19,31],[40,-1],[8,10.5],[27.33,37.42],[25.68,40],
+  for(const pt of [[1,1],[19,31],[40,-1],[8,10.5],[28.22,35.99],[25.02,38.6],
     [10,42],[38.23,20],[22,-5.85],[47.18,5]]) assert.ok(!clear(...pt),String(pt))
   for(const pt of [[42,16],[46,16],[15,42],[-6,15],[36.5,24]]) assert.ok(clear(...pt),String(pt))
   for(const pt of [[40,-10],[51,15],[22,47]]) assert.ok(clear(...pt,true),String(pt))
   assert.ok(!clear(10,42,true))
   const under=position(-6,15)
   assert.ok(world.nearby(under).some(o=>o.base>2 && contains(o.p,under.x,under.z)))
+  walls.dispose()
   chunks.dispose()
   assert.equal(world.cells.size,0)
 })

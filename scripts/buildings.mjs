@@ -9,6 +9,7 @@ import { gradingBuildings,replaceable,project,country,roads,shop,canopy,trees } 
 import { roadsideTrees } from '../src/bahnhofStreet.js'
 import { doldenFootprints,doldenCoreCut,doldenCut,doldenPaving } from '../src/doldenSite.js'
 import { haldenFootprints,haldenCuts } from '../src/haldenSite.js'
+import { unusFootprints,unusCuts } from '../src/unusSite.js'
 import { widths } from '../src/markings.js'
 import { foundation } from '../src/terrain.js'
 import { WORLD } from '../src/config.js'
@@ -28,8 +29,8 @@ const overlap=(a,b)=>surface(clipping.intersection([a.p],[b.p]))
 // Nur vollständige Grundrisse aus der Basiskarte freigeben. Die Zuordnung
 // zu Referenzbildern und die Schnitte an der Landesgrenze sind schon erfolgt.
 const original=new Map(base.buildings.map(({p})=>[String(p.map(project)),p]))
-const fixed=[shop.p,canopy.p,doldenCut,doldenCoreCut,...doldenPaving.map(a=>a.p),...haldenCuts,
-  ...doldenFootprints.concat(haldenFootprints).map(p=>p.map(project))].map(shape)
+const fixed=[shop.p,canopy.p,doldenCut,doldenCoreCut,...doldenPaving.map(a=>a.p),...haldenCuts,...unusCuts,
+  ...doldenFootprints.concat(haldenFootprints,unusFootprints).map(p=>p.map(project))].map(shape)
 const candidates=[]
 for(const b of gradingBuildings) {
   const raw=original.get(String(b.p))

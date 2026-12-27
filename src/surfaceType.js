@@ -1,4 +1,6 @@
 import { HALDEN, haldenLocal } from './haldenSite.js'
+import { unusLocal } from './unusSite.js'
+import { unusFloor } from './unusLevels.js'
 import { contains } from './collision.js'
 import { centre,rotation,shop,surface,loewen } from './area.js'
 import { decodeSurface } from './groundTiles.js'
@@ -13,6 +15,17 @@ const gravel= [loewen.at(33,9),loewen.at(33,27),loewen.at(68,27),loewen.at(68,9)
 // Annäherung aus den gezeichneten Flächen und der lokalen Bodenmaske.
 // Die drei Beläge der Wege sind Spielwerte, keine amtlichen Strassendaten.
 export function surfaceType({x,y,z},cell) {
+  const floor=unusFloor(x,z,y)
+  if(floor!==undefined) {
+    const [u,v]=unusLocal(x,z),t=-v
+    if(u<=-8.3) return 'asphalt'
+    // Die Lauben und Balkone behalten den harten Belag. Nur innerhalb
+    // der drei Wohnungsreihen klingt der Schritt wie auf Parkett.
+    const apartment=t>.3 && t<9.44 && u>0 && u<44.62 ||
+      u>15.4 && u<24.49 && t>14.5 && t<37.06 ||
+      u>26.84 && u<32.84 && t>11.86 && t<34.16
+    return floor>=0 && apartment?'shop':'concrete'
+  }
   if(Math.abs(x-HALDEN.x)<19 && Math.abs(z-HALDEN.z)<40) {
     const [u,v]=haldenLocal(x,z)
     if(u>=-7 && u<27.5 && v>=-13.5 && v<=-10) return 'concrete'

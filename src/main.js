@@ -1,4 +1,5 @@
 import { createHalden,createHaldenModel } from './halden.js'
+import { createUnus,createUnusModel } from './unus.js'
 import { createEgelsee,createEgelseeModel } from './egelsee.js'
 import { egelseeBoundary } from './egelseeSite.js'
 import { electricScooterModels } from './electricScooterModel.js'
@@ -137,8 +138,9 @@ async function start(intro) {
   const refreshHouse=()=>{idleSeconds=0;redraw=true}
   const dolden=createDoldenhof(scene,world,createDoldenModel,refreshHouse)
   const halden=createHalden(scene,world,createHaldenModel,refreshHouse)
+  const unus=createUnus(scene,world,createUnusModel,refreshHouse)
   const egelsee=createEgelsee(scene,world,createEgelseeModel,refreshHouse)
-  const houses=[dolden,halden,egelsee]
+  const houses=[dolden,halden,unus,egelsee]
   const shadows=setupSunShadows(scene,chunks,landmark,outline,actors,...houses.map(h=>h.root))
   const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
   prepareRoadInk(renderer,camera,scene,inkCell)
@@ -183,7 +185,7 @@ async function start(intro) {
   const vehicles=[session.car,session.bike,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
   for(const v of vehicles) if(v.spec?.mass) v.effects=effects
-  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,egelsee})
+  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,unus,egelsee})
   world.dynamicVehicles=true
   for(const car of fleet) car.syncFootprint(world)
   people.onSound=session.onSound=(kind,pose,strength)=>
