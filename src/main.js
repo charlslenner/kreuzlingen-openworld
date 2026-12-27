@@ -1,5 +1,6 @@
 import { createHalden,createHaldenModel } from './halden.js'
 import { createBernegg } from './bernegg.js'
+import { berneggVehicleModels } from './berneggVehicles.js'
 import { createUnus,createUnusModel } from './unus.js'
 import { createEgelsee,createEgelseeModel } from './egelsee.js'
 import { egelseeBoundary } from './egelseeSite.js'
@@ -210,7 +211,8 @@ async function start(intro) {
   const session=new Session(world,follow,input,scooterNPC.bike,bus,employee)
   const drawAviation=aviationModel(actors,session,refreshHouse)
   const drawKicks=electricScooterModels(actors,session.kicks)
-  const vehicles=[session.car,session.bike,...session.kicks,...fleet,bus]
+  const drawGarage=berneggVehicleModels(actors,session,refreshHouse)
+  const vehicles=[session.car,session.bike,...session.garage,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
   for(const v of vehicles) if(v.spec?.mass) v.effects=effects
   Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,unus,egelsee,bernegg})
@@ -222,6 +224,7 @@ async function start(intro) {
   let cityTime=0,trafficVisible=false
   function drawCity(position) {
     drawKicks(position)
+    drawGarage(position,cityTime)
     trafficVisible=drawFleet(position,cityTime)
     people.draw(position)
     const distanceSq=session.car.position.distanceToSquared(position)

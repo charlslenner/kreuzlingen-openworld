@@ -17,7 +17,7 @@ function closePass(session,npc) {
     const q=car.position,x=p.x-q.x,z=p.z-q.z
     if(Math.abs(x)>spec.halfLength+spec.halfWidth+voice.passGap ||
        Math.abs(z)>spec.halfLength+spec.halfWidth+voice.passGap) continue
-    if(car!==session.car && !session.fleet.includes(car)) continue
+    if(car!==session.car && car!==session.huracan && !session.fleet.includes(car)) continue
     if(Math.abs(vx*s+vz*c)<voice.passSpeed || Math.abs(x*s+z*c)>spec.halfLength) continue
     const gap=Math.abs(x*c-z*s)-spec.halfWidth
     if(gap<=.255 || gap>voice.passGap || Math.abs(worldY(p)-worldY(q))>1.25) continue

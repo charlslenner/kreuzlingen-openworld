@@ -18,6 +18,8 @@ const engines={
   van:   {pulses:[1,.53,.87,.6],body:75,port:210,tick:.64,pipe:.016},
   car:   {pulses:firingOrder.map(c=>c<=4?1:.49),body:81,port:267,tick:.13,pipe:.0098},
   bike:  {pulses:[1,.82,.92,.7],body:206,port:795,tick:.39,pipe:.0042},
+  huracan:{pulses:[1,.76,.97,.92,.86,.93,.79,.94,.89,.83],body:152,port:618,tick:.29,pipe:.0062},
+  vrod:  {pulses:[1,.87],body:91,port:348,tick:.2,pipe:.0126},
   bus:   {pulses:[1,.63,.8,.71,.95,.68],body:61,port:162,tick:.57,pipe:.022}
 }
 
@@ -201,7 +203,8 @@ export class EngineSound {
 
   update(body,volume,pan,distance,dt) {
     const {kind,audio}=this,{ctx}=audio,t=ctx.currentTime,spec=GEARS[kind]
-    const speed=kind==='bike'?Math.max(0,body.speed):Math.abs(body.speed)
+    const bike=kind==='bike'||kind==='vrod'
+    const speed=bike?Math.max(0,body.speed):Math.abs(body.speed)
     const bus=kind==='bus'
     const delta=speed-(this.speed??speed)
     const braking=bus?delta<-.003:body.braking
@@ -245,7 +248,7 @@ export class EngineSound {
     this.cutoff.setTargetAtTime(610+engines[kind].port*(1.5+load*4+ratio*2.4),t,.05)
     this.gain.gain.setTargetAtTime(volume*(.25+.32*load+.15*ratio)*(age<.25?.52:1),t,.035)
     this.pan.pan.setTargetAtTime(pan,t,.045)
-    this.intake.level.setTargetAtTime((kind==='bike'?.33:.45)*load+.15*ratio,t,.05)
+    this.intake.level.setTargetAtTime((bike?.33:.45)*load+.15*ratio,t,.05)
     const rough=body.surface==='grass' || body.surface==='gravel'
     const rolling=rough?body.surface==='grass'?340:1720:body.surface==='paving'?920:640
     this.road.filter.frequency.setTargetAtTime(rolling+speed*9,t,.08)

@@ -3,7 +3,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { CAR,FLEET_SPECS,SCOOTER,TRAFFIC_DETAIL } from './config.js'
+import { CAR,FLEET_SPECS,HURACAN,SCOOTER,VROD,TRAFFIC_DETAIL } from './config.js'
 import { wheelHeight } from './roadSurface.js'
 import { steeringAngle } from './driving.js'
 import { canvasTexture } from './geometry.js'
@@ -52,8 +52,8 @@ const lights=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
 const sides=[-1,1]
 const labels=['Left','Right']
 
-function install(frame,key) {
-  const template=models.getObjectByName(key)
+function install(frame,key,asset) {
+  const template=asset.getObjectByName(key)
   const parts={frame}
   for(const source of template.children) {
     const id=source.name.slice(key.length+1)
@@ -70,11 +70,14 @@ function install(frame,key) {
   return parts
 }
 
-export function distantCar(group,spec) {
-  if(!models) return null
-  const key='Auto'+(FLEET_SPECS.indexOf(spec)+1)+'_distant'
-  const model=new T.Mesh(models.getObjectByName(key).geometry,paint)
-  const brake=new T.Mesh(models.getObjectByName(key+'Brake').geometry,lights)
+const cars=[CAR,...FLEET_SPECS,HURACAN]
+const carKey=spec=>spec===HURACAN?'Huracan':'Auto'+cars.indexOf(spec)
+
+export function distantCar(group,spec,asset=models) {
+  if(!asset) return null
+  const key=carKey(spec)+'_distant'
+  const model=new T.Mesh(asset.getObjectByName(key).geometry,paint)
+  const brake=new T.Mesh(asset.getObjectByName(key+'Brake').geometry,lights)
   model.name=spec.label
   brake.name='Bremsleuchten'
   model.add(brake)
@@ -87,12 +90,13 @@ export function distantCar(group,spec) {
 
 // Ein Texturatlas für beide Formate. Alle TG-Nummern sind fiktiv.
 function plate(parent,index,sign) {
-  const rows=FLEET_SPECS.length+1
+  const rows=cars.length
   if(!plates && typeof document!=='undefined') {
     const map=canvasTexture(320,rows*72,ctx=>{
       ctx.textAlign='center'
       ctx.font='bold 52px Arial'
-      for(const [i,number] of ['060606',...FLEET_SPECS.map(s=>s.plate)].entries()) {
+      for(const [i,spec] of cars.entries()) {
+        const number=spec.plate??'060606'
         const y=72*i
         ctx.fillStyle='#f6f8fa'
         ctx.fillRect(0,y,320,72)
@@ -123,10 +127,10 @@ function plate(parent,index,sign) {
   return mesh
 }
 
-function wheels(group,spec,id) {
+function wheels(group,spec,id,asset) {
   const type=spec.model??(id?1+spec.variant:0)
-  const hub=models.getObjectByName('Teile_wheel'+type).geometry
-  const brake=models.getObjectByName('Teile_brake'+(spec.model??'')).geometry
+  const hub=asset.getObjectByName('Teile_wheel'+type).geometry
+  const brake=asset.getObjectByName('Teile_brake'+(spec.model??'')).geometry
   const result=[]
   for(const end of sides) for(const side of sides) {
     const pivot=new T.Group()
@@ -145,14 +149,14 @@ function wheels(group,spec,id) {
   return result
 }
 
-export function detailedCar(group,spec=CAR) {
-  if(!models) return null
-  const id=spec===CAR?0:FLEET_SPECS.indexOf(spec)+1
+export function detailedCar(group,spec=CAR,asset=models) {
+  if(!asset) return null
+  const id=cars.indexOf(spec)
   const frame=new T.Group()
   frame.name='Karosserie'
   group.add(frame)
-  const parts=install(frame,'Auto'+id)
-  const axles=wheels(group,spec,id)
+  const parts=install(frame,carKey(spec),asset)
+  const axles=wheels(group,spec,id,asset)
   parts.body.name='Lack'
   parts.hood.name='Motorhaube'
   parts.frontBumper.name='Stossstange vorne'
@@ -221,15 +225,23 @@ export function motorcycleAttitude(frame,stand,bike) {
   frame.position.y=0
   if(!fall) return
   const s=Math.abs(Math.sin(frame.rotation.z)),c=Math.cos(frame.rotation.z)
+  // Am Cruiser stützen der breite Hinterreifen und rechts die beiden
+  // Auspuffrohre das Gewicht vor der Fussraste und dem Lenker ab.
+  if(bike.spec===VROD) {
+    frame.position.y=Math.max(0,.031*s-.002*c,.07*s-.009*c,.102*s-.024*c,
+      .125*s-.044*c,.133*s-.066*c,.307*s-.259*c,.406*s-.986*c,
+      side<0?.262*s-.16*c:0,side<0?.288*s-.207*c:0)
+    return
+  }
   frame.position.y=Math.max(0,.051*s-.008*c,.097*s-.045*c,
     .199*s-.14*c,.286*s-.306*c,.416*s-1.089*c)
 }
 
-export function detailedBike(frame) {
-  if(!models) return null
-  const parts=install(frame,'Moto')
+export function detailedBike(frame,spec=SCOOTER,asset=models) {
+  if(!asset) return null
+  const parts=install(frame,spec===VROD?'Vrod':'Moto',asset)
   const {fork,front,rear,swing,stand,tailLeft:brake}=parts
-  parts.body.name='Sportverkleidung'
+  parts.body.name=spec.label??'Sportverkleidung'
   parts.windshield.name='Windschild'
   stand.name='Seitenständer'
   fork.name='Lenkkopf'
@@ -238,8 +250,12 @@ export function detailedBike(frame) {
   swing.name='Hinterradschwinge'
   brake.name='Bremsleuchte'
   brake.material=lights.clone()
-  front.position.sub(fork.position)
-  fork.add(front)
+  const steering=spec===VROD?[front,parts.windshield,parts.headLeft,parts.headRight,
+    parts.mirrorLeft,parts.mirrorRight]:[front]
+  for(const part of steering) {
+    part.position.sub(fork.position)
+    fork.add(part)
+  }
   // Pro Vertex merken, wie weit das Tauchrohr dem Radhub folgt. Der
   // Lenker bleibt oben an der Gabelbrücke. Die Geometrie gehört einem Rad.
   const attr=fork.geometry.attributes.position
@@ -261,10 +277,10 @@ export function detailedBike(frame) {
       position.needsUpdate=true
       previous=travel
     }
-    front.position.y=SCOOTER.tyreRadius+travel
-    rear.position.y=SCOOTER.tyreRadius+(bike.travel?.[0]??0)
+    front.position.y=spec.tyreRadius+travel
+    rear.position.y=spec.tyreRadius+(bike.travel?.[0]??0)
     swing.rotation.x=Math.atan2(rear.position.y-swing.position.y,swing.position.z-rear.position.z)
-      -Math.atan2(SCOOTER.tyreRadius-swing.position.y,swing.position.z-rear.position.z)
+      -Math.atan2(spec.tyreRadius-swing.position.y,swing.position.z-rear.position.z)
     rear.rotation.x=bike.roll
     front.rotation.x=bike.roll+(bike.frontOffset??0)
     brake.material.color.setHex(bike.braking?0xff5942:0xb10e16)

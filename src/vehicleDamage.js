@@ -1,5 +1,5 @@
 import { MathUtils, BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3, Raycaster, Mesh } from 'three'
-import { CAR, DYNAMICS } from './config.js'
+import { CAR, HURACAN, DYNAMICS } from './config.js'
 
 // Nur der erste Stoss pro Zone zählt. Der Zeitbezug ist die Simulationszeit,
 // auch wenn ein Wagen ausser Sicht weiterfährt oder der Tab pausiert wird.
@@ -73,7 +73,7 @@ export function damageContact(v,dx,dz,closing,impulse,along,material,hit) {
     else if(centre) {
       add(lamp+'Left',.54)
       add(lamp+'Right',.54)
-      if(spec===CAR && z<0) add('tailCentre')
+      if((spec===CAR || spec===HURACAN) && z<0) add('tailCentre')
     } else add(lamp+side)
     if(z>0) {
       add('hood',bike?(centre?1:.78):.78+.22*middle)

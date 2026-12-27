@@ -14,7 +14,9 @@ Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet di
 
 ## Schloss Bernegg an der Berneggstrasse 6
 
-Das Schloss liegt rund **915 m Luftlinie südwestlich der Tamoil**. Die Kieszufahrt auf der Südseite führt zum beschrifteten Flügeltor. Es öffnet sich beim Näherkommen. Fahre langsam über den Vorplatz zur Garage links vom Haupteingang. Das Rolltor öffnet für Fahrzeuge automatisch und schliesst nach dem Aussteigen, wenn der Durchgang frei ist. Zu Fuss kannst du das Rolltor von beiden Seiten mit **E** oder der eingeblendeten Taste bedienen. Beide Stellplätze sind anfangs leer.
+Das Schloss liegt rund **915 m Luftlinie südwestlich der Tamoil**. Die Kieszufahrt auf der Südseite führt zum beschrifteten Flügeltor. Es öffnet sich beim Näherkommen. Fahre langsam über den Vorplatz zur Garage links vom Haupteingang. Das Rolltor öffnet für Fahrzeuge automatisch und schliesst nach dem Aussteigen, wenn der Durchgang frei ist. Zu Fuss kannst du das Rolltor von beiden Seiten mit **E** oder der eingeblendeten Taste bedienen.
+
+Vom Vorplatz aus steht links die **Harley-Davidson V-Rod Custom** und rechts der **Lamborghini Huracán Performante**. In der Mitte kannst du dein bisheriges Auto parkieren. Geh seitlich zum gewünschten Fahrzeug und drücke **E** oder tippe auf **V-Rod fahren** bzw. **Huracán fahren**. Fahre langsam geradeaus aus der Garage und lenke auf dem Vorplatz zum Flügeltor. Beide Fahrzeuge bleiben dort, wo du sie abstellst. **Zurück zur Tankstelle** stellt sie wieder in die Schlossgarage.
 
 Die offene Halle verbindet Salon, Küche, Fitnessraum, Garage und Garten. Die Treppe führt zur Suite, zur Sauna und zum Billardtisch. Gehe oben seitlich zur Vorderseite der Halle zurück. Der zweite Treppenlauf beginnt über dem ersten und führt zur Dachterrasse mit Whirlpool. Im Gartenpool schwimmst du wie im Bad Egelsee. Mit **Shift** oder der Schwimmtaste wirst du schneller. An allen vier Seiten gelangst du wieder an Land. Der Helikopterlandeplatz ist zu Fuss erreichbar.
 
@@ -96,7 +98,7 @@ Der [Fahrbericht](docs/Fahrphysik.md) enthält die Vergleichsfahrten, die Grenze
 
 **Unfälle.** Ein Streifkontakt lässt das Fahrzeug an der Wand entlanggleiten. Ein schräger Treffer kann es drehen. Bei einem schweren Motorradunfall mit freiem Platz rutschen Fahrer und Maschine getrennt weiter. Geh nach dem Aufstehen zur Maschine und verwende **E** oder die Fahrzeugtaste, um sie aufzurichten und wieder aufzusteigen. Ist der Platz zum Aufrichten blockiert, bleibt die Aktion gesperrt.
 
-**Schäden.** Die 13 Autos haben getrennte Bereiche für Front, Heck, Seiten, Türen, Glas, Leuchten und Motor. Von Stufe 0 bis 4 entstehen zuerst Kratzer und Dellen, später lockere und abgerissene Teile. Ein beschädigter Motor verliert bis zu 42 Prozent Antriebskraft. Das Motorrad kann seine Spiegel verlieren und Schäden an Licht und Verkleidung behalten. Der Zustand bleibt bei Wechseln von Fahrzeug und Kartenabschnitt erhalten. **Zurück zur Tankstelle** repariert alle Fahrzeuge und entfernt lose Teile und Spuren. Beim Schliessen der Seite endet die Sitzung.
+**Schäden.** Die 14 Autos haben getrennte Bereiche für Front, Heck, Seiten, Türen, Glas, Leuchten und Motor. Von Stufe 0 bis 4 entstehen zuerst Kratzer und Dellen, später lockere und abgerissene Teile. Ein beschädigter Motor verliert bis zu 42 Prozent Antriebskraft. Beide Motorräder können ihre Spiegel verlieren und Schäden an Licht und Verkleidung behalten. Der Zustand bleibt bei Wechseln von Fahrzeug und Kartenabschnitt erhalten. **Zurück zur Tankstelle** repariert alle Fahrzeuge und entfernt lose Teile und Spuren. Beim Schliessen der Seite endet die Sitzung.
 
 **Personen.** 20 Passanten und zwölf Lenker verwenden zwölf selbst modellierte Grundfiguren mit unterschiedlichen Gesichtern, Kleidern und Körpergrössen. Beim Aussteigen bleibt der Lenker dieselbe Person. Personen in der Nähe reagieren unter anderem auf Aufpralle und Schläge. Beim Sturz folgen Kopf, Arme und Beine der Stossrichtung.
 
@@ -118,7 +120,7 @@ Die [Lenkung](src/driving.js) reagiert beim Rangieren direkt und in Fahrt progre
 
 ### Fahrzeugbestand
 
-Zwölf Verkehrsautos, der Sportwagen, das Motorrad, sechs E-Scooter und das Postauto sind dauerhaft vorhanden. Bei der ersten Annäherung an den Bärenplatz kommen die beiden bisherigen lokalen Busse hinzu. Dann verwaltet die Simulation insgesamt 23 Fahrzeuge. Die folgenden Werte beschreiben die Spielerfahrt. Im Stadtverkehr fahren die Lenker langsamer.
+Zwölf Verkehrsautos, der Mustang, der Huracán, die beiden Motorräder, sechs E-Scooter und das Postauto sind dauerhaft vorhanden. Bei der ersten Annäherung an den Bärenplatz kommen die beiden bisherigen lokalen Busse hinzu. Dann verwaltet die Simulation insgesamt 25 Strassenfahrzeuge. Die folgenden Werte beschreiben die Spielerfahrt. Im Stadtverkehr fahren die Lenker langsamer.
 
 | Modell | Anzahl | Länge | Masse in kg | Antrieb in m/s² | Spitze in km/h |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -171,6 +173,8 @@ node scripts/vehicles.mjs $blender --preview
 ```
 
 Das Fahrzeugsystem liest die Masse, Abmessungen und Achsen aus [config.js](src/config.js) sowie die bisherige Motorradgeometrie. Der Export komprimiert die Einzelteile mit Meshoptimizer. Für die Heckansicht beim ersten Befehl `--rear` ergänzen. Die Vorschauen und Zwischenstände liegen in `.tools/v080/vehicles/` und `.tools/v080/humans/`. Vor der Übernahme die Ansichten, Sitzpositionen, Scharniere und Schäden im Spiel prüfen. Nur `fahrzeuge.glb` und `passanten.glb` aus diesem Export gehören in `src/models/`.
+
+Die beiden [Schlossfahrzeuge](scripts/berneggVehicles/) lassen sich unabhängig mit Blender 5.3 neu erzeugen. `node scripts/berneggVehicles/build.mjs "Pfad/blender.exe" --preview` schreibt die bearbeitbaren Blender-Dateien und Ansichten nach `.tools/BerneggVehicles/` und die komprimierten Modelle nach `src/models/huracan.glb` und `src/models/vrod.glb`. Ohne `--preview` entfallen die Renderbilder. Die [Stellplätze](src/berneggParking.js) sind auf das Rolltor ausgerichtet. [Garagentests](test/berneggParking.test.js) und [Modelltests](test/berneggVehicles.test.js) prüfen das Einsteigen, die Ausfahrt, bewegliche Bauteile und den Reset.
 
 Für einen erneuten Export der Spielfigur wird das lokale Standmodell `.tools/Figur/Spielfigur.blend` benötigt. `node scripts/player.mjs $blender` liest die Gelenke und Animationsspuren aus [spielfigur.glb](src/models/spielfigur.glb) und ersetzt die Geometrie in derselben Datei. [Blender](scripts/player.py) vereinfacht die Details. [Körper und Kleidung](scripts/playerSkin.mjs) sowie die [Finger](scripts/playerHands.mjs) erhalten ihre Gewichte im ersten Bild der Standanimation. Bei Änderungen am Netz der Arme die Reihenfolge der Querschnitte und der Finger prüfen. Die [Modelltests](test/playerModel.test.js) kontrollieren die Bewegung der sichtbaren Geometrie.
 
@@ -525,7 +529,7 @@ Die erste Eingabe aktiviert [Web Audio](src/audio.js). Im Pausenmenü lassen sic
 - [engineSound.js](src/engineSound.js) erzeugt die Motoren mit unterschiedlichen Zündfolgen, Drehzahlen und Filtern. Last, Gangwechsel, Rollen, Bremsen, Rutschen und Zusammenstösse beeinflussen den Klang. Beim Übernehmen behält der laufende Motor seine Audioquelle. Hinzu kommen die Autotüren und beim Bus Druckluft und Türen. Vorbeifahrten ändern Stereoposition, Lautstärke und Tonhöhe. Ab 72 m werden die jeweiligen Motoren freigegeben.
 - Wind, Blätter, gelegentliche Vogelrufe und ein leises Betriebsgeräusch begleiten den Weg zur Station. Die Nähe von Personen löst das Türgeräusch aus. Der Durchgang zum Shop bleibt offen und im Innenraum wird die Aussenwelt leiser.
 
-Für neun Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Für die Zurufe lädt Web Audio nach der ersten Spieleingabe jede lokale MP3 einmal. In der Einzeldatei sind alle Aufnahmen eingebettet. Die übrigen Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Während des Spiels läuft keine Musik. Die optionale Tonspur des Intros endet vor dem Spielstart.
+Für elf Motorentypen entstehen jeweils vier phasengleiche Klangschleifen aus Zündimpulsen, Auspuff- und Ansaugresonanzen. Die Drehzahl steuert die Überblendung. Last und Schaltvorgänge verändern den Klang. Die Signale werden lokal synthetisiert. Für die Zurufe lädt Web Audio nach der ersten Spieleingabe jede lokale MP3 einmal. In der Einzeldatei sind alle Aufnahmen eingebettet. Die übrigen Effekte verwenden eigene Rauschpuffer, Oszillatoren und Filter. Während des Spiels läuft keine Musik. Die optionale Tonspur des Intros endet vor dem Spielstart.
 
 ## iPhone und Homescreen
 

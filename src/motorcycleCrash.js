@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { SCOOTER,MOVEMENT } from './config.js'
+import { MOVEMENT } from './config.js'
 import { BODY,HEIGHT } from './player.js'
 import { VEHICLE_STATE } from './scooter.js'
 import { floorHeight } from './roadSurface.js'
@@ -9,7 +9,7 @@ const {clamp,lerp,smoothstep}=MathUtils
 const {PLAYER_DRIVING,PARKED}=VEHICLE_STATE
 
 function landing(session,side,distance,chunks) {
-  const {bike,world}=session
+  const {vehicle:bike,world}=session
   const y=bike.position.y,reach=distance+1.66
   const mid=bike.point(-side*reach/2)
   // Über die volle Länge der liegenden Figur und mit Platz zum Aufstehen.
@@ -26,12 +26,12 @@ function landing(session,side,distance,chunks) {
 // Erst nach Abschluss der Wand- und Fahrzeugkontakte prüfen. In Engstellen
 // bleibt die Figur geschützt auf dem Sitz und kann sofort zurückschieben.
 export function startBikeCrash(session,chunks) {
-  const {player,bike,world}=session
+  const {player,vehicle:bike,world}=session
   if(!session.scootering || session.transition || bike.state!==PLAYER_DRIVING ||
-    bike.impact<SCOOTER.crashSpeed || bike.airborne || !bike.damage?.last) return false
-  const {x,z,position:p}=bike
-  if(!world.clearBox(x,z,bike.yaw,SCOOTER.fallenHalfWidth,SCOOTER.halfLength,
-    SCOOTER.riderHeight,bike.owner,p.y)) return false
+    bike.impact<bike.spec.crashSpeed || bike.airborne || !bike.damage?.last) return false
+  const {x,z,position:p,spec}=bike
+  if(!world.clearBox(x,z,bike.yaw,spec.fallenHalfWidth,spec.halfLength,
+    spec.riderHeight,bike.owner,p.y)) return false
   const distance=clamp(.9+.018*bike.impact,1.14,1.42)
   let side=Math.sign(bike.damage.last.x || bike.lateral || -bike.lean || 1)
   let end=landing(session,side,distance,chunks)
@@ -50,7 +50,7 @@ export function startBikeCrash(session,chunks) {
   bike.lateral=side*clamp(.64+Math.abs(bike.lateral)*.35,.64,1.65)
   bike.setState(PLAYER_DRIVING,PARKED)
   player.reset({x,y:p.y,z,yaw:bike.cameraYaw})
-  player.crash={side,elapsed:0,progress:0,fall:0,lift:0,x,z,end,
+  player.crash={bike,side,elapsed:0,progress:0,fall:0,lift:0,x,z,end,
     up:clamp(.117*bike.impact,2.35,3.18)}
   session.vehicle=null
   session.follow.switchMode(false)
@@ -59,11 +59,12 @@ export function startBikeCrash(session,chunks) {
 }
 
 export function advanceBikeCrash(session,dt,chunks) {
-  const {player,bike,world}=session
+  const {player,world}=session
   const {crash,position:p}=player
+  const {bike}=crash
   const t=crash.elapsed+=dt
-  crash.progress=Math.min(1,t/SCOOTER.crashDuration)
-  crash.fall=smoothstep(t,0,.5)*(1-smoothstep(t,.95,SCOOTER.crashDuration))
+  crash.progress=Math.min(1,t/bike.spec.crashDuration)
+  crash.fall=smoothstep(t,0,.5)*(1-smoothstep(t,.95,bike.spec.crashDuration))
   crash.lift=Math.max(0,t*(crash.up-.5*MOVEMENT.gravity*t))
   bike.fall=smoothstep(t,0,.43)
   // Gleichmässig verzögerte Bewegung zum geprüften Aufsetzpunkt.

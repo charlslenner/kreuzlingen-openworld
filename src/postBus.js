@@ -117,7 +117,7 @@ export class PostBus {
     this.remove=this.world.add(ring,3.24,0,this)
   }
 
-  update(dt,{player,driving,car,bike,buses,fleet,people,kicks}) {
+  update(dt,{player,driving,car,bike,buses,fleet,people,kicks,garage}) {
     if(this.wait>0) {
       this.wait=Math.max(0,this.wait-dt)
       return
@@ -126,6 +126,7 @@ export class PostBus {
     const blocked=(p,d=0)=>!country.fits(p.x,p.z,p.yaw,BUS.halfWidth,BUS.halfLength) || (pedestrian && overlaps(p,player,.33,.33)) ||
       overlaps(p,car,CAR.halfWidth,CAR.halfLength) ||
       overlaps(p,bike,SCOOTER.halfWidth,SCOOTER.halfLength) ||
+      garage?.some(v=>Math.abs(v.position.y)<2 && overlaps(p,v,v.spec.halfWidth,v.spec.halfLength)) ||
       kicks?.some(v=>Math.abs(v.position.y)<2 && overlaps(p,v,v.spec.halfWidth,v.spec.halfLength)) ||
       fleet?.some(v=>Math.abs(v.position.y)<2 && overlaps(p,v,v.spec.halfWidth,v.spec.halfLength)) ||
       people?.obstacles.some(person=>crossing(p,person.pose??person,Math.min(3.1,1.1+d/Math.max(2.4,this.speed))))

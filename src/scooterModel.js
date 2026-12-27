@@ -169,9 +169,10 @@ function man(root,b,oval,cylinder) {
   }
 }
 
-function contactShadow(root,width,length,tyres=false) {
+export function contactShadow(root,width,length,tyres=false,spec=SCOOTER) {
   const steps=16, vertices=[], colors=[]
-  const axle=SCOOTER.wheelbase/2
+  const axle=spec.wheelbase/2
+  const pivot=spec.rider?.column??column
   function spot(z,w,d,opacity) {
     for(let i=0;i<steps;i++) {
       vertices.push(0,0,z)
@@ -207,8 +208,8 @@ function contactShadow(root,width,length,tyres=false) {
     mesh.scale.x=1+.49*fall
     mesh.material.opacity=1-.23*fall
     previousFall=fall
-    const dx=(axle-column)*(Math.sin(steer)-Math.sin(last))
-    const dz=(axle-column)*(Math.cos(steer)-Math.cos(last))
+    const dx=(axle-pivot)*(Math.sin(steer)-Math.sin(last))
+    const dz=(axle-pivot)*(Math.cos(steer)-Math.cos(last))
     for(let i=2*steps*3;i<points.count;i++)
       points.setXYZ(i,points.getX(i)+dx,0,points.getZ(i)+dz)
     points.needsUpdate=true

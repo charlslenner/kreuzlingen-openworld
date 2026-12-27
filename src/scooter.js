@@ -5,12 +5,12 @@ import { angle } from './scooterRoute.js'
 import { floorHeight, alignVehicle } from './roadSurface.js'
 import { advance, steerWheel, beginMotion, motionSteps, sampleWheels, finishMotion, resetMotion, driveSpeed } from './driving.js'
 import { roadGrip } from './surfaceType.js'
+import { resetDamage } from './vehicleDamage.js'
 
 export const VEHICLE_STATE=Object.freeze({
   PARKED:'PARKED', NPC_DRIVING:'NPC_DRIVING', PLAYER_DRIVING:'PLAYER_DRIVING'
 })
 const {PARKED,PLAYER_DRIVING}=VEHICLE_STATE
-const fallen={...SCOOTER,halfWidth:SCOOTER.fallenHalfWidth,riderHeight:SCOOTER.fallenHeight}
 const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
 export const scooterSide=.8
 
@@ -40,8 +40,25 @@ export class Scooter {
     resetMotion(this)
     this.world=world
     this.owner=owner??this
-    this.position.set(start.x,start.y??0,start.z)
+    this.stand=start
+    this.position.set(start.x,start.y??(spec.parking?floorHeight(start.x,start.z):0),start.z)
     this.yaw=start.yaw
+    this.syncFootprint()
+  }
+
+  // Nur für die frei verfügbaren Maschinen. Das rote Motorrad bleibt
+  // auch bei einem Spielreset in der Obhut seines Fahrers.
+  reset() {
+    this.stop()
+    resetDamage(this)
+    this.state=PARKED
+    this.fall=this.lean=this.steer=this.riderBlend=this.roll=this.frontOffset=0
+    this.crashing=false
+    const {x,z,yaw}=this.stand
+    this.yaw=yaw
+    this.position.set(x,floorHeight(x,z),z)
+    this.indexedAt.x=Infinity
+    this.spring=null
     this.syncFootprint()
   }
 
@@ -77,21 +94,30 @@ export class Scooter {
 
   syncFootprint() {
     if(this.state===PLAYER_DRIVING) return
+    const down=this.fall>0
+    if(this.state===PARKED && this.x===this.footX && this.z===this.footZ &&
+        this.yaw===this.footYaw && this.position.y===this.footY && this.indexedAt.down===down &&
+        this.removeFootprint && Number.isFinite(this.indexedAt.x)) return
+    this.footX=this.x
+    this.footZ=this.z
+    this.footY=this.position.y
+    this.footYaw=this.yaw
     if(this.state!==PARKED || this.spring?.x!==this.x || this.spring?.z!==this.z)
       alignVehicle(this,this.spec,this.world)
-    const down=this.fall>0
     const {height,halfWidth,halfLength}=this.spec
     for(const [i,[u,v]] of corners.entries()) {
-      const {x,z}=this.point(u*(down?SCOOTER.fallenHalfWidth:halfWidth),v*halfLength)
+      const {x,z}=this.point(u*(down?this.spec.fallenHalfWidth:halfWidth),v*halfLength)
       this.footprint[i][0]=x
       this.footprint[i][1]=z
     }
-    if(down===this.indexedAt.down && Math.hypot(this.x-this.indexedAt.x,this.z-this.indexedAt.z)<.75) return
+    if(down===this.indexedAt.down && Math.abs(this.indexedAt.y-this.position.y)<.12 &&
+       Math.hypot(this.x-this.indexedAt.x,this.z-this.indexedAt.z)<.75) return
     this.removeFootprint?.()
     const y=this.position.y
-    this.removeFootprint=this.world.add(this.footprint,y+(down?SCOOTER.fallenHeight:height),y,this.owner,false,undefined,false,true)
+    this.removeFootprint=this.world.add(this.footprint,y+(down?this.spec.fallenHeight:height),y,this.owner,false,undefined,false,true)
     this.indexedAt.down=down
     this.indexedAt.x=this.x
+    this.indexedAt.y=y
     this.indexedAt.z=this.z
   }
 
@@ -119,8 +145,9 @@ export class Scooter {
         if(sliding) {
           // Auf der Verkleidung rutscht das Motorrad mit seinem Restimpuls
           // weiter. Die gleiche Kollisionsprüfung begrenzt jeden Teilschritt.
-          const friction=SCOOTER.slideFriction*h
+          const friction=spec.slideFriction*h
           this.speed-=MathUtils.clamp(this.speed,-friction,friction)
+          const fallen=this.fallenSpec??={...spec,halfWidth:spec.fallenHalfWidth,riderHeight:spec.fallenHeight}
           if(!advance(this,this.world,chunks,fallen,this.speed*h,0,blocked,h)) break motion
           continue
         }
@@ -167,7 +194,7 @@ export class Scooter {
 
 // The existing vehicle interaction uses the same side clearance for both riders.
 export function scooterAccess(world,bike,position,side,height,body) {
-  const point=bike.point(side*(bike.fall?SCOOTER.fallenHalfWidth+body+.08:scooterSide))
+  const point=bike.point(side*(bike.fall?bike.spec.fallenHalfWidth+body+.08:scooterSide))
   const dx=point.x-position.x,dz=point.z-position.z
   const gap=Math.hypot(dx,dz)
   return gap<=1.28 && world.clearBox((position.x+point.x)/2,(position.z+point.z)/2,
@@ -188,7 +215,7 @@ export function scooterPose(bike,point,blend,lift,seatZ) {
   const yaw=bike.cameraYaw
   const x=MathUtils.lerp(point.x,seat.x,blend),z=MathUtils.lerp(point.z,seat.z,blend)
   return {
-    x,z,speed:bike.speed,pushPhase:bike.pushPhase,accel:bike.accel,yawRate:bike.yawRate??0,
+    x,z,rider:bike.spec.rider,speed:bike.speed,pushPhase:bike.pushPhase,accel:bike.accel,yawRate:bike.yawRate??0,
     impactForward:bike.impactForward,impactSide:bike.impactSide,
     yaw:point.yaw+angle(yaw-point.yaw)*blend,blend,lift,side:point.side,
     y:MathUtils.lerp(terrain(point.x,point.z)+(point.y??bike.position.y),

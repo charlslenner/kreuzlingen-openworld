@@ -9,7 +9,7 @@ import { Car } from '../src/car.js'
 import { characterModel } from '../src/characterModel.js'
 import { CollisionWorld } from '../src/collision.js'
 import { Session } from '../src/session.js'
-import { CAR,FLEET_SPECS } from '../src/config.js'
+import { CAR,FLEET_SPECS,HURACAN } from '../src/config.js'
 import { Pedestrians } from '../src/pedestrians.js'
 import { detailedCar,loadVehicleModels } from '../src/vehicleModels.js'
 
@@ -65,18 +65,20 @@ test('Der Blick zur Gefahrenstelle bleibt beim bisherigen Lenker',()=>{
   assert.ok(occupantMotion({},car,0).look>0)
 })
 
-test('Echte Türangeln und Griffe, Standfuss, Dachfreiheit und Hände an dreizehn Lenkrädern',async()=>{
+test('Echte Türangeln und Griffe, Standfuss, Dachfreiheit und Hände an vierzehn Lenkrädern',async()=>{
   const data=async name=>Uint8Array.from(await readFile(new URL('../src/models/'+name+'.glb',import.meta.url))).buffer
   globalThis.self=globalThis
   globalThis.createImageBitmap=async()=>({width:1,height:1})
   try {
     await loadVehicleModels(await data('fahrzeuge'))
-    const asset=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await data('spielfigur'),'')
+    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const asset=await loader.parseAsync(await data('spielfigur'),'')
+    const huracan=await loader.parseAsync(await data('huracan'),'')
     const scene=new Scene(),avatar=characterModel(scene)
     avatar.install(asset)
     const point=(name,y=0)=>asset.scene.getObjectByName(name).localToWorld(new Vector3(0,y,0))
-    for(const spec of [CAR,...FLEET_SPECS]) {
-      const {parts,draw}=detailedCar(new Group(),spec)
+    for(const spec of [CAR,...FLEET_SPECS,HURACAN]) {
+      const {parts,draw}=detailedCar(new Group(),spec,spec===HURACAN?huracan.scene:undefined)
       const q=cabin(spec)
       for(const side of [-1,1]) {
         const {s,car,world}=setup(spec)

@@ -11,13 +11,15 @@ export const column=.505
 export const scooterGrip={x:.294,y:1.014,z:.397}
 const {smoothstep,lerp}=T.MathUtils
 
-export function gripPoint(out,side,steer) {
-  const x=side*scooterGrip.x, z=scooterGrip.z-column
+const sport={grip:scooterGrip,peg,column,seatZ:riderSeatZ,seatY,pitch:.68}
+
+export function gripPoint(out,side,steer,{grip,column,seatZ}=sport) {
+  const x=side*grip.x, z=grip.z-column
   const c=Math.cos(steer),s=Math.sin(steer)
-  return out.set(x*c+z*s,scooterGrip.y,column+z*c-x*s-riderSeatZ)
+  return out.set(x*c+z*s,grip.y,column+z*c-x*s-seatZ)
 }
 
-export function footPoint(out,side,speed=0,step=0,phase=0) {
+export function footPoint(out,side,speed=0,step=0,phase=0,{peg,seatZ}=sport) {
   if(speed<0) {
     const weight=smoothstep(-speed,0,.55), wave=side*Math.sin(phase)
     return out.set(side*(.324+.025*weight),
@@ -27,7 +29,7 @@ export function footPoint(out,side,speed=0,step=0,phase=0) {
   const support=side===-1?1-smoothstep(Math.abs(speed),.08,1.28):0
   return out.set(side*(lerp(peg.x,.324,support)+.14*step),
     lerp(peg.y+.085,.098,support)+(.65+.31*support)*step,
-    lerp(peg.z-.084-riderSeatZ,.052,support)-.47*step)
+    lerp(peg.z-.084-seatZ,.052,support)-.47*step)
 }
 
 // Geschlossene Helmschale mit dunklem Visier und zwei Lüftungsöffnungen.
@@ -88,7 +90,7 @@ export function motorcyclePose(root,model,target,reach) {
       helmet.visible=false
       applied=false
     },
-    draw({blend,lift,side:mountSide,steer,speed,pushPhase,lean=0,accel=0,
+    draw({blend,lift,side:mountSide,steer,speed,pushPhase,lean=0,accel=0,rider=sport,
       impactForward=0,impactSide=0,yawRate=0}) {
       changed.forEach((joint,i)=>{
         saved[i].q.copy(joint.quaternion)
@@ -98,9 +100,9 @@ export function motorcyclePose(root,model,target,reach) {
       helmet.visible=blend>.74
       const curve=lean*blend
       const brace=T.MathUtils.clamp(-accel*.004-impactForward*.009,-.04,.09)
-      const pitch=(.68+.12*Math.abs(steer)+.075*Math.abs(curve)+brace-.14*smoothstep(-speed,0,1))*blend
+      const pitch=(rider.pitch+.12*Math.abs(steer)+.075*Math.abs(curve)+brace-.14*smoothstep(-speed,0,1))*blend
       const look=T.MathUtils.clamp(.53*steer-.41*curve+.22*yawRate,-.52,.52)*blend
-      body.position.lerp(local.set(-.055*curve,seatY+.021,-.094),blend)
+      body.position.lerp(local.set(-.055*curve,rider.seatY+.021,-.094),blend)
       body.position.y+=.055*lift
       hips.quaternion.premultiply(turn.setFromEuler(euler.set(pitch,.21*steer*blend+.1*look,
         .12*curve,'YXZ')))
@@ -110,7 +112,7 @@ export function motorcyclePose(root,model,target,reach) {
       for(const {side,arm,elbow,thigh,knee,foot,hand,fingers} of limbs) {
         // Die lokale Vorwärtsachse der Spielfigur ist -Z. Die Handfläche
         // liegt vor dem Gelenk und dreht sich mit dem Lenker um die Hochachse.
-        gripPoint(local,-side,steer)
+        gripPoint(local,-side,steer,rider)
         target.set(-local.x+.126*Math.sin(steer),local.y+.051,-local.z+.126*Math.cos(steer))
         reach(arm,elbow,.182,.235,side*.68,-1,.59,smoothstep(blend,0,.53))
         orient(hand,-1.73,steer,0,blend)
@@ -118,7 +120,7 @@ export function motorcyclePose(root,model,target,reach) {
 
         const swing=side===mountSide?lift**2:0
         const weight=Math.max(blend,swing)
-        footPoint(local,-side,speed,swing,pushPhase)
+        footPoint(local,-side,speed,swing,pushPhase,rider)
         target.set(-local.x,local.y,-local.z)
         reach(thigh,knee,.433,.41,side*(.26+1.8*swing),-.12,-1,weight)
         // Die Füsse dieses GLB hängen separat am Root-Knochen. Erst nach
@@ -178,9 +180,10 @@ export function fallbackRide(root,head,hips,torso,limbs) {
       }
       return
     }
-    hips.position.y=lerp(hips.position.y,seatY+.105,blend)
-    torso.rotation.set(-.63*blend,.21*steer*blend,0)
-    head.rotation.x=.51*blend
+    const rider=ride.rider??sport
+    hips.position.y=lerp(hips.position.y,rider.seatY+.105,blend)
+    torso.rotation.set((.05-rider.pitch)*blend,.21*steer*blend,0)
+    head.rotation.x=.75*rider.pitch*blend
     for(const {thigh,shin,arm,wrist,side} of limbs) {
       const support=speed<0?1:side===1?1-smoothstep(Math.abs(speed??0),.08,1.28):0
       const swing=side===mountSide?lift:0

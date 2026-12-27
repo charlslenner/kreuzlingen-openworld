@@ -44,15 +44,16 @@ for(const seed of seeds) {
   const s=new Session(world,{reset(){}},{setMode(){}},npc.bike,buses,staff)
   const fleet=createFleet(),traffic=new Traffic(fleet,world,seed)
   const people=new Pedestrians(null,world,fleet,[()=>lady.health,()=>npc.target,()=>staff.health],seed)
-  const vehicles=[s.car,npc.bike,...fleet,...buses,...s.kicks]
-  const stands=s.kicks.map(kick=>kick.position.clone())
+  const parked=[...s.kicks,...s.garage]
+  const vehicles=[s.car,npc.bike,...fleet,...buses,...parked]
+  const stands=parked.map(v=>v.position.clone())
   Object.assign(s,{fleet,traffic,people,vehicles})
   const start=performance.now(),initial=[...fleet]
   const drivers=new Set(fleet.map(v=>v.driver)),actors=new Set(people.people)
   assert.equal(drivers.size,12)
   assert.equal(actors.size,32)
-  assert.equal(stands.length,6)
-  assert.equal(new Set(vehicles).size,23)
+  assert.equal(stands.length,8)
+  assert.equal(new Set(vehicles).size,25)
   for(const v of fleet) v.syncFootprint(world)
   let instant=0
   people.onSound=(event,p,speed)=>{
@@ -81,9 +82,9 @@ for(const seed of seeds) {
       if(v.impact>0) impacts++
     }
     if(frame%6===0) {
-      for(const [i,kick] of s.kicks.entries()) {
-        assert.equal(kick.state,'PARKED')
-        assert.ok(kick.position.distanceToSquared(stands[i])<1e-6)
+      for(const [i,v] of parked.entries()) {
+        assert.equal(v.state,'PARKED')
+        assert.ok(v.position.distanceToSquared(stands[i])<1e-6)
       }
       for(const [i,v] of fleet.entries()) {
         const {x,y,z}=v.position,{halfWidth:w,halfLength:l,height:h}=v.spec

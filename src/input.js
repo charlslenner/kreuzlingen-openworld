@@ -114,7 +114,9 @@ export function setupInput(canvas, camera, reset, sound) {
       }
       if(session.transition) {
         interact.disabled=true
-        const action=session.transition.exiting?'Aussteigen …':session.subject.driver?'Übernehmen …':'Einsteigen …'
+        const action=session.twoWheels ?
+          (session.transition.exiting?'Absteigen …':session.transition.raising?'Aufrichten …':'Aufsteigen …') :
+          session.transition.exiting?'Aussteigen …':session.subject.driver?'Übernehmen …':'Einsteigen …'
         if(label.textContent!==action) label.textContent=action
         return
       }
@@ -144,6 +146,8 @@ export function setupInput(canvas, camera, reset, sound) {
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
           vehicle && vehicle===session.helicopter ? 'MH-6M fliegen' :
+          vehicle && vehicle===session.vrod ? vehicle.fall?'V-Rod aufrichten':'V-Rod fahren' :
+          vehicle && vehicle===session.huracan ? 'Huracán fahren' :
           vehicle && vehicle===session.bike ? vehicle.fall?'Aufrichten und fahren':'Motorrad fahren' :
           vehicle?.spec?.electric ? 'E-Scooter fahren' : vehicle?.driver ? 'Übernehmen' : 'Einsteigen'
         if(label.textContent!==text) label.textContent=text

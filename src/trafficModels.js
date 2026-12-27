@@ -2,7 +2,7 @@ import * as T from 'three'
 import { Batch,canvasTexture } from './geometry.js'
 import { attachDoor } from './carModel.js'
 import { wheelHeight } from './roadSurface.js'
-import { FLEET_SPECS,TRAFFIC_DETAIL } from './config.js'
+import { FLEET_SPECS,HURACAN,TRAFFIC_DETAIL } from './config.js'
 import { detailedCar,distantCar } from './vehicleModels.js'
 
 const sides=[-1,1],dark=0x19202a,tyre=0x17191e,trim=0x35404c,steel=0xafbcc6,glass=0x426379
@@ -26,14 +26,15 @@ const roofProfiles={
 }
 
 let plateMaterial
+const numbered=[...FLEET_SPECS,HURACAN]
 function plates(parent,spec) {
   // Alle fiktiven Kontrollschilder teilen sich eine einzige kleine Textur.
   if(typeof document==='undefined') return
   if(!plateMaterial) {
-    const tex=canvasTexture(256,FLEET_SPECS.length*64,g=>{
+    const tex=canvasTexture(256,numbered.length*64,g=>{
       g.textAlign='center'
       g.font='bold 44px Arial'
-      for(const [i,s] of FLEET_SPECS.entries()) {
+      for(const [i,s] of numbered.entries()) {
         const y=i*64
         g.fillStyle='#f6f8fa';g.fillRect(0,y,256,64)
         g.fillStyle='#17202a';g.fillText('TG '+s.plate,128,y+48,203)
@@ -45,11 +46,11 @@ function plates(parent,spec) {
     })
     plateMaterial=new T.MeshBasicMaterial({map:tex})
   }
-  const index=FLEET_SPECS.indexOf(spec)
+  const index=numbered.indexOf(spec)
   for(const side of sides) {
     const geo=new T.PlaneGeometry(.456,.114)
     const uv=geo.attributes.uv
-    for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.96-.92*uv.getY(j))/FLEET_SPECS.length)
+    for(let j=0;j<uv.count;j++) uv.setY(j,1-(index+.96-.92*uv.getY(j))/numbered.length)
     const plate=new T.Mesh(geo,plateMaterial)
     plate.rotation.y=side<0?Math.PI:0
     plate.position.set(0,side<0?.395:.5,side*(spec.halfLength-.012))
@@ -210,10 +211,10 @@ function lamps(parent,spec,near,body) {
   }
 }
 
-function model(root,spec,near) {
+function model(root,spec,near,asset) {
   const group=new T.Group(),frame=new T.Group()
   root.add(group)
-  const detail=near?detailedCar(group,spec):distantCar(group,spec)
+  const detail=near?detailedCar(group,spec,asset):distantCar(group,spec,asset)
   if(detail) return detail
   group.add(frame)
   const body=new Batch(),pane=near?new Batch():body,doors={parent:frame},wheels=[]
@@ -255,7 +256,7 @@ function model(root,spec,near) {
   }}
 }
 
-export function trafficModels(parent,fleet) {
+export function trafficModels(parent,fleet,asset) {
   const models=fleet.map(car=>{
     const root=new T.Group()
     root.name=car.spec.label+' · TG '+car.spec.plate
@@ -273,7 +274,7 @@ export function trafficModels(parent,fleet) {
       if(!root.visible) continue
       moving ||= car.ai || !!car.speed || !!car.collisionTime || !!car.settling
       const full=distance<((car.damage?medium:carModel)+(entry.high?.group.visible?margin:0))**2
-      const current=full?(entry.high??=model(root,car.spec,true)):(entry.low??=model(root,car.spec,false))
+      const current=full?(entry.high??=model(root,car.spec,true,asset)):(entry.low??=model(root,car.spec,false,asset))
       if(entry.high) entry.high.group.visible=full
       if(entry.low) entry.low.group.visible=!full
       root.position.set(car.position.x+(car.rollover?.offsetX??0),car.contact,car.position.z+(car.rollover?.offsetZ??0))

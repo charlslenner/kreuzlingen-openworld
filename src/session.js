@@ -1,10 +1,10 @@
 import { Player, BODY, HEIGHT } from './player.js'
 import { spawn } from './area.js'
 import { Car } from './car.js'
-import { COMBAT, SCOOTER } from './config.js'
+import { COMBAT, HURACAN, VROD } from './config.js'
 import { access,animateBoarding,boardingSpeed,carPose,doorPoint,inDoorway,startBoarding } from './boarding.js'
 import { MathUtils } from 'three'
-import { scooterAccess, scooterDismount, scooterPose, VEHICLE_STATE } from './scooter.js'
+import { Scooter, scooterAccess, scooterDismount, scooterPose, VEHICLE_STATE } from './scooter.js'
 import { createElectricScooters } from './electricScooter.js'
 import { busDoors } from './postBus.js'
 import { riderSeatZ } from './scooterModel.js'
@@ -21,6 +21,7 @@ export class Session {
   a7Progress=new A7Progress()
   player=new Player()
   car=new Car()
+  huracan=new Car(HURACAN)
   fleet=[]
   kicks=[]
 
@@ -33,6 +34,8 @@ export class Session {
     this.buses=Array.isArray(bus)?bus:bus?[bus]:[]
     this.helicopter=new Helicopter(world)
     this.reset()
+    this.vrod=new Scooter(world,VROD.parking,null,VROD)
+    this.garage=[this.huracan,this.vrod]
     this.kicks=createElectricScooters(world)
   }
 
@@ -41,14 +44,14 @@ export class Session {
   get piloting() { return this.vehicle===this.helicopter }
   get passenger() { return this.driving && this.buses.includes(this.vehicle) }
   get bus() { return this.passenger?this.vehicle:this.buses[0] }
-  get scootering() { return this.vehicle!==null && this.vehicle===this.bike }
+  get scootering() { return !!this.vehicle && (this.vehicle===this.bike || this.vehicle===this.vrod) }
 
   get kicking() { return !!this.vehicle?.spec?.electric }
   get twoWheels() { return this.scootering || this.kicking }
 
   park(car=this.car) {
     car.stop(true)
-    car.state=car===this.car?'PARKED':'ABANDONED'
+    car.state=this.fleet.includes(car)?'ABANDONED':'PARKED'
     const release=car.syncFootprint(this.world)
     if(car===this.car) this.removeParked=release
   }
@@ -65,7 +68,7 @@ export class Session {
     if(this.twoWheels) {
       if(t.exiting) this.drawRider(1,0)
       else {
-        if(t.raising) this.bike.fall=1
+        if(t.raising) car.fall=1
         car.parkPlayer()
       }
     } else {
@@ -98,7 +101,8 @@ export class Session {
     this.cancelTransition()
     if(this.fleet.includes(this.vehicle)) this.park(this.vehicle)
     this.people?.reset()
-    if(this.scootering) this.bike.parkPlayer()
+    if(this.scootering) this.vehicle.parkPlayer()
+    this.vrod?.reset()
     for(const kick of this.kicks) kick.reset()
     if(this.bike?.fall && this.bike.state===VEHICLE_STATE.PARKED) {
       this.bike.stop()
@@ -114,7 +118,8 @@ export class Session {
     this.exitRequested=false
     this.player.reset(spawn)
     this.car.reset()
-    for(const v of [this.car,this.bike,...this.fleet]) if(v) {
+    this.huracan.reset()
+    for(const v of [this.car,this.huracan,this.bike,...this.fleet]) if(v) {
       resetDamage(v)
       if(v.rollover) {
         resetRoll(v,this.world)
@@ -123,6 +128,7 @@ export class Session {
     }
     this.effects?.reset()
     this.park()
+    this.park(this.huracan)
     this.vehicle=null
     this.transition=null
     this.input.setMode(false)
@@ -142,7 +148,7 @@ export class Session {
     if(this.driving || bike?.state!==VEHICLE_STATE.PARKED || !this.player.grounded) return null
     const {position}=this.player
     if((position.x-bike.x)**2+(position.z-bike.z)**2>2.4**2 || this.aboveFloor()>.2) return null
-    if(bike.crashing || bike.fall && !this.canRaise()) return null
+    if(bike.crashing || bike.fall && !this.canRaise(bike)) return null
     if(!bike.fall && boardingSpeed(bike)>.025) return null
     if(bike.spec.electric && !this.world.clearBox(bike.x,bike.z,bike.yaw,bike.spec.halfWidth,
         bike.spec.halfLength,bike.spec.riderHeight,bike,bike.position.y)) return null
@@ -159,10 +165,9 @@ export class Session {
       Math.hypot(position.x-right.x,position.z-right.z) ? left : right
   }
 
-  canRaise() {
-    const b=this.bike
+  canRaise(b=this.vehicle) {
     return boardingSpeed(b)<.05 && this.world.clearBox(b.x,b.z,b.yaw,
-      SCOOTER.halfWidth,SCOOTER.halfLength,SCOOTER.riderHeight,b.owner,b.position.y)
+      b.spec.halfWidth,b.spec.halfLength,b.spec.riderHeight,b.owner,b.position.y)
   }
 
   // Nur von der Trottoirseite durch eine offene Tür. Prüfe auch den Weg
@@ -208,8 +213,10 @@ export class Session {
     }
     consider(this.helicopter,this.helicopter.door(this,true))
     consider(this.bike,this.scooterEntry())
+    consider(this.vrod,this.scooterEntry(this.vrod))
     for(const kick of this.kicks) consider(kick,this.scooterEntry(kick))
     consider(this.car,access(this,this.car))
+    consider(this.huracan,access(this,this.huracan))
     for(const car of this.fleet) consider(car,access(this,car))
     return best
   }
@@ -219,7 +226,7 @@ export class Session {
     if(this.piloting) return this.helicopter.door(this)
     if(this.passenger) return this.busExit()
     if(this.twoWheels) {
-      if(boardingSpeed(this.vehicle)>.025 || this.scootering && this.vehicle.impact>=SCOOTER.crashSpeed) return null
+      if(boardingSpeed(this.vehicle)>.025 || this.scootering && this.vehicle.impact>=this.vehicle.spec.crashSpeed) return null
       for(const side of [-1,1]) {
         const point=scooterDismount(this.world,this.vehicle,side,HEIGHT,BODY)
         if(point && !this.occupied(point)) return point
@@ -298,7 +305,7 @@ export class Session {
         this.follow.switchMode(true,false,false,'pilot')
         return true
       }
-      if(vehicle===this.bike || vehicle.spec?.electric) {
+      if(vehicle.spec?.riderHeight) {
         const {x:tx,z:tz,side}=this.scooterEntry(vehicle)
         if(!vehicle.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)) return false
         const {x,y,z}=this.player.position
@@ -306,7 +313,7 @@ export class Session {
         const point={x:tx,y,z:tz,side,yaw:vehicle.cameraYaw-side*Math.PI/(vehicle.fall?2:3)}
         this.transition={from,point,time:0,exiting:false,
           approach:Math.max(vehicle.fall?.23:0,Math.hypot(tx-x,tz-z)/3.3),
-          raising:vehicle.fall?SCOOTER.raiseDuration:0}
+          raising:vehicle.fall?vehicle.spec.raiseDuration:0}
         this.player.ride=null
       } else if(this.buses.includes(vehicle)) {
         this.player.reset({...vehicle.pose,yaw:vehicle.cameraYaw})
@@ -324,7 +331,8 @@ export class Session {
     const bike=this.vehicle
     bike.riderBlend=blend
     const point=this.transition?.point ?? {x:bike.x,z:bike.z,side:-1,yaw:bike.cameraYaw}
-    const ride=this.player.ride=scooterPose(bike,point,blend,lift,this.kicking?0:riderSeatZ)
+    const seatZ=this.kicking?0:bike.spec.rider?.seatZ??riderSeatZ
+    const ride=this.player.ride=scooterPose(bike,point,blend,lift,seatZ)
     if(this.kicking) ride.electric=true
   }
 

@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { DYNAMICS, GEARS } from './config.js'
+import { DYNAMICS, GEARS, engineProfile } from './config.js'
 
 const {clamp,damp,smoothstep}=MathUtils
 
@@ -13,7 +13,7 @@ export function gearIndex(limits,speed,index) {
 
 export function transmission(v,dt) {
   const {spec}=v,bike=!!spec.riderHeight
-  const {idle,redline,limits,nominal}=GEARS[bike?'bike':spec.kind??'car']
+  const {idle,redline,limits,nominal}=GEARS[engineProfile(spec)]
   // Fahrzeuge mit dem gleichen Motorprofil haben unterschiedliche Achsantriebe.
   const speed=Math.abs(v.speed)*nominal/(spec.playerTopSpeed??spec.topSpeed)
   const last=v.gear
@@ -116,7 +116,7 @@ export function driveSpeed(v,dt,road,gas,brake,handbrake=false) {
         change=clamp(spec.topSpeed-speed,-rate*dt,rate*dt)
         v.driveAccel=change/dt+resistance
       } else {
-        const {idle,redline,limits,nominal}=GEARS[bike?'bike':spec.kind??'car']
+        const {idle,redline,limits,nominal}=GEARS[engineProfile(spec)]
         const finalDrive=limits[limits.length-1]*(spec.playerTopSpeed??spec.topSpeed)/nominal
         // Der Schub läuft im längsten Gang aus. Die Endgeschwindigkeit
         // ergibt sich aus Antrieb und Widerstand, auch oberhalb des Nennwerts.

@@ -581,6 +581,7 @@ export class Pedestrians {
     for(const car of session.fleet) add(car,car.spec,-1)
     add(session.car,session.car?.spec??CAR,-1)
     add(session.bike,SCOOTER,1)
+    for(const v of session.garage??[]) add(v,v.spec,v.spec.riderHeight?1:-1)
     for(const kick of session.kicks??[]) add(kick,kick.spec,1)
     for(const bus of session.buses) add(bus,busBody,1)
     this.vehicles.length=n

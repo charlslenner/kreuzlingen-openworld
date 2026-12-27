@@ -584,6 +584,7 @@ export class Traffic {
     if(!session.vehicle) this.add(session.player,pedestrian)
     this.add(session.car,CAR)
     this.add(session.bike,SCOOTER)
+    for(const v of session.garage??[]) this.add(v,v.spec)
     for(const kick of session.kicks??[]) this.add(kick,kick.spec)
     for(const bus of session.buses) this.add(bus,BUS)
     for(const person of people) this.add(person,pedestrian)

@@ -313,8 +313,11 @@ export class FollowCamera {
     if(pilot || subject.parachute) return this.followAir(dt,subject,pilot)
     const fov=(this.camera.aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
     const highSpeed=driving ? MathUtils.smoothstep(speed,CAMERA.cruiseSpeed,CAMERA.maxAhead/CAMERA.driveAhead) : 0
+    // Beim Losfahren vor einer Garagenrückwand fehlt auch im Stand
+    // der volle Kameraabstand. Den gleichen Eckentest wie im Tunnel nutzen.
+    const garage=inside && driving && !scooter
     const fit=subject.spec && !transition && !this.passenger && !lift &&
-      (roll || highSpeed && (this.looking || this.delay || this.orbitBoost))
+      (roll || garage || highSpeed && (this.looking || this.delay || this.orbitBoost))
     if(!fit) {
       this.orbitBoost=0
       this.setFov(fov)
@@ -500,7 +503,7 @@ export class FollowCamera {
       // Mit etwas Reserve sanft öffnen. Nur wenn die Wand die Kamera
       // abrupt verkürzt, hat der vollständige Umriss sofort Vorrang.
       const tangent=this.distance<desired-.05 ? this.orbitTangent(subject,orbit,horizontal) : 0
-      const extra=margin=>(roll?1:highSpeed)*MathUtils.clamp(Math.atan(tangent/margin)*360/Math.PI-fov,0,CAMERA.orbitFov-fov)
+      const extra=margin=>(roll||garage?1:highSpeed)*MathUtils.clamp(Math.atan(tangent/margin)*360/Math.PI-fov,0,CAMERA.orbitFov-fov)
       const target=extra(.82)
       const smooth=MathUtils.damp(this.orbitBoost,target,target>this.orbitBoost?CAMERA.focusRate:CAMERA.returnRate,dt)
       this.orbitBoost=Math.min(CAMERA.orbitFov-fov,Math.max(smooth,extra(.96)))

@@ -2,7 +2,7 @@ import { MathUtils } from 'three'
 import { contains } from './collision.js'
 import { shop } from './area.js'
 import { surfaceType } from './surfaceType.js'
-import { MOVEMENT,NPC_VOICE,WORLD } from './config.js'
+import { MOVEMENT,NPC_VOICE,WORLD,engineProfile } from './config.js'
 import { NpcReactions,canSpeak } from './npcReactions.js'
 import { voiceFiles,VoicePool } from './npcVoices.js'
 import { attacks } from './strike.js'
@@ -411,7 +411,7 @@ export class GameAudio {
         this.event('bump',body.position,Math.min(1,body.bump),p,yaw)
       }
       if(body.horn>0 && !entry.honking)
-        this.event(body.spec?.electric?'bell':'horn',body.position,1,p,yaw,body===session.bike?'bike':body.spec?.kind)
+        this.event(body.spec?.electric?'bell':'horn',body.position,1,p,yaw,body.spec?.riderHeight?'bike':body.spec?.kind)
       entry.honking=body.horn>0
       const d=body.damage
       if(entry.damage!==d || entry.revision!==d?.revision) {
@@ -432,7 +432,7 @@ export class GameAudio {
         this.event('rattle',body.position,body.bump?.55:.27,p,yaw)
       }
       if(body.spec?.electric) continue
-      const bus=session.buses.includes(body),bike=body===session.bike
+      const bus=session.buses.includes(body),bike=!!body.spec?.riderHeight
       const running=bike ? body.state!=='PARKED' && body.riderBlend>=.75 :
         !body.disabled && !body.rollover && (bus || body.ai ||
           session.vehicle===body && (!session.transition || session.transition.exiting || session.transition.running))
@@ -443,7 +443,7 @@ export class GameAudio {
       else if(!entry.running) entry.starting=session.vehicle===body && !session.transition?.running
       entry.running=running
       if(!running) continue
-      entry.kind=bus?'bus':bike?'bike':body.spec.kind??'car'
+      entry.kind=bus?'bus':engineProfile(body.spec)
       entry.priority=body===session.vehicle?-1:distance*(engines.has(body)?.8:1)
       nearest.push(entry)
     }

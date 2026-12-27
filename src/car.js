@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { CAR,DYNAMICS } from './config.js'
-import { alignVehicle } from './roadSurface.js'
+import { alignVehicle, floorHeight } from './roadSurface.js'
 import { advance, steerWheel, beginMotion, motionSteps, sampleWheels, finishMotion, resetMotion, driveSpeed } from './driving.js'
 import { roadGrip } from './surfaceType.js'
 import { tyreStep, createWheel } from './tyres.js'
@@ -23,7 +23,7 @@ export class Car {
     this.rollover=null
     this.disabled=false
     const {x,z,yaw}=this.spec.parking??CAR.parking
-    this.position.set(x,0,z)
+    this.position.set(x,floorHeight(x,z),z)
     this.yaw=yaw
     this.roll=0
     alignVehicle(this,this.spec)

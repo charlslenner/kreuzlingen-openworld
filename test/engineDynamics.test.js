@@ -8,7 +8,7 @@ import { combustion,bandCount,EngineSound } from '../src/engineSound.js'
 import { rotorWave,RotorSound } from '../src/rotorSound.js'
 import { damageContact,resetDamage } from '../src/vehicleDamage.js'
 
-test('Neun eigene Klangfarben mit vier nahtlosen und pegelbegrenzten Drehzahlbereichen',()=>{
+test('Elf eigene Klangfarben mit vier nahtlosen und pegelbegrenzten Drehzahlbereichen',()=>{
   const unique=new Set()
   for(const kind of Object.keys(GEARS)) {
     for(let band=0;band<bandCount;band++) {
@@ -27,7 +27,7 @@ test('Neun eigene Klangfarben mit vier nahtlosen und pegelbegrenzten Drehzahlber
       unique.add(data.slice(0,24).join(','))
     }
   }
-  assert.equal(unique.size,9*bandCount)
+  assert.equal(unique.size,11*bandCount)
 })
 
 test('Der 5.0 V8 behält Zündfrequenz und tiefe Bankimpulse beim Überblenden',()=>{

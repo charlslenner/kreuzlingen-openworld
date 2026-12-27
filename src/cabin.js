@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { CAR,FLEET_SPECS } from './config.js'
+import { CAR,FLEET_SPECS,HURACAN } from './config.js'
 import { steeringAngle } from './driving.js'
 
 // Lokale Anker der Modelle aus vehicles.py und studioCars.py.
@@ -21,6 +21,8 @@ const cabins=new Map([
   [.916,-.264,.974,.823,.735,.719,.735,1.04,.141]
 ].map(([hingeX,hingeZ,outerX,outerY,outerZ,innerX,innerY,opening,innerZ=hingeZ+.331],i)=>
   [i?FLEET_SPECS[i-1]:CAR,{hingeX,hingeZ,outerX,outerY,outerZ,innerX,innerY,opening,innerZ}]))
+cabins.set(HURACAN,{hingeX:.923,hingeZ:-.712,outerX:.942,outerY:.758,outerZ:.483,
+  innerX:.751,innerY:.678,innerZ:-.317,opening:1.065})
 
 export const cabin=spec=>cabins.get(spec)??cabins.get(CAR)
 

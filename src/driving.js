@@ -1,6 +1,6 @@
 import { MathUtils } from 'three'
 import { floorHeight, alignVehicle } from './roadSurface.js'
-import { DYNAMICS, GEARS } from './config.js'
+import { DYNAMICS, GEARS, engineProfile } from './config.js'
 import { damageContact } from './vehicleDamage.js'
 import { tripCar } from './rollover.js'
 
@@ -75,7 +75,7 @@ export function resetMotion(v) {
   v.scrape=v.bump=v.impact=v.rollKick=v.impactSide=v.impactForward=0
   v.load=v.tyreSlip=v.shiftTime=v.accel=v.landing=v.lockup=v.wallTime=0
   v.gear=v.spec.electric?0:1
-  v.rpm=v.spec.electric?0:GEARS[v.spec.riderHeight?'bike':v.spec.kind??'car'].idle
+  v.rpm=v.spec.electric?0:GEARS[engineProfile(v.spec)].idle
   v.handbrake=v.reverse=false
   v.surface='asphalt'
   v.coverX=undefined

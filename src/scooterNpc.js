@@ -407,13 +407,14 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
         const approaching=v=>{
           const {x,y,z}=v.position
           if(Math.abs(y)>2 || v.route?.stops) return false
-          const dx=v.spec?-Math.sin(v.yaw):Math.sin(v.yaw)
+          const dx=v.spec && !v.spec.riderHeight?-Math.sin(v.yaw):Math.sin(v.yaw)
           if(gate===28) return z>28 && z<42 &&
             (dx<0?x>-2 && x<36:x>-26 && x<14)
           if(gate===2) return x>325 && x<359 && z>46 && z<73 && dx<0
           return x>336 && x<375 && z>53 && z<73 && dx<0
         }
-        return session.buses?.some(approaching) || session.fleet?.some(approaching)
+        return session.buses?.some(approaching) || session.fleet?.some(approaching) ||
+          session.garage?.some(v=>Math.abs(v.speed)>.1 && approaching(v))
       }
       trip.traffic??=(x,z,r)=>{
         // Auch die äusseren Ecken des Motorrads müssen am Gehweg
@@ -428,7 +429,7 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
           if(Math.abs(dx*c-dz*s)<BUS.halfWidth+r &&
              Math.abs(dx*s+dz*c)<BUS.halfLength+r+.32) return true
         }
-        for(const group of [session.fleet,session.kicks]) {
+        for(const group of [session.fleet,session.kicks,session.garage]) {
           if(!group) continue
           for(const other of group) {
             const dx=x-other.position.x,dz=z-other.position.z

@@ -159,7 +159,7 @@ export function attachDoor(parent,side,panel,pane,x,z,paint,glass) {
 
 // Der Kontaktschatten folgt einem bodennahen Netz. Es dreht nur um
 // die Hochachse, damit die Federung den Schatten nicht vom Boden hebt.
-export function createCarShadow(scene) {
+export function createCarShadow(scene,spec=CAR) {
   const map=canvasTexture(128,256,ctx=>{
     ctx.filter='blur(9px)'
     ctx.fillStyle='#05081765'
@@ -168,7 +168,7 @@ export function createCarShadow(scene) {
     ctx.fillStyle='#0508178a'
     for(const side of [-1,1]) for(const axle of [-1,1]) {
       ctx.beginPath()
-      ctx.ellipse(64+side*CAR.halfTrack*128/2.89,128+axle*CAR.wheelbase*128/5.58,8,15,0,0,Math.PI*2)
+        ctx.ellipse(64+side*spec.halfTrack*128/2.89,128+axle*spec.wheelbase*128/5.58,8,15,0,0,Math.PI*2)
       ctx.fill()
     }
   })

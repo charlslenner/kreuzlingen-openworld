@@ -1,3 +1,5 @@
+import { HURACAN_PARKING,VROD_PARKING } from './berneggParking.js'
+
 // All distances in metres. Run npm run geo after increasing data coverage.
 export const WORLD = Object.freeze({
   radius: 1000, // Spielgrenze und Gebäudeimport
@@ -244,6 +246,31 @@ export const SCOOTER = Object.freeze({
   shopWait: [15,30]
 })
 
+// Private Fahrzeuge im Schloss. Die Spielwerte beziehen sich auf die
+// selbst modellierten Karosserien und sind keine Herstellerangaben.
+export const HURACAN=Object.freeze({
+  ...carDefaults,parking:HURACAN_PARKING,model:'huracan',label:'Huracán Performante',
+  kind:'car',engine:'huracan',plate:640407,color:0x393a41,variant:1,
+  halfWidth:1.088,halfLength:2.275,height:1.235,wheelbase:2.62,halfTrack:.82,tyreRadius:.342,
+  seatX:-.389,seatY:.29,seatZ:.095,mass:1510,centreHeight:.432,frontWeight:.432,
+  driveFront:.31,brakeFront:.61,topSpeed:320/3.6,reverseSpeed:20/3.6,aero:.326,
+  acceleration:11.5,braking:14.7,handbrake:10.3,steering:22,lock:.545,cornerSpeed:10.8,
+  lateralGrip:16.3,progression:.4,driftGrip:.18,bodyDamping:.72,suspensionRate:21
+})
+
+export const VROD=Object.freeze({
+  ...SCOOTER,parking:VROD_PARKING,model:'vrod',label:'V-Rod Custom',engine:'vrod',
+  halfWidth:.415,halfLength:1.165,height:1.065,riderHeight:1.64,wheelbase:1.66,tyreRadius:.335,
+  mass:367,playerTopSpeed:210/3.6,playerAcceleration:8.3,playerBraking:11.4,aero:.23,
+  brakeFront:.67,lock:.61,cornerSpeed:5.5,lateralGrip:10.8,maxLean:.48,leanRate:8.3,
+  uprightRate:11.1,forkDive:.0032,
+  rider:Object.freeze({
+    seatZ:-.37,seatY:.645,column:.398,pitch:.46,
+    grip:Object.freeze({x:.318,y:1.004,z:.217}),
+    peg:Object.freeze({x:.255,y:.274,z:.17})
+  })
+})
+
 export const BUS = Object.freeze({
   wheelbase: 7.16,
   halfTrack: 1.15,
@@ -480,6 +507,8 @@ const gearbox=(idle,redline,nominal,...gears)=>Object.freeze({
 export const GEARS=Object.freeze({
   car:gearbox(740,6000,220,58,99,143,191),
   bike:gearbox(1420,11900,290,77,127,174,219,262),
+  huracan:gearbox(930,8500,320,72,112,156,201,249,294),
+  vrod:gearbox(1100,8900,210,66,108,153,186),
   city:gearbox(990,5830,150,38,66,97,132),
   hatch:gearbox(860,6280,190,48,83,123,165),
   saloon:gearbox(740,5710,200,49,88,129,174),
@@ -488,6 +517,8 @@ export const GEARS=Object.freeze({
   van:gearbox(680,3710,145,36,63,94,126),
   bus:Object.freeze({idle:630,redline:2140,limits:Object.freeze([4.2,7.3,10.8,14])})
 })
+
+export const engineProfile=spec=>spec.engine??(spec.riderHeight?'bike':spec.kind??'car')
 
 export const SURFACES=Object.freeze({
   asphalt: {grip:1,drag:1},
