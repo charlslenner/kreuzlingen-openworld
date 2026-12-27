@@ -30,7 +30,7 @@ Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbec
 
 ## Neu in Version 0.9.0
 
-**Fahren.** Für eine kleine Spurkorrektur kurz lenken. Hältst du länger, schlagen die Vorderräder stärker ein. Der Mustang hat Hinterradantrieb und fünf automatisch geschaltete Gänge. Unter Last kann das Heck in der Kurve ausbrechen. Beim Bremsen baut sich der Druck auf. Für einen Drift lenkst du ein und hältst kurz die Handbremse. Beim Loslassen greift die Hinterachse wieder. Die Kamera lässt den Wagen in die Kurve eindrehen und folgt mit etwas Abstand. Der [Fahrbericht](docs/Fahrphysik.md) vergleicht die Fahrten mit 0.8.0.
+**Fahren.** Für eine kleine Spurkorrektur kurz lenken. Hältst du länger, schlagen die Vorderräder stärker ein. Der Mustang hat Hinterradantrieb und fünf automatisch geschaltete Gänge. Unter Last kann das Heck in der Kurve ausbrechen. Beim Bremsen baut sich der Druck auf. Für einen Drift lenkst du ein und hältst kurz die Handbremse. Beim Loslassen greift die Hinterachse wieder. Die Kamera lässt den Wagen in die Kurve eindrehen und folgt mit etwas Abstand. Der [Fahrbericht](docs/Fahrphysik.md) zeigt die neuen Messwerte für alle Autos und das Motorrad.
 
 **Mit dem Daumen lenken.** Links unten zeigt der helle Knopf die Stärke deiner Eingabe an. Die Mitte ist neutral. Du kannst von einem Pfeil zum anderen und vom Gas zur Bremse gleiten, ohne abzusetzen. Mit weiteren Fingern kannst du die Handbremse halten und gleichzeitig die Kamera schwenken.
 
@@ -48,7 +48,7 @@ Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbec
 
 ### Wie die Fahrphysik arbeitet
 
-[Lenkung und Reifen](src/driving.js) verbinden die geometrische Lenkung beim Rangieren mit getrennten Querkräften an Vorder- und Hinterachse. Lastwechsel, Schlupf, Gang, Drehzahl und Lenkung entwickeln sich in kleinen Zeitschritten. [Bodenkontakte](src/roadSurface.js) steuern jedes Rad einzeln. Für den Reibwert zählt die Bodenart unter dem Fahrzeug. Die vorhandene Physik nutzt weiter die Höhenraster, Brücken, Fahrzeuge und Kollisionsflächen der Stadt. Dadurch entfallen eine zweite Abbildung derselben Welt und ein zusätzlicher Physik-Download. Überschläge und eine vollständige Simulation einzelner Blechteile gibt es nicht.
+Die [Lenkung](src/driving.js) reagiert beim Rangieren direkt und in Fahrt progressiv. Die [Reifenphysik](src/tyres.js) berechnet die Kräfte an allen vier Rädern einzeln. Lastwechsel, Schlupf, Gang, Drehzahl und Lenkung entwickeln sich in kleinen Zeitschritten. [Bodenkontakte](src/roadSurface.js) steuern jedes Rad einzeln. Der Reibwert hängt vom Belag unter dem jeweiligen Rad ab. Die vorhandene Physik nutzt weiter die Höhenraster, Brücken, Fahrzeuge und Kollisionsflächen der Stadt. Dadurch entfallen eine zweite Abbildung derselben Welt und ein zusätzlicher Physik-Download. Überschläge und eine vollständige Simulation einzelner Blechteile gibt es nicht.
 
 [Kontaktpunkt und Impuls](src/vehicleContacts.js) bestimmen zusammen mit Masse und Relativbewegung den [lokalen Schaden](src/vehicleDamage.js). Die Darstellung verändert private Kopien der betroffenen Geometrien und projiziert Kratzer und Glassprünge auf deren Oberfläche. [Fahrspuren, Partikel und lose Teile](src/vehicleEffects.js) haben feste Obergrenzen. Die vereinfachten Fernmodelle zeigen die Dellen nicht. Beim Annähern erscheint wieder der gespeicherte Zustand.
 
@@ -60,7 +60,7 @@ Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbec
 
 **Auto übernehmen.** Geh an die Fahrertür eines stehenden oder langsam rollenden Autos. Drücke **E** oder die Fahrzeugtaste. Bei höchstens 1,35 m/s (knapp 5 km/h) bremst der Wagen ab. Die Spielfigur geht zur Tür und öffnet sie. Ein bisheriger Lenker steigt aus, weicht zurück und flieht zu Fuss. Erst danach setzt sich die Spielfigur ans Steuer. Mit **W/S** gibst du Gas, bremst und fährst rückwärts, mit **A/D** lenkst du. Die Leertaste betätigt die Handbremse. Zum Aussteigen hältst du an und drückst nochmals **E**. Eine freie Seite und Platz für die Tür sind nötig. Bei leerem Wagen kannst du auch von rechts einsteigen. Ein verlassenes Verkehrsauto bleibt am Abstellort, auch wenn du zur Station zurückkehrst.
 
-**Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Das Motorrad erreicht weiterhin 90 km/h, der Mustang 100 km/h. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
+**Motorrad rangieren.** Halte nach dem Bremsen **S** oder das Bremspedal gedrückt. Die Figur schiebt die Maschine mit den Füssen bis 5 km/h rückwärts. Du kannst dabei lenken. Auf freier Strecke erreicht das Motorrad rund 290 km/h, der Mustang 220 km/h. Bei einer Übernahme kannst du den Audi bis etwa 270 km/h und den AMG bis etwa 320 km/h ausfahren. Die KI hält sich weiterhin an ihre Streckenvorgaben. Das Postauto 923 Altnau und die beiden lokalen Linienbusse kannst du als Fahrgast benutzen.
 
 ### Fahrzeugbestand
 
@@ -435,7 +435,7 @@ Bei 0 HP fällt der NPC bewusstlos zu Boden und kehrt nach rund drei Minuten mö
 
 ## Steuerung im Sportwagen
 
-Der Mustang ersetzt das bisherige Coupé am selben Parkplatz. Die [Fahrphysik](docs/Fahrphysik.md) verbindet kräftigen Durchzug bei mittleren Drehzahlen mit einer weicheren Federung. Das Spiel behält das Limit von 100 km/h und eine für die Stadt beschleunigte Gangfolge bei. Den [V8-Klang](src/engineSound.js) erzeugt Web Audio lokal aus den unterschiedlich getakteten Auspuffimpulsen der beiden Zylinderbänke.
+Der Mustang ersetzt das bisherige Coupé am selben Parkplatz. Die [Fahrphysik](docs/Fahrphysik.md) verbindet kräftigen Durchzug bei mittleren Drehzahlen mit einer weicheren Federung. Die fünf Gänge reichen jetzt bis über 200 km/h. Der [Antrieb](src/powertrain.js) arbeitet gegen Roll- und Luftwiderstand. Leistung, Gang und Belag bestimmen das erreichbare Tempo. Für 98 % seines Endtempos braucht der Mustang auf der Prüfstrecke etwa 443 m. Den [V8-Klang](src/engineSound.js) erzeugt Web Audio lokal aus den unterschiedlich getakteten Auspuffimpulsen der beiden Zylinderbänke.
 
 Ein [Unfall](src/vehicleDamage.js) hinterlässt lokale Schäden an Blech, Leuchten, Spiegeln und Windschutzscheibe. Je nach Stärke des Frontaufpralls kann die Haube aufklappen oder abreissen und der Motor Leistung verlieren. Heckschäden allein mindern die Motorleistung nicht. Der Zustand bleibt nach dem Aussteigen erhalten. «Zurück zur Tankstelle» stellt das Fahrzeug wieder her.
 
@@ -444,14 +444,14 @@ Ein [Unfall](src/vehicleDamage.js) hinterlässt lokale Schäden an Blech, Leucht
 | Aktion | Touch | Computer |
 | --- | --- | --- |
 | Einsteigen in der Nähe des Autos | Einsteigen | E |
-| Beschleunigen bis 100 km/h | Rechtes, hohes Pedal halten | W |
+| Beschleunigen | Rechtes, hohes Pedal halten | W |
 | Bremsen, danach rückwärtsfahren | Breites Pedal halten | S |
 | Links und rechts lenken | Links unten seitlich ziehen oder tippen | A und D |
 | Handbremse | Taste mit Ausrufezeichen | Leertaste |
 | Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
 | Aussteigen | Aussteigen | E |
 
-Ohne Gas rollt das Auto aus. Bleibst du nach dem Anhalten auf der Bremse, wechselt es nach einer kurzen Pause in den Rückwärtsgang. Die Anzeige unten zeigt km/h und die Fahrtrichtung D oder R. Bei niedriger Geschwindigkeit lenkt der Wagen enger ein. Die Handbremse lässt das Heck in der Kurve leicht ausbrechen. Beim Bremsen taucht die Front ein.
+Ohne Gas rollt das Auto aus. Bleibst du nach dem Anhalten auf der Bremse, wechselt es nach einer kurzen Pause in den Rückwärtsgang. Die Anzeige unten zeigt km/h und die Fahrtrichtung D oder R. Bei niedriger Geschwindigkeit lenkt der Wagen enger ein. Die Handbremse blockiert die Hinterräder. Lass sie los und lenke kurz gegen, um den Drift abzufangen. Beim Bremsen taucht die Front ein.
 
 Bei anhaltender Rückwärtsfahrt schwenkt die Kamera nach vorne und blickt etwas höher über das Auto nach hinten. Beim Anhalten bleibt der Blick erhalten. Beim Vorwärtsfahren folgt die Kamera wieder von hinten. Mit Wischen oder Mausbewegungen kannst du jederzeit selbst schwenken. Nahe Blätter im Blickfeld werden vorübergehend ausgeblendet. Stämme und Baumschatten bleiben sichtbar.
 
@@ -459,7 +459,7 @@ Zum Aussteigen anhalten oder bis auf etwa 1,6 km/h abbremsen. Zuerst wird die Fa
 
 ## Steuerung auf dem Motorrad
 
-Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du bis 90 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Halte die Bremse weiter gedrückt, um das Motorrad zurückzuschieben. Mit **A/D** oder der Lenkfläche lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
+Tritt seitlich an das parkierte Motorrad, sobald der Fahrer abgestiegen ist. Tippe auf **Motorrad fahren** oder drücke **E**. Mit **W** oder dem hohen Pedal beschleunigst du auf freier Strecke bis ungefähr 290 km/h. **S** oder das breite Pedal bremst bis zum Stillstand. Halte die Bremse weiter gedrückt, um das Motorrad zurückzuschieben. Mit **A/D** oder der Lenkfläche lenkst du. Im Stand kannst du bereits einlenken. Beim Anfahren hebt der Fahrer den Stützfuss. Mit steigendem Tempo sinkt der maximale Lenkeinschlag. Beim Loslassen richtet sich das Motorrad wieder auf.
 
 Zum Absteigen anhalten und **Absteigen** oder **E** drücken. Auf mindestens einer Seite muss Platz vorhanden sein. Das Motorrad bleibt beim Wechsel der Kartenabschnitte und beim Zurücksetzen der Spielfigur dort stehen, wo du es parkiert hast. Der Fahrer kann es bei freiem Zugang wieder übernehmen.
 

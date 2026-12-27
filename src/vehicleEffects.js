@@ -7,7 +7,7 @@ const jitter=()=>Math.random()-.5
 const edges=[0,2,1,1,2,3]
 
 // Ein Punktpuffer für Staub, Rauch, Glas und Funken. Ein zweiter Puffer
-// hält die Streifen beider Hinterreifen. Beide gehören zur Spielsitzung.
+// hält die Streifen der einzelnen Reifen. Beide gehören zur Spielsitzung.
 function batch(size,dots) {
   const geometry=new T.BufferGeometry()
   for(const [key,n] of [['position',3],['tint',4],['radius',1]]) {
@@ -189,30 +189,37 @@ export class VehicleEffects {
     }
     const loose=v.surface==='grass' || v.surface==='gravel'
     const sliding=v.tyreSlip>.47 || v.lockup>.5
-    if(v.airborne || !(sliding || loose) || Math.abs(v.speed)<3.4) {
+    if(v.airborne || !(sliding || loose || v.wheels?.some(w=>w.surface?.drag>2)) || Math.abs(v.speed)<3.4) {
       state.tracing=false
       return
     }
     const emit=(state.timer-=dt)<=0
     if(emit) state.timer=.079
-    for(let i=0;i<(spec.riderHeight?1:2);i++) {
-      const u=spec.riderHeight?0:(2*i-1)*spec.halfTrack,b=-dir*spec.wheelbase*.5
+    for(let i=0;i<(spec.riderHeight?1:4);i++) {
+      const wheel=v.wheels?.[i]
+      const dust=wheel?.surface?wheel.surface.drag>2:loose
+      const prev=state.wheels[i]??={}
+      if(wheel && (!wheel.grounded || !dust && !wheel.locked && wheel.slide<.38)) {
+        prev.x=undefined
+        continue
+      }
+      const u=spec.riderHeight?0:(i%2?1:-1)*spec.halfTrack
+      const b=spec.wheelbase*(spec.riderHeight || i<2?-.5:.5)
       const x=p.x+c*u+s*b,z=p.z-s*u+c*b
       const y=vehicleGround(x,z,v.contact,this.world,spec.tyreRadius)+.022
       if(emit) {
-        if(loose) this.spawn(x,y+.09,z,.32,.25,.134,.55,.34,1.7,1.9)
+        if(dust) this.spawn(x,y+.09,z,.32,.25,.134,.55,.34,1.7,1.9)
         else this.spawn(x,y+.14,z,.7,.71,.73,.62,.49,-.14,1)
       }
-      const prev=state.wheels[i]??={}
       const step=(prev.x-x)**2+(prev.z-z)**2
       if(state.tracing && step<.004) continue
-      if(state.tracing && step<3.7 && !loose) {
+      if(state.tracing && step<Math.max(3.7,(dt*v.speed*1.25)**2) && !dust && !prev.dust) {
         const mark=this.rubber[this.track++%tracks]
         Object.assign(mark,{x,y,z,c,s,px:prev.x,py:prev.y,pz:prev.z,pc:prev.c,ps:prev.s,life:11})
       }
-      Object.assign(prev,{x,y,z,c,s})
+      Object.assign(prev,{x,y,z,c,s,dust})
     }
-    state.tracing=!loose
+    state.tracing=true
   }
 
   update(dt,vehicles,focus,visible) {

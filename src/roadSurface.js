@@ -44,11 +44,13 @@ export function alignVehicle(vehicle,spec,world,dt=0) {
   const {x,y,z}=vehicle.position
   const base=terrain(x,z)+y
   const c=Math.cos(vehicle.yaw),s=Math.sin(vehicle.yaw)
-  const rough=SURFACES[vehicle.surface]?.unevenness
+  const roughness=SURFACES[vehicle.surface]?.unevenness
   const sample=(u,v)=>{
     const px=x+u*c+v*s,pz=z-u*s+v*c
     const ground=vehicleGround(px,pz,base,world,tyreRadius)
     // Ortsfeste Unebenheiten, damit auch ein ruhendes Rad ruhig bleibt.
+    const wheel=vehicle.wheels?.[(v>axleCentre?2:0)+(u>0?1:0)]
+    const rough=wheel?.surface ? wheel.surface.unevenness : roughness
     return rough?ground+rough*(.5+.25*Math.sin(px*5+pz*2)+.25*Math.sin(pz*4-px*1.7)):ground
   }
   const back=axleCentre-wheelbase/2,front=axleCentre+wheelbase/2
@@ -120,5 +122,9 @@ export function alignVehicle(vehicle,spec,world,dt=0) {
   // Räder kurz über dem Boden bleiben, aber nie darin versinken.
   const lift=Math.max(0,compressed)
   vehicle.contact+=lift
-  for(let i=0;i<4;i++) travel[i]=clamp(travel[i]-lift,suspension)
+  for(let i=0;i<4;i++) {
+    const stroke=travel[i]-lift
+    if(vehicle.wheels) vehicle.wheels[i].grounded=stroke>=-suspension
+    travel[i]=clamp(stroke,suspension)
+  }
 }

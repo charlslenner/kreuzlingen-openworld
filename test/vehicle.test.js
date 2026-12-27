@@ -161,14 +161,15 @@ test('Parked car stays solid across chunk unload and reload',()=>{
   enter(game)
 })
 
-test('Acceleration caps at 100 km/h, coasting comes to rest, brake then reverse',()=>{
+test('Acceleration continues beyond 100 km/h, coasting comes to rest, brake then reverse',()=>{
   const car=new Car(), world=new CollisionWorld()
   run(car,world,gas,5)
-  assert.equal(car.speed,100/3.6)
+  const peak=car.speed
+  assert.ok(peak>100/3.6 && peak<CAR.topSpeed)
   run(car,world,coast,1)
-  assert.ok(car.speed>20 && car.speed<CAR.topSpeed)
+  assert.ok(car.speed>20 && car.speed<peak)
   run(car,world,brake,1)
-  assert.ok(car.speed>0 && car.speed<14)
+  assert.ok(car.speed>0 && car.speed<peak-12)
   run(car,world,brake,2)
   assert.ok(car.speed<0 && car.speed>=-CAR.reverseSpeed)
   run(car,world,coast,5)
@@ -189,7 +190,7 @@ test('Steering loses lock at speed and reverses yaw while backing up',()=>{
   assert.ok(slow.roll<0 && reverse.roll>0)
 })
 
-test('100 km/h cannot tunnel through a thin obstacle at either front corner',()=>{
+test('A car at nominal speed cannot tunnel through a thin obstacle at either front corner',()=>{
   for(const side of [-1,1]) {
     const car=new Car(), world=new CollisionWorld()
     car.position.set(0,0,0)

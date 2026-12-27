@@ -1,5 +1,5 @@
 import { ShaderChunk, Vector2, Vector3 } from 'three'
-import { WORLD } from './config.js'
+import { WORLD, CAR, SCOOTER, FLEET_SPECS } from './config.js'
 
 export const sunDirection=new Vector3(-38,56,36)
 export const sunSlope=new Vector2(sunDirection.x,-sunDirection.z).divideScalar(sunDirection.y)
@@ -23,10 +23,12 @@ export function bindShadows(layers) {
 }
 
 const scalar=n=>n.toFixed(2)
-// Zwei Meter Reserve für die grösste Fahrtstrecke pro Bild, Filter und
-// Rundung. Der Wechsel betrifft nur die Auflösung, nie die Lichtstärke.
+// Reserve für die grösste Fahrtstrecke in einem langen Bild (60 ms),
+// einschliesslich Filter und Texelrundung.
+const fastest=Math.max(CAR.topSpeed,SCOOTER.playerTopSpeed,...FLEET_SPECS.map(v=>v.topSpeed))
+const reserve=Math.ceil(.06*fastest+.4)
 export function shadowRange({extent,step,blend}) {
-  const end=extent-step-2
+  const end=extent-step-reserve
   return [end-blend,end]
 }
 const [nearStart,nearEnd]=shadowRange(WORLD.shadows.Near).map(scalar)

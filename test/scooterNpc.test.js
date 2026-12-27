@@ -253,7 +253,7 @@ test('An unconscious rider respawns without moving a scooter being used by the p
   chunks.dispose()
 })
 
-test('Spielermotorrad erreicht 90 km/h, neigt sich in Kurven und stoppt vor dünner Wand',()=>{
+test('Spielermotorrad überschreitet 90 km/h, neigt sich in Kurven und stoppt vor dünner Wand',()=>{
   const world=new CollisionWorld(),trip=new ScooterTrip(world),bike=trip.bike
   bike.setState(VEHICLE_STATE.PARKED,VEHICLE_STATE.PLAYER_DRIVING)
   bike.position.set(0,0,0)
@@ -261,11 +261,11 @@ test('Spielermotorrad erreicht 90 km/h, neigt sich in Kurven und stoppt vor dün
   const ready={ready:()=>true}
   const gas={gas:true,brake:false,steer:0}
   for(let i=0;i<120;i++) bike.update(.05,gas,ready)
-  assert.ok(Math.abs(bike.speed*3.6-90)<.01)
-  for(let i=0;i<7;i++) bike.update(.05,{...gas,steer:1},ready)
+  assert.ok(bike.speed>90/3.6 && bike.speed<SCOOTER.playerTopSpeed)
+  for(let i=0;i<11;i++) bike.update(.05,{...gas,steer:1},ready)
   assert.ok(bike.lean>.05 && bike.yaw<-.05)
   bike.yaw=0
-  bike.steer=0
+  bike.steer=bike.steerAxis=bike.bikeTurn=0
   const wall=bike.z+2
   world.box(bike.x,wall,3,.02,2)
   for(let i=0;i<15;i++) bike.update(.06,gas,ready)

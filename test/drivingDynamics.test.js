@@ -62,7 +62,9 @@ test('Vorwärtsgänge schalten unter Last, Drehzahl fällt, Höchsttempo und Rü
     const tick=input=>bike?v.update(1/60,input):v.update(1/60,input,world)
     assert.equal(v.rpm,idle)
     let changes=0,dropped=0
-    for(let i=0;i<600;i++) {
+    for(let i=0;i<60*24;i++) {
+      // Gerade, freie Prüfstrecke wiederholen, bevor die Weltgrenze greift.
+      if(Math.abs(v.position.z)>200) v.position.z=0
       const {gear,rpm}=v
       tick({gas:true})
       assert.ok(v.rpm>=idle && v.rpm<=redline && v.gear>=gear)
@@ -74,8 +76,10 @@ test('Vorwärtsgänge schalten unter Last, Drehzahl fällt, Höchsttempo und Rü
     }
     assert.equal(changes,limits.length-1)
     assert.ok(dropped>0)
-    assert.equal(v.speed,spec.playerTopSpeed??spec.topSpeed)
-    for(let i=0;i<260;i++) tick({brake:true})
+    const nominal=spec.playerTopSpeed??spec.topSpeed
+    assert.ok(Math.abs(v.speed-nominal)<.01*nominal,spec.label??'Nenntempo')
+    v.position.z=0
+    for(let i=0;i<60*10;i++) tick({brake:true})
     assert.equal(v.gear,-1)
     assert.equal(v.speed,-spec.reverseSpeed)
   }
@@ -86,15 +90,16 @@ test('Beschleunigung, Vollbremsung und Slalom bei 30, 60 und 120 Hz',t=>{
   for(const hz of fps) {
     const car=makeCar(),world=new CollisionWorld()
     let elapsed=0
-    while(car.speed<CAR.topSpeed && elapsed<5) {
+    while(car.speed<100/3.6 && elapsed<5) {
       car.update(1/hz,{gas:true},world)
       elapsed+=1/hz
     }
     assert.ok(elapsed>3 && elapsed<=4)
+    car.speed=100/3.6
     const distance=-car.position.z
     while(car.speed>0) car.update(1/hz,{brake:true},world)
     const stop=-car.position.z-distance
-    assert.ok(stop>25 && stop<28)
+    assert.ok(stop>25 && stop<27)
     const slalom=makeCar(15)
     for(let i=0;i<hz*5;i++) {
       const steer=i<4*hz?Math.sin(Math.PI*(i+.5)/hz)*.67:0

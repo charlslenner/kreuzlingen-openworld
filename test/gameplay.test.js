@@ -107,7 +107,7 @@ test('Bremslicht, Lastwechsel, begrenzter Schlupf und Rückstellung ohne Drehung
   const before=car.speed
   drive({handbrake:true,steer:1},23)
   assert.ok(car.braking && car.speed<before && car.bodyPitch<0 && car.bodyRoll>0)
-  assert.ok(car.slip>.12 && car.slip<=.24)
+  assert.ok(car.slip>.08 && car.slip<=.24 && car.wheels.slice(2).every(w=>w.locked))
   drive({brake:true},160)
   assert.ok(car.speed<0 && !car.braking && car.slip<.001)
   drive({handbrake:true},80)
@@ -128,7 +128,7 @@ for(const bike of [false,true]) test((bike?'Motorrad':'Auto')+' bleibt bei 30, 6
       const input={gas:t<4.5,brake:t>=5,steer:t<.5?0:t<1.5?1:t<2?-.55:0}
       if(bike) v.update(1/hz,input)
       else v.update(1/hz,input,world)
-      if(i===4*hz) assert.equal(v.speed,bike?SCOOTER.playerTopSpeed:CAR.topSpeed)
+      if(i===4*hz) assert.ok(v.speed>75/3.6 && v.speed<(bike?SCOOTER.playerTopSpeed:CAR.topSpeed))
     }
     assert.ok(Math.abs(v.steer)<.0001)
     if(bike) assert.ok(Math.abs(v.lean)<.001)

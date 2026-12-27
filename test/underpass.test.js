@@ -132,7 +132,7 @@ for(const mode of ['Auto','Motorrad']) test(mode+' parkiert auf der Rampe und un
   chunks.dispose()
 })
 
-test('Sprung unter dem Deck, Fussweg darüber und seitlicher Aufprall bei 100 km/h',()=>{
+test('Sprung unter dem Deck, Fussweg darüber und seitlicher Aufprall bei Nenntempo',()=>{
   const {chunks,session,world}=setup()
   const {player,car}=session
   const f=frame(142)

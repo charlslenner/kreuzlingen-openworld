@@ -45,7 +45,9 @@ function prepare(b,v,locked) {
   // Lage für routengeführte Fahrzeuge. Ortswechsel sind keine Fahrt.
   b.dx=b.p.x-(v.stepX??v.lastContactX??b.p.x)
   b.dz=b.p.z-(v.stepZ??v.lastContactZ??b.p.z)
-  if(b.dx**2+b.dz**2>2.5**2 || b.dx*b.vx+b.dz*b.vz<=0) b.dx=b.dz=0
+  // Bei 320 km/h sind schon bei 30 Hz knapp drei Meter pro Bild
+  // normal. Nur beim Schätzen aus der letzten Lage Ortswechsel aussieben.
+  if((v.stepX===undefined && b.dx**2+b.dz**2>2.5**2) || b.dx*b.vx+b.dz*b.vz<=0) b.dx=b.dz=0
   b.left=b.p.x-b.rx-Math.max(0,b.dx)
 }
 
@@ -133,8 +135,10 @@ function kick(b,x,z,jx,jz,closing) {
   b.vz+=jz*b.massInv
   // Ein Motorrad wird bei einem seitlichen Stoss kontrolliert abgelenkt.
   // Die Grössen bleiben auch beim Kontakt mit dem schweren Lieferwagen begrenzt.
-  v.speed=MathUtils.clamp(b.direction*(b.s*b.vx+b.c*b.vz),
-    -spec.reverseSpeed,spec.playerTopSpeed??spec.topSpeed)
+  // Ein Stoss darf ein Fahrzeug über seine eigene Motorleistung hinaus
+  // beschleunigen. Nur der E-Scooter behält seinen bisherigen Begrenzer.
+  v.speed=Math.max(-spec.reverseSpeed,b.direction*(b.s*b.vx+b.c*b.vz))
+  if(spec.electric) v.speed=Math.min(v.speed,spec.topSpeed)
   v.lateral=clamp(b.c*b.vx-b.s*b.vz,spec.riderHeight?3.8:9)
   b.vx=b.direction*b.s*v.speed+b.c*v.lateral
   b.vz=b.direction*b.c*v.speed-b.s*v.lateral

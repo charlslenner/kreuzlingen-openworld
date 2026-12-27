@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GameAudio,footSurface,attenuation } from '../src/audio.js'
+import { GEARS } from '../src/config.js'
 import { transmission,motorWave } from '../src/engineSound.js'
 
 test('Schrittbelag berücksichtigt Shop, Vorplatz, Fahrbahn, Trottoir und Wiese',()=>{
@@ -19,11 +20,12 @@ test('Akustische Schaltpunkte mit Hysterese, unterschiedliche Zündfolgen und H�
   assert.notDeepEqual(car,bike)
   assert.notDeepEqual(car,bus)
   for(const values of [car,bike,bus]) assert.ok(values.every(Number.isFinite))
-  assert.equal(transmission('car',30/3.6),0)
-  assert.equal(transmission('car',31/3.6),1)
-  assert.equal(transmission('car',30/3.6,1),1)
-  assert.equal(transmission('car',23/3.6,1),0)
-  assert.equal(transmission('bike',25),5)
+  const first=GEARS.car.limits[0]
+  assert.equal(transmission('car',first*.91),0)
+  assert.equal(transmission('car',first*.94),1)
+  assert.equal(transmission('car',first*.91,1),1)
+  assert.equal(transmission('car',first*.70,1),0)
+  assert.equal(transmission('bike',GEARS.bike.nominal),5)
   assert.equal(attenuation(0,72),1)
   assert.ok(attenuation(10,72)>attenuation(50,72))
   assert.equal(attenuation(72,72),0)

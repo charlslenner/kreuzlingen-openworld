@@ -115,7 +115,7 @@ test('Die physischen Grundrisse und Achsen bleiben schweizerisch, der Boden geht
   assert.ok(tiles>20 && swiss>1000 && german>1000 && overhang>1000)
 })
 
-test('Zollgrenze stoppt Sprint, Flucht, Auto mit 100 km/h und Motorrad mit 90 km/h',()=>{
+test('Zollgrenze stoppt Sprint, Flucht, Auto und Motorrad bei Nenntempo',()=>{
   const world=new CollisionWorld(),[x,z]=emmishofen.at(596)
   const {dx,dz}=emmishofen.frame(596),yaw=Math.atan2(-dx,-dz)
   const player=new Player()

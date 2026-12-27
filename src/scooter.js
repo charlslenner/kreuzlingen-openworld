@@ -1,9 +1,9 @@
 import { MathUtils, Vector3 } from 'three'
-import { SCOOTER } from './config.js'
+import { DYNAMICS, SCOOTER } from './config.js'
 import { terrain, worldY } from './terrain.js'
 import { angle } from './scooterRoute.js'
 import { floorHeight, alignVehicle } from './roadSurface.js'
-import { advance, steerWheel, beginMotion, finishMotion, resetMotion, driveSpeed } from './driving.js'
+import { advance, steerWheel, beginMotion, motionSteps, sampleWheels, finishMotion, resetMotion, driveSpeed } from './driving.js'
 import { roadGrip } from './surfaceType.js'
 
 export const VEHICLE_STATE=Object.freeze({
@@ -110,41 +110,57 @@ export class Scooter {
     const sliding=this.fall>0 && this.state===PARKED
     this.throttle=!sliding && !!gas && !brake
     const oldYaw=this.yaw
-    const steps=beginMotion(this,dt)
-    const h=dt/steps
-    for(let i=0;i<steps;i++) {
-      if(sliding) {
-        // Auf der Verkleidung rutscht das Motorrad mit seinem Restimpuls
-        // weiter. Die gleiche Kollisionsprüfung begrenzt jeden Teilschritt.
-        const friction=SCOOTER.slideFriction*h
-        this.speed-=MathUtils.clamp(this.speed,-friction,friction)
-        if(!advance(this,this.world,chunks,fallen,this.speed*h,0,blocked,h)) break
-        continue
+    beginMotion(this,dt)
+    const tick=1/DYNAMICS.frequency
+    motion: for(let t=0;t<dt-1e-9;t+=tick) {
+      const span=Math.min(tick,dt-t),yaw=this.yaw
+      const steps=motionSteps(this,span),h=span/steps
+      for(let i=0;i<steps;i++) {
+        if(sliding) {
+          // Auf der Verkleidung rutscht das Motorrad mit seinem Restimpuls
+          // weiter. Die gleiche Kollisionsprüfung begrenzt jeden Teilschritt.
+          const friction=SCOOTER.slideFriction*h
+          this.speed-=MathUtils.clamp(this.speed,-friction,friction)
+          if(!advance(this,this.world,chunks,fallen,this.speed*h,0,blocked,h)) break motion
+          continue
+        }
+        // Erst die Fahrt abbremsen. Steht das Motorrad schon an einem
+        // Hindernis, kann der Fahrer sofort mit beiden Füssen schieben.
+        const road=roadGrip(this,chunks)
+        this.roadGrip=road.grip
+        driveSpeed(this,h,road,gas,brake)
+        this.steer=steerWheel(this,steer,h)
+        if(!this.speed && !this.lateral && !this.spin && !this.rebound) {
+          this.bikeTurn=this.tyreSlip=0
+          continue
+        }
+        const travel=this.speed*h,request=this.speed*Math.tan(this.steer)/wheelbase
+        const cap=spec.lateralGrip*road.grip/Math.max(1,Math.abs(this.speed))
+        const goal=MathUtils.clamp(request,-cap,cap)
+        // Beim Schieben bleibt der Lenker direkt. Bei Fahrt folgt die Maschine
+        // dem Kurvenwunsch mit Massenträgheit und begrenzter Querbeschleunigung.
+        const pace=spec.electric?0:MathUtils.smoothstep(this.speed,3,10)
+        this.bikeTurn=this.airborne?0:MathUtils.lerp(goal,MathUtils.damp(this.bikeTurn,
+          goal,DYNAMICS.bikeTurnRate*(goal*this.bikeTurn<0?1.4:1),h),pace)
+        const turn=MathUtils.clamp(this.bikeTurn,-cap,cap)*h
+        this.tyreSlip=MathUtils.smoothstep(Math.abs(request)/cap,.91,1.55)
+        if(!advance(this,this.world,chunks,spec,travel,turn,blocked,h)) break motion
+        // Das Vorderrad legt in engen Kurven einen längeren Weg zurück.
+        if(travel) {
+          const ratio=Math.sqrt(1+(turn*wheelbase/travel)**2)
+          this.frontOffset=(this.frontOffset+travel*(ratio-1)/tyreRadius)%(2*Math.PI)
+        }
+        this.roll=(this.roll+travel/tyreRadius)%(2*Math.PI)
+        if(travel<0) this.pushPhase=(this.pushPhase-travel*2*Math.PI/spec.pushStride)%(2*Math.PI)
       }
-      // Erst die Fahrt abbremsen. Steht das Motorrad schon an einem
-      // Hindernis, kann der Fahrer sofort mit beiden Füssen schieben.
-      const road=roadGrip(this,chunks)
-      driveSpeed(this,h,road,gas,brake)
-      this.steer=steerWheel(this,steer,h)
-      if(!this.speed && !this.lateral && !this.spin && !this.rebound) continue
-      const travel=this.speed*h,request=this.speed*Math.tan(this.steer)/wheelbase
-      const cap=spec.lateralGrip*road.grip/Math.max(1,Math.abs(this.speed))
-      const turn=this.airborne?0:MathUtils.clamp(request,-cap,cap)*h
-      this.tyreSlip=MathUtils.smoothstep(Math.abs(request)/cap,.91,1.55)
-      if(!advance(this,this.world,chunks,spec,travel,turn,blocked,h)) break
-      // Das Vorderrad legt in engen Kurven einen längeren Weg zurück.
-      if(travel) {
-        const ratio=Math.sqrt(1+(turn*wheelbase/travel)**2)
-        this.frontOffset=(this.frontOffset+travel*(ratio-1)/tyreRadius)%(2*Math.PI)
-      }
-      this.roll=(this.roll+travel/tyreRadius)%(2*Math.PI)
-      if(travel<0) this.pushPhase=(this.pushPhase-travel*2*Math.PI/spec.pushStride)%(2*Math.PI)
+      sampleWheels(this,this.world)
+      const rate=(this.yaw-yaw)/span
+      const lean=-spec.maxLean*Math.tanh(this.speed*rate/10.5)*MathUtils.smoothstep(this.speed,.5,3)
+      const rising=Math.abs(lean)<Math.abs(this.lean) || lean*this.lean<0
+      this.lean=MathUtils.damp(this.lean,lean,rising?spec.uprightRate:spec.leanRate,span)
     }
     this.braking=!!(brake && this.speed>=0 || gas && this.speed<0)
     finishMotion(this,dt,oldYaw,this.world)
-    const lean=-spec.maxLean*Math.tanh(this.speed*this.yawRate/10.5)*MathUtils.smoothstep(this.speed,.5,3)
-    const rising=Math.abs(lean)<Math.abs(this.lean) || lean*this.lean<0
-    this.lean=MathUtils.damp(this.lean,lean,rising?spec.uprightRate:spec.leanRate,dt)
     this.settling ||= Math.abs(this.lean)>.0002
   }
 }

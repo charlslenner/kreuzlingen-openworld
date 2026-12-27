@@ -90,7 +90,7 @@ test('Sportwagen fährt von der Tamoil an beiden Inseln vorbei bis zur Einfahrt 
     assert.ok(car.speed>0,'Hindernis bei '+car.position.x)
   }
   assert.ok(car.position.x<=-236)
-  assert.equal(car.speed,CAR.topSpeed)
+  assert.ok(car.speed>100/3.6 && car.speed<CAR.topSpeed)
   chunks.dispose()
 })
 

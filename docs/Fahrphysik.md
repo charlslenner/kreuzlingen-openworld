@@ -4,7 +4,72 @@ Für eine kleine Spurkorrektur kurz antippen oder den Daumen wenig aus der Mitte
 
 Im Auto zum Driften einlenken und die Handbremse kurz halten. Beim Loslassen gewinnen die Hinterräder wieder Haftung. Wer das Heck rascher abfangen will, lenkt kurz gegen. Das Motorrad hat keine Handbremse.
 
-## Mustang Foxbody 5.0 V8
+## Aktuelle Fahrphysik für alle spielbaren Autos und das Sportmotorrad
+
+### Ausprobieren im Spiel
+
+Für kleine Korrekturen die Taste kurz antippen. Nach einer Zehntelsekunde erreicht der Mustang in Fahrt rund 44 % des verfügbaren Radwinkels, nach zwei Zehntelsekunden 79 %. Beim Loslassen stellen sich die Räder kontinuierlich zurück. Die Touchfläche behält ihre Totzone und ihren analogen Bereich. Beim Rangieren bleibt die Lenkung direkt. Die Regeln zum Ein- und Aussteigen bleiben erhalten.
+
+- **Mustang** – Beim Herausbeschleunigen aus einer Kurve kann die Hinterachse nach aussen rutschen. Gas wegnehmen und kurz gegenlenken fängt sie ab.
+- **Drift** – Einlenken und die Handbremse ziehen. Die Hinterräder blockieren, die Vorderräder rollen weiter. Nach dem Loslassen kommt die Haftung schrittweise zurück. Auf der freien Prüffläche ergeben 0,35 s Lenken und anschliessend 1,4 s mit Handbremse bei anfangs 65 km/h ungefähr eine Viertelwendung. Mit 150 km/h und 2,5 s Handbremse gelingt eine halbe Drehung. Belag und Stösse verändern die Bahn.
+- **Motorrad** – Die Schräglage folgt der Querbeschleunigung. Die Maschine lenkt beim Aufrichten aus einer Kurve schneller um. Keine Handbremse, rückwärts höchstens 5 km/h mit den Füssen. Die NPC-Route bleibt auf 34 km/h ausgelegt.
+- **Kamera** – Die automatische Nachführung lässt die Front beim Einlenken vorausdrehen und berücksichtigt die tatsächliche Bewegung beim Driften. Der Blickpunkt liegt höchstens 1,85 m vor dem Fahrzeug. Freies Umschauen, Rückfahrblick, Unterführungen und die Fahrgastkamera bleiben verfügbar.
+
+### Messfahrten
+
+Alle Werte sind Spielwerte. Simulation in [drivingCheck.mjs](../scripts/drivingCheck.mjs) bei 60 Hz, ohne Verkehr. Die Beschleunigungsfahrt wiederholt einen freien 24-m-Abschnitt mit laufendem Motor und unverändertem Getriebe. Die Spalte «Endtempo» zeigt das Tempo nach 35 s Vollgas. Die Bremsung beginnt separat bei genau 100 km/h und läuft über die vorhandenen Geländehöhen. Auf der Stadtkarte sind viele freie Geraden wesentlich kürzer als der benötigte Anlauf.
+
+| Fahrzeug | Antrieb | Endtempo in km/h | 0–100 in s | Bremsweg in m |
+| --- | --- | ---: | ---: | ---: |
+| Mustang Foxbody | Heck | 220 | 3,30 | 26,23 |
+| AMG GT Black Series | Heck | 320 | 2,77 | 25,52 |
+| S6 Avant | Allrad | 270 | 3,35 | 26,41 |
+| Sportmotorrad | Heck | 290 | 2,78 | 28,62 |
+| Kleinwagen | Front | 150 / 165 | 6,25 / 5,58 | 28,84 |
+| Schrägheck | Front | 190 / 175 | 4,62 / 5,07 | 27,37 |
+| Limousinen | Heck | 200 / 220 | 4,20 / 4,00 | 26,78 |
+| Kombis | Front | 185 / 205 | 5,20 / 4,88 | 27,77 |
+| Kompakt-SUV | Allrad | 185 | 5,48 | 29,06 |
+| Lieferwagen | Front | 145 | 8,57 | 31,77 |
+
+Der Mustang erreicht 98 % seines Nenntempos nach rund 443 m, die Maschine nach 660 m, der Audi nach 672 m und der AMG nach 764 m. Aus vollem Nenntempo stiegen die Bremswege im gleichen Geländetest auf 125,68 m, 239,94 m, 196,45 m und 267,25 m. Beim Bremsen vor dem Kreisel an der Konstanzerstrasse bestimmt der Test den Bremspunkt deshalb aus der momentanen Geschwindigkeit.
+
+| Mustang bei 60 Hz | Bisher | Jetzt |
+| --- | ---: | ---: |
+| 0–100 km/h | 3,92 s | 3,30 s |
+| Bremsweg ab 100 km/h | 27,09 m | 26,23 m |
+| Seitenversatz nach 1 s, ab 60 km/h 0,1 s rechts ohne Gas | 25,32 cm | 32,54 cm |
+| Seitenversatz nach 1 s, ab 60 km/h 0,2 s rechts ohne Gas | 64,81 cm | 104,81 cm |
+| Wartezeit nach Abbremsen aus 60 km/h bis rückwärts | 0,35 s | 0,12 s |
+| Drehung nach 0,3 s Handbremse und Lenken, dann 1,3 s frei | 13,59° | 12,80° |
+| Gleiches Manöver mit 0,2 s Gegenlenken | 8,50° | 8,05° |
+| Rückstand der Kamera nach 1,25 s Gas und 0,65 s Lenken | 6,62° | 13,31° |
+
+Bei 30, 60 und 120 Hz betrug der Bremsweg des Mustang aus 100 km/h jeweils 26,23 m. Der Kreis des Fahrzeugmittelpunkts bei 6 km/h misst weiterhin 9,48 m im Durchmesser. Nach dem Handbremsimpuls aus 60 km/h dreht der Wagen von 6,52° beim Loslassen auf 12,80° weiter. Dies misst die Änderung der Fahrzeugrichtung. Der Winkel zwischen Fahrtrichtung und Karosserie ist eine andere Grösse.
+
+### Technische Umsetzung und Referenz
+
+Als Referenz dient der lokale reVC-Stand `a26fff4a`. Die Regelung wurde für das vorhandene JavaScript-Spiel eigenständig umgesetzt. Fahrzeugdaten, Kennlinien und Antriebseinteilung sind für Kreuzlingen abgestimmt. Die externen reVC-Fahrzeugdaten aus `HANDLING.CFG` lagen nicht vor. Die Referenz blieb unverändert. Die Umsetzung enthält keine C++-Dateien oder Assets von reVC. Die Hinweise zur lokalen Referenz und zu offenen Rechtefragen vor einer Veröffentlichung stehen auch in [Kampf-KI.md](Kampf-KI.md).
+
+- **Eingabe** – Wie in `CAutomobile::ProcessControlInputs` folgt eine normierte Achse der Eingabe, danach bestimmt eine quadratische Kennlinie den Winkel. [driving.js](../src/driving.js) verwendet eine zeitstabile Exponentialfunktion. Eine reduzierte Geschwindigkeitsbegrenzung des Radwinkels bleibt für enge Strassen aktiv. Einlenkhilfe, Rückstellung und Gegenlenkhilfe sind schwächer. [scooter.js](../src/scooter.js) berücksichtigt wie die Motorradsteuerung von reVC zusätzlich Tempo und Neigung.
+- **Antrieb** – Nach den Grundideen von `HandlingMgr.cpp` und `Transmission.cpp` bestimmen Gang, Drehmoment, Luftwiderstand, Stirnfläche, Masse, Belag und Motorschaden das Endtempo. In [powertrain.js](../src/powertrain.js) dient `topSpeed` zur Auslegung der Übersetzungen. Oberhalb des Nenntempos kann der Wagen ausrollen. Der Mustang schaltet bei rund 54, 91, 132 und 176 km/h hoch. Motorgeräusch und Physik verwenden dieselben Schaltschwellen. Bei den Autos dauert der Gasaufbau beim Anfahren 0,25 s, der Bremsdruckaufbau 0,09 s, die Pause vor dem Rückwärtsgang 0,10 s.
+- **Kontakt** – [tyres.js](../src/tyres.js) berechnet wie `CVehicle::ProcessWheel` den Kontakt jedes Rads getrennt. Radlast, Untergrund, Längskraft, Seitenführung, Blockieren und Erholung wirken auf Kraft und Drehmoment. Das Modell bleibt eine ebene Fahrdynamik mit separater Federung. Bei einer Kuppe reduziert die Betriebsbremse auf der Gegenseite eines abgehobenen Rads den Druck. Das verhindert ein einseitiges Überbremsen. Der Handbremshebel greift ausschliesslich hinten.
+- **Welt und Darstellung** – Pro 120-Hz-Takt wird die Strecke weiter unterteilt. Kollisionen berücksichtigen auch bei langen Bildern die zurückgelegte Strecke. Die [Kamera](../src/camera.js) kombiniert den Nachlauf der klassischen reVC-Fahrzeugkamera mit der freien Sicht. [chunks.js](../src/chunks.js) lädt bei 320 km/h bis zu 128 m zusätzlich in Fahrtrichtung vor. Die Spielgrenze bleibt gleich.
+- **Fahrzeugwahl** – Die Antriebsanteile und Übersetzungen sind in [config.js](../src/config.js) hinterlegt. Die neuen Geschwindigkeiten gelten bei Spielerfahrt. Verkehrsplanung, Linienbusse und E-Scooter behalten ihre eigenen Vorgaben.
+
+### Prüfungen wiederholen
+
+```sh
+npm test
+node scripts/drivingCheck.mjs
+node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006
+npm run build
+npm run standalone
+```
+
+Der Verkehrstest mit den drei Startwerten umfasste 162’000 Schritte. Die Spielfigur blieb bei der Station. Es gab keine Fahrzeug- oder Personenkontakte und keine Umplatzierungen. Der längste einzelne Halt dauerte 54 s. Unfälle und Schäden wurden separat geprüft. Die Browserprüfungen auf Windows mit Edge und Touch-Emulation decken keine echte iPhone-Hardware und kein Safari ab.
+
+## Früherer Stand mit Mustang und 100-km/h-Limit
 
 Der offene Mustang ersetzt das Keilcoupé. Wer in einer engen Kurve kräftig Gas gibt, lässt das Heck etwas nach aussen rutschen. Beim Gaswegnehmen gewinnen die Hinterreifen wieder Seitenhaftung. Die Handbremse bleibt für stärkere Drifts verfügbar. Beim Rangieren mit 6 km/h beschreibt der Fahrzeugmittelpunkt bei vollem Lenkeinschlag einen Kreis mit 9,48 m Durchmesser (Messung bei 60 Hz).
 
@@ -143,7 +208,7 @@ Bei einer separaten Speicherprüfung wechselte die Position fünfmal von der Kon
 
 Die lokalen Prüfprotokolle und Aufnahmen liegen unter `.tools/v090/physik/`. Ein echtes iPhone und Safari wurden hier nicht geprüft.
 
-## Abstimmung im Quellcode
+## Frühere Abstimmung vor der Umstellung
 
 Alle Steuerparameter stehen in [config.js](../src/config.js). Winkel sind intern in Radiant, Zeiten in Sekunden und Geschwindigkeiten in m/s angegeben.
 

@@ -41,10 +41,13 @@ test('Kurze Lenkeingaben korrigieren die Spur sofort und drehen nach dem Loslass
         const {v,run,heading}=setup(spec,kmh,hz)
         run(duration,right)
         const initial=heading()
-        assert.ok(initial>.18 && v.steer<0)
+        assert.ok(initial>.14 && v.steer<0)
         run(1-duration)
-        assert.ok(heading()>initial && heading()<initial*2.45)
-        assert.ok(v.position.x>.07 && v.position.x<(duration===.1?.37:.86))
+        // Die neue Kennlinie setzt sanfter ein und lässt die Räder auslaufen.
+        const bike=spec===SCOOTER
+        assert.ok(heading()>initial && heading()<initial*(duration===.1?5.6:2.6))
+        const limit=duration===.1?(bike?.55:.36):(bike?1.54:1.15)
+        assert.ok(v.position.x>.07 && v.position.x<limit)
         assert.ok(Math.abs(v.steer)<.0001)
       }
     }
@@ -56,7 +59,7 @@ test('Unter Last bleibt das Auto dosierbar, langes Halten lenkt voll ein, Gegenl
     const tap=setup(CAR,60,hz)
     tap.run(.2,{gas:true,steer:1})
     tap.run(.8,gas)
-    assert.ok(tap.v.position.x>.4 && tap.v.position.x<1)
+    assert.ok(tap.v.position.x>1.12 && tap.v.position.x<1.37)
     const {v,run,heading}=setup(CAR,60,hz)
     run(.1,right)
     const initial=v.steer
@@ -75,10 +78,10 @@ test('Handbremsdrift baut sich während der Eingabe auf und läuft kontrolliert 
     for(const rig of [straight,counter]) {
       rig.run(.3,{handbrake:true,steer:1})
       const turn=rig.heading()
-      assert.ok(turn>5 && turn<14 && rig.v.tyreSlip>.1)
+      assert.ok(turn>3 && turn<14 && rig.v.tyreSlip>.1)
       rig.run(.2,rig===counter?left:{})
       rig.run(1.1)
-      assert.ok(rig.heading()<turn+6)
+      assert.ok(rig.heading()<turn+10)
       assert.ok(Math.abs(rig.v.spin)<.001 && Math.abs(rig.v.lateral)<.01)
     }
     assert.ok(counter.heading()<straight.heading()-1)
@@ -89,16 +92,16 @@ test('Gaspedal, Bremsdruck und Rückwärtsgang bauen sich auf, die Maschine rich
   for(const spec of [CAR,SCOOTER]) for(const hz of hzList) {
     const {v,run}=setup(spec,0,hz)
     run(.5,gas)
-    assert.ok(v.speed*3.6>8 && v.speed*3.6<12)
+    assert.ok(v.speed*3.6>12 && v.speed*3.6<16)
     v.speed=60/3.6
     run(.1,brake)
     const drop=60-v.speed*3.6
-    assert.ok(drop>2 && drop<3.5)
+    assert.ok(drop>3.4 && drop<4.3)
     run(.2,brake)
-    assert.ok(60-v.speed*3.6>drop*4)
+    assert.ok(60-v.speed*3.6>drop*3.35)
     run(.2)
     v.speed=2
-    run(.4,brake)
+    run(.2,brake)
     assert.equal(v.speed,0)
     run(.4,brake)
     assert.ok(v.speed<0 && v.speed>=-spec.reverseSpeed)

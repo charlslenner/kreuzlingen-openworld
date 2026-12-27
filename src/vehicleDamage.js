@@ -52,6 +52,10 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
       add('hood',centre?1:.78)
       if(severity>6) {
         add('engine',centre?1:.63)
+        // Auch nach der letzten sichtbaren Schadensstufe kann ein
+        // besonders harter Fronttreffer weitere Motorleistung kosten.
+        // Massgebend ist der eigene Geschwindigkeitsverlust, kein Streifen.
+        d.engineLoss=Math.max(d.engineLoss??0,.26*MathUtils.smoothstep(Math.min(dv,closing),28,68))
         if(spec===CAR) d.engineTime=d.time
       }
       if(severity>7) add('windshield',centre?.82:.52)
@@ -86,7 +90,7 @@ export function damageContact(v,dx,dz,closing,impulse,along,material) {
   for(const key of ['frontBumper','rearBumper','hood']) {
     if(!bike && d.zones[key]>=3.96 && !(key in d.detached)) d.detached[key]=d.time
   }
-  v.powerFactor=1-.42*MathUtils.smoothstep(d.zones.engine??0,2.2,4)
+  v.powerFactor=1-(.42+(d.engineLoss??0))*MathUtils.smoothstep(d.zones.engine??0,2.2,4)
 }
 
 // In der Normalfahrt bleibt das Original aus dem GLB unverändert. Erst

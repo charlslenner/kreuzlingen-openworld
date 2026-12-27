@@ -108,14 +108,20 @@ test('Beide Fahrzeuge gleiten bei flachem Kontakt an der Tankinsel entlang',t=>{
   }
 })
 
-test('Konstanzerstrasse – aus Höchstgeschwindigkeit vor dem Kreisel anhalten',t=>{
+test('Konstanzerstrasse – aus über 140 km/h vor dem Kreisel anhalten',t=>{
   const game=setup(t)
   for(const spec of [CAR,SCOOTER]) {
     const {vehicle,p,tick}=start(game,spec,-5,32.22,Math.PI/2)
-    for(let i=0;i<400 && p.x> -207;i++) tick({gas:true})
-    assert.ok(p.x<=-207)
-    assert.equal(vehicle.speed,spec.playerTopSpeed??spec.topSpeed)
-    for(let i=0;i<90 && vehicle.speed>0;i++) tick({brake:true})
+    // Mit dem aktuellen Tempo den Bremspunkt neu bestimmen. Dazu kommen
+    // Druckaufbau und die Strecke bis zum nächsten Simulationsschritt.
+    const decel=1.08*(spec.playerBraking??spec.braking)
+    for(let i=0;i<400;i++) {
+      const v=vehicle.speed
+      if(p.x+232<=v*v/(2*decel)+.04*v) break
+      tick({gas:true})
+    }
+    assert.ok(vehicle.speed>140/3.6 && p.x> -205)
+    for(let i=0;i<150 && vehicle.speed>0;i++) tick({brake:true})
     assert.equal(vehicle.speed,0)
     assert.ok(p.x> -236 && p.x< -230)
     assert.ok(Math.abs(p.z-32.22)<.05)

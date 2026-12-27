@@ -1,5 +1,6 @@
 import { MathUtils } from 'three'
 import { GEARS } from './config.js'
+import { gearIndex } from './powertrain.js'
 
 // 5.0 H.O. mit Kreuzkurbelwelle. Pro 720° zünden vier Zylinder je Bank.
 // Aus den beiden Endrohren hört man ungleiche Abstände von 90°, 180° und
@@ -126,10 +127,7 @@ export function motorWave(ctx,kind) {
 }
 
 export function transmission(kind,speed,gear=0) {
-  const {limits}=GEARS[kind]
-  while(gear<limits.length-1 && speed>limits[gear]*.924) gear++
-  while(gear>0 && speed<limits[gear-1]*.71) gear--
-  return gear
+  return gearIndex(GEARS[kind].limits,speed,gear)
 }
 
 export class EngineSound {

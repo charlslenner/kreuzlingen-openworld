@@ -4,7 +4,7 @@ import { BoxGeometry, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Rayca
 import { haupt } from '../src/area.js'
 import { Car } from '../src/car.js'
 import { createCarShadow } from '../src/carModel.js'
-import { CAR, WORLD } from '../src/config.js'
+import { CAR, WORLD, FLEET_SPECS, SCOOTER } from '../src/config.js'
 import { alignVehicle, floorHeight } from '../src/roadSurface.js'
 import { fadeSunShadows, shadowCentre, shadowPoint, shadowRange, sunDirection, sunHeight } from '../src/shadowFade.js'
 import { setupSunShadows, SunLayer } from '../src/sunShadows.js'
@@ -56,7 +56,10 @@ test('Alle Lichtstufen decken den Übergang auch bei Höchstgeschwindigkeit ab',
   for(const layer of [Near,Mid,Moving]) {
     const [start,end]=shadowRange(layer)
     assert.ok(start>0 && start<end)
-    assert.ok(end+layer.step+CAR.topSpeed*.06+layer.extent/layer.size<layer.extent)
+    for(const spec of [CAR,SCOOTER,...FLEET_SPECS]) {
+      const step=(spec.playerTopSpeed??spec.topSpeed)*.06
+      assert.ok(end+layer.step+step+layer.extent/layer.size<layer.extent)
+    }
   }
   assert.ok(shadowRange(Mid)[1]>WORLD.treeView+16)
   assert.ok(WORLD.treeShadow>WORLD.treeView+Mid.step+12)

@@ -83,7 +83,7 @@ test('Massiver Aufprall, abgelöste Teile, Rauch und Bremsspuren nutzen begrenzt
   v.position.set(0,0,0)
   v.contact=v.yaw=0
   v.speed=10
-  v.tyreSlip=.9
+  v.tyreSlip=v.wheels[2].slide=v.wheels[3].slide=.9
   front(v,25)
   for(let i=0;i<3;i++) updateDamageVisuals(v,parts)
   assert.equal(parts.hood.visible,false)

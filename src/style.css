@@ -171,6 +171,19 @@ dialog { max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,
   dl { font-size:12px }
   dialog { padding:18px 12px }
 }
+/* Am kleinen Bildschirm die Reifen auch bei Schräglage sichtbar lassen.
+   Die Daumenflächen und der sichere Abstand am unteren Rand bleiben frei. */
+@media (orientation:landscape) and (max-height:440px), (orientation:portrait) and (max-height:700px) {
+  #speed { font-size:11px; gap:6px; padding:5px 12px 5px 8px }
+  #gear { width:24px; height:24px; font-size:13px }
+  #kmh { font-size:21px }
+}
+@media (orientation:landscape) and (max-height:440px) {
+  #speed { bottom:max(6px,env(safe-area-inset-bottom)) }
+}
+@media (orientation:portrait) and (max-height:700px) {
+  #speed { bottom:calc(var(--bottom) + var(--size)*1.15) }
+}
 @media(max-height:500px) {
   dialog { width:min(78vw,540px); padding:12px 20px }
   h1 { font-size:22px; margin:2px 0 }

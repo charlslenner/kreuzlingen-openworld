@@ -9,7 +9,7 @@ import { CollisionWorld } from '../src/collision.js'
 import { FollowCamera } from '../src/camera.js'
 
 const degrees=180/Math.PI
-const speeds=[12,30,50,60,90,100]
+const speeds=[12,30,50,60,90,100,140,180,220,270,290,320]
 const gas={gas:true},brake={brake:true},right={steer:1}
 const drift={handbrake:true,steer:1},left={steer:-1},coast={}
 function rig(spec,hz,kmh=0) {
@@ -46,13 +46,14 @@ function stop(spec,hz,kmh) {
   const {v,tick,run}=rig(spec,hz,kmh)
   run(.1,brake)
   const drop=kmh-v.speed*3.6
-  for(let i=0;i<5*hz && v.speed>0;i++) tick(brake)
-  if(v.speed!==0) throw new Error('Stillstand verfehlt')
-  const distance=-v.position.z
+  for(let i=0;i<10*hz && v.speed>0;i++) tick(brake)
+  if(v.speed!==0 || Math.abs(v.lateral)>.1)
+    throw new Error('Stillstand verfehlt bei '+kmh+' km/h, '+(spec.label??(spec===CAR?'Mustang':'Motorrad')))
+  const distance=-v.position.z,offset=v.position.x
   let delay=0
   while(v.speed>=0 && delay<2) { tick(brake); delay+=1/hz }
   run(1,brake)
-  return {drop,distance,delay,reverse:v.speed*3.6}
+  return {drop,distance,offset,delay,reverse:v.speed*3.6}
 }
 
 function curves(spec,hz,kmh) {
@@ -81,17 +82,29 @@ function model(spec,hz) {
   const {v,tick}=rig(spec,hz)
   const top=(spec.playerTopSpeed??spec.topSpeed)*3.6
   const times={}
-  for(let n=1;n<=hz*12;n++) {
+  const marks=speeds.filter(s=>s<top-.2)
+  // Der Auslauf nähert sich dem Nenntempo. Auf einer geraden Prüfbahn
+  // alle 24 m auf den flachen Anfang zurücksetzen, ohne Antrieb oder Gang zurückzusetzen.
+  let metres=0
+  for(let n=1;n<=hz*35;n++) {
+    if(Math.abs(v.position.z)>24) v.position.z=0
+    const z=v.position.z
     tick(gas)
+    metres+=Math.abs(v.position.z-z)
     if(n===hz*.5) times.start=v.speed*3.6
-    for(const s of [...speeds,top]) if(v.speed*3.6>=s-1e-8) times[s]??=n/hz
-    if(times[top]) break
+    for(const s of marks) if(v.speed*3.6>=s) times[s]??=n/hz
+    if(!times.nearTop && v.speed*3.6>=.98*top) {
+      times.nearTop=n/hz
+      times.nearMetres=metres
+    }
   }
+  times.terminal=v.speed*3.6
+  if(Math.abs(times.terminal-top)>.4) throw new Error('Nenntempo verfehlt, '+times.terminal+' statt '+top)
   const parking=rig(spec,hz,6)
   for(let i=0;i<hz;i++) { parking.v.speed=6/3.6; parking.tick(right) }
   const diameter=2*parking.v.speed/Math.abs(parking.v.yawRate)
   const checks={}
-  for(const s of speeds.filter(s=>s<=top+1e-8)) {
+  for(const s of new Set([...marks,Math.round(top)])) {
     const straight=rig(spec,hz,s)
     straight.run(1)
     checks[s]={straight:straight.v.position.x,coast:straight.v.speed*3.6,

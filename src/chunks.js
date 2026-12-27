@@ -1,5 +1,6 @@
 import { Group } from 'three'
 import { WORLD } from './config.js'
+import { centre } from './area.js'
 import { createIndex, distance, keyFor } from './spatial.js'
 import { neighbourhood, registerObstacles } from './neighbourhood.js'
 import { groundTile, releaseGround } from './groundTiles.js'
@@ -96,14 +97,20 @@ export class ChunkManager {
     this.train.plan(x,z)
     const {chunk,view,preload,hysteresis}=WORLD
     const radius=view+preload
-    // Add a forward corridor at driving speed without loading a larger
-    // circle in every direction. Coverage includes one extra chunk.
+    // Bei hoher Geschwindigkeit nur in Fahrtrichtung weiter vorladen.
+    // Am Rand reicht der Datenpuffer noch einen Abschnitt über die Sicht.
     const speed=Math.hypot(velocity.x,velocity.z)
-    const lead=Math.min(chunk,Math.max(0,speed-9)*3)
+    const buffer=chunk+Math.max(0,WORLD.radius-Math.hypot(x-centre[0],z-centre[1]))
+    const lead=Math.min(2*chunk,buffer,Math.max(0,speed-9)*3,Math.max(chunk,speed*WORLD.drivePreload))
     const aheadX=x+velocity.x*lead/(speed||1), aheadZ=z+velocity.z*lead/(speed||1)
-    const range=radius+this.overhang+lead
+    const range=radius+this.overhang
+    // Bei 320 km/h die ersten 37 m der Strecke schon in der kommenden
+    // Detailstufe aufbauen. Sichtbar bleibt der aktuelle Bildausschnitt.
+    const seconds=Math.min(lead/(speed||1),WORLD.driveDetail)
+    const nextX=x+velocity.x*seconds,nextZ=z+velocity.z*seconds
+    const detail=bounds=>Math.min(distance(bounds,x,z),distance(bounds,nextX,nextZ))
     const lookX=x-chunk*Math.sin(yaw),lookZ=z-chunk*Math.cos(yaw)
-    const priority=(cell,d)=>Math.min(d,distance(cell.bounds,aheadX,aheadZ),
+    const priority=(cell,d)=>Math.min(d,distance(cell.bounds,nextX,nextZ),distance(cell.bounds,aheadX,aheadZ)+lead*.25,
       distance(cell.bounds,lookX,lookZ)+chunk/3)
     const reach=cell=>Math.min(distance(cell.bounds,x,z),distance(cell.bounds,aheadX,aheadZ))
     for(const [key,entry] of this.active) {
@@ -112,8 +119,8 @@ export class ChunkManager {
         this.active.delete(key)
       }
     }
-    for(let i=Math.floor((x-range)/chunk);i<=Math.floor((x+range)/chunk);i++)
-      for(let j=Math.floor((z-range)/chunk);j<=Math.floor((z+range)/chunk);j++) {
+    for(let i=Math.floor((Math.min(x,aheadX)-range)/chunk);i<=Math.floor((Math.max(x,aheadX)+range)/chunk);i++)
+      for(let j=Math.floor((Math.min(z,aheadZ)-range)/chunk);j<=Math.floor((Math.max(z,aheadZ)+range)/chunk);j++) {
         if(this.active.has(keyFor(i,j))) continue
         const cell=this.index.cell(i,j)
         if(reach(cell)>radius) continue
@@ -125,8 +132,8 @@ export class ChunkManager {
     for(const entry of this.active.values()) {
       const {cell,level}=entry
       const d=distance(cell.bounds,x,z)
-      const next=detailLevel(d,level)
-      const siteNext=cell.siteBounds ? detailLevel(distance(cell.siteBounds,x,z),entry.siteLevel) : undefined
+      const next=detailLevel(Math.min(d,distance(cell.bounds,nextX,nextZ)),level)
+      const siteNext=cell.siteBounds ? detailLevel(detail(cell.siteBounds),entry.siteLevel) : undefined
       entry.distance=d
       this.present(cell.key)
       const useModels=Boolean(this.treeModels && cell.trees.length)
@@ -144,17 +151,17 @@ export class ChunkManager {
       entry.priority=priority(cell,d)+(level===undefined ? 0 : 12)
       this.queue.push(entry)
     }
-    this.planSkyline(x,z,lead,reach,priority)
+    this.planSkyline(x,z,aheadX,aheadZ,reach,priority)
     this.syncTrees()
     this.queue.sort((a,b)=>a.priority-b.priority)
   }
 
   // Die Fernansicht besitzt weder Hindernisse noch Texturen. Sie bleibt
   // während der Vorbereitung der nächsten Stufe als vollständige Kachel da.
-  planSkyline(x,z,lead,reach,priority) {
+  planSkyline(x,z,aheadX,aheadZ,reach,priority) {
     const {chunk,buildingView,buildingMedium,preload,hysteresis}=WORLD
     const radius=buildingView+preload
-    const range=radius+this.overhang+lead+hysteresis
+    const range=radius+this.overhang+hysteresis
     this.distantQueue.length=0
     for(const [key,item] of this.distant) {
       const near=this.active.get(key)
@@ -164,8 +171,8 @@ export class ChunkManager {
         this.distant.delete(key)
       }
     }
-    for(let i=Math.floor((x-range)/chunk);i<=Math.floor((x+range)/chunk);i++)
-      for(let j=Math.floor((z-range)/chunk);j<=Math.floor((z+range)/chunk);j++) {
+    for(let i=Math.floor((Math.min(x,aheadX)-range)/chunk);i<=Math.floor((Math.max(x,aheadX)+range)/chunk);i++)
+      for(let j=Math.floor((Math.min(z,aheadZ)-range)/chunk);j<=Math.floor((Math.max(z,aheadZ)+range)/chunk);j++) {
         const key=keyFor(i,j)
         let item=this.distant.get(key)
         if(!item) {

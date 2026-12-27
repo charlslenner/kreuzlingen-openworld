@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
 import { terrain, worldY } from './terrain.js'
 import { soffit } from './underpass.js'
-import { CAMERA, FIGHT_CAMERA, MOVEMENT, CAR, SCOOTER } from './config.js'
+import { CAMERA, FIGHT_CAMERA, MOVEMENT } from './config.js'
 
 const angle = a=>Math.atan2(Math.sin(a),Math.cos(a))
 
@@ -26,7 +26,7 @@ export class FollowCamera {
     this.fight=this.swivel=this.goal=this.checkIn=0
     this.reversing=false
     this.kick=this.kickSpeed=this.lookAhead=this.reverseTime=this.brakeDive=0
-    this.side=this.sideSpeed=this.sway=this.impactTime=0
+    this.side=this.sideSpeed=this.sway=this.impactTime=this.fast=0
   }
 
   punch(side,strength=1) {
@@ -172,9 +172,12 @@ export class FollowCamera {
     const speed=Math.abs(subject.speed)
     const moving=speed>.1
     const scooter=subject.cameraYaw!==undefined
-    const pace=driving ? speed/(scooter ? SCOOTER.playerTopSpeed : subject.spec?.topSpeed??CAR.topSpeed) :
+    // Dasselbe Strassentempo vermittelt in allen Fahrzeugen denselben
+    // Vorhalt, unabhängig von Übersetzung und möglicher Endgeschwindigkeit.
+    const pace=driving ? Math.min(1,speed/CAMERA.cruiseSpeed) :
       MathUtils.smoothstep(speed,MOVEMENT.walk,MOVEMENT.run)
-    const boost=this.passenger ? 0 : Math.min(1,pace)*(driving ? CAMERA.driveFov : CAMERA.sprintFov)
+    const fast=driving ? MathUtils.smoothstep(speed,CAMERA.cruiseSpeed,CAMERA.fastSpeed) : 0
+    const boost=this.passenger ? 0 : driving ? pace*CAMERA.driveFov+fast*CAMERA.fastFov : pace*CAMERA.sprintFov
     this.fovBoost=MathUtils.damp(this.fovBoost,boost,5,dt)
     const fov=(this.camera.aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
     if(Math.abs(this.camera.fov-fov)>.01) {
@@ -193,16 +196,25 @@ export class FollowCamera {
         if(this.reversing) this.forwardPitch=this.targetPitch
         this.targetPitch=this.reversing ? .46 : this.forwardPitch
       }
-      // Ein Teil der tatsächlichen Bewegungsrichtung bleibt beim Driften
-      // im Blick. Das verhindert, dass die Kamera dem Heck hinterherjagt.
-      const drift=driving && !scooter && subject.speed>2 ?
-        Math.atan2(-subject.lateral,subject.speed)*CAMERA.driftFollow : 0
-      const lead=MathUtils.clamp(drift,-.31,.31)
+      // Die Fahrt zieht die Kamera hinter sich her. Beim Driften folgt
+      // der Blick vorwiegend der Bahn, ohne bei einem Dreher umzuschlagen.
+      const forward=subject.cameraYaw??subject.yaw
+      const travel=subject.velocity
+      const trailing=driving && !this.reversing && !transition && subject.speed>2
+      const drift=trailing && travel && (travel.x || travel.z) ?
+        angle(Math.atan2(-travel.x,-travel.z)-forward)*CAMERA.driftFollow : 0
+      const lead=MathUtils.clamp(drift,-.49,.49)
       const door=transition ? transition.point.side*(scooter?-1:1)*1.28 : 0
-      const heading=(subject.cameraYaw ?? subject.yaw)+(this.reversing && !transition?Math.PI:0)+lead+door
+      const heading=forward+(this.reversing && !transition?Math.PI:0)+lead+door
       const delta=angle(heading-this.yaw)
       const corner=MathUtils.smoothstep(Math.abs(subject.yawRate||0),.12,.62)
-      const rate=driving?MathUtils.lerp(CAMERA.followStraight,CAMERA.followVehicle,corner):CAMERA.follow
+      let rate=driving?MathUtils.lerp(CAMERA.followStraight,CAMERA.followVehicle,corner):CAMERA.follow
+      if(trailing) {
+        // Bei seitlicher Fahrt wächst die Winkeländerung mit dem pro
+        // Sekunde zurückgelegten Weg und sinkt mit dem Kameraabstand.
+        const pull=MathUtils.clamp(speed/Math.max(1,this.distance),1.8,CAMERA.followVehicle)
+        rate=MathUtils.lerp(rate,pull,CAMERA.trail*corner)
+      }
       const step=MathUtils.clamp(delta*(1-Math.exp(-rate*dt)),-CAMERA.maxTurn*dt,CAMERA.maxTurn*dt)
       this.targetYaw=this.yaw+=step
       if(Math.abs(delta)<.002 && !transition) this.alignCar=false
@@ -223,15 +235,29 @@ export class FollowCamera {
     // Sekunden verzögert. Diese Zeit ausgleichen, damit der sichtbare
     // Vorhalt das Heck auch bei längeren Bildern nicht abschneidet.
     const auto=driving && !this.looking && !this.delay && !transition
-    this.lookAhead=MathUtils.damp(this.lookAhead,auto?Math.min(1,pace):0,5.8,dt)
+    this.lookAhead=MathUtils.damp(this.lookAhead,auto?pace:0,5.8,dt)
+    this.fast=MathUtils.damp(this.fast,auto?fast:0,5.8,dt)
     const lag=dt>0?dt/Math.expm1(CAMERA.focusRate*dt):0
-    const lead=driving ? lag+this.lookAhead*CAMERA.driveAhead : .014
+    // Nur den sichtbaren Vorhalt begrenzen. Die Zeitkorrektur verhindert
+    // auch bei 320 km/h das Wandern des Hecks mit der Bildrate.
+    const vx=subject.velocity?.x||0,vz=subject.velocity?.z||0
+    const lead=driving ? lag+this.lookAhead*Math.min(CAMERA.driveAhead,CAMERA.maxAhead/Math.max(1,Math.hypot(vx,vz))) : .014
     const x=transition?MathUtils.lerp(p.x,transition.point.x,.52):p.x
     const z=transition?MathUtils.lerp(p.z,transition.point.z,.52):p.z
     const portrait=this.camera.aspect<.8
     const weight=fighting?this.fight*(portrait?FIGHT_CAMERA.portraitFocus:FIGHT_CAMERA.focus):0
-    this.focus.x=damp(this.focus.x,x+(subject.velocity?.x||0)*lead+(weight?(q.x-x)*weight:0))
-    this.focus.z=damp(this.focus.z,z+(subject.velocity?.z||0)*lead+(weight?(q.z-z)*weight:0))
+    this.focus.x=damp(this.focus.x,x+vx*lead+(weight?(q.x-x)*weight:0))
+    this.focus.z=damp(this.focus.z,z+vz*lead+(weight?(q.z-z)*weight:0))
+    // Den Restweg der Feder nach einem abrupten Richtungswechsel mitprüfen.
+    if(auto) {
+      const dx=this.focus.x-p.x,dz=this.focus.z-p.z
+      const r2=dx*dx+dz*dz
+      if(r2>CAMERA.maxAhead**2) {
+        const scale=CAMERA.maxAhead/Math.sqrt(r2)
+        this.focus.x=p.x+dx*scale
+        this.focus.z=p.z+dz*scale
+      }
+    }
     this.impactTime=Math.max(0,this.impactTime-dt)
     if(driving && !this.impactTime && (subject.impact>1 || subject.landing>.7)) {
       this.impactTime=.12
@@ -282,8 +308,23 @@ export class FollowCamera {
       return true
     }
     let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-
-      this.kick+this.lookAhead*CAMERA.speedDistance-this.brakeDive*CAMERA.brakeDistance
+      this.kick+this.lookAhead*CAMERA.speedDistance+this.fast*CAMERA.fastDistance-this.brakeDive*CAMERA.brakeDistance
     if(transition) desired=CAMERA.walk+.54
+    // Im Hochformat kann beim Driften eine Ecke seitlich aus dem Bild
+    // ragen. Das Fahrzeugrechteck auf beide seitlichen Frustum-Ebenen
+    // projizieren und Platz für die gedämpfte Kamerabewegung lassen.
+    if(portrait && driving && subject.spec) {
+      const {halfWidth,halfLength,riderHeight,height}=subject.spec
+      const {x:dx,y:dy,z:dz}=this.direction
+      const c=Math.cos(subject.yaw),s=Math.sin(subject.yaw)
+      const up=worldY(p)-this.focus.y+(dy>0?(riderHeight??height):0)
+      const scale=1/((transition?.92:.82)*this.camera.aspect*Math.tan(this.camera.fov*Math.PI/360))
+      for(const side of [-scale,scale]) {
+        const nx=dx+side*Math.cos(orbit),nz=dz-side*Math.sin(orbit)
+        const extent=halfWidth*Math.abs(nx*c-nz*s)+halfLength*Math.abs(nx*s+nz*c)
+        desired=Math.max(desired,nx*(p.x-this.focus.x)+nz*(p.z-this.focus.z)+dy*up+extent)
+      }
+    }
     if(this.fight) desired+=.18*this.fight
     // Schon vor dem Portal die steile Draufsicht unter das Deck führen.
     // Normale Blickwinkel bleiben frei, auch wenn die Kamera zurückschwenkt.

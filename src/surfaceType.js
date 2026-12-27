@@ -77,14 +77,41 @@ export function surfaceType({x,y,z},cell) {
   return 'grass'
 }
 
+// Radfolge wie in roadSurface.js. Die vier Reifen können auf verschiedenen
+// Belägen stehen. Auch beim Drehen auf der Stelle neu abtasten.
+function wheelSurfaces(v,index) {
+  const {x,y,z}=v.position,{halfTrack,wheelbase,axleCentre=0}=v.spec
+  const c=Math.cos(v.yaw),s=Math.sin(v.yaw)
+  const point=v.surfacePoint??={}
+  point.y=y
+  const road=v.wheelRoad??={grip:0,drag:0}
+  let grip=0,drag=0
+  for(let i=0;i<4;i++) {
+    const u=i%2?halfTrack:-halfTrack,b=axleCentre+(i<2?-.5:.5)*wheelbase
+    point.x=x+u*c+b*s
+    point.z=z-u*s+b*c
+    const cell=index.cell(Math.floor(point.x/WORLD.chunk),Math.floor(point.z/WORLD.chunk))
+    const kind=surfaceType(point,cell)
+    const surface=SURFACES[kind==='shop'?'concrete':kind]
+    v.wheels[i].surface=surface
+    grip+=surface.grip
+    drag+=surface.drag
+  }
+  road.grip=grip*.25
+  road.drag=drag*.25
+  v.coverYaw=v.yaw
+}
+
 export function roadGrip(v,chunks) {
   const {x,z}=v.position
-  if(chunks?.index && ((x-v.coverX)**2+(z-v.coverZ)**2>=.28**2 || v.coverX===undefined)) {
+  if(chunks?.index && ((x-v.coverX)**2+(z-v.coverZ)**2>=.28**2 ||
+    v.coverX===undefined || v.wheels && Math.abs(v.yaw-v.coverYaw)>.1)) {
+    if(v.wheels) wheelSurfaces(v,chunks.index)
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
     const kind=surfaceType(v.position,cell)
     v.surface=kind==='shop'?'concrete':kind
     v.coverX=x
     v.coverZ=z
   }
-  return SURFACES[v.surface]
+  return chunks?.index && v.wheels ? v.wheelRoad : SURFACES[v.surface]
 }
