@@ -1,12 +1,21 @@
 import data from './a7Roads.json' with {type:'json'}
 import { project } from './area.js'
+import { passages } from './passages.js'
 
 // Die Stadt liefert die befahrbare Fläche bis zum Einschnitt. Streifen
 // nur auf den durchgehenden Achsen anbringen, die Kreiselarme frei lassen.
-export function motorwayApproach(owner,distribute,emit) {
-  for(const [points,from,to,signs] of [
-    [data.outbound,26,46,new Map([[29,'A7   Müllheim  ↑'],[40,'Girsberg  ↑']])],
-    [data.inbound,283,301,new Map([[295,'Kreuzlingen Nord  ↑']])]
+export function motorwayApproach(distribute,emit) {
+  for(const route of passages) {
+    if(route.kind!=='motorway') continue
+    const name=route.name.endsWith('Ost')?'A7 · Kreuzlingen Nord':'A7 · Girsbergtunnel'
+    for(const {a,b,covered} of route.spans) {
+      if(covered) break
+      distribute({name,main:true,p:[a.point(),b.point()]})
+    }
+  }
+  for(const [points,from,to] of [
+    [data.outbound,26,46],
+    [data.inbound,283,301]
   ]) {
     let phase=0
     for(let i=from;i<to;i++) {
@@ -22,13 +31,6 @@ export function motorwayApproach(owner,distribute,emit) {
       for(let t=0;t<n;t+=10) for(const d of [-3.3,3.3]) stripe(d,t,Math.min(n,t+10))
       for(let t=-phase;t<n;t+=18) stripe(0,Math.max(0,t),Math.min(t+6,n))
       phase=(phase+n)%18
-      if(!signs.has(i)) continue
-      const u=x-uz*6.1,v=z+ux*6.1,cell=owner(u,v),yaw=Math.atan2(-ux,-uz)
-      cell.signs.push({x:u,z:v,kind:'motorway',labels:[{name:signs.get(i),yaw,y:3.12,w:4.38,h:1.05}]})
-      cell.streetObjects??=[]
-      cell.streetObjects.push({boxes:[[u,v,.16,.16,3.7]],draw(batch) {
-        batch.pole(u,1.57,v,.078,3.14,0x747e85)
-      }})
     }
   }
 }

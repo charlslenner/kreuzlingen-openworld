@@ -3,6 +3,7 @@ import { unusFootprints } from './unusSite.js'
 import { egelseeFootprints,egelseeSchool } from './egelseeSite.js'
 import { customsRoofs } from './customs.js'
 import { doldenFootprints } from './doldenSite.js'
+import { berneggFootprints,berneggPark } from './berneggSite.js'
 import konstanz from './konstanz.json' with {type:'json'}
 import seam from './borderOsm.json' with {type:'json'}
 import { boundary } from './boundary.js'
@@ -69,7 +70,7 @@ if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
   throw Error('Detaildaten für den Testbereich neu erzeugen')
 if(String(residentialSurvey.origin)!==String(data.origin)) throw Error('Wohnhaus-Vermessung prüfen')
 const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced,
-  doldenFootprints,haldenFootprints,egelseeFootprints,unusFootprints).map(String))
+  doldenFootprints,haldenFootprints,egelseeFootprints,unusFootprints,berneggFootprints).map(String))
 const base=data.buildings.filter(b=>!replaced.has(String(b.p)))
 if(data.buildings.length-base.length!==replaced.size) throw Error('Geänderte Grundrisse prüfen')
 const projectModel=m=>({
@@ -154,6 +155,7 @@ schuetzenQuartier(buildings,project)
 schuetzenWest(buildings,project)
 schuetzenTrees(schuetzen,trees)
 egelseeSchool(buildings,project)
+berneggPark(roads,trees,project)
 // Die dokumentierten Achsen behalten ihre Kartenanker. Als bisherige
 // Schweizer Daten dienen nur die physischen Teile am Landespolygon.
 const outsideCustoms=[]

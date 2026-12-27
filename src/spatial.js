@@ -1,4 +1,5 @@
 import { haldenCuts } from './haldenSite.js'
+import { berneggCut,berneggDrive,berneggSign } from './berneggSite.js'
 import { unusCuts } from './unusSite.js'
 import { egelseeCuts,egelseePaving } from './egelseeSite.js'
 import { addBorder } from './customs.js'
@@ -101,6 +102,7 @@ export function createIndex(size=WORLD.chunk) {
   for(const p of parking) distribute(bounds(p),4,'parking',p)
   for(const row of bays) distribute(bounds(row.p),9,'bays',row)
   orientation(segment=>distribute(bounds(segment.p),7,'streets',segment),owner)
+  berneggSign(owner)
   function addStrip(strip) {
     if(strip.p) return distribute(bounds(strip.p),3,'roadPolygons',strip)
     owner(strip.x,strip.z).paint.push(strip)
@@ -115,8 +117,8 @@ export function createIndex(size=WORLD.chunk) {
   const east=rebstockAxis(roads)
   const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments,...haupt.segments])
   const plot=surface=>distribute(bounds(surface.p),4,'emmishofenPlots',surface)
-  for(const p of [doldenCut,doldenCoreCut,...haldenCuts,...egelseeCuts,...unusCuts]) distribute(bounds(p),0,'cuts',p)
-  for(const p of [...doldenPaving,...egelseePaving]) plot(p)
+  for(const p of [doldenCut,doldenCoreCut,...haldenCuts,...egelseeCuts,...unusCuts,berneggCut]) distribute(bounds(p),0,'cuts',p)
+  for(const p of [...doldenPaving,...egelseePaving,berneggDrive]) plot(p)
   emmishofenStreet(emmishofen,owner,addStrip,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
   hauptStreet(haupt,owner,addStrip,plot,legend)
@@ -137,7 +139,7 @@ export function createIndex(size=WORLD.chunk) {
   unterseeStreet(untersee,owner,addStrip,trees,size,legend)
   distribute(bounds(untersee.surface),8,'streetSurfaces',untersee.surface)
   addBorder(owner,country,centre,roads,project)
-  motorwayApproach(owner,segment=>distribute(bounds(segment.p),7,'streets',segment),addStrip)
+  motorwayApproach(segment=>distribute(bounds(segment.p),7,'streets',segment),addStrip)
   markings(backdrop.roads,addStrip)
   addSiteGround(owner)
   addBridges(owner)

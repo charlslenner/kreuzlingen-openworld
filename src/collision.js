@@ -132,6 +132,7 @@ export class CollisionWorld {
       }
       for (const obj of obstacles) {
         if(!obj.mobile && (pos.x<obj.left || pos.x>obj.right || pos.z<obj.near || pos.z>obj.far)) continue
+        if(obj.owner?.vehicleOnly) continue
         const {p,step}=obj
         const delta=obj.anchor===undefined?0:obj.anchor-terrain(pos.x,pos.z)
         const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
@@ -208,6 +209,7 @@ export class CollisionWorld {
     const ground=terrain(o.x,o.z)
     for (const obj of this.nearby(o)) {
       if(!obj.mobile && (o.x+limit<obj.left || o.x-limit>obj.right || o.z+limit<obj.near || o.z-limit>obj.far)) continue
+      if(obj.owner?.vehicleOnly) continue
       const {p,owner}=obj
       const delta=obj.anchor===undefined?0:obj.anchor-ground
       const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base

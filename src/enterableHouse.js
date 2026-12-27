@@ -59,7 +59,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
     if(!movable.visible) return false
     if(!colliders) {
       colliders=houseColliders(world)
-      doors=createDoors(movable,colliders.add,visible)
+      doors=createDoors(movable,colliders.add,visible,model)
       lift=createLift?.(movable,colliders.add)
       if(saved) {
         doors.reset(saved.doors)
@@ -71,7 +71,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
     if(!plan.pedestrian) for(const v of session.vehicles) {
       if(!v.spec || Math.abs(v.position.x-site.x)>46 || Math.abs(v.position.z-site.z)>46) continue
       const q=localPose(v)
-      vehicles.push({...q,width:v.spec.halfWidth*2,length:v.spec.halfLength*2})
+      vehicles.push({...q,active:v===subject,width:v.spec.halfWidth*2,length:v.spec.halfLength*2})
     }
     const changing=doors.update(dt,driving?null:p,vehicles)
     const onFoot=!driving && !player.crash && !player.down && player.grounded

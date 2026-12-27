@@ -39,8 +39,9 @@ export const coverage = WORLD.radius + WORLD.view + WORLD.preload + WORLD.chunk
 // ihren bisherigen Radius, Puffer und die Abstände für ihre Detailstufen.
 export const A7=Object.freeze({
   sample:4, lane:3.55, inside:4.22, outside:5.8, tunnel:4.12, ramp:3.7,
-  clearance:5.25, view:420, preload:120, scenery:320, field:128,
-  cityLimit:1360, grid:16
+  clearance:5.25, view:420, preload:120, leadSeconds:1.35, scenery:360, field:128,
+  planStep:12, buildBudgetMs:1.5, batchVertices:2400,
+  cityLimit:1360, grid:16, horizon:9000
 })
 
 // Lokale Modellmasse nach den drei Ansichten, keine Vermessung.
@@ -103,6 +104,8 @@ export const CAMERA = Object.freeze({
   fastFov: 8,
   fastDistance: 1.55,
   maxAhead: 1.85,
+  maxClimb: .36,
+  orbitFov: 115,
   trail: .68,
   focusRate: 22,
   driftFollow: .78,

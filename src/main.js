@@ -1,4 +1,5 @@
 import { createHalden,createHaldenModel } from './halden.js'
+import { createBernegg } from './bernegg.js'
 import { createUnus,createUnusModel } from './unus.js'
 import { createEgelsee,createEgelseeModel } from './egelsee.js'
 import { egelseeBoundary } from './egelseeSite.js'
@@ -16,10 +17,12 @@ import { treeModels } from './vegetation.js'
 import { setupInput } from './input.js'
 import { country, centre, rotation, shop, kreisel } from './area.js'
 import { a7Position, motorwayName } from './a7.js'
+import { grain, updateTunnelLight } from './a7Light.js'
+import { createHills } from './a7Horizon.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { COMBAT, WORLD } from './config.js'
+import { A7, COMBAT, WORLD } from './config.js'
 import { createFleet } from './fleet.js'
 import { trafficModels } from './trafficModels.js'
 import { loadVehicleModels } from './vehicleModels.js'
@@ -50,10 +53,14 @@ function lightScene(scene) {
   const horizon=new T.Color(0xced7dc)
   scene.background=horizon
   scene.fog=new T.Fog(horizon,WORLD.hazeStart,WORLD.buildingView)
+  const hills=createHills(horizon,grain)
+  scene.add(hills)
   const sky=new T.Mesh(new T.SphereGeometry(WORLD.buildingView+8,32,24),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{
       horizon:{value:horizon},
+      skyGrain:{value:grain},
+      countryside:{value:0},
       zenith:{value:new T.Color(0x7499b8)},
       sunDirection:{value:sunDirection.clone().normalize()}
     },
@@ -62,11 +69,24 @@ function lightScene(scene) {
     fragmentShader:`
       varying vec3 dir;
       uniform vec3 horizon, zenith, sunDirection;
+      uniform float countryside;
+      uniform sampler2D skyGrain;
       void main(){
         vec3 ray=normalize(dir);
         float height=smoothstep(-0.06,0.85,ray.y);
         float glow=pow(max(dot(ray,sunDirection),0.0),12.0);
-        gl_FragColor=vec4(mix(horizon,zenith,height)+glow*vec3(0.22,0.18,0.12),1.0);
+        vec3 colour=mix(horizon,zenith,height)+glow*vec3(0.22,0.18,0.12);
+        if(countryside>0.0 && ray.y>0.01){
+          // Hohe, ortsfeste Wolken über dem Seerücken.
+          vec2 cloud=(cameraPosition.xz+ray.xz*(2050.0-cameraPosition.y)/ray.y)/295000.0;
+          float cover=texture2D(skyGrain,cloud).r*.50
+            +texture2D(skyGrain,cloud*2.36).r*.26+texture2D(skyGrain,cloud*5.19).r*.16
+            +texture2D(skyGrain,cloud*12.3).r*.08;
+          float haze=countryside*smoothstep(.012,.19,ray.y);
+          colour=mix(colour,vec3(.19,.39,.66),haze*.42);
+          colour=mix(colour,vec3(.98,.975,.935),haze*.64*smoothstep(.49,.72,cover));
+        }
+        gl_FragColor=vec4(colour,1.0);
         #include <colorspace_fragment>
       }`
   }))
@@ -76,9 +96,12 @@ function lightScene(scene) {
   const sun=new T.DirectionalLight(0xfff3df,2.42)
   sun.position.copy(sunDirection)
   scene.add(hemi,sun,sun.target)
-  function updateLight(position,camera) {
+  function updateLight(position,camera,road,vehicle) {
     sky.position.copy(camera.position)
+    hills.visible=!!road && Math.hypot(position.x-centre[0],position.z-centre[1])>A7.cityLimit
+    sky.material.uniforms.countryside.value=hills.visible?1:0
     shadowPoint(position.x,worldY(position),position.z)
+    updateTunnelLight(hemi,position,road,vehicle?.cameraYaw??vehicle?.yaw,vehicle?.spec)
   }
   return {updateLight}
 }
@@ -141,7 +164,8 @@ async function start(intro) {
   const halden=createHalden(scene,world,createHaldenModel,refreshHouse)
   const unus=createUnus(scene,world,createUnusModel,refreshHouse)
   const egelsee=createEgelsee(scene,world,createEgelseeModel,refreshHouse)
-  const houses=[dolden,halden,unus,egelsee]
+  const bernegg=createBernegg(scene,world,undefined,refreshHouse)
+  const houses=[dolden,halden,unus,egelsee,bernegg]
   const shadows=setupSunShadows(scene,chunks,landmark,outline,actors,...houses.map(h=>h.root))
   const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
   prepareRoadInk(renderer,camera,scene,inkCell)
@@ -186,7 +210,7 @@ async function start(intro) {
   const vehicles=[session.car,session.bike,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
   for(const v of vehicles) if(v.spec?.mass) v.effects=effects
-  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,unus,egelsee})
+  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,unus,egelsee,bernegg})
   world.dynamicVehicles=true
   for(const car of fleet) car.syncFootprint(world)
   people.onSound=session.onSound=(kind,pose,strength)=>
@@ -315,6 +339,8 @@ async function start(intro) {
       Math.abs(follow.targetPitch-follow.pitch)>.0001
     idleSeconds=moving ? 0 : idleSeconds+dt
     if (idleSeconds>1.25 && !chunks.pending) {
+      // Ein Halt zählt zur Fahrzeit, auch wenn das Bild unverändert bleibt.
+      if(session.a7Progress.running) session.updateProgress(dt)
       updateNPCs(dt,subject,driving)
       sound.update(dt,session,follow.yaw,chunks.index,null,employee.health.pose,scooterNPC.target?.pose)
       const riderVisible=scooterNPC.needsRender(subject.position,camera,npcScreen)
@@ -372,13 +398,13 @@ async function start(intro) {
     advanceWind(dt)
     drawCity(subject.position)
     input.display(session)
-    updateLight(subject.position,camera)
+    const route=a7Position(x,z)
+    const onA7=route&&route.edge>=0&&Math.abs(route.h-worldY(subject.position))<3
+    updateLight(subject.position,camera,onA7?route:null,driving?subject:null)
     dial.style.transform='rotate('+ (follow.yaw+rotation) +'rad)'
     const distance=Math.hypot(x-centre[0],z-centre[1])
     landmark.visible=distance<WORLD.buildingMedium+(landmark.visible?WORLD.hysteresis:0)
     outline.visible=!landmark.visible && distance<WORLD.buildingView+(outline.visible?WORLD.hysteresis:0)
-    const route=a7Position(x,z)
-    const onA7=route&&route.edge>=0&&Math.abs(route.h-worldY(subject.position))<3
     const atBorder=distance>country.safeRadius-4 && distance<=WORLD.radius && country.nearest(x,z).d<4
     const edgeLabel=atBorder?'Landesgrenze Schweiz':onA7||distance<WORLD.radius-2?'':
       egelseeBoundary(x,z,driving)??radialLabel

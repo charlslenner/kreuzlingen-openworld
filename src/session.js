@@ -12,8 +12,10 @@ import { worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { resetDamage } from './vehicleDamage.js'
 import { startBikeCrash,advanceBikeCrash } from './motorcycleCrash.js'
+import { A7Progress } from './a7Race.js'
 
 export class Session {
+  a7Progress=new A7Progress()
   player=new Player()
   car=new Car()
   fleet=[]
@@ -86,6 +88,7 @@ export class Session {
   }
 
   reset() {
+    this.a7Progress.reset()
     this.cancelTransition()
     if(this.fleet.includes(this.vehicle)) this.park(this.vehicle)
     this.people?.reset()
@@ -331,7 +334,17 @@ export class Session {
     this.drawRider(1,0)
   }
 
+  updateProgress(dt) {
+    const driving=this.driving&&!this.passenger&&!this.transition&&!this.kicking&&!this.player.crash
+    this.a7Progress.update(dt,driving?this.vehicle:null)
+  }
+
   update(dt,chunks) {
+    this.move(dt,chunks)
+    this.updateProgress(dt)
+  }
+
+  move(dt,chunks) {
     if(this.player.crash) return advanceBikeCrash(this,dt,chunks)
     if(this.passenger) {
       if(this.exitRequested && this.bus.accessible) this.interact()

@@ -1,4 +1,6 @@
 import { HALDEN, haldenLocal } from './haldenSite.js'
+import { nearBernegg,local as berneggLocal } from './berneggSite.js'
+import { parkFloor } from './berneggLevels.js'
 import { unusLocal } from './unusSite.js'
 import { unusFloor } from './unusLevels.js'
 import { contains } from './collision.js'
@@ -20,6 +22,11 @@ export function surfaceType({x,y,z},cell) {
   // Röhren selbst gilt wie bei den anderen Unterführungen y < −0,45 m.
   const road=a7Position(x,z)
   if(road?.edge>=0 && !road.span.city) return 'asphalt'
+  if(nearBernegg(x,z)) {
+    const [u,v]=berneggLocal(x,z)
+    if(Math.abs(u)<16.2 && Math.abs(v)<7.2) return u< -4 && v<0 && y<3?'concrete':'shop'
+    if(parkFloor(u,v)!==undefined) return v< -8.31?'gravel':'concrete'
+  }
   const floor=unusFloor(x,z,y)
   if(floor!==undefined) {
     const [u,v]=unusLocal(x,z),t=-v

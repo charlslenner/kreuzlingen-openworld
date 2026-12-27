@@ -26,7 +26,7 @@ export class FollowCamera {
     this.fight=this.swivel=this.goal=this.checkIn=0
     this.reversing=false
     this.kick=this.kickSpeed=this.lookAhead=this.reverseTime=this.brakeDive=0
-    this.side=this.sideSpeed=this.sway=this.impactTime=this.fast=0
+    this.side=this.sideSpeed=this.sway=this.impactTime=this.fast=this.orbitBoost=0
   }
 
   punch(side,strength=1) {
@@ -166,6 +166,36 @@ export class FollowCamera {
     return false
   }
 
+  // Im Tunnel kann die Wand den nötigen Abstand beim freien Schwenken
+  // verkürzen. Die acht Ecken im Kameraraum prüfen, ohne den gewählten
+  // Blickwinkel zu verändern oder die Kamera durch die Wand zu schieben.
+  orbitTangent(subject,orbit,horizontal) {
+    const {halfWidth,halfLength,riderHeight,height}=subject.spec
+    const c=Math.cos(subject.yaw-orbit),s=Math.sin(subject.yaw-orbit)
+    const p=subject.position,dx=p.x-this.focus.x,dz=p.z-this.focus.z
+    const right=dx*Math.cos(orbit)-dz*Math.sin(orbit)
+    const along=dx*Math.sin(orbit)+dz*Math.cos(orbit)
+    const base=worldY(p)-this.focus.y,grade=Math.sin(subject.pitch||0)
+    const dy=this.direction.y
+    let tangent=0
+    for(const u of [-halfWidth,halfWidth]) for(const v of [-halfLength,halfLength]) {
+      const x=Math.abs(right+c*u+s*v)/this.camera.aspect,z=along-s*u+c*v
+      for(const h of [0,riderHeight??height]) {
+        const y=base-v*grade+h
+        const depth=Math.max(this.camera.near,this.distance-horizontal*z-dy*y)
+        tangent=Math.max(tangent,Math.max(x,Math.abs(horizontal*y-dy*z))/depth)
+      }
+    }
+    return tangent
+  }
+
+  setFov(fov) {
+    if(Math.abs(this.camera.fov-fov)>.01) {
+      this.camera.fov=fov
+      this.camera.updateProjectionMatrix()
+    }
+  }
+
   update(dt,subject,inside=false,driving=false,transition=null,opponent=null,lift=false) {
     const damp=(from,to)=>MathUtils.damp(from,to,CAMERA.focusRate,dt)
     this.delay=Math.max(0,this.delay-dt)
@@ -180,9 +210,12 @@ export class FollowCamera {
     const boost=this.passenger ? 0 : driving ? pace*CAMERA.driveFov+fast*CAMERA.fastFov : pace*CAMERA.sprintFov
     this.fovBoost=MathUtils.damp(this.fovBoost,boost,5,dt)
     const fov=(this.camera.aspect<1?CAMERA.portraitFov:CAMERA.fov)+this.fovBoost
-    if(Math.abs(this.camera.fov-fov)>.01) {
-      this.camera.fov=fov
-      this.camera.updateProjectionMatrix()
+    const highSpeed=driving ? MathUtils.smoothstep(speed,CAMERA.cruiseSpeed,CAMERA.maxAhead/CAMERA.driveAhead) : 0
+    const fit=highSpeed && subject.spec && !transition && !this.passenger && !lift &&
+      (this.looking || this.delay || this.orbitBoost)
+    if(!fit) {
+      this.orbitBoost=0
+      this.setFov(fov)
     }
     if(this.passenger) return this.followBus(dt,subject)
     if(!this.looking && !this.delay && (moving || this.alignCar || transition)) {
@@ -236,7 +269,7 @@ export class FollowCamera {
     // Vorhalt das Heck auch bei längeren Bildern nicht abschneidet.
     const auto=driving && !this.looking && !this.delay && !transition
     this.lookAhead=MathUtils.damp(this.lookAhead,auto?pace:0,5.8,dt)
-    this.fast=MathUtils.damp(this.fast,auto?fast:0,5.8,dt)
+    this.fast=MathUtils.damp(this.fast,transition?0:fast,5.8,dt)
     const lag=dt>0?dt/Math.expm1(CAMERA.focusRate*dt):0
     // Nur den sichtbaren Vorhalt begrenzen. Die Zeitkorrektur verhindert
     // auch bei 320 km/h das Wandern des Hecks mit der Bildrate.
@@ -257,6 +290,16 @@ export class FollowCamera {
         this.focus.x=p.x+dx*scale
         this.focus.z=p.z+dz*scale
       }
+    } else if(highSpeed && !transition) {
+      // Beim freien Schwenk den Vorhalt seitlich abbauen, bevor das Heck
+      // im schmalen Bild über den Rand wandert.
+      const delta=angle((subject.cameraYaw??subject.yaw)-this.yaw)
+      const cross=highSpeed*MathUtils.smoothstep(Math.abs(delta),0,.6)
+      // Die nähere Ecke wirkt perspektivisch grösser als die entfernte.
+      const offset=subject.spec ? (subject.spec.halfLength**2-subject.spec.halfWidth**2)*
+        Math.sin(delta)*Math.cos(delta)/Math.max(CAMERA.walk,this.distance) : 0
+      this.focus.x=MathUtils.lerp(this.focus.x,p.x+offset*Math.cos(this.yaw),cross)
+      this.focus.z=MathUtils.lerp(this.focus.z,p.z-offset*Math.sin(this.yaw),cross)
     }
     this.impactTime=Math.max(0,this.impactTime-dt)
     if(driving && !this.impactTime && (subject.impact>1 || subject.landing>.7)) {
@@ -277,7 +320,10 @@ export class FollowCamera {
     const swim=subject.swimBlend||0
     const height=scooter ? 1.4 : driving ? 1.12+roof*.68 :
       swim ? MathUtils.lerp(1.28,subject.immersion+.36,swim) : inside ? 1.28 : 1.62
-    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+this.kick,14,dt)
+    // Auch im Gefälle die Verzögerung der Höhenfeder ausgleichen.
+    const climb=highSpeed && dt>0 ? highSpeed*MathUtils.clamp((subject.velocity?.y||0)*dt/Math.expm1(14*dt),
+      -CAMERA.maxClimb,CAMERA.maxClimb) : 0
+    this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+this.kick+climb,14,dt)
     if(fighting && !this.looking && !this.delay) {
       if((this.checkIn-=dt)<=0) this.chooseShoulder(q)
     } else this.goal=this.checkIn=0
@@ -318,7 +364,7 @@ export class FollowCamera {
       const {x:dx,y:dy,z:dz}=this.direction
       const c=Math.cos(subject.yaw),s=Math.sin(subject.yaw)
       const up=worldY(p)-this.focus.y+(dy>0?(riderHeight??height):0)
-      const scale=1/((transition?.92:.82)*this.camera.aspect*Math.tan(this.camera.fov*Math.PI/360))
+      const scale=1/((transition?.92:.82)*this.camera.aspect*Math.tan(fov*Math.PI/360))
       for(const side of [-scale,scale]) {
         const nx=dx+side*Math.cos(orbit),nz=dz-side*Math.sin(orbit)
         const extent=halfWidth*Math.abs(nx*c-nz*s)+halfLength*Math.abs(nx*s+nz*c)
@@ -335,7 +381,7 @@ export class FollowCamera {
     }
     let limit=this.world.cameraDistance(this.focus,this.direction,Math.max(this.distance,desired)+.18)
     // Die Ecken der vorderen Kameraebene vor schrägen Wänden und Pfosten schützen.
-    const width=this.camera.near*Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect+.025
+    const width=this.camera.near*Math.tan((fit?CAMERA.orbitFov:fov)*Math.PI/360)*this.camera.aspect+.025
     for(const sign of [-1,1]) {
       this.offset.set(Math.cos(orbit)*width*sign,0,-Math.sin(orbit)*width*sign).add(this.focus)
       limit=Math.min(limit,this.world.cameraDistance(this.offset,this.direction,limit+.18))
@@ -344,6 +390,17 @@ export class FollowCamera {
     // damit die zweite Person bereits beim Kontakt im Bild bleibt.
     const recovery=portrait && fighting && Math.abs(this.goal)>1?FIGHT_CAMERA.portraitReturn:CAMERA.returnRate
     this.distance=Math.min(limit,MathUtils.damp(this.distance,desired,recovery,dt))
+    if(fit) {
+      // Mit etwas Reserve sanft öffnen. Nur wenn die Wand die Kamera
+      // abrupt verkürzt, hat der vollständige Umriss sofort Vorrang.
+      const tangent=this.distance<desired-.05 ? this.orbitTangent(subject,orbit,horizontal) : 0
+      const extra=margin=>highSpeed*MathUtils.clamp(Math.atan(tangent/margin)*360/Math.PI-fov,0,CAMERA.orbitFov-fov)
+      const target=extra(.82)
+      const smooth=MathUtils.damp(this.orbitBoost,target,target>this.orbitBoost?CAMERA.focusRate:CAMERA.returnRate,dt)
+      this.orbitBoost=Math.min(CAMERA.orbitFov-fov,Math.max(smooth,extra(.96)))
+      if(this.orbitBoost<.01) this.orbitBoost=0
+      this.setFov(fov+this.orbitBoost)
+    }
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
     this.camera.lookAt(this.focus)
     if(this.fight) {

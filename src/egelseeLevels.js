@@ -1,6 +1,6 @@
 import { EGELSEE,egelseeLocal,nearEgelsee,toFamily } from './egelseeSite.js'
 import { terrain } from './terrain.js'
-import { SWIM } from './config.js'
+import { poolLevel } from './poolLevel.js'
 
 const clamp=n=>Math.min(1,Math.max(0,n))
 const smooth=n=>n*n*(3-2*n)
@@ -20,11 +20,7 @@ function water(name,level,depth,edge,rim=false) {
     if(rim && edge>-.36) return {floor:lip*smooth(clamp((edge+.36)/.27))}
     return
   }
-  // Am Rand stützt sich die Figur ab. Beim Hinausschwimmen führt
-  // derselbe Verlauf aus dem Wasser auf die Platten zurück.
-  const lift=smooth(clamp(edge/SWIM.rim))
-  const floor=lip*(1-lift)+(level-Math.min(depth,SWIM.draft))*lift
-  return {name,level,depth,floor}
+  return poolLevel(EGELSEE,name,level,depth,edge,lip)
 }
 
 export function poolAt(x,z) {

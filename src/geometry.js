@@ -9,6 +9,7 @@ const limb = new T.CylinderGeometry(.48,1,1,7,1,true).toNonIndexed().rotateZ(-Ma
 limb.computeVertexNormals()
 const matrix = new T.Matrix4(), normal = new T.Matrix3(), v = new T.Vector3()
 const rgb = new T.Color()
+const rotation = new T.Euler(), ab = new T.Vector3(), ac = new T.Vector3()
 
 // Bake static transforms and colours. Group by district to keep frustum culling.
 export class Batch {
@@ -39,7 +40,7 @@ export class Batch {
   }
 
   shape(g,x,y,z,w,h,d,color,angle=0,tilt=0) {
-    matrix.makeRotationFromEuler(new T.Euler(0,angle,tilt,'YXZ'))
+    matrix.makeRotationFromEuler(rotation.set(0,angle,tilt,'YXZ'))
     matrix.scale(v.set(w,h,d)).setPosition(x,y,z)
     normal.getNormalMatrix(matrix)
     const a = g.attributes
@@ -55,7 +56,6 @@ export class Batch {
   box(...args) { this.shape(cube,...args) }
   triangles(points,indices,color,reverse=false) {
     rgb.set(color)
-    const ab=new T.Vector3(),ac=new T.Vector3()
     for(let i=0;i<indices.length;i+=3) {
       const a=points[indices[i]],b=points[indices[i+(reverse?2:1)]],c=points[indices[i+(reverse?1:2)]]
       ab.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
@@ -63,7 +63,7 @@ export class Batch {
       ab.cross(ac)
       if(ab.lengthSq()<1e-9) continue
       ab.normalize()
-      this.positions.push(...a,...b,...c)
+      this.positions.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2])
       for(let j=0;j<3;j++) {
         this.normals.push(ab.x,ab.y,ab.z)
         this.colors.push(rgb.r,rgb.g,rgb.b)
@@ -130,11 +130,15 @@ export class Batch {
     this.shape(g,0,y,0,1,1,1,color)
     g.dispose()
   }
-  flush(scene, cast=true, material=paint) {
-    if (!this.positions.length) return
+  buffers() {
     const g = new T.BufferGeometry()
     for (const [name,array] of [['position',this.positions],['normal',this.normals],['color',this.colors]])
       g.setAttribute(name,new T.Float32BufferAttribute(array,3))
+    return g
+  }
+  flush(scene, cast=true, material=paint) {
+    if (!this.positions.length) return
+    const g=this.buffers()
     const mesh = new T.Mesh(g,material)
     mesh.castShadow=cast
     mesh.receiveShadow=true

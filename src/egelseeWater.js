@@ -1,15 +1,18 @@
 import { ShaderMaterial,Vector2,Vector3 } from 'three'
 import { EGELSEE } from './egelseeSite.js'
+import { sunDirection } from './shadowFade.js'
 
 // Eine transparente Ebene pro Halle aus dem Blender-Export. Die schmalen
 // Lichtbänder spiegeln sich gebrochen in den Wellen. Die Markierungen und
 // der eingetauchte Teil der Figur bleiben durch die Oberfläche sichtbar.
-export function egelseeWater() {
+export function egelseeWater(site=EGELSEE) {
   const time={value:0},centre={value:new Vector2()},motion={value:new Vector3()}
+  const c=Math.cos(site.yaw),s=Math.sin(site.yaw)
   const material=new ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{time,centre,motion,origin:{value:new Vector2(EGELSEE.x,EGELSEE.z)},
-      axis:{value:new Vector2(Math.cos(EGELSEE.yaw),Math.sin(EGELSEE.yaw))}},
+    defines:site===EGELSEE?{}:{OUTDOOR:1},
+    uniforms:{time,centre,motion,origin:{value:new Vector2(site.x,site.z)},
+      sun:{value:sunDirection},axis:{value:new Vector2(c,s)}},
     vertexShader:`
       varying vec3 point;
       void main() {
@@ -21,6 +24,7 @@ export function egelseeWater() {
       uniform float time;
       uniform vec2 origin, axis, centre;
       uniform vec3 motion;
+      uniform vec3 sun;
       void main() {
         mat2 local=mat2(axis.x,axis.y,-axis.y,axis.x);
         vec2 p=local*(point.xz-origin);
@@ -41,12 +45,17 @@ export function egelseeWater() {
         vec3 normal=normalize(vec3(slope.x,1.,slope.y));
         vec3 reflection=reflect(-eye,normal);
         float grazing=pow(1.-clamp(dot(eye,normal),0.,1.),3.);
+        #ifdef OUTDOOR
+        float lamp=0.;
+        float glint=pow(max(0.,dot(reflection,normalize(sun))),120.);
+        #else
         vec2 ceiling=p+local*reflection.xz*5.7/max(.20,reflection.y);
         float stripe=abs(fract(ceiling.x*.37)-.5);
         float width=min(.47,.39*fwidth(ceiling.x));
         float lamp=(1.-smoothstep(.005,.078+width,stripe))*(.078/(.078+width))*
           smoothstep(-.09,.33,sin(ceiling.y*1.14+ceiling.x*.53));
         float glint=pow(max(0.,dot(reflection,normalize(vec3(.24,.85,-.49)))),85.);
+        #endif
         float foam=(.70*ring+.39*wake+.46*bow)*smoothstep(-.7,.88,cos(phase*2.)+sin(wave*1.47));
         vec3 tint=mix(vec3(.003,.23,.39),vec3(.036,.60,.77),clamp(.48+.14*(shift.x+shift.y),0.,1.));
         vec3 color=mix(tint,vec3(.48,.71,.80),.64*grazing);
@@ -63,7 +72,6 @@ export function egelseeWater() {
     const v=player.velocity
     if(!v || !player.water) motion.value.set(0,0,0)
     else {
-      const c=Math.cos(EGELSEE.yaw),s=Math.sin(EGELSEE.yaw)
       const scale=1/Math.max(2.25,player.speed)
       motion.value.set((c*v.x-s*v.z)*scale,(s*v.x+c*v.z)*scale,player.splash)
     }

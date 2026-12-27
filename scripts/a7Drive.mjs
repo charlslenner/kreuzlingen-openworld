@@ -3,9 +3,13 @@
 // danach wirken ausschliesslich Gas, Bremse und die analoge Lenkung.
 // node scripts/a7Drive.mjs [AMG|Audi|Mustang|Motorrad] [30|60|120]
 // Für den Vergleich ohne geladene Hindernisse zusätzlich --leer angeben.
+// Mit --zoll beide Messstrecken einschliesslich Euregiokreisel fahren.
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { a7, a7Position } from '../src/a7.js'
+import { a7Course, a7Station } from '../src/a7Course.js'
+import { A7Progress } from '../src/a7Race.js'
+import { project } from '../src/area.js'
 import { Car } from '../src/car.js'
 import { Scooter } from '../src/scooter.js'
 import { A7, CAR, FLEET_SPECS, SCOOTER } from '../src/config.js'
@@ -16,6 +20,17 @@ import { alignVehicle } from '../src/roadSurface.js'
 const specs={Mustang:CAR,Audi:FLEET_SPECS.find(s=>s.model==='avant'),
   AMG:FLEET_SPECS.find(s=>s.model==='gt'),Motorrad:SCOOTER}
 const {frames,step,length,turn,off,on}=a7.route
+const [cx,cz]=project([-493,-489])
+
+// Dieselben Geschwindigkeitsbereiche wie bei der kurzen Zollprüfung.
+// Die Achse zum Einlenken kommt direkt aus der Fahrwegabfrage.
+function cityControls(v,s,course) {
+  const p=v.position,near=Math.hypot(p.x-cx,p.z-cz)
+  const speed=near<48?5:near<110?9:near<380?14:20
+  const q=course.at(s-course.from+Math.max(4,v.speed*.5),0)
+  const delta=(v.cameraYaw??v.yaw)-Math.atan2(p.x-q.x,p.z-q.z)
+  return {gas:v.speed<speed,brake:v.speed>speed+1,steer:Math.max(-1,Math.min(1,Math.sin(delta)*3.45))}
+}
 
 // Vor der einspurigen Rampe in die Mitte wechseln. Start und Ende
 // ebenfalls mittig, direkt auf den beiden Anschlussquerschnitten.
@@ -65,7 +80,9 @@ function run(name,hz) {
   const spec=specs[name],bike=spec===SCOOTER,plan=speedPlan(spec)
   const world=new CollisionWorld()
   const chunks=args.includes('--leer')?null:new ChunkManager(new Scene(),world)
-  const at=a7.at(0),yaw=Math.atan2(-at.dx,-at.dz)
+  const tracker=args.includes('--zoll')?new A7Progress():null
+  const out=tracker&&a7Course('outbound'),back=tracker&&a7Course('inbound')
+  const at=tracker?out.at(-50,0):a7.at(0),yaw=Math.atan2(-at.dx,-at.dz)
   const v=bike?new Scooter(world,{...at,yaw:yaw-Math.PI}):new Car(spec)
   if(bike)v.setState('PARKED','PLAYER_DRIVING')
   else {
@@ -73,29 +90,51 @@ function run(name,hz) {
     v.yaw=yaw
   }
   alignVehicle(v,spec,world)
-  let peak=0,maxOffset=0,minEdge=Infinity,atTurn,last=0
+  let peak=0,maxOffset=0,minEdge=Infinity,atTurn,last=at.s??0,cityInput
   const {position}=v
   try{
     for(let i=0;i<1800*hz;i++){
-      const p=a7Position(position.x,position.z)
+      const p=tracker?a7Station(position):a7Position(position.x,position.z)
       assert(p,'Kein A7-Querschnitt bei '+position.toArray())
       assert(p.s>=last-.001&&p.s-last<5,'Sprung in der Fahrstrecke bei '+p.s)
       last=p.s
       if(p.s>=turn)atTurn??=i/hz
-      if(p.s>=length-.01) {
+      if(p.s>=(tracker?back.to+3:length-.01)) {
         assert(atTurn)
         assert(peak>.98*(spec.playerTopSpeed??spec.topSpeed),'Nenntempo verfehlt bei '+name)
         assert(minEdge>spec.halfWidth,'Fahrbahn verlassen bei '+name)
+        if(tracker) {
+          for(const course of [out,back]) {
+            const result=tracker.results[course.direction]
+            assert(result,'Keine vollständige Messung Richtung '+course.finish.name)
+            assert.equal(result.splits.length,course.checkpoints.length)
+            assert.equal(result.splits[0],0)
+            assert.equal(result.splits.at(-1),result.seconds)
+            for(let j=1;j<result.splits.length;j++)assert(result.splits[j]>result.splits[j-1])
+            console.log(name,hz+' Hz, '+course.start.name+' – '+course.finish.name+', '+result.seconds.toFixed(3)+' s')
+          }
+          assert(!tracker.running)
+        }
         console.log(name,hz+' Hz, Müllheim nach '+atTurn.toFixed(2)+' s, zurück nach '+(i/hz).toFixed(2)+
           ' s, Spitze '+(peak*3.6).toFixed(1)+' km/h, Abweichung '+maxOffset.toFixed(2)+
           ' m, kleinster Randabstand der Mitte '+minEdge.toFixed(2)+' m')
         return i/hz
       }
-      const q=controls(v,p,plan)
+      // Die digitalen Pedale am Kreisel bei allen Simulationsraten
+      // mit denselben 30 Hz schalten wie im kurzen Zolltest.
+      if(tracker&&(p.s<0||p.s>length)) {
+        if(!cityInput || i%(hz/30)===0) cityInput=cityControls(v,p.s,out)
+      } else cityInput=null
+      const q=cityInput??controls(v,p,plan)
       const before=v.speed
       chunks?.plan(position,v.velocity,bike?v.cameraYaw:v.yaw)
       if(bike)v.update(1/hz,q,chunks)
       else v.update(1/hz,q,world,chunks)
+      if(tracker) {
+        tracker.update(1/hz,v)
+        if(p.s>out.from+1&&p.s<back.to-1&&!tracker.running)
+          assert.fail('Messung unterbrochen bei '+p.s+' m')
+      }
       peak=Math.max(peak,v.speed)
       maxOffset=Math.max(maxOffset,Math.abs(p.d-lane(p.s)))
       minEdge=Math.min(minEdge,p.edge)
@@ -112,7 +151,7 @@ function run(name,hz) {
 
 const args=process.argv.slice(2)
 const names=Object.keys(specs),rates=[30,60,120]
-for(const arg of args)assert(arg==='--leer'||names.includes(arg)||rates.map(String).includes(arg),'Unbekanntes Argument '+arg)
+for(const arg of args)assert(arg==='--leer'||arg==='--zoll'||names.includes(arg)||rates.map(String).includes(arg),'Unbekanntes Argument '+arg)
 const selected=list=>list.filter(item=>args.includes(String(item)))
 const vehicles=selected(names),frequencies=selected(rates)
 for(const name of vehicles.length?vehicles:names) {

@@ -98,7 +98,7 @@ export class ChunkManager {
     this.lastX=x
     this.lastZ=z
     this.train.plan(x,z)
-    this.motorway.plan(x,z)
+    this.motorway.plan(x,z,velocity)
     // Im geschlossenen Girsberg die Stadtkacheln freigeben. Auf der
     // Rückfahrt bleibt im Tunnel Zeit, den Stadtrand wieder aufzubauen.
     if((x-centre[0])**2+(z-centre[1])**2>A7.cityLimit**2) {
@@ -322,7 +322,7 @@ export class ChunkManager {
     }
   }
 
-  pump(budget=WORLD.buildBudgetMs) {
+  pump(budget=this.outside?A7.buildBudgetMs:WORLD.buildBudgetMs) {
     const deadline=performance.now()+budget
     while(this.pending) {
       this.step()

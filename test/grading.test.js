@@ -1,4 +1,5 @@
 import { haldenFootprints } from '../src/haldenSite.js'
+import { berneggFootprints } from '../src/berneggSite.js'
 import { unusFootprints } from '../src/unusSite.js'
 import { egelseeFootprints } from '../src/egelseeSite.js'
 import { test } from 'node:test'
@@ -143,8 +144,9 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   assert.equal(haldenFootprints.length,5)
   assert.equal(egelseeFootprints.length,4)
   assert.equal(unusFootprints.length,1)
+  assert.equal(berneggFootprints.length,4)
   assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length+
-    egelseeFootprints.length+unusFootprints.length,
+    egelseeFootprints.length+unusFootprints.length+berneggFootprints.length,
     3903-district.replaced.length+district.models.length)
   assert.equal(open+passage.length,31)
 })

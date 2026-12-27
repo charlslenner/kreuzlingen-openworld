@@ -6,8 +6,8 @@ import { terrain, worldY } from './terrain.js'
 import { country } from './area.js'
 import { motorwayFits } from './a7.js'
 import { COMBAT, MOVEMENT, SWIM, WORLD } from './config.js'
-import { waterAt } from './egelseeLevels.js'
-import { EGELSEE } from './egelseeSite.js'
+import { waterAt as egelseeWaterAt } from './egelseeLevels.js'
+import { berneggWaterAt } from './berneggPool.js'
 import { punchReach } from './strike.js'
 
 export const RADIUS = WORLD.radius
@@ -177,8 +177,8 @@ export class Player {
         strike.travel+=actual
         if(actual<advance-1e-5) strike.step=0
       }
-      const water=waterAt(pos.x,pos.z)
-      this.immersion=water?Math.max(0,EGELSEE.y+water.level-worldY(pos)):0
+      const water=egelseeWaterAt(pos.x,pos.z)??berneggWaterAt(pos.x,pos.z)
+      this.immersion=water?Math.max(0,water.surface-worldY(pos)):0
       this.water=this.immersion>.01?water:null
       this.swimming=this.grounded && this.immersion>=SWIM.depth
       if(this.swimming) this.grounded=false

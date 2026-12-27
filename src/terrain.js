@@ -1,4 +1,5 @@
 import { gradeHalden } from './haldenSite.js'
+import { gradeBernegg } from './berneggSite.js'
 import { gradeUnus } from './unusSite.js'
 import { gradeEgelsee } from './egelseeSite.js'
 import horizon from './horizon.json' with {type:'json'}
@@ -30,6 +31,7 @@ gradeDolden(cm,size,step)
 gradeHalden(cm,size,step)
 gradeUnus(cm,size,step)
 gradeEgelsee(cm,size,step)
+gradeBernegg(cm,size,step)
 
 // Gleiche Diagonale wie im 2-m-Netz. Die Höhen von Stufen, Sprüngen,
 // Brücken und Trog sind lokale Versätze relativ zu dieser Oberfläche.

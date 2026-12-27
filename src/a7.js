@@ -142,7 +142,7 @@ function build() {
       if(a) {
         const span={a,b,city:true,tunnel:true,i:Math.round(f.s/1.7)}
         index(span)
-        if(f.s-path.entry>42) extensions.push(span)
+        extensions.push(span)
       }
       a=b
     }
@@ -155,7 +155,10 @@ function build() {
     const x=get('x')-dz*d,z=get('z')+dx*d,h=get('h')
     return {x,y:h-terrain(x,z),z,h,dx:dx/m,dz:dz/m,w:get('w'),tunnel:a.tunnel>=0}
   }
-  return {length,turn,off,on,step,spans,frames,tunnels,bridges,at,extensions}
+  const portals=tunnels.map(([start,end])=>[start,end])
+  portals[0][0]=west.entry-west.length
+  portals.at(-1)[1]+=east.length-east.entry
+  return {length,turn,off,on,step,spans,frames,tunnels,bridges,at,extensions,portals}
 }
 
 // Die städtische Szene benötigt beim Start noch keine Autobahngeometrie.
@@ -214,6 +217,7 @@ export function limitToMotorway(pos,radius) {
 export function motorwayName(p,length=a7.length) {
   const {s,tunnel}=p.span.a
   if(tunnel===0||tunnel===7) return 'A7 · Girsbergtunnel'
+  if(tunnel===1||tunnel===6) return 'A7 · Junkholz'
   if(tunnel===2||tunnel===5) return 'A7 · Fuchswies'
   if(tunnel===3||tunnel===4) return 'A7 · Aspiholz'
   if(s>=a7.route.off&&s<=a7.route.on) return 'Müllheim · Anschluss'

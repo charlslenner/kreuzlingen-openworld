@@ -224,6 +224,7 @@ export function houseDoors(parent,add,visible,title,centre,layout,radius=28) {
       return Math.abs(u)<gate.width*.5+edge && w<front && w> -back
     }
     const approach=vehicles.some(v=>{
+      if(gate.approach) return gate.approach(v)
       if(v.y>-.65 || v.y< -4) return false
       const c=Math.abs(Math.cos(v.yaw-gate.yaw)),s=Math.abs(Math.sin(v.yaw-gate.yaw))
       const dx=(c*v.width+s*v.length)*.5,dz=(s*v.width+c*v.length)*.5

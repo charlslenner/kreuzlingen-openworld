@@ -3,6 +3,7 @@ import { passages, railBed } from './passages.js'
 import { terrain } from './terrain.js'
 import { addAccess } from './bahnhofStairs.js'
 import { addWest, markLine } from './bahnhofWest.js'
+import { drawNorthCut } from './a7North.js'
 
 const concrete=0xb7b3aa,steel=0x485258,ballast=0x80766b
 // Helle Leuchtflächen ohne zusätzliche Lichtquellen oder Materialwechsel.
@@ -108,7 +109,10 @@ export function addPassages(owner,distribute) {
       cell.streetObjects.push({absolute:true,solids,draw(batch,lod) {
         // Beide langen Röhren werden hinter den Portalen durchgehend
         // mit dem Sichtvorlauf der A7 gezeichnet, auch beim LOD-Wechsel.
-        if(kind==='motorway'&&covered&&b.s-entry>42) return
+        if(kind==='motorway') {
+          if(!covered) drawNorthCut(batch,span,route,lod)
+          return
+        }
         const quad=(points,color,flip=false)=>batch.triangles(points,indices,color,flip)
         const vertex=(f,d,y)=>{
           const [x,z]=f.point(d)
@@ -123,7 +127,6 @@ export function addPassages(owner,distribute) {
         const nearPortal=Math.min(Math.abs(a.s-entry),Math.abs(a.s-exit))<5
         const paving=covered?(nearPortal?0x79797a:0x707172):0x858482
         surface(left,right,0,station?paving:rail?ballast:covered?0x4d4e50:0x666668)
-        if(kind==='motorway'&&a.s%18<6) surface(-.078,.078,.012,0xf6f4e9)
         if(station) {
           const d=route.name==='Bahnhof'?.47:-.58
           markLine(batch,span,d-.055,d+.055,.009,covered?0xd6d4cc:0xf3efe1)

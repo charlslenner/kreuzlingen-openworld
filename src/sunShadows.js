@@ -180,6 +180,7 @@ export function setupSunShadows(scene,chunks,landmark,outline,actors,...houses) 
       chunks.treeLayer?.prepare(camera)
       moving=true
       view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      chunks.motorway?.prepareView?.(view,camera.position)
       for(const layer of vehicles) {
         traffic=layer===layers.Traffic
         layer.centre(shadowCentre)

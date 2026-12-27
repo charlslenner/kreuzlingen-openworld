@@ -2,7 +2,7 @@
 
 Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an der Konstanzerstrasse 35 in Kreuzlingen TG. Die Figur startet vor der Station. Geradeaus geht es zwischen den Zapfsäulen in den offenen avec-Shop. Du kannst dich im Schweizer Teil des 1’000-m-Kreises frei bewegen. Hinter den geschlossenen Zollschranken sind Strassen und Häuser von Konstanz sichtbar. Links vom Startpunkt steht der silbergraue Ford Mustang Foxbody 5.0 V8 von 1989 mit geöffnetem Verdeck. Gehe an die Fahrerseite und tippe auf **Einsteigen** oder drücke **E**.
 
-**A7 bis Müllheim und zurück.** Fahr vom Autobahnzoll am Euregiokreisel Kreuzlingen Nord Richtung Girsbergtunnel. Folge den grünen Schildern nach Müllheim. Die Ausfahrt führt in zwei engen Linkskurven unter den A7-Brücken hindurch auf die Auffahrt Richtung Kreuzlingen. Die Kartenachsen messen ab dem Zoll rund 15,77 km hin und 15,78 km zurück. Du kannst die ganze Strecke ohne Ladebildschirm fahren. Die übrigen Abzweigungen sind in Phase 1 Kulisse.
+**A7 bis Müllheim und zurück.** Fahr vom Autobahnzoll am Euregiokreisel Kreuzlingen Nord Richtung Girsbergtunnel. Folge den grünen Schildern nach Müllheim. Bei der Verzweigung Grüneck (Nr. 5) leiten dich die Bodenpfeile auf die Rampe. Die beiden engen Linkskurven führen unter den A7-Brücken hindurch zurück Richtung Kreuzlingen. Die Kartenachsen messen ab dem Zoll rund 15,77 km hin und 15,78 km zurück. Du kannst die ganze Strecke ohne Ladebildschirm fahren. Die übrigen Abzweigungen bleiben Kulisse.
 
 ![Start vor dem Tamoil-Shop im Querformat, Version 0.4](docs/querformat.png)
 
@@ -11,6 +11,14 @@ Ein kleines 3D-Spiel zum Erkunden der Umgebung rund um die Tamoil-Tankstelle an 
 Beim Öffnen der Seite läuft das 15-sekündige Intro einmal. Es startet stumm. Mit **Ton einschalten** hörst du die Tonspur des Videos. Falls der Browser den automatischen Start sperrt, tippe auf **Intro abspielen**. Mit **Überspringen** oder **Esc** kommst du direkt ins Spiel. Die Leertaste und die Eingabetaste funktionieren ebenfalls, solange keine Schaltfläche ausgewählt ist.
 
 Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet die Figur an der Tamoil. **Zurück zur Tankstelle** wiederholt den Film nicht. Bei einem Videofehler startet das Spiel auch ohne Intro. Der Webbuild liefert [das Video](src/intro.mp4) separat aus, die lokale Einzeldatei enthält es bereits.
+
+## Schloss Bernegg an der Berneggstrasse 6
+
+Das Schloss liegt rund **915 m Luftlinie südwestlich der Tamoil**. Die Kieszufahrt auf der Südseite führt zum beschrifteten Flügeltor. Es öffnet sich beim Näherkommen. Fahre langsam über den Vorplatz zur Garage links vom Haupteingang. Das Rolltor öffnet für Fahrzeuge automatisch und schliesst nach dem Aussteigen, wenn der Durchgang frei ist. Zu Fuss kannst du das Rolltor von beiden Seiten mit **E** oder der eingeblendeten Taste bedienen. Beide Stellplätze sind anfangs leer.
+
+Die offene Halle verbindet Salon, Küche, Fitnessraum, Garage und Garten. Die Treppe führt zur Suite, zur Sauna und zum Billardtisch. Gehe oben seitlich zur Vorderseite der Halle zurück. Der zweite Treppenlauf beginnt über dem ersten und führt zur Dachterrasse mit Whirlpool. Im Gartenpool schwimmst du wie im Bad Egelsee. Mit **Shift** oder der Schwimmtaste wirst du schneller. An allen vier Seiten gelangst du wieder an Land. Der Helikopterlandeplatz ist zu Fuss erreichbar.
+
+Das [Spielmodell](src/models/bernegg.glb) ist eine freie Interpretation des Schlosses. Der Inventarpunkt liegt im Mitteltrakt, vier Meter westlich des Modellursprungs. Der Westgarten ist schmaler als im Blender-Entwurf, damit das Ökonomiegebäude und die Strasse frei bleiben. Die Beckentiefe von 2 m ist ein Spielwert. Für einen erneuten Export aus der lokalen Arbeitsdatei dient `node scripts/berneggExport.mjs ".tools/Bernegg/Lieferung/Schloss Bernegg.blend" "Pfad/blender.exe"`. Die Geländeanschlüsse stehen in [berneggSite.js](src/berneggSite.js).
 
 ## Bad Egelsee an der Hauptstrasse 88a
 
@@ -555,19 +563,25 @@ Für eine erneute Aufbereitung nach Änderungen an der Basiskarte, den Stationsd
 
 ### A7 zwischen Kreuzlingen und Müllheim
 
-Die [Fahrbahnachsen und Rampen](docs/A7-Import.md) stammen aus der Base Map von swisstopo. Das [Gelände und die Kulisse](docs/A7-Hoehen.md) basieren auf swissALTI3D und den Vektorkacheln des Bundes. Die beiden Fahrtrichtungen schliessen im Girsbergtunnel an die bestehende Stadt an. Ausserhalb des Stadtkreises bleibt nur der Strassenkorridor begehbar und befahrbar. Die Oberfläche über dem Tunnel bleibt durch die bisherige Spielgrenze gesperrt.
+Die [Fahrbahnachsen und Rampen](docs/A7-Import.md) stammen aus der Base Map von swisstopo. Beide Fahrtrichtungen schliessen im Girsbergtunnel an die bestehende Stadt an. Die Erweiterung der Spielfläche folgt dem Strassenkorridor. Oberhalb des Tunnels gilt weiterhin die bisherige Spielgrenze.
 
-[a7.js](src/a7.js) glättet die Achsen und leitet die Fahrbahnhöhe in Tunneln und auf Brücken aus den Anschlusshöhen ab. Breiten, Markierungen, Beschilderung, Leitplanken und Portale sind Annäherungen fürs Spiel. Gebäude und Vegetation sind vereinfacht. [a7Layer.js](src/a7Layer.js) lädt die Fahrbahn in 64-m-Abschnitten und das Umland in 128-m-Feldern. Die Geometrie entsteht in Three.js. Alle Daten für den Build und die Einzeldatei liegen im Projekt.
+In Phase 2 zeigen die [Tunnel und Überdeckungen](docs/A7-Tunnel.md) die Unterschiede zwischen dem langen Girsberg und den begrünten Querungen bei Junkholz, Fuchswies und Aspiholz. Die beiden Röhren erhalten am Nordportal Fahrstreifensignale. Weiter im Berg wechselt die Decke zum Gewölbe mit Strahlventilatoren. Beleuchtung, Fahrzeugschatten und Scheinwerfer folgen dem [Fahrbahnprofil](src/a7Light.js). Die Notrufnischen und Fluchttüren sind Kulisse. Die [Wegweisung](docs/A7-Schilder.md) umfasst 28 beschriftete Tafeln und sieben Leitpfeile. Die blauen Bauwerkstafeln, die Standorte der Schilder und die Fahrbahnmarkierungen sind fürs Spiel angepasst.
 
-Für einen neuen Import der A7 nach dem Basisimport die drei Skripte in dieser Reihenfolge ausführen. Die Rohdaten bleiben in `.cache/`.
+Für [Gelände und Vegetation](docs/A7-Hoehen.md) werden swissALTI3D, Vektorkacheln und eine aus SWISSIMAGE abgeleitete Bodenmaske verwendet. Die [Fernsicht](docs/A7-Fernsicht.md) bis 9 km basiert auf DHM25 im 200-m-Raster. Alle vier Datenquellen stammen von swisstopo. [a7.js](src/a7.js) glättet die Achsen und leitet die Fahrbahnhöhe in Tunneln und auf Brücken aus den Anschlusshöhen ab. Breiten, Portale, Brückenpfeiler, Vegetation und Gebäude sind vereinfacht. [a7Layer.js](src/a7Layer.js) lädt die Fahrbahn in 64-m-Abschnitten und das Umland in 128-m-Feldern. Die Geometrie entsteht in Three.js. Alle Daten für den Build und die Einzeldatei liegen im Projekt.
+
+In Phase 4 folgt das [Vorladen](docs/A7-Leistung.md) dem Tempo und der Fahrtrichtung bis zu 120 m in die Kurve. Die [Kamera](docs/A7-Fahrverhalten.md) gleicht Steigungen bei schneller Fahrt aus und passt den Bildwinkel beim Schwenken im Tunnel an. Die [Messstrecken für spätere Rennen](docs/A7-Rennen.md) ergeben zusammen 31,37 km. Eine Fahrt über die Startlinie auf der Schweizer Zollzufahrt oder in Müllheim startet die interne Zeitmessung mit je acht Zwischenzeiten. Im freien Spiel gibt es dafür noch keine Anzeige oder Gegner.
+
+Für einen neuen Import der A7 nach dem Basisimport die folgenden Skripte in dieser Reihenfolge ausführen. Die Rohdaten bleiben in `.cache/`.
 
 ```sh
 node scripts/a7Roads.mjs
 node scripts/a7Height.mjs
 node scripts/a7Scenery.mjs
+node scripts/a7Land.mjs
+node scripts/a7Hills.mjs
 ```
 
-`npm test` prüft unter anderem die Durchfahrt vom Zoll über den Kreisel bis zum Anschluss im Tunnel, die Rückfahrt, die Höhenabdeckung und die Abschnittswechsel. `node scripts/a7Drive.mjs` fährt die rund 28,52 km zwischen den beiden Anschlüssen im Girsberg über Müllheim mit vier Fahrzeugen bei 30, 60 und 120 Hz ab. Diese Simulation prüft Fahrphysik und Kollisionen. Für eine Aussage zur Bildrate auf dem iPhone ist eine Messung auf dem Gerät nötig.
+`npm test` prüft unter anderem die Durchfahrt vom Zoll über den Kreisel bis zum Anschluss im Tunnel, die Rückfahrt, die Höhenabdeckung und die Abschnittswechsel. `node scripts/a7Drive.mjs` fährt die rund 28,52 km zwischen den beiden Anschlüssen im Girsberg über Müllheim mit vier Fahrzeugen bei 30, 60 und 120 Hz ab. `node scripts/a7Drive.mjs --zoll` schliesst die Zufahrten am Zoll und die Zeitmessung ein. `node scripts/a7Performance.mjs` misst den Grafikaufbau und die Geometriepuffer. Für eine Aussage zur Bildrate auf dem iPhone ist eine Messung auf dem Gerät nötig.
 
 ### Gelände und Landesgrenze
 

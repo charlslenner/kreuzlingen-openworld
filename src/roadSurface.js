@@ -1,4 +1,5 @@
 import { haldenFloor } from './haldenLevels.js'
+import { berneggFloor } from './berneggLevels.js'
 import { unusFloor } from './unusLevels.js'
 import { egelseeFloor } from './egelseeLevels.js'
 import { siteOffset } from './siteGround.js'
@@ -14,7 +15,7 @@ import { a7Position } from './a7.js'
 export function floorHeight(x,z,y=0) {
   const road=a7Position(x,z)
   if(road&&!road.span.city) return road.h-terrain(x,z)
-  const house=doldenFloor(x,z,y)??haldenFloor(x,z,y)??unusFloor(x,z,y)??egelseeFloor(x,z,y)
+  const house=doldenFloor(x,z,y)??haldenFloor(x,z,y)??unusFloor(x,z,y)??egelseeFloor(x,z,y)??berneggFloor(x,z,y)
   if(house!==undefined) return house
   const deck=deckOffset(x,z)
   return deck>0 && y>=deck-.38 ? deck : passageOffset(x,z,y)||roadHeight(x,z,y)||siteOffset(x,z)
