@@ -4,10 +4,10 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { fadeSunShadows } from './shadowFade.js'
 
 // Nach einem Ortswechsel veraltete Ladeergebnisse gleich wieder freigeben.
-export function houseModel(parent,url,visibility) {
+export function houseModel(parent,url,visibility,options={}) {
   let object,disposed=false,px=Infinity,py=0,pz=0
   const solid=new MeshLambertMaterial({vertexColors:true,side:DoubleSide,flatShading:true})
-  solid.onBeforeCompile=fadeSunShadows
+  solid.onBeforeCompile=options.shade??fadeSunShadows
   const glass=new MeshLambertMaterial({color:0x95afba,side:DoubleSide,flatShading:true,
     transparent:true,opacity:.24,depthWrite:false})
   glass.forceSinglePass=true
@@ -28,8 +28,8 @@ export function houseModel(parent,url,visibility) {
     const materials=new Set()
     for(const mesh of scene.children) {
       materials.add(mesh.material)
-      mesh.material=mesh.name.startsWith('Glas')?glass:solid
-      mesh.castShadow=['Aussen','Rampe','Details','Fern','Garten'].includes(mesh.name)
+      mesh.material=options.material?.(mesh)??(mesh.name.startsWith('Glas')?glass:solid)
+      mesh.castShadow=options.castShadow?.(mesh)??['Aussen','Rampe','Details','Fern','Garten'].includes(mesh.name)
       mesh.receiveShadow=true
     }
     for(const material of materials) material.dispose()
@@ -44,5 +44,6 @@ export function houseModel(parent,url,visibility) {
     if(object) release()
     solid.dispose()
     glass.dispose()
+    options.dispose?.()
   }}
 }

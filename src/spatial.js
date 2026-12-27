@@ -1,4 +1,5 @@
 import { haldenCuts } from './haldenSite.js'
+import { egelseeCuts,egelseePaving } from './egelseeSite.js'
 import { addBorder } from './customs.js'
 import { addSiteGround } from './siteGround.js'
 import { approachRoads } from './passages.js'
@@ -112,8 +113,8 @@ export function createIndex(size=WORLD.chunk) {
   const east=rebstockAxis(roads)
   const local=new Set([...east.segments,...east.circle,...untersee.segments,...emmishofen.segments,...bruecken.segments,...haupt.segments])
   const plot=surface=>distribute(bounds(surface.p),4,'emmishofenPlots',surface)
-  for(const p of [doldenCut,doldenCoreCut,...haldenCuts]) distribute(bounds(p),0,'cuts',p)
-  for(const p of doldenPaving) plot(p)
+  for(const p of [doldenCut,doldenCoreCut,...haldenCuts,...egelseeCuts]) distribute(bounds(p),0,'cuts',p)
+  for(const p of [...doldenPaving,...egelseePaving]) plot(p)
   emmishofenStreet(emmishofen,owner,addStrip,plot)
   brueckenStreet(bruecken,owner,addStrip,plot,trees)
   hauptStreet(haupt,owner,addStrip,plot,legend)

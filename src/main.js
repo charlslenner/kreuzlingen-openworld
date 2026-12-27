@@ -1,4 +1,6 @@
 import { createHalden,createHaldenModel } from './halden.js'
+import { createEgelsee,createEgelseeModel } from './egelsee.js'
+import { egelseeBoundary } from './egelseeSite.js'
 import { electricScooterModels } from './electricScooterModel.js'
 import * as T from 'three'
 import { playIntro } from './intro.js'
@@ -135,7 +137,9 @@ async function start(intro) {
   const refreshHouse=()=>{idleSeconds=0;redraw=true}
   const dolden=createDoldenhof(scene,world,createDoldenModel,refreshHouse)
   const halden=createHalden(scene,world,createHaldenModel,refreshHouse)
-  const shadows=setupSunShadows(scene,chunks,landmark,outline,actors,dolden.root,halden.root)
+  const egelsee=createEgelsee(scene,world,createEgelseeModel,refreshHouse)
+  const houses=[dolden,halden,egelsee]
+  const shadows=setupSunShadows(scene,chunks,landmark,outline,actors,...houses.map(h=>h.root))
   const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
   prepareRoadInk(renderer,camera,scene,inkCell)
   camera.far=chunks.cameraFar
@@ -166,8 +170,7 @@ async function start(intro) {
   const [trees]=await Promise.all([assets.trees,intro.done])
   const sound=new GameAudio()
   const input=setupInput(canvas,follow,()=>{
-    dolden.reset()
-    halden.reset()
+    for(const house of houses) house.reset()
     session.reset()
     combat.reset()
     chunks.warmStart(session.subject.position)
@@ -180,7 +183,7 @@ async function start(intro) {
   const vehicles=[session.car,session.bike,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
   for(const v of vehicles) if(v.spec?.mass) v.effects=effects
-  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden})
+  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,egelsee})
   world.dynamicVehicles=true
   for(const car of fleet) car.syncFootprint(world)
   people.onSound=session.onSound=(kind,pose,strength)=>
@@ -288,9 +291,9 @@ async function start(intro) {
     }
     redraw=false
     const dt=Math.min(.06,frame)
-    const doldenMoving=dolden.update(dt,session)
-    const buildingMoving=halden.update(dt,session) || doldenMoving
-    const house=halden.location || halden.action ? halden : dolden
+    let buildingMoving=false
+    for(const h of houses) buildingMoving=h.update(dt,session) || buildingMoving
+    const house=houses.find(h=>h.action || h.location)??dolden
     session.house=house
     // Keep polling input, but let the GPU sleep after all damping has settled.
     if(input.interact) {
@@ -354,7 +357,7 @@ async function start(intro) {
     sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,session.passenger || closeView)
     lady.draw(dt,subject.position)
-    shadow.visible=!driving && !house.riding
+    shadow.visible=!driving && !house.riding && !player.water
     const floor=floorHeight(x,z,y)
     shadow.position.set(x,terrain(x,z)+(player.grounded?y:floor)+.016,z)
     if(shadow.visible) {
@@ -372,8 +375,9 @@ async function start(intro) {
     landmark.visible=distance<WORLD.buildingMedium+(landmark.visible?WORLD.hysteresis:0)
     outline.visible=!landmark.visible && distance<WORLD.buildingView+(outline.visible?WORLD.hysteresis:0)
     const atBorder=distance>country.safeRadius-4 && country.nearest(x,z).d<4
-    edge.hidden=!atBorder && distance<WORLD.radius-2
-    const edgeLabel=atBorder?'Landesgrenze Schweiz':radialLabel
+    const edgeLabel=atBorder?'Landesgrenze Schweiz':distance<WORLD.radius-2?'':
+      egelseeBoundary(x,z,driving)??radialLabel
+    edge.hidden=!edgeLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))
     const name=aboard?'Thurbo · Gleis 3':inside?'avec. · Shop':house.location || (kreisel.location(x,z) ?? streetAt(cell,x,z,subject.velocity,location) ??

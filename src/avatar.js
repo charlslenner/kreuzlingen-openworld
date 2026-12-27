@@ -99,7 +99,24 @@ export function createAvatar(scene) {
     torso.rotation.x = air ? -.22 : -.04-.16*run-.14*load+.085*player.brace+.012*Math.sin(clock*2.25)
     torso.rotation.y = .125 * gait * Math.sin(t)
     head.rotation.x = -.6 * torso.rotation.x
+    if(player.swimming) {
+      const {swimPhase:k,swimPace:pace}=player
+      const pull=(1-Math.cos(k))*.5
+      hips.rotation.y=torso.rotation.y=0
+      torso.rotation.x=-.18-pace*(1.04-.18*pull)
+      head.rotation.set(-torso.rotation.x,0,0)
+      hips.position.y=player.immersion-.05-.57*Math.cos(torso.rotation.x)+.033*pull
+      for(const {thigh,shin,arm,wrist,side} of limbs) {
+        thigh.rotation.x=pace*(-1.27+.72*pull)+.23*side*Math.sin(2*k)
+        shin.rotation.x=-.37-.92*pull
+        arm.rotation.x=1.12+pace*(1.6-1.37*pull)
+        arm.rotation.z=side*(.44+.59*Math.sin(k))
+        wrist.rotation.x=.52+.79*pull
+      }
+      return
+    }
     for (const { thigh, shin, arm, wrist, side } of limbs) {
+      arm.rotation.z=side*.11
       const swing = Math.sin(t) * side
       const lift = Math.max(0, Math.cos(t) * side)
       thigh.rotation.x = air ? .33 + side*.55 : gait * (swing*(.53+.41*run)+.12+.21*lift)

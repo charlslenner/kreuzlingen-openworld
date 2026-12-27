@@ -1,4 +1,5 @@
 import { haldenFootprints } from './haldenSite.js'
+import { egelseeFootprints,egelseeSchool } from './egelseeSite.js'
 import { customsRoofs } from './customs.js'
 import { doldenFootprints } from './doldenSite.js'
 import konstanz from './konstanz.json' with {type:'json'}
@@ -66,7 +67,8 @@ export const country=boundary(project,data.origin)
 if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
   throw Error('Detaildaten für den Testbereich neu erzeugen')
 if(String(residentialSurvey.origin)!==String(data.origin)) throw Error('Wohnhaus-Vermessung prüfen')
-const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced,doldenFootprints,haldenFootprints).map(String))
+const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced,
+  doldenFootprints,haldenFootprints,egelseeFootprints).map(String))
 const base=data.buildings.filter(b=>!replaced.has(String(b.p)))
 if(data.buildings.length-base.length!==replaced.size) throw Error('Geänderte Grundrisse prüfen')
 const projectModel=m=>({
@@ -150,6 +152,7 @@ schuetzenZentrum(buildings,project,schuetzen)
 schuetzenQuartier(buildings,project)
 schuetzenWest(buildings,project)
 schuetzenTrees(schuetzen,trees)
+egelseeSchool(buildings,project)
 // Die dokumentierten Achsen behalten ihre Kartenanker. Als bisherige
 // Schweizer Daten dienen nur die physischen Teile am Landespolygon.
 const outsideCustoms=[]

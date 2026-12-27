@@ -180,11 +180,23 @@ export class GameAudio {
   }
 
   actorSounds(player,combat,index) {
-    if(player.jumped) this.footstep(player,index,.55)
-    if(this.airborne && player.grounded) this.footstep(player,index,.69+.72*(player.landForce??1),true)
+    if(player.jumped && !player.water) this.footstep(player,index,.55)
+    if(player.water) {
+      const entering=!this.inWater
+      const stroke=player.swimming?player.swimPhase<this.lastStroke:player.steps>this.lastStep
+      if(entering || stroke && player.speed>.15) {
+        const amount=entering?(this.airborne?1:.70):Math.min(.55,.19+player.speed*.15)
+        this.shot(this.effects,.36,.27*amount,620,160,.022)
+        this.shot(this.effects,.42,.16*amount,2140,530,.051,.045)
+        this.shot(this.effects,.24,.09*amount,3620,1680,.014,.107)
+      }
+      this.lastStroke=player.swimPhase
+    }
+    else if(this.airborne && player.grounded) this.footstep(player,index,.69+.72*(player.landForce??1),true)
     else if(player.grounded && player.steps>this.lastStep)
       this.footstep(player,index,.47+.55*clamp(player.speed/MOVEMENT.run,0,1))
-    this.airborne=!player.grounded
+    this.inWater=!!player.water
+    this.airborne=!player.grounded && !player.water
     this.lastStep=player.steps
     const t=this.ctx.currentTime
     if(player.speed>MOVEMENT.run*.86 && t>=(this.breath??0)) {
@@ -381,7 +393,7 @@ export class GameAudio {
     if(!this.ctx || this.paused || this.disabled || this.ctx.state!=='running') return
     const {player,subject,driving}=session
     const p=subject.position,t=this.ctx.currentTime
-    const inside=!driving && contains(shop.p,p.x,p.z)
+    const inside=!driving && (contains(shop.p,p.x,p.z) || !!session.egelsee?.inside)
     if(!driving && combat) this.actorSounds(player,combat,index)
     this.motors(session,p,yaw,dt,inside)
 

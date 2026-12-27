@@ -7,7 +7,7 @@ import { occupantMotion,wheelPoint } from './cabin.js'
 
 export function playerPose(root,model) {
   const bone=name=>model.getObjectByName(name)
-  const chest=bone('Chest'),body=bone('Body'),neck=bone('Neck'),hips=bone('Hips')
+  const chest=bone('Chest'),body=bone('Body'),neck=bone('Neck'),hips=bone('Hips'),head=bone('Head')
   const limbs=[-1,1].map(side=>{
     const suffix=side<0?'L':'R'
     const hand=bone('Wrist'+suffix)
@@ -192,6 +192,55 @@ export function playerPose(root,model) {
     }
   }
 
+  // Brustschwimmen mit angehobenem Kopf. Zwischen den Zügen im Stand
+  // wechselseitig Wasser treten. Der tatsächliche Kopf des geladenen
+  // Skeletts bestimmt den Auftrieb auch über dem schrägen Beckenboden.
+  function swimPose(player) {
+    const {swimPace:pace,swimPhase:t,immersion:water}=player
+    const stroke=(1-Math.cos(t))*.5,sweep=Math.max(0,Math.sin(t))
+    const pitch=.22+pace*(1.03-.20*stroke)
+    tilt(hips,pitch,0,0)
+    tilt(chest,-.16*pace,0,0)
+    tilt(neck,-pitch+.22*pace,0,0)
+    root.worldToLocal(head.getWorldPosition(current))
+    body.position.y+=water+.085+.032*stroke-.011*Math.sin(t)-current.y
+    body.position.z-=.25*pace
+    for(const {side,arm,elbow,hand,thigh,knee,foot} of limbs) {
+      root.worldToLocal(arm.getWorldPosition(current))
+      const open=.15+.37*sweep
+      target.set(side*MathUtils.lerp(.43+.095*Math.sin(t),open,pace),
+        water-.055-.116*stroke,current.z-MathUtils.lerp(.18,.385-.45*stroke,pace))
+      reach(arm,elbow,.182,.235,.94*side,-.62,.27,1)
+      hand.getWorldPosition(target)
+      direction.set(side*(.48*sweep-.55*stroke),-.07-.36*sweep,-1)
+      aim(hand,target.add(direction.transformDirection(root.matrixWorld)),1)
+
+      // Die Fersen zuerst anziehen, dann beide Füsse nach aussen führen
+      // und beim Gleiten wieder schliessen. Die Schuhe sind eigene Knochen.
+      const kick=(1-Math.cos(t-.65))*.5,spread=Math.max(0,-Math.sin(t))
+      const pedal=Math.sin(t*2)*side
+      root.worldToLocal(thigh.getWorldPosition(current))
+      // Im flacheren Wasser die Knie stärker anziehen, damit die Füsse
+      // beim Wassertreten über den Stufen und dem Beckenboden bleiben.
+      target.set(side*MathUtils.lerp(.22+.06*pedal,.11+.31*spread,pace),
+        Math.max(.26-.06*pedal,current.y-MathUtils.lerp(.69+.09*pedal,.11+.08*kick,pace)),
+        current.z+MathUtils.lerp(.12+.14*pedal,.815-.42*kick*kick,pace))
+      reach(thigh,knee,.433,.41,side*(.39+.55*kick),-pace,-1+pace,1)
+      orient(foot,Math.PI/2+1.09+pace*(1.45-.59*kick),Math.PI+side*.46*spread,1)
+      knee.localToWorld(current.set(0,.41,0))
+      foot.localToWorld(target.set(0,.015,-.097))
+      foot.parent.worldToLocal(target)
+      foot.parent.worldToLocal(current)
+      foot.position.add(current.sub(target))
+    }
+    if(!player.swimming && player.swimBlend<1) {
+      const walk=1-player.swimBlend
+      body.position.lerp(bodyHome,walk)
+      for(const limb of limbs) limb.foot.position.lerp(limb.footHome,walk)
+      changed.forEach((joint,i)=>joint.quaternion.slerp(saved[i],walk))
+    }
+  }
+
   function drivingPose(ride,clock) {
     const {smoothstep,lerp}=MathUtils
     const {vehicle:car,side:door,seatY,blend:b,settle,handle,inside,active,duck,weight,cross}=ride
@@ -286,6 +335,7 @@ export function playerPose(root,model) {
         else rider.draw(ride)
         return
       }
+      if(player.swimming || player.swimBlend && !punch) return swimPose(player)
       if(player.crash) {
         const {side,fall,elapsed}=player.crash
         const brace=Math.sin(fall*Math.PI)

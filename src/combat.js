@@ -747,7 +747,7 @@ export class Combat {
       if(!player.down) player.hp=COMBAT.health
       requested=false
     }
-    const protectedPlayer=driving || player.crash || player.ride || player.righting
+    const protectedPlayer=driving || player.crash || player.ride || player.righting || player.swimming
     this.melee.update(dt,protectedPlayer || player.down)
     if(protectedPlayer || player.down) {
       if(this.variant!==-1 || this.buffer) this.clearSequence()

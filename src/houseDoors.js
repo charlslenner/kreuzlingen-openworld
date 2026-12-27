@@ -21,7 +21,7 @@ function section(frame,u,v,width,depth) {
 
 // Instanzen aller Türen teilen einen undurchsichtigen und einen gläsernen
 // Zeichenaufruf. Nur bewegte Bauteile erhalten neue Matrizen.
-function panels(parent,title,centre) {
+function panels(parent,title,centre,radius) {
   const cube=new T.BoxGeometry()
   const parts=[[],[]],meshes=[]
   const matrix=new T.Matrix4(),color=new T.Color()
@@ -63,7 +63,7 @@ function panels(parent,title,centre) {
       mesh.name=title+(i?' · Türglas':' · Türen und Beschläge')
       mesh.receiveShadow=!i
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      mesh.boundingSphere=new T.Sphere(centre,28)
+      mesh.boundingSphere=new T.Sphere(centre,radius)
       for(const {index,paint} of list) mesh.setColorAt(index,color.setHex(paint))
       parent.add(mesh)
       meshes.push(mesh)
@@ -119,8 +119,8 @@ function obstructed(door,amount,player) {
   return u*u+v*v<BODY*BODY-1e-7
 }
 
-export function houseDoors(parent,add,visible,title,centre,layout) {
-  const {box,build,draw,dispose}=panels(parent,title,centre)
+export function houseDoors(parent,add,visible,title,centre,layout,radius=28) {
+  const {box,build,draw,dispose}=panels(parent,title,centre,radius)
   const fixed=[],doors=[],release=[]
   function solid(frame,u,v,width,depth,base,top) {
     release.push(add(section(frame,u,v,width,depth),frame.y+top,frame.y+base))
@@ -130,7 +130,7 @@ export function houseDoors(parent,add,visible,title,centre,layout) {
     doors.push(door)
     return door
   }
-  const {gate,slip}=layout({fixed,box,solid,leaf})
+  const {gate,slip}=layout({fixed,box,solid,leaf})??{}
   let automatic=false,wait=0
   build()
   for(const frame of fixed) draw(frame)
@@ -200,9 +200,11 @@ export function houseDoors(parent,add,visible,title,centre,layout) {
     }
     if(!chosen) return null
     return {
-      label:chosen.blocked?'Schwenkbereich freigeben':chosen.name+(chosen.open?' schliessen':' öffnen'),
+      label:chosen.blocked?(chosen.slide?'Durchgang freigeben':'Schwenkbereich freigeben'):
+        chosen.name+(chosen.open?' schliessen':' öffnen'),
       run() {
         chosen.open=!chosen.open
+        if(chosen.partner) chosen.partner.open=chosen.open
         if(chosen===gate) {
           if(gate.open && slip) slip.open=false
           automatic=false
@@ -212,7 +214,7 @@ export function houseDoors(parent,add,visible,title,centre,layout) {
     }
   }
 
-  function update(dt,player,vehicles=[]) {
+  function automaticGate(dt,player,vehicles) {
     // Längs- und Querabstand jedes Fahrzeugs in der Ebene des Tors.
     const mid=offset(gate,gate.width/2)
     const along=Math.cos(gate.yaw),across=Math.sin(gate.yaw)
@@ -241,6 +243,11 @@ export function houseDoors(parent,add,visible,title,centre,layout) {
         automatic=false
       }
     }
+    return {inGate,approach}
+  }
+
+  function update(dt,player,vehicles=[]) {
+    const {inGate,approach}=gate?automaticGate(dt,player,vehicles):{}
     let changed=false
     for(const door of doors) {
       const goal=Number(door.open)
@@ -255,7 +262,8 @@ export function houseDoors(parent,add,visible,title,centre,layout) {
       const steps=Math.ceil(Math.abs(target-before)*door.width/.025)
       for(let k=1;k<=steps;k++) {
         const next=k===steps?target:before+(target-before)*k/steps
-        if(door!==gate && obstructed(door,next,player)) { door.blocked=true;break }
+        if(door!==gate && (obstructed(door,next,player) ||
+          door.partner && obstructed(door.partner,next,player))) { door.blocked=true;break }
         door.amount=next
       }
       if(before!==door.amount) {

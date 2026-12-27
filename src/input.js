@@ -26,7 +26,7 @@ export function setupInput(canvas, camera, reset, sound) {
   let currentFloor=null,currentStops
   const brake=get('brake'), busInfo=get('busInfo'), busSpeed=get('busSpeed')
   const line=get('busLine'), destination=get('busDestination')
-  let driving=false, mode='foot'
+  let driving=false, mode='foot',swimming=false
   let locked=false, lockFailed=false, pending=false
   const sensitivity=get('sensitivity'),invert=get('invertY')
   try {
@@ -67,6 +67,11 @@ export function setupInput(canvas, camera, reset, sound) {
       brake.setAttribute?.('aria-label',scooter?'Bremsen und zurückschieben':'Bremsen und rückwärtsfahren')
     },
     display(session) {
+      if(!!session.player?.swimming!==swimming) {
+        swimming=!!session.player?.swimming
+        get('hud').classList.toggle('swimming',swimming)
+        get('run').setAttribute?.('aria-label',swimming?'Schneller schwimmen':'Rennen')
+      }
       const house=session.house??session.dolden
       const floor=house?.panel??null
       if(floor!==currentFloor || floor!==null && currentStops!==house.names) {

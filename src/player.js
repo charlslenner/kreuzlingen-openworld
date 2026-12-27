@@ -4,7 +4,9 @@ import { floorHeight } from './roadSurface.js'
 import { deckOffset } from './bridges.js'
 import { terrain, worldY } from './terrain.js'
 import { country } from './area.js'
-import { COMBAT, MOVEMENT, WORLD } from './config.js'
+import { COMBAT, MOVEMENT, SWIM, WORLD } from './config.js'
+import { waterAt } from './egelseeLevels.js'
+import { EGELSEE } from './egelseeSite.js'
 import { punchReach } from './strike.js'
 
 export const RADIUS = WORLD.radius
@@ -33,6 +35,9 @@ export class Player {
     this.glance=this.glanceGoal=this.observeIn=this.shoulder=this.contact=0
     this.stopSide=1
     this.jumped=false
+    this.swimming=false
+    this.immersion=this.swimBlend=this.swimPhase=this.swimPace=this.splash=0
+    this.water=null
     this.moveIntent=false
     this.speed = 0
     this.punch = this.ride = null
@@ -73,7 +78,11 @@ export class Player {
   update(dt, input, yaw, world, pedestrian, crowd, chunks) {
     const pos = this.position, v = this.velocity
     const { right, forward, running } = input.axes()
-    const speed = this.down ? 0 : (running ? MOVEMENT.run : MOVEMENT.walk) / Math.max(1, Math.hypot(right, forward))
+    const afloat=this.swimming
+    const pace=running?MOVEMENT.run:MOVEMENT.walk
+    const wet=MathUtils.smoothstep(this.immersion,.02,SWIM.depth)
+    const rate=MathUtils.lerp(pace,running?SWIM.fast:SWIM.speed,wet)
+    const speed = this.down ? 0 : rate / Math.max(1, Math.hypot(right, forward))
     const dx = (right * Math.cos(yaw) - forward * Math.sin(yaw)) * speed
     const dz = (-forward * Math.cos(yaw) - right * Math.sin(yaw)) * speed
     const moving=!!(dx || dz)
@@ -92,7 +101,7 @@ export class Player {
     const previous=this.speed,wasGrounded=this.grounded,fallSpeed=-v.y
     this.pivot=MathUtils.damp(this.pivot,
       MathUtils.smoothstep(Math.abs(turn),1.18,2.9)*Math.min(1,previous/3.2),moving?17:9,dt)
-    const accel = !wasGrounded ? MOVEMENT.airControl : !moving ? MOVEMENT.braking :
+    const accel = afloat ? SWIM.drag : !wasGrounded ? MOVEMENT.airControl : !moving ? MOVEMENT.braking :
       v.x*dx+v.z*dz<0 ? MOVEMENT.changeDirection : MOVEMENT.acceleration
     this.jumped=!!(input.jump && wasGrounded && !this.down)
     if (this.jumped) {
@@ -139,7 +148,7 @@ export class Player {
       pedestrian?.separate(pos)
       crowd?.separatePlayer(pos)
       // Im Flug bleibt die Höhe im Raum unabhängig vom Boden darunter.
-      const airborne=!this.grounded || v.y>0
+      const airborne=!this.grounded && !this.swimming || v.y>0
       const deck=deckOffset(pos.x,pos.z)
       if((deck>0 && deck>oldY+.38 && deck-.32<oldY+HEIGHT) ||
         (oldY>0 && deckOffset(x,z)>.38 && oldY-deck>.45 && this.grounded)) {
@@ -147,7 +156,7 @@ export class Player {
         pos.z=z
       }
       if(airborne) pos.y+=terrain(x,z)-terrain(pos.x,pos.z)
-      this.grounded = world.resolve(pos, oldY, v, this.grounded)
+      this.grounded = world.resolve(pos, oldY, v, this.grounded || this.swimming)
       // Wenn ein Regal den Spieler zurück in die Person drückt, bleibt
       // der letzte freie Teilschritt erhalten.
       if(pedestrian?.blocksPlayer(pos) || !country.containsDisc(pos.x,pos.z,BODY) ||
@@ -166,6 +175,11 @@ export class Player {
         strike.travel+=actual
         if(actual<advance-1e-5) strike.step=0
       }
+      const water=waterAt(pos.x,pos.z)
+      this.immersion=water?Math.max(0,EGELSEE.y+water.level-worldY(pos)):0
+      this.water=this.immersion>.01?water:null
+      this.swimming=this.grounded && this.immersion>=SWIM.depth
+      if(this.swimming) this.grounded=false
     }
     if(opponent && !strike.leg && strike.age<strike.stepEnd && (moving || strike.travel)) {
       const gap=Math.hypot(opponent.x-pos.x,opponent.z-pos.z)
@@ -176,9 +190,16 @@ export class Player {
     const step=(strike?.travel||0)-beforeStep
     const distance=Math.hypot(pos.x-prevX-(step?strike.dx*step:0),pos.z-prevZ-(step?strike.dz*step:0))
     this.speed=dt>0?distance/dt:0
+    this.splash=Math.max(0,this.splash-dt)
+    this.swimBlend=MathUtils.smoothstep(this.immersion,SWIM.wade,SWIM.depth)
+    if(this.swimming && !afloat) this.splash=.72
+    if(this.swimBlend) {
+      this.swimPace=MathUtils.damp(this.swimPace,MathUtils.smoothstep(this.speed,.07,SWIM.speed),7,dt)
+      this.swimPhase=(this.swimPhase+2*Math.PI*(distance/SWIM.stroke+dt*.35*(1-this.swimPace)))%(2*Math.PI)
+    } else this.swimPace=0
     this.turnLean=MathUtils.damp(this.turnLean,MathUtils.clamp(turn,-1,1)*Math.min(1,this.speed/5),12,dt)
     this.brace=MathUtils.damp(this.brace,MathUtils.clamp((previous-this.speed)/Math.max(.01,dt*50),-1,1),13,dt)
-    if(!wasGrounded && this.grounded) {
+    if(!wasGrounded && !afloat && this.grounded && !this.water) {
       this.landForce=MathUtils.clamp(fallSpeed/7.6,.25,1.22)
       this.landing=1
     } else this.landing=Math.max(0,this.landing-dt*3.8)
@@ -186,13 +207,13 @@ export class Player {
       this.stopStep=1
       this.stopSide=this.phase<Math.PI?1:-1
     } else this.stopStep=moving && this.speed>1.45?0:Math.max(0,this.stopStep-dt/MOVEMENT.stopStep)
-    this.airTime=this.grounded?0:this.airTime+dt
+    this.airTime=this.grounded || this.swimming?0:this.airTime+dt
     // Beim Steigen den Oberkörper leicht nach vorne nehmen.
     const sample=d=>{
       const x=pos.x-d*Math.sin(this.yaw),z=pos.z-d*Math.cos(this.yaw)
       return terrain(x,z)+floorHeight(x,z,pos.y)
     }
-    const rise=this.grounded?MathUtils.clamp(sample(.5)-sample(-.5),-.2,.2):0
+    const rise=this.grounded && !this.water?MathUtils.clamp(sample(.5)-sample(-.5),-.2,.2):0
     this.incline=MathUtils.damp(this.incline,-.42*rise*Math.min(1,this.speed/2),12,dt)
     // Der Weg nach der Kollisionsauflösung treibt beide Füsse und die Geräusche an.
     if(this.grounded && wasGrounded && this.speed>.09) {

@@ -62,6 +62,17 @@ export const MOVEMENT = Object.freeze({
   glanceRadius: 9
 })
 
+export const SWIM = Object.freeze({
+  draft: 1.38, // Abstand von der Wasserlinie zum virtuellen Standpunkt
+  rim: .93, // Länge des Übergangs am Beckenrand
+  wade: .62, // Ab hier gehen Schritte in Schwimmzüge über
+  depth: 1.03,
+  speed: 1.55,
+  fast: 2.42,
+  stroke: 2.08,
+  drag: 6.8
+})
+
 export const CAMERA = Object.freeze({
   walk: 3.95,
   shop: 2.95,

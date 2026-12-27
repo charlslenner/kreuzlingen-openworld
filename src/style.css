@@ -70,6 +70,7 @@ button svg { width:52%; height:52% }
 #knob { width:44%; aspect-ratio:1; border-radius:50%; background:linear-gradient(145deg,#ffffffeb,#dae7f2ae); border:2px solid white; box-shadow:0 3px 10px #101d3445 }
 .action { width:var(--size); height:var(--size); bottom:calc(var(--bottom) + 2vh); right:calc(var(--right) + 2vw); filter:drop-shadow(0 2px 4px #10223930) }
 #run { right:calc(var(--right) + 2vw + var(--size)*1.15); width:calc(var(--size)*.89); height:calc(var(--size)*.89) }
+#hud:not(.swimming) .swimmer, #hud.swimming :is(#jump,#punch,#run svg:not(.swimmer)) { display:none }
 #jump { bottom:calc(var(--bottom) + 2vh + var(--size)*.62) }
 #punch { bottom:calc(var(--bottom) + 2vh + var(--size)*1.76); width:calc(var(--size)*.89); height:calc(var(--size)*.89) }
 .action.held, #pause:active { background:#235899b8; transform:scale(.95) }

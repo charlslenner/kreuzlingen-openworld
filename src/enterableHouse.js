@@ -28,7 +28,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
   let model,colliders,doors,lift,inside=false,location='',panel=null,action=null
   let saved
   function unload() {
-    if(doors) saved={doors:doors.save(),stop:lift.stop}
+    if(doors) saved={doors:doors.save(),stop:lift?.stop}
     doors?.dispose()
     lift?.dispose()
     colliders?.dispose()
@@ -39,7 +39,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
   function update(dt,session) {
     const {subject,player,driving,input}=session
     const {x,z}=subject.position
-    const distance=Math.hypot(x-site.x,z-site.z)
+    const distance=plan.distance?.(x,z)??Math.hypot(x-site.x,z-site.z)
     action=panel=null
     inside=false
     location=''
@@ -54,21 +54,21 @@ export function enterableHouse(scene,world,load,refresh,plan) {
       model.ready.then(refresh).catch(e=>console.error(plan.title+' konnte nicht geladen werden',e))
     }
     const p=localPose(subject)
-    model.update(p.x,p.y,p.z)
+    model.update(p.x,p.y,p.z,dt,player)
     movable.visible=distance<=WORLD.near+16
     if(!movable.visible) return false
     if(!colliders) {
       colliders=houseColliders(world)
       doors=createDoors(movable,colliders.add,visible)
-      lift=createLift(movable,colliders.add)
+      lift=createLift?.(movable,colliders.add)
       if(saved) {
         doors.reset(saved.doors)
-        lift.reset(saved.stop)
+        lift?.reset(saved.stop)
         saved=null
       }
     }
     const vehicles=[]
-    for(const v of session.vehicles) {
+    if(!plan.pedestrian) for(const v of session.vehicles) {
       if(!v.spec || Math.abs(v.position.x-site.x)>46 || Math.abs(v.position.z-site.z)>46) continue
       const q=localPose(v)
       vehicles.push({...q,width:v.spec.halfWidth*2,length:v.spec.halfLength*2})
@@ -76,11 +76,11 @@ export function enterableHouse(scene,world,load,refresh,plan) {
     const changing=doors.update(dt,driving?null:p,vehicles)
     const onFoot=!driving && !player.crash && !player.down && player.grounded
     if(input.liftFloor!=null) {
-      if(onFoot) lift.select(input.liftFloor,p)
+      if(onFoot) lift?.select(input.liftFloor,p)
       input.liftFloor=null
     }
-    const carried=lift.riding
-    const lifting=lift.update(dt)
+    const carried=lift?.riding
+    const lifting=lift?.update(dt)??false
     if(carried) {
       player.position.y=lift.height+site.y-terrain(x,z)
       p.y=lift.height
@@ -95,13 +95,14 @@ export function enterableHouse(scene,world,load,refresh,plan) {
       if(Number.isFinite(session.follow?.yaw)) p.yaw=session.follow.yaw-site.yaw
       // Im knappen Vorraum liegen Wohnungstüren und Liftruf in Griffweite.
       // Der Blick zur Kabine hat Vorrang, sonst die Tür vor der Figur.
-      const cabin=lift.action(p)
+      const cabin=lift?.action(p)
       action=cabin && (lift.riding || lift.inside(p) || plan.facing(p))
         ? cabin : doors.action(p) ?? cabin
-      if(!lift.busy && lift.inside(p)) panel=lift.stop
+      if(lift && !lift.busy && lift.inside(p)) panel=lift.stop
     }
     inside=plan.inside(p)
-    if(inside) {
+    if(plan.location) location=plan.location(p,player)
+    else if(inside) {
       const index=landings.findLastIndex(h=>h<p.y+.38)
       location=plan.name+' · '+(lift.riding?'Lift':names[Math.max(0,index)])
     } else location=plan.outside(p,distance)

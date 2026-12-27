@@ -1,4 +1,5 @@
 import { haldenFootprints } from '../src/haldenSite.js'
+import { egelseeFootprints } from '../src/egelseeSite.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildings, centre, country, haupt, kreisel, project, roads } from '../src/area.js'
@@ -136,7 +137,8 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
   // Das begehbare Modell an der Freiestrasse 4 ersetzt Haus und Attika.
   assert.equal(doldenFootprints.length,2)
   assert.equal(haldenFootprints.length,5)
-  assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length,
+  assert.equal(egelseeFootprints.length,4)
+  assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length+egelseeFootprints.length,
     3903-district.replaced.length+district.models.length)
   assert.equal(open+passage.length,31)
 })

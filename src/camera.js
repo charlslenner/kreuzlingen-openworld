@@ -248,7 +248,9 @@ export class FollowCamera {
       MathUtils.smoothstep(-subject.accel,2,13)*MathUtils.smoothstep(speed,1,8):0,8,dt)
     this.sway=MathUtils.damp(this.sway,auto && scooter?(subject.lean||0)*CAMERA.bikeLean:0,8,dt)
     const roof=Math.max(0,(subject.spec?.height??0)-1.35)
-    const height=scooter ? 1.4 : driving ? 1.12+roof*.68 : inside ? 1.28 : 1.62
+    const swim=subject.swimBlend||0
+    const height=scooter ? 1.4 : driving ? 1.12+roof*.68 :
+      swim ? MathUtils.lerp(1.28,subject.immersion+.36,swim) : inside ? 1.28 : 1.62
     this.focus.y=MathUtils.damp(this.focus.y,worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+this.kick,14,dt)
     if(fighting && !this.looking && !this.delay) {
       if((this.checkIn-=dt)<=0) this.chooseShoulder(q)
@@ -259,7 +261,14 @@ export class FollowCamera {
       this.swivel+=MathUtils.clamp(diff*(1-Math.exp(-(this.goal?12:7)*dt)),-rate*dt,rate*dt)
       if(Math.abs(this.swivel)<.001) this.swivel=0
     }
-    const pitch=this.pitch+this.fight*FIGHT_CAMERA.lift/(inside?CAMERA.shop:CAMERA.walk)
+    let pitch=this.pitch+this.fight*FIGHT_CAMERA.lift/(inside?CAMERA.shop:CAMERA.walk)
+    if(subject.water) {
+      // Auch beim freien Blick von unten bleibt die Linse über dem Wasser.
+      const surface=worldY(p)+subject.immersion
+      this.focus.y=Math.max(this.focus.y,surface+.3)
+      const clearance=this.focus.y-surface-.14
+      pitch=Math.max(-clearance/Math.max(this.distance,CAMERA.shop+.2),pitch+.135*swim)
+    }
     const horizontal=Math.cos(pitch)
     const orbit=this.yaw+this.sway+this.side+this.swivel
     this.direction.set(Math.sin(orbit)*horizontal,Math.sin(pitch),Math.cos(orbit)*horizontal)

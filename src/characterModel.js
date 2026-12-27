@@ -42,7 +42,7 @@ export function characterModel(scene) {
       root.position.y=worldY(ride??player.position)
       // Die Trefferbahn ist auch am Hang auf die Weltvertikale bezogen.
       const align=punchAlignment(player.punch)
-      const incline=(player.incline??0)*(1-align)
+      const incline=(player.incline??0)*(1-align)*(1-(player.swimBlend||0))
       root.rotation.set(ride?.pitch??incline,ride?.yaw ?? player.yaw,-(ride?.lean ?? 0),'YXZ')
       if(player.crash) {
         const {side,fall,lift}=player.crash
@@ -57,9 +57,10 @@ export function characterModel(scene) {
       // Beim Beschleunigen bleibt der stützende Fuss deshalb derselbe.
       const {damp,smoothstep,clamp}=T.MathUtils
       clock+=dt
-      gait=ride?0:damp(gait,smoothstep(player.speed,.05,1.7),20,dt)
+      const swim=player.swimBlend||0
+      gait=ride || player.swimming?0:damp(gait,(1-swim)*smoothstep(player.speed,.05,1.7),20,dt)
       sprint=damp(sprint,smoothstep(player.speed,MOVEMENT.walk,MOVEMENT.run),13,dt)
-      flight=ride?0:damp(flight,player.grounded?0:1,24,dt)
+      flight=ride || player.swimming?0:damp(flight,player.grounded?0:1-swim,24,dt)
       const phase=player.phase/(2*Math.PI)
       const [idle,walk,run,jump]=actions
       idle.time=clock%idle.getClip().duration

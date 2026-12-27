@@ -8,6 +8,7 @@ import {buildings,gradingBuildings,project,shop,canopy,country,roads,trees} from
 import district from '../src/district.json' with {type:'json'}
 import {doldenFootprints,doldenCut,doldenPaving} from '../src/doldenSite.js'
 import {haldenFootprints,haldenCuts} from '../src/haldenSite.js'
+import {egelseeFootprints,egelseeCuts} from '../src/egelseeSite.js'
 import {hall,roadsideTrees} from '../src/bahnhofStreet.js'
 import {widths} from '../src/markings.js'
 import {foundation} from '../src/terrain.js'
@@ -55,8 +56,8 @@ test('Beide CityGML-Kacheln reichen bis zum Spielrand und lassen alle individuel
 })
 
 test('Keine neue Wand schneidet eine Fahrbahn, einen Weg oder einen geschützten Grundriss',()=>{
-  const protectedAreas=[shop.p,canopy.p,doldenCut,...doldenPaving.map(a=>a.p),...haldenCuts,
-    ...doldenFootprints.concat(haldenFootprints).map(p=>p.map(project)),
+  const protectedAreas=[shop.p,canopy.p,doldenCut,...doldenPaving.map(a=>a.p),...haldenCuts,...egelseeCuts,
+    ...doldenFootprints.concat(haldenFootprints,egelseeFootprints).map(p=>p.map(project)),
     ...buildings.filter(b=>b.surveyLevel===undefined).map(b=>b.p)].map(shape)
   for(const {kind,p:[[x,z],[u,v]]} of roads) {
     const angle=Math.atan2(v-z,u-x)

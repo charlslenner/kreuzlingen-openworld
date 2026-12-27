@@ -10,6 +10,14 @@ Beim Öffnen der Seite läuft das 15-sekündige Intro einmal. Es startet stumm. 
 
 Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet die Figur an der Tamoil. **Zurück zur Tankstelle** wiederholt den Film nicht. Bei einem Videofehler startet das Spiel auch ohne Intro. Der Webbuild liefert [das Video](src/intro.mp4) separat aus, die lokale Einzeldatei enthält es bereits.
 
+## Bad Egelsee an der Hauptstrasse 88a
+
+Vom Tamoil-Start sind es zu Fuss rund 1,4 km über Finkernweg, Schützenstrasse, Löwenkreisel und Bärenkreisel. Folge ab dem Bärenkreisel der Hauptstrasse nach Südosten. Biege beim Schild **Bad Egelsee 88a** rechts in den Hof ein. Die Glastür liegt rechts unter dem Vordach. Der Eingang liegt im Spiel rund 41 m ausserhalb des 1’000-m-Kreises. Nur zu Fuss kannst du hier der Hauptstrasse bis zum Zugang folgen und das ganze Bad betreten. Für Fahrzeuge und im übrigen Spielgebiet gilt die bisherige Grenze.
+
+Schau zur Tür und drücke **E** oder tippe auf die angezeigte Aktion. Geh am Empfang vorbei, die Treppe zu den Garderoben hinunter und unten rechts durch den Durchgang. Hinter den Glastüren liegt das Sportbecken. Über die Galerie und die seitlichen Treppen der Tribüne kommst du ebenfalls ans Wasser. Am anderen Ende der Tribüne führt der verglaste Gang am Bistro vorbei ins Familienbad. Die Türen behalten ihre Stellung, bis du sie wieder schliesst oder zur Tankstelle zurücksetzt.
+
+Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbeckens watest du. Im tiefen Wasser beginnt die Figur von selbst zu schwimmen. Ohne Eingabe tritt sie Wasser und hält den Kopf über der Oberfläche. Mit **Shift** oder dem Schwimmsymbol schwimmst du schneller. Zum Aussteigen steuerst du auf einen freien Beckenrand zu und hältst die Richtung. Im Familienbad kannst du von beiden Podesten springen. Die Röhrenrutsche gehört zur Kulisse.
+
 ## Alltag, Hupe und Gegenwehr
 
 **Unterwegs.** Einzelne Passanten schauen sich um. Wer wartet, blickt gelegentlich aufs Handgelenk. Beim Paar wechseln sich Gesten und Nicken ab. Vor dem Queren hat der Blick auf den Verkehr Vorrang. Leichter Wind bewegt die Baumkronen und Sträucher. Beim Pausieren bleiben auch die Blätter stehen.
@@ -379,6 +387,8 @@ Die von Vite angezeigte URL im Browser öffnen. Für einen Test auf dem iPhone i
 | --- | --- | --- |
 | Laufen mit 12 km/h | Joystick links | W, A, S, D |
 | Rennen mit 30 km/h | Laufsymbol halten und steuern | Shift und Richtung |
+| Tür öffnen oder schliessen | Angezeigte Aktion antippen | E |
+| Schwimmen | Joystick, für mehr Tempo Schwimmsymbol halten | W, A, S, D, mit Shift schneller |
 | Springen | Sprungsymbol antippen | Leertaste |
 | Schlagen | Faustsymbol antippen | Linksklick bei eingefangener Maus |
 | Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
@@ -713,3 +723,14 @@ node scripts/haldenExport.mjs "Pfad/Haldenstrasse-7.blend" $blender
 ```
 
 Die [Quellenhinweise](ASSET_CREDITS.md) nennen die Modellannahmen und die offenen Rechtefragen. `node --test test/halden*.test.js test/dolden*.test.js` prüft die beiden begehbaren Wohnhäuser.
+
+## Blender-Export und Prüfung des Bads
+
+Das komprimierte [Spielmodell](src/models/egelsee.glb) liegt lokal vor. Für einen erneuten Export mit Blender 5.3 dient der erste Befehl. Die Quelldatei bleibt unverändert. Zwischendaten landen in `.tools/egelsee/`.
+
+```powershell
+node scripts/egelseeExport.mjs "Pfad/Bad-Egelsee.blend" $blender
+node --test test/egelsee.test.js test/egelseeModel.test.js
+```
+
+Bei Änderungen des Grundrisses [Lage und Gelände](src/egelseeSite.js), [Türpositionen](src/egelseeDoors.js), [Hindernisse](src/egelseeCollision.js) und [Boden- und Wasserhöhen](src/egelseeLevels.js) gemeinsam abgleichen. Der lokale Ursprung liegt am Start des Sportbeckens auf der Tribünenseite. Die Achsen der Familienhalle sind um 10° gedreht. Die Tests prüfen die Türöffnungen am exportierten Modell, beide Wege zwischen den Geschossen, den Wechsel vom Waten zum Schwimmen, die Sprungpodeste, den Auftrieb und den Ausstieg. Die Schwimmwerte stehen in `SWIM` in [config.js](src/config.js).

@@ -4,6 +4,7 @@ import { deckOffset } from './bridges.js'
 import { terrain } from './terrain.js'
 import { centre, country } from './area.js'
 import { floorHeight } from './roadSurface.js'
+import { limitToEgelsee } from './egelseeSite.js'
 
 export function contains(p, x, z) {
   let inside = false
@@ -124,7 +125,7 @@ export class CollisionWorld {
     for (let pass=0;pass<2;pass++) {
       const x = pos.x-centre[0], z = pos.z-centre[1]
       const distance = Math.hypot(x,z)
-      if (distance>RADIUS) {
+      if (distance>RADIUS && !limitToEgelsee(pos,distance-RADIUS)) {
         pos.x = centre[0]+x*RADIUS/distance
         pos.z = centre[1]+z*RADIUS/distance
       }
@@ -162,7 +163,7 @@ export class CollisionWorld {
     }
     // A wall right on the circle may have pushed us outward on the last pass.
     const dx=pos.x-centre[0], dz=pos.z-centre[1], length=Math.hypot(dx,dz)
-    if(length>RADIUS) {
+    if(length>RADIUS && !limitToEgelsee(pos,length-RADIUS)) {
       pos.x=centre[0]+dx*RADIUS/length
       pos.z=centre[1]+dz*RADIUS/length
     }
