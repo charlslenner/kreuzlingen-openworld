@@ -2,6 +2,33 @@ import * as T from 'three'
 import { gap } from './npcRoutine.js'
 import { worldY } from './terrain.js'
 import { experiences } from './npcMemoryConfig.js'
+import { idOf,position } from './npcSocialRules.js'
+
+const gestures={look:'Hinsehen',nod:'Nicken',raise:'Hand heben',wave:'Winken',shrug:'Schulterzucken',
+  point:'Zeigen',shake:'Kopfschütteln',fold:'Arme verschränken',palms:'Handflächen öffnen',
+  both:'Beide Hände heben',hip:'Hand an der Hüfte',lean:'Vorbeugen',shift:'Gewicht verlagern',
+  open:'Offene Hand',refuse:'Abwehr',angry:'Verärgert',thanks:'Dank',warn:'Warnen',away:'Abwenden',bye:'Abschied'}
+const label=h=>h.memory?'#'+idOf(h):'Spieler'
+
+export function socialLines(h,now) {
+  const a=h.social,e=a.meeting,other=e?.members.find(b=>b!==h)??a.last
+  const r=h.memory.relationship(other?idOf(other):'player')
+  const lock=a.locks.get(other)
+  const next=Math.ceil(Math.max(0,a.ready-now,(lock?.until??0)-now))
+  const last=Number.isFinite(r.lastGreeting)?'vor '+Math.round(now-r.lastGreeting)+' s':'–'
+  const distance=other && e?.seen?gap(h.pose,position(other)).toFixed(1)+' m':'–'
+  return [
+    'Geselligkeit '+Math.round(h.personality.traits.sociability*100)+' % · '+(gestures[h.socialPose?.gesture]??'Keine Geste'),
+    (e?'Gruppe '+e.id+' · '+e.members.map(label).join(' / '):'Frei')+' · Abstand '+distance,
+    (other?label(other):'Spieler')+' · '+r.state+' · '+r.encounters+(r.encounters===1?' Begegnung':' Begegnungen'),
+    'Bekanntheit '+Math.round(r.fame)+' · Sympathie '+Math.round(r.sympathy)+' · Vertrauen '+Math.round(r.trust),
+    'Letzter Gruss '+last+' · Sperre '+next+' s'+(lock && !lock.separated?' + Distanz':''),
+    'Ziel '+(e?.walk?.goal??'–')+' · Rest '+Math.max(0,Math.ceil(e?e.until-e.age:0))+' s',
+    'Vorher '+(a.previous??'–')+' → '+(h.routine.plan?.label??h.routine.activity),
+    'Abgelehnt · '+(a.rejected??'–'),
+    'Abbruch · '+(a.reason??'–')
+  ]
+}
 
 const traits={fearful:'ängstlich',cautious:'vorsichtig',confident:'selbstbewusst',aggressive:'aggressiv'}
 const needs={rest:'Ruhe',thirst:'Durst',shop:'Einkauf',move:'Bewegung',curiosity:'Neugier',pressure:'Eile',pause:'Pause'}
@@ -65,9 +92,11 @@ export function createNpcDebug(scene,session,id) {
   panel.id='npcDebug'
   panel.className='glass'
   panel.style.cssText='position:absolute;top:calc(env(safe-area-inset-top) + 58px);right:var(--right);max-width:min(340px,76vw);white-space:pre-line;padding:9px 12px;border-radius:9px;font:600 12px/1.42 system-ui;color:white;background:#071c2cdb;text-align:left;font-variant-numeric:tabular-nums'
-  const showMemory=new URLSearchParams(window.location.search).get('memory')==='1'
+  const params=new URLSearchParams(window.location.search)
+  const showSocial=params.get('social')==='1'
+  const showMemory=params.get('memory')==='1'
   let routine=panel,title,detail
-  if(showMemory) {
+  if(showMemory || showSocial) {
     routine=document.createElement('div')
     title=document.createElement('div')
     detail=document.createElement('div')
@@ -123,10 +152,13 @@ export function createNpcDebug(scene,session,id) {
       'Platz '+(slot?.id??'–')+' · Schlange '+(order<0?'–':order+1)+' · Weg '+(planned.length-1),
       'Störung '+(events[trigger]??trigger)+' · '+r.reason
     ]
-    const compact=showMemory && window.innerHeight<510
+    const compact=(showMemory || showSocial) && window.innerHeight<510
     if(compact) lines.length=3
     routine.textContent=lines.join('\n')
-    if(showMemory && h.memory) {
+    if(showSocial && h.social) {
+      title.textContent='Soziales · '+(h.social.meeting?.state??'Verfügbar')
+      detail.textContent=socialLines(h,session.social.time).join('\n')
+    } else if(showMemory && h.memory) {
       const m=h.memory
       title.textContent='Gedächtnis · '+m.relation.state+' · '+m.events.length+' Einträge'
       detail.textContent=memoryLines(m,compact).join('\n')

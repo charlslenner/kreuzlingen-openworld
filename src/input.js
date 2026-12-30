@@ -27,6 +27,7 @@ export function setupInput(canvas, camera, reset, sound) {
   const keys = new Set(), buttons = new Set()
   const interact=get('interact'), label=get('interactText'), kmh=get('kmh'), gear=get('gear')
   const panel=get('liftPanel')
+  const greet=get('greet')
   const hud=get('hud'),flightInfo=get('flightInfo'),flightLift=get('flightLift')
   const flightState=get('flightState'),flightSpeed=get('flightSpeed'),altitude=get('altitude'),flightHint=get('flightHint')
   const flightKeys=get('flightKeys'),flightTouch=get('flightTouch')
@@ -52,6 +53,7 @@ export function setupInput(canvas, camera, reset, sound) {
     pause,
     jump: false,
     punch:false,
+    greet:false,
     horn:false,
     interact:false,
     drive:()=>drivingAxes(keys,buttons,x),
@@ -71,6 +73,8 @@ export function setupInput(canvas, camera, reset, sound) {
       if(next!==mode || next==='foot' || next==='bus') clear()
       else input.interact=input.jump=input.punch=input.horn=false
       mode=next
+      input.greet=false
+      greet.hidden=true
       driving=value
       stick.setAttribute?.('aria-label',airMode?'Flugrichtung und Tempo':value?'Lenken':'Bewegen')
       hud.classList.toggle('driving',value && !airMode)
@@ -87,6 +91,7 @@ export function setupInput(canvas, camera, reset, sound) {
       brake.setAttribute?.('aria-label',scooter?'Bremsen und zurückschieben':'Bremsen und rückwärtsfahren')
     },
     display(session) {
+      greet.hidden=mode!=='foot' || !session.social?.target
       hud.classList.toggle('resting',!!session.player?.interaction)
       if(!!session.player?.swimming!==swimming) {
         swimming=!!session.player?.swimming
@@ -246,6 +251,7 @@ export function setupInput(canvas, camera, reset, sound) {
     element.onpointercancel = element.onlostpointercapture = e => {
       if(e.pointerId!==id) return
       if(element===get('punch')) clearPunch()
+      if(element===greet) input.greet=false
       if(element===get('horn')) input.horn=false
       stop()
     }
@@ -307,6 +313,7 @@ export function setupInput(canvas, camera, reset, sound) {
   bind(get('run'), () => { sprint = true }, noop, () => { sprint = false })
   bind(get('jump'), () => { input.jump = true }, noop, noop)
   bind(get('punch'), () => { if(mode==='foot') input.punch=true }, noop, noop)
+  bind(greet,()=>{ if(mode==='foot' && !greet.hidden) input.greet=true },noop,noop)
   function honk() {
     if(mode==='car' || mode==='bike') input.horn=true
   }
@@ -371,6 +378,7 @@ export function setupInput(canvas, camera, reset, sound) {
     buttons.clear()
     input.horn=false
     input.interact=false
+    input.greet=false
     input.liftFloor=null
     input.jump = false
     clearPunch()
@@ -414,6 +422,10 @@ export function setupInput(canvas, camera, reset, sound) {
     }
     if(e.code==='KeyH') {
       honk()
+      return
+    }
+    if(e.code==='KeyG') {
+      if(mode==='foot') input.greet=true
       return
     }
     if(e.code==='KeyE') {

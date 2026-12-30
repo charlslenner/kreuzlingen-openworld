@@ -5,6 +5,7 @@ import { COMBAT, MOVEMENT, E_SCOOTER } from './config.js'
 import { motorcyclePose } from './motorcyclePose.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 import { interactionPose,playerRestRig } from './interactionPose.js'
+import { gestureTorso,palmRotation,playerGesture,turnPalm } from './npcGesturePose.js'
 
 export function playerPose(root,model) {
   const bone=name=>model.getObjectByName(name)
@@ -318,6 +319,30 @@ export function playerPose(root,model) {
     }
   }
 
+  // Die Spielfigur blickt nach −Z. Die Winkel von Brust und Hals liegen
+  // bereits im Modellraum, die Arm-IK erwartet Ziele im Raum des Root.
+  function greet(player) {
+    if(!player.socialPose) return
+    const motion=playerGesture(player,root,head.getWorldPosition(current).y+.069)
+    if(!motion) return
+    gestureTorso(motion,chest.rotation,neck.rotation)
+    for(const {side,arm,elbow,hand,shoulder,digits} of limbs) {
+      const goal=side>0?motion.right:motion.left
+      const w=goal.weight
+      if(!w) continue
+      tilt(shoulder,0,side*.22*w,-side*(.119*w+motion.raise*6))
+      root.worldToLocal(arm.getWorldPosition(current))
+      target.copy(goal.palm).multiplyScalar(.84).addScaledVector(goal.fingers,-.113)
+      target.set(-target.x,target.y,-target.z).applyAxisAngle(up,motion.turn).add(current)
+      reach(arm,elbow,.182,.235,side*.62,-1,.27,w)
+      hand.parent.getWorldQuaternion(parent).invert().multiply(root.quaternion)
+      parent.multiply(rotation.setFromAxisAngle(up,motion.turn))
+      palmRotation(rotation,goal,-side,true).premultiply(parent)
+      turnPalm(hand,rotation,w,true)
+      for(const digit of digits) digit.rotateX(.099*w)
+    }
+  }
+
   function drivingPose(ride,clock) {
     const {smoothstep,lerp}=MathUtils
     const {vehicle:car,side:door,seatY,blend:b,settle,handle,inside,active,duck,weight,cross}=ride
@@ -415,7 +440,10 @@ export function playerPose(root,model) {
       }
       if(player.swimming || player.swimBlend && !punch) return swimPose(player)
       const rest=!player.down && !punch && interactionPose(playerRestRig,player.interaction)
-      if(rest) return restPose(rest)
+      if(rest) {
+        restPose(rest)
+        return greet(player)
+      }
       if(player.crash) {
         const {side,fall,elapsed}=player.crash
         const brace=Math.sin(fall*Math.PI)
@@ -630,6 +658,7 @@ export function playerPose(root,model) {
         reach(arm,elbow,.182,.235,s*lerp(.47,1,arc),lerp(-1,move.hook?-.18:-.73,arc),lerp(.05,.17,arc),guard)
         orient(hand,pitch,yaw+aim,guard)
       }
+      greet(player)
     }
   }
 }

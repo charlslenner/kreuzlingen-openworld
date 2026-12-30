@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attacks,crouch,punchAlignment,punchWeight,stagger } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
 import { interactionPose, jointRestPose, simpleRestRig } from './interactionPose.js'
+import { gestureJoint,gestureTorso,playerGesture } from './npcGesturePose.js'
 
 // Linker Sitz im MH-6M. Im Figurensystem zeigt −Z, in der Zelle +Z nach vorn.
 export function pilotSeat(root,h) {
@@ -173,7 +174,13 @@ export function createAvatar(scene) {
     }
     drawRide(player.ride)
     const rest=!player.ride && !player.down && !player.punch && interactionPose(simpleRestRig,player.interaction)
-    if(rest) return jointRestPose(rest,hips,torso,head,limbs,-1)
+    if(rest) jointRestPose(rest,hips,torso,head,limbs,-1)
+    const social=playerGesture(player,root,root.position.y+hips.position.y+.787)
+    if(social) {
+      gestureTorso(social,torso.rotation,head.rotation,-1)
+      for(const {side,arm,wrist} of limbs) gestureJoint(social,-side,arm,wrist,null,undefined,.319,-1)
+    }
+    if(rest) return
     if(!player.ride && (player.hurt || player.down)) {
       const hurt=stagger(player),fold=crouch(player)
       hips.position.y-=.39*fold

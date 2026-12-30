@@ -23,8 +23,28 @@ export const experiences=Object.freeze({
   exit:      {name:'Ausstieg',life:480,effect:0,gap:6},
   encounter: {name:'Begegnung',life:940,effect:0},
   contact:   {name:'Bekanntschaft',life:516,effect:0,gap:30},
+  greeting:  {name:'Gruss erwidert',life:420,effect:.045,gap:75},
+  social:    {name:'Persönliche Begegnung',life:1220,effect:.14},
+  friction:  {name:'Unfreundliche Begegnung',life:350,effect:-.19},
   peace:     {name:'Friedlicher Besuch',life:735,effect:.13,gap:20},
   neighbour: {name:'Gemeinsame Pause',life:795,effect:.16,gap:30},
   space:     {name:'Platz gemacht',life:583,effect:.12,gap:16},
   yield:     {name:'Vortritt erhalten',life:615,effect:.15,gap:15,driving:true}
+})
+
+export const RELATIONSHIPS=Object.freeze({
+  // Ein Sichtkontakt am Anfang desselben Gesprächs zählt nur einmal.
+  sightGap:55, greetingTrust:10, known:30, like:15, familiar:34,
+  familiarTrust:16, friendTrust:42, friendSympathy:47
+})
+
+// Ein kurzer Hinweis löst ausschliesslich eine Körperreaktion aus.
+// Vorrang und Unterbrechung liegen beim gemeinsamen Begegnungssystem.
+export const SOCIAL_EVENTS=Object.freeze({
+  life:{danger:4.7,thanks:4.2,attention:1.6},
+  interval:.32, vehicleGap:29, attentionGap:8, driverGap:18,
+  vehicleRange:15, vehicleSpeed:21, driverRange:6, driverSpeed:.18,
+  aircraftRange:30, aircraftHeight:23, aircraftSpeed:35, fallRange:8,
+  stareRange:3.7, stareTime:2.4, giveWayRange:1.28, giveWayTime:2.9,
+  minCuriosity:.38, pointCuriosity:.61, driverTrust:5
 })

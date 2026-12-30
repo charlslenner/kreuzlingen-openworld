@@ -8,6 +8,7 @@ import { face, step } from './meleePath.js'
 import { angle } from './scooterRoute.js'
 import { NpcHealth } from './combat.js'
 import { memoryGaze,memoryPose } from './npcMemoryReaction.js'
+import { gestureJoint,gestureTorso,npcGesture } from './npcGesturePose.js'
 import { personalities } from './personality.js'
 import { impactPose, supportImpact } from './impactPose.js'
 import { counterJoints, counterSleeve, counterTorso, fightingStance, sideStep } from './counterPose.js'
@@ -31,7 +32,7 @@ const observing={
 // Sichtkontakt bleibt keine Referenz an einen früheren Besucher zurück.
 function seatedDay(health,world,seed=DAY.seed) {
   const p=health.pose,fallback=randomSequence(seed^0x1a93bc1)
-  const day={time:0,weight:0,gaze:0,phase:0}
+  const day={time:0,weight:0,gaze:0,phase:0,restHand:0,exhale:false}
   let nextLook=0,nextCheck=0,nextWeight=0,weight=0,target=null,owner=null,kind='relax',rate=1
   const random=()=>health.routine?.random()??fallback()
   const range=([a,b])=>T.MathUtils.lerp(a,b,random())
@@ -68,7 +69,10 @@ function seatedDay(health,world,seed=DAY.seed) {
     // Bei Anspannung die Zigarette kurz unten lassen. Ein schon
     // ausgeatmeter Rauchstoss steigt unabhängig davon weiter auf.
     const attentive=memoryGaze(health)
+    const previous=day.phase
+    day.restHand=T.MathUtils.damp(day.restHand,health.socialPose?1:0,11,dt)
     if(day.phase>=5.65 || !(attentive?.brace>.23)) day.phase+=dt*rate
+    if(previous<5.65 && day.phase>=5.65) day.exhale=day.restHand<.25
     if(day.phase>=LADY.smoke) {
       rate=range(LADY.breath)
       day.phase=-range(LADY.rest)*rate
@@ -218,6 +222,7 @@ function lady(root) {
   // Separate Drehpunkte am bisherigen Ärmel. In der Sitzpose behalten
   // alle drei Teile ihre ursprünglichen Koordinaten.
   const arm=new T.Group(),forearm=new T.Group(),palm=new T.Vector3(.082,.002,.262)
+  const freeHand=palm.clone().normalize()
   torso.add(arm)
   arm.add(forearm)
   arm.position.set(-.229,.414,.079)
@@ -287,8 +292,9 @@ function lady(root) {
     const stand=hit?.fromSeat?T.MathUtils.smoothstep(fall,0,.86):health?.stand??0
     const gait=(health?.pose.gait??0)*(hit?.motion??1), phaseWalk=health?.pose.phase ?? 0
     const phase=day?.phase??0
-    const gaze=active && health?.inSeat && memoryGaze(health)
-    const lift=(health?.active?0:1-(gaze?.brace??0))*T.MathUtils.smoothstep(phase,3.2,4.35)*
+    const social=active && health?.inSeat && npcGesture(health,root.position,root.rotation.y,1.274)
+    const gaze=!social && active && health?.inSeat && memoryGaze(health)
+    const lift=(health?.active?0:1-(gaze?.brace??0))*(1-(day?.restHand??0))*T.MathUtils.smoothstep(phase,3.2,4.35)*
       (1-T.MathUtils.smoothstep(phase,5.85,7))
     const r=health?.reaction,n=health?.notice,w=r?.weight??0
     const free=active && health?.inSeat && !health.active?(1-lift)*(1-T.MathUtils.smoothstep(n?.alarm??0,0,.2)):0
@@ -333,6 +339,7 @@ function lady(root) {
     head.rotation.y+=(n?.look??0)+w*(r?.head??0)
     head.rotation.x=.035*Math.sin(time*1.5)-lift*.03+(hit?.nod??0)
     memoryPose(gaze,torso,head)
+    gestureTorso(social,torso.rotation,head.rotation)
     const swing=Math.sin(phaseWalk)*gait
     hand.position.set(.209-.195*lift,.182+.397*lift-.20*stand,.386-.123*lift-.16*stand+.18*swing)
     hand.position.x+=.25*(health?.flail??0)+.037*shift
@@ -348,6 +355,7 @@ function lady(root) {
     arm.quaternion.identity()
     forearm.quaternion.identity()
     forearm.rotation.set(-.14*Math.abs(shift),.13*shift,0)
+    if(social) gestureJoint(social,-1,arm,forearm,null,freeHand,palm.length())
     const counter=health?.counter
     cigarette.visible=!counter
     if(counter?.guard) {
@@ -361,7 +369,7 @@ function lady(root) {
     if(hit && (health.punchFall || stand>=.85)) supportImpact(root,health,hit,torso.position.y,contacts)
     smoke.forEach((cloud,i)=>{
       const t=(phase-5.65-i*.32)/1.88
-      cloud.visible=active && !health?.active && !fall && t>0 && t<1
+      cloud.visible=active && day?.exhale && !health?.active && !fall && t>0 && t<1
       if(!cloud.visible) return
       cloud.position.set(-.09*t+.032*Math.sin(7*t+i),.61+t*.49,.305+.29*t)
       cloud.scale.setScalar(.027+.095*t)

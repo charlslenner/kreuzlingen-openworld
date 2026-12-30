@@ -7,6 +7,7 @@ import { counterJoints, counterTorso, fightingStance, sideStep } from './counter
 import { employeeRestRig, interactionPose, jointRestPose } from './interactionPose.js'
 import { activityPose, employeeGesture } from './npcActivityPose.js'
 import { memoryGaze,memoryPose } from './npcMemoryReaction.js'
+import { gestureJoint,gestureTorso,npcGesture } from './npcGesturePose.js'
 
 const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
 const skin=0xc38f73, beard=0x766056
@@ -75,7 +76,7 @@ export function createEmployeeModel(root) {
     oval(0,-.291,.006,.038,.059,.033,skin)
     b.flush(forearm,false)
     arm.rotation.z=side*.1
-    return {side,thigh,shin,arm,forearm}
+    return {side,thigh,shin,arm,forearm,shoulder:arm.position.y}
   })
   rounded.dispose()
   scalp.dispose()
@@ -101,8 +102,9 @@ export function createEmployeeModel(root) {
     head=bone('Head')
     limbs=[-1,1].map(side=>{
       const suffix=side>0?'L':'R'
+      const arm=bone('Arm'+suffix)
       return {side,thigh:bone('Thigh'+suffix),shin:bone('Shin'+suffix),
-        arm:bone('Arm'+suffix),forearm:bone('Elbow'+suffix)}
+        arm,shoulder:arm.position.y,forearm:bone('Elbow'+suffix)}
     })
     mesh.boundingSphere=new Sphere(new Vector3(0,.92,0),1.24)
     mesh.receiveShadow=true
@@ -158,13 +160,14 @@ export function createEmployeeModel(root) {
     head.rotation.y=.17*(1-gait)*(1-fall)*Math.sin(time*.75)
     head.rotation.x=-.05*gait+.12*recoil+(hit?.nod??-.17*brace)
     head.rotation.y+=w*(r?.head??0)+(n?.look??0)
-    const gaze=!pose.interaction && memoryGaze(health)
+    const gaze=!health.socialPose && !pose.interaction && memoryGaze(health)
     if(gaze) {
       hips.copy(body.quaternion)
       memoryPose(gaze,body,head)
       hips.invert().multiply(body.quaternion).invert()
     }
-    for(const {side,thigh,shin,arm,forearm} of limbs) {
+    for(const {side,thigh,shin,arm,forearm,shoulder:height} of limbs) {
+      arm.position.y=height
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
       thigh.position.set(side*.092,-.012,0)
@@ -216,6 +219,18 @@ export function createEmployeeModel(root) {
     } else if(pose.activity && !hit && !fall && !counter && !health.active && !n?.alarm) {
       const action=activityPose(pose,body,head)
       employeeGesture(action,body,limbs)
+    }
+    const social=npcGesture(health,root.position,yaw,body.position.y+head.position.y+.08)
+    if(social) {
+      hips.copy(body.quaternion)
+      gestureTorso(social,body.rotation,head.rotation)
+      hips.invert().multiply(body.quaternion).invert()
+      for(const {side,thigh,arm,forearm} of limbs) {
+        thigh.position.applyQuaternion(hips)
+        thigh.quaternion.premultiply(hips)
+        arm.position.y+=social.raise
+        gestureJoint(social,side,arm,forearm)
+      }
     }
     if(counter?.guard) {
       // Die Schuhe bleiben an ihren Stützpunkten, auch wenn sich die

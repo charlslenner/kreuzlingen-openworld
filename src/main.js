@@ -14,6 +14,7 @@ import { Session } from './session.js'
 import { Interactions } from './interactions.js'
 import { InteractionNpc } from './interactionNpc.js'
 import { NpcEncounters } from './npcEncounters.js'
+import { NpcSocial } from './npcSocial.js'
 import { createNpcDebug } from './npcDebug.js'
 import { sportsCar } from './sportsCar.js'
 import { setupViewport, ResolutionControl } from './viewport.js'
@@ -229,6 +230,7 @@ async function start(intro) {
   session.interactions=new Interactions(session,chunks)
   session.rest=employee.rest=scooterNPC.rest=new InteractionNpc(session)
   session.memories=new NpcEncounters(session)
+  session.social=new NpcSocial(session)
   const params=new URLSearchParams(window.location.search)
   const npcDebug=params.get('npcDebug')==='1'?createNpcDebug(scene,session,params.get('npcId')):null
   world.dynamicVehicles=true
@@ -270,6 +272,8 @@ async function start(intro) {
     employee.update(dt,subject.position,driving || player.parachute?null:session.player.position,visible,blocksEmployee,chunks)
     stepTraffic(dt,session,chunks,visible)
     session.memories.update(dt)
+    session.social.update(dt,input.greet)
+    input.greet=false
     npcDebug?.()
     effects.update(dt,vehicles,subject.position,visible)
     if(!driving && !player.crash && !player.parachute) player.observe(dt,world,vehicles,people)
@@ -357,7 +361,7 @@ async function start(intro) {
     const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
       subject.settling || subject.collisionTime || session.transition)
     const moving=buildingMoving || session.helicopter.active || player.parachute || session.passenger || rolling || player.crash || combat.melee.active.size || player.hurt || player.down ||
-      effects.active || player.interaction || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
+      effects.active || player.interaction || input.greet || player.socialPose || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
       axes.forward || axes.right || input.jump || input.punch || player.punch || player.approach || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||

@@ -135,6 +135,28 @@ test('Zwei Kunden passieren einander zwischen Kaffeemaschine und Kühlgang',t=>{
   assert.ok(reached)
 })
 
+for(const hz of [30,60,120]) test(hz+' Hz · Rückruf aus dem Kühlgang bei entgegenkommendem Motorradfahrer',t=>{
+  const {shop,employee,trip,tick,world}=shopScene(t,hz)
+  const p=employee.health.pose,q=trip.rider
+  // Wie bei einer Rückkehr nach dem Abschnittswechsel ruht der Dienst
+  // zunächst. Der Fahrer läuft weiterhin bis zum Ende seines Shopwegs.
+  Object.assign(p,{x:-.44471,z:-5.31947,yaw:5.019})
+  Object.assign(q,{x:0,z:-4.64,yaw:Math.PI})
+  trip.walkTo('WALK_TO_SHOP',[[0,q.z],[0,-5.6]])
+  for(let i=0;i<hz;i++) tick(false,true)
+  let atCounter=false,entered=false
+  for(let i=0;i<15*hz;i++) {
+    const {x,z}=p
+    tick(true,true)
+    assert.ok(Math.hypot(p.x-x,p.z-z)<=1.34/hz)
+    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>.57)
+    assert.ok(world.clearBox(p.x,p.z,0,.245,.245,1.74))
+    atCounter ||= shop.duty.stage==='Bedienen' && p.x< -7.55
+    entered ||= trip.state==='INSIDE_SHOP'
+  }
+  assert.ok(atCounter && entered)
+})
+
 test('Geschlossene Tür und fehlende Bedienung lösen einen geordneten Rückweg aus',t=>{
   const {shop,dt,guests:[h],tick,world,sys}=shopScene(t)
   Object.assign(h.pose,shopGate)

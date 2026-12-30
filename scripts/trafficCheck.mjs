@@ -23,10 +23,13 @@ import { randomSequence } from '../src/geometry.js'
 import { monitor } from './routineMonitor.mjs'
 import { NpcEncounters } from '../src/npcEncounters.js'
 import { memoryMonitor } from './memoryMonitor.mjs'
+import { NpcSocial } from '../src/npcSocial.js'
+import { socialMonitor } from './socialMonitor.mjs'
 
 const mixed=process.argv.includes('--encounters')
-const detailed=mixed || process.argv.includes('--routines')
-const [length,...values]=process.argv.slice(2).filter(x=>!['--routines','--encounters'].includes(x))
+const social=process.argv.includes('--social')
+const detailed=mixed || social || process.argv.includes('--routines')
+const [length,...values]=process.argv.slice(2).filter(x=>!['--routines','--encounters','--social'].includes(x))
 const seconds=Number(length || (detailed?1800:600))
 const seeds=values.length?values.map(Number):[7,923,2006]
 const dt=1/30
@@ -61,6 +64,8 @@ for(const seed of seeds) {
   const interactions=s.interactions=new Interactions(s,{index,ready:()=>true})
   const rest=s.rest=staff.rest=npc.rest=new InteractionNpc(s,seed)
   s.memories=new NpcEncounters(s)
+  if(social) s.social=new NpcSocial(s,seed)
+  const meetings=social?socialMonitor(s):null
   const observations=memoryMonitor(s,mixed)
   let memoryMs=0
   const check=detailed?monitor(s):null
@@ -96,6 +101,7 @@ for(const seed of seeds) {
     const before=performance.now()
     s.memories.update(dt)
     memoryMs+=performance.now()-before
+    meetings?.update(dt,frame)
     observations.sample(frame)
     check?.sample(frame)
     peakClaims=Math.max(peakClaims,interactions.claims.size)
@@ -156,9 +162,18 @@ for(const seed of seeds) {
     carMetres:traffic.drivers.map(d=>Math.round(d.travelled)),
     relocations:traffic.drivers.map(d=>d.relocations),
     busMetres:busMetres.map(Math.round),longestStop:worst.slice(2,2+fleet.length+buses.length).map(Math.round),heapMiB:memory,
-    memories:observations.result(),memoryMs:Math.round(memoryMs),ms:Math.round(performance.now()-start)}
+    memories:observations.result(),memoryMs:Math.round(memoryMs),social:meetings?.result(),ms:Math.round(performance.now()-start)}
   console.log(JSON.stringify(result))
   assert.equal(result.memories.wrong,0)
+  if(meetings) {
+    const r=result.social
+    assert.equal(r.orphans+r.conflicts,0)
+    assert.equal(r.started+r.walks-r.continued,r.completed+r.interrupted+r.ongoing)
+    if(seconds>=1800) assert.ok(r.started && r.answered && r.walks && r.met)
+    s.social.reset()
+    assert.equal(s.social.active.size,0)
+    assert.ok(s.memories.people.every(h=>!h.social.meeting && !h.socialPose && !h.socialHold))
+  }
   if(mixed && seconds>=1800) {
     const {counts,interrupted,resumed}=result.memories
     assert.ok(counts.peace && counts.pressure && counts.attack)

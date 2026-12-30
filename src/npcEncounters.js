@@ -1,6 +1,7 @@
 import { observe } from './npcPerception.js'
 import { reactToMemory, updateMemoryReaction } from './npcMemoryReaction.js'
 import { VehicleRecognition } from './vehicleRecognition.js'
+import { observeEvents, signal, stare } from './npcSocialEvents.js'
 import { WORLD } from './config.js'
 
 const scan=.1
@@ -58,6 +59,7 @@ export class NpcEncounters {
     for(const h of this.people) {
       h.memory.reset()
       h.memory.sight=newSight(h.personality.index)
+      h.socialEvent=null
     }
   }
 
@@ -84,6 +86,7 @@ export class NpcEncounters {
       const confidence=direct?attacker?.confidence??.6:Math.min(attacker.confidence,target.confidence)
       this.record(h,'attack',p,{id,direct,knockout,person:identified?'player':null,
         victim:victim.personality.index,confidence,intensity:direct?1:Math.max(.32,1-attacker.d/16)})
+      if(!direct) signal(h,this.time,'attack','warn',p,victim.targetHeight,'danger',null,id)
       if(identified) {
         const sight=h.memory.sight
         sight.last=point(source)
@@ -109,6 +112,8 @@ export class NpcEncounters {
       const step=local && available?scan:.75
       a.next=Math.max(now+.001,a.next+step)
       m.advance(now)
+      if(!local || !available || now>=h.socialEvent?.expires) h.socialEvent=null
+      if(local && available) observeEvents(h,s,a,self,now)
       const visible=local && available && !s.driving && !s.player.ride && !s.player.parachute &&
         observe(h,q,s.world,{self,speed:s.player.speed,height:seated(s.player.interaction)?1.14:1.46})
       this.player(h,a,visible,self,available)
@@ -159,7 +164,11 @@ export class NpcEncounters {
     }
     if(h.active || player.punch || m.disturbed>=v.start) v.offence=true
     if(h.active || self || player.down || player.crash || !player.grounded) return
-    if(!continuous) v.press=0
+    if(!continuous) {
+      v.press=0
+      v.stareSince=null
+    }
+    stare(h,seen,player,v,now)
     if(seen.d<6) {
       v.near+=scan
       v.closest=Math.min(v.closest,seen.d)
@@ -172,7 +181,8 @@ export class NpcEncounters {
     v.together=together && continuous?v.together+scan:0
     const obstructionResult=obstruction(h,s,now,v,seen)
     if(!v.reward && !v.offence && (v.together>=5 || obstructionResult==='space')) {
-      this.record(h,v.together>=5?'neighbour':'space',q,{person:'player',confidence:v.quality})
+      const e=this.record(h,v.together>=5?'neighbour':'space',q,{person:'player',confidence:v.quality})
+      if(e?.kind==='space') signal(h,now,'space','thanks',q,1.46,'thanks',null,e.id)
       v.reward=true
     }
     const close=seen.d<(h.inSeat?1.24:.93) && Math.abs((p.y??0)-q.y)<.56
@@ -191,7 +201,8 @@ export class NpcEncounters {
     v.press+=scan
     if(v.held || push && v.press<.47+.36*traits.patience-.13*traits.sensitivity) return
     v.held=v.offence=true
-    this.record(h,push?'pressure':'block',q,{person:'player',confidence:seen.confidence})
+    const incident=this.record(h,push?'pressure':'block',q,{person:'player',confidence:seen.confidence})
+    if(incident) signal(h,now,incident.kind,incident.repeated?'angry':'refuse',q,1.46,'danger',null,incident.id)
     reactToMemory(h,a.last,'player',now)
   }
 

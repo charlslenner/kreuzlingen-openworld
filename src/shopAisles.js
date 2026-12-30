@@ -56,11 +56,14 @@ export class ShopAisles {
   }
 
   blocked(p,x,z) {
-    const {people,player,driving,employee}=this.session
+    const {people,player,driving,employee,scooterNPC}=this.session
     if(people?.clear && !people.clear(p,x,z,this.session,true)) return true
-    const close=q=>q && q!==p && Math.abs((p.y??0)-(q.y??0))<1.5 &&
-      (q.x-x)**2+(q.z-z)**2<.58**2 && (q.x-x)**2+(q.z-z)**2<(q.x-p.x)**2+(q.z-p.z)**2
-    if(!driving && close(player?.position) || close(employee?.health.pose)) return true
+    const close=(q,radius=.58)=>q && q!==p && Math.abs((p.y??0)-(q.y??0))<1.5 &&
+      (q.x-x)**2+(q.z-z)**2<radius**2 && (q.x-x)**2+(q.z-z)**2<(q.x-p.x)**2+(q.z-p.z)**2
+    // Auch bei ruhendem Dienst den Abstand aus scooterNPC.pedestrianAt
+    // einhalten. Sonst ist beim Rückruf selbst der erste Schritt gesperrt.
+    const rider=p===scooterNPC?.health?.pose
+    if(!driving && close(player?.position) || close(employee?.health.pose,rider?.65:.58)) return true
     for(const q of people?.obstacles??[]) if(close(q)) return true
     return false
   }

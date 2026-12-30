@@ -9,6 +9,7 @@ import { punchWeight } from './strike.js'
 import { counterLeg, fightingStance, sideStep } from './counterPose.js'
 import { interactionPose,simpleRestRig } from './interactionPose.js'
 import { memoryGaze } from './npcMemoryReaction.js'
+import { citizenGesture, gestureSegment, gestureTorso } from './npcGesturePose.js'
 
 const {lerp,smoothstep}=T.MathUtils
 const tops=[0x9d4336,0x32546b,0xe5b350,0x737682,0x52877d,0x961f42,0x333c46,0xe4e1cc,0x546647,0x8b7099,0xd27950]
@@ -26,7 +27,7 @@ function relaxed(person) {
     !person.health.active && !person.health.notice && person.pose.alarm<.04
 }
 
-function upperBody(out,person,friend,time) {
+function upperBody(out,person,time) {
   const {id,pose:p,health,walkBack}=person
   const counter=out.counter=person.car?null:health.counter
   out.lean=out.turn=out.pitch=out.watch=out.gesture=out.brace=0
@@ -45,6 +46,7 @@ function upperBody(out,person,friend,time) {
     out.turn=.19*p.gesture
     return
   }
+  if(health.socialPose) return
   const gaze=memoryGaze(health)
   if(gaze && !person.car && !p.interaction) {
     out.turn=.22*gaze.look
@@ -69,22 +71,6 @@ function upperBody(out,person,friend,time) {
   // Der Blick auf ein nahendes Fahrzeug hat Vorrang vor einem Seitenblick.
   const free=p.gait*(1-smoothstep(Math.abs(p.look),.025,.21))*(1-smoothstep(Math.abs(p.turn),.12,.55))
   if(!free) return
-  if(friend && relaxed(friend)) {
-    const q=friend.pose,x=q.x-p.x,z=q.z-p.z
-    const close=1-smoothstep(x*x+z*z,1,2.1**2)
-    if(close && Math.abs(angle(q.yaw-p.yaw))<1.1) {
-      // Beim Paar wechseln sich Handzeichen und ein kurzes Nicken ab.
-      const t=(time+.23)%5.8
-      const speaker=Math.floor((time+.23)/5.8)%2===id%2
-      const weight=free*close*smoothstep(t,.28,.82)*(1-smoothstep(t,2.58,3.14))
-      const side=T.MathUtils.clamp((x*Math.cos(p.yaw)-z*Math.sin(p.yaw))/.62,-1,1)
-      out.turn=.22*side*weight
-      out.look+=.88*side*weight
-      if(speaker) out.gesture=side*weight*(.83+.17*Math.sin(6.8*t))
-      else out.pitch=.2*weight*Math.sin(Math.PI*smoothstep(t,1.42,2.12))
-      return
-    }
-  }
   const period=7.8+.47*(id%7),clock=time+3.71*id,t=clock%period
   const glance=free*smoothstep(t,0,.54)*(1-smoothstep(t,1.2,1.75))*
     ((Math.floor(clock/period)+id)%2?-.72:.72)
@@ -115,6 +101,7 @@ export function citizenModel(actors,count) {
   const matrix=()=>new T.Matrix4()
   const root=matrix(),body=matrix(),face=matrix(),part=matrix(),seat=matrix(),foot=matrix()
   const euler=new T.Euler(0,0,0,'YXZ'),colour=new T.Color(),scale=new T.Vector3()
+  const neck=new T.Euler(0,0,0,'YXZ')
   const up=new T.Vector3(0,1,0),delta=new T.Vector3(),spin=new T.Quaternion()
   const hip=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3()
   const shoulder=new T.Vector3(),hand=new T.Vector3(),elbow=new T.Vector3()
@@ -214,6 +201,11 @@ export function citizenModel(actors,count) {
     const twist=rest?.twist??(.11*gait*Math.sin(phase)+(hit?.twist??0)+upper.turn)
     const sway=rest?.roll??(.1*recoil+.038*weightShift+.16*rise+(hit?.tilt??0))
     euler.set(bend,twist,sway)
+    const look=rest?.gaze??(car?T.MathUtils.clamp(car.steer+(car.look??0),-1,1):upper.look)
+    neck.set(rest?.nod??(-.04*gait+.08*recoil+(hit?.nod??0)+upper.pitch-.62*upper.lean),
+      (car?1.1:1)*look+.055*breath+(hit && r?r.head*r.weight:0)-upper.turn*.5,.04*breath)
+    const social=citizenGesture(person,pivot,yaw,.662*stature)
+    gestureTorso(social,euler,neck)
     body.makeRotationFromEuler(euler).premultiply(root)
     shape(cloth,body,tint,0,.257,0,.198,.44,.128,Math.PI)
     shape(round,body,tint,0,.432,0,.213,.09,.128)
@@ -221,9 +213,7 @@ export function citizenModel(actors,count) {
     shape(cloth,body,jacket?tint:denim,0,.036,0,.184,.112,.128)
     if(near&&!jacket&&broad) shape(cloth,body,0x393138,0,.074,0,.174,.035,.125)
     shape(cloth,body,skin,0,.535,0,.064,.116,.063)
-    const look=rest?.gaze??(car?T.MathUtils.clamp(car.steer+(car.look??0),-1,1):upper.look)
-    face.makeRotationFromEuler(euler.set(rest?.nod??(-.04*gait+.08*recoil+(hit?.nod??0)+upper.pitch-.62*upper.lean),
-      (car?1.1:1)*look+.055*breath+(hit && r?r.head*r.weight:0)-upper.turn*.5,.04*breath)).setPosition(0,.652,.014).premultiply(body)
+    face.makeRotationFromEuler(neck).setPosition(0,.652,.014).premultiply(body)
     shape(round,face,skin,0,0,0,.099,.14,.114)
     shape(round,face,locks,0,.065,-.026,.109,.099,.114)
     if(!broad) {
@@ -297,7 +287,7 @@ export function citizenModel(actors,count) {
       const centre=load?delta.set(0,0,0):ankle
       shape(round,load?foot:root,shoe,centre.x,centre.y-.02,centre.z+.046,.066,.054,.13)
       if(near) shape(block,load?foot:root,id%2?white:black,centre.x,centre.y-.06,centre.z+.046,.115,.025,.218)
-      shoulder.set(s*.197,.4,0).applyEuler(euler.set(bend,twist,sway))
+      shoulder.set(s*.197,.4+(social?.raise??0),0).applyEuler(euler)
       hand.set(s*lerp(.243+.26*fall+.23*shake+.115*recoil,.154/width,seated),
         lerp(-.148+.095*step+.23*recoil+.47*fall+.28*shake-.14*rise,.33+s*look*.092,seated),
         lerp(.041-.231*swing+.158*shake-.12*fall+.28*rise,.419,seated))
@@ -325,6 +315,7 @@ export function citizenModel(actors,count) {
         elbow.x+=s*lerp(.018,.07,blend)
         elbow.z-=(.087+.018*step)*(1-blend)
       }
+      if(social) gestureSegment(social,s,shoulder,elbow,hand)
       segment(shoulder,elbow,.071,tint)
       segment(elbow,hand,long?.055:.045,long?tint:skin,.056)
       shape(round,root,skin,hand.x,hand.y,hand.z,.043,.062,.049)
@@ -343,7 +334,7 @@ export function citizenModel(actors,count) {
         const distance=Math.hypot(p.x-position.x,p.z-position.z)
         const hz=PEOPLE_DETAIL.farHz
         const clock=distance<WORLD.npcRange?time:Math.floor(time*hz+person.id*.17)/hz
-        if(distance<=PEOPLE_DETAIL.far) upperBody(upper,person,people[person.friend],clock)
+        if(distance<=PEOPLE_DETAIL.far) upperBody(upper,person,clock)
         if(rigs?.draw(person,distance,time,upper)) continue
         if(distance>PEOPLE_DETAIL.far || person.car && !person.car.damage &&
           distance>TRAFFIC_DETAIL.carModel+TRAFFIC_DETAIL.margin) continue

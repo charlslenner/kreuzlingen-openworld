@@ -1,4 +1,5 @@
-import { MEMORY as cfg, experiences } from './npcMemoryConfig.js'
+import { MEMORY as cfg, RELATIONSHIPS, experiences } from './npcMemoryConfig.js'
+import { indexContacts, relationship } from './npcRelationships.js'
 
 const unit=x=>Math.max(0,Math.min(1,x))
 const score=x=>Math.max(0,Math.min(100,x))
@@ -107,6 +108,10 @@ export class NpcMemory {
       victim:key(event.victim),owner:key(event.owner),knockout:!!event.knockout,
       x:key(event.x),y:key(event.y)??0,z:key(event.z),lastSeen:event.lastSeen??time,
       emotion,count,repeated,strength:1,relief:1}
+    if(kind==='social' || kind==='greeting') {
+      e.greeted=kind==='greeting' || !!event.greeted
+      e.activity=kind==='social' && !!event.activity
+    }
     const t=this.personality.traits,life=duration(e,t)
     e.fadeAt=time+Math.min(4,life*.08)
     e.expires=time+life
@@ -130,7 +135,7 @@ export class NpcMemory {
     if(player && emotion<0) this.disturbed=time
     // Nur ein wirklich abgeschlossener, späterer friedlicher Kontakt kann
     // verzeihen helfen. Sachverhalt und Fahrzeugrisiko bleiben dabei erhalten.
-    if(player && emotion>0) {
+    if(player && emotion>0 && kind!=='greeting') {
       const relief=emotion*confidence*(.3+t.forgiveness)
       for(const past of this.events) {
         if(past.player && past.emotion<0 && past.time<time) past.relief*=1-relief
@@ -144,7 +149,9 @@ export class NpcMemory {
     const {traits:t,fear,temper}=this.personality
     let fame=0,familiarity=0,trust=0,distrust=0,fright=0,anger=0,danger=0,attention=0
     this.places.length=0
-    if(reindex) this.contacts.clear()
+    if(reindex) indexContacts(this)
+    let encounters=0,greetings=0,positive=0,negativeCount=0,greetingTrust=0
+    let lastEncounter=-Infinity,lastGreeting=-Infinity
     for(const v of this.vehicles.values()) v.count=0
     for(const e of this.events) {
       const profile=experiences[e.kind]
@@ -152,8 +159,6 @@ export class NpcMemory {
       const response=weight*e.strength*e.emotion*100
       if(profile.area && e.x!==null && e.z!==null && (!profile.repeat || e.repeated) && this.now-e.time<cfg.areaTime &&
           this.places.length<cfg.places) this.places.push(e)
-      if(reindex && e.kind==='contact' && e.person!==null && !this.contacts.has(e.person) &&
-          this.contacts.size<cfg.contacts) this.contacts.set(e.person,e)
       if(e.vehicle!==null && (reindex || this.vehicles.has(e.vehicle))) {
         let v=this.vehicles.get(e.vehicle)
         if(!v || !v.count) {
@@ -171,11 +176,23 @@ export class NpcMemory {
       }
       if(!e.player) continue
       const meeting=e.kind==='encounter'
+      if(meeting) encounters++
+      if(meeting || e.greeted) lastEncounter=Math.max(lastEncounter,e.time)
+      if(e.greeted) {
+        greetings++
+        lastGreeting=Math.max(lastGreeting,e.time)
+      }
       fame+=weight*(meeting?21:6+25*Math.abs(e.emotion))
       familiarity+=weight*(meeting?12:3)
       attention+=weight*e.strength*(10+65*Math.abs(e.emotion)*e.relief)
-      if(response>0) trust+=response*(.55+.5*t.sociability+.36*t.helpfulness)
+      if(response>0) {
+        const benefit=response*(.55+.5*t.sociability+.36*t.helpfulness)
+        if(e.greeted) greetingTrust+=benefit
+        else trust+=benefit
+        positive++
+      }
       if(response>=0) continue
+      negativeCount++
       const negative=-response*e.relief
       const irritation=!!profile.repeat
       distrust+=negative*(.64+.32*t.grudge)
@@ -195,17 +212,42 @@ export class NpcMemory {
     const r=this.relation
     r.fame=score(fame)
     r.familiarity=score(familiarity)
-    r.trust=score(trust)*100/(100+distrust*2)
+    r.trust=score(trust+Math.min(RELATIONSHIPS.greetingTrust,greetingTrust))*100/(100+distrust*2)
     r.distrust=score(distrust)
     r.fear=score(fright)
     r.anger=score(anger)
     r.danger=score(danger)
     r.attention=score(attention)
     r.state=assessment(r)
+    r.encounters=Math.max(encounters,greetings)
+    r.greetings=greetings
+    r.activities=0
+    r.positive=positive
+    r.negative=negativeCount
+    r.lastEncounter=lastEncounter
+    r.lastGreeting=lastGreeting
+    r.sympathy=score(r.trust*1.45-r.anger)
+    r.dislike=score(Math.max(anger,distrust))
+    r.uncertainty=score(100-r.fame*.65-r.trust*.62+r.distrust*.4)
   }
 
   vehicle(id) { return this.vehicles.get(id)??null }
   contact(id) { return this.contacts.get(id)??null }
+  relationship(id) { return relationship(this,id) }
+
+  // Eine Gruppenbegegnung besitzt eine Kennung, aber bis zu zwei
+  // tatsächlich wahrgenommene Gegenüber. Schweigen ist kein Fehlverhalten.
+  social({id,person,time=this.now,greeted=false,activity=false,negative=false}) {
+    if(key(id)===null || person===this.personality.index || !greeted && !activity && !negative) return
+    const player=person==='player',visit=this.sight?.visit
+    if(player) {
+      if(!greeted || negative || visit?.reward || visit?.offence) return
+    } else if(!Number.isInteger(person) || person<0) return
+    const kind=player?'greeting':negative?'friction':'social'
+    const event=this.record({id:'S/'+person+'/'+id,person,time,kind,greeted,activity})
+    if(event && player && visit) visit.reward=true
+    return event
+  }
 
   riskAt(q) {
     let risk=0

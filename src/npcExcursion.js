@@ -47,7 +47,7 @@ function done(rest,r,success) {
   rest.stats[success?'completed':'aborted']++
   if(success && plan.kind==='shop') rest.stats.shops++
   if(success && plan.kind==='shop' && !rest.stats.firstShop) rest.stats.firstShop=rest.time
-  if(success && r.code.includes('S') && c.route[c.node-c.direction] &&
+  if(success && !c.companion && r.code.includes('S') && c.route[c.node-c.direction] &&
      !c.route[c.node]?.cross && !c.route[c.node-1]?.cross && r.random()<DAY.turnaround) c.direction*=-1
   r.plan=r.trip=r.interrupted=c.pose.activity=null
   r.activity='Unterwegs'
@@ -57,7 +57,7 @@ function done(rest,r,success) {
   c.blocked=c.wait=0
 }
 
-function back(r,success) {
+export function back(r,success) {
   const t=r.trip
   t.stage='back'
   t.success=success
@@ -124,7 +124,7 @@ function walk(rest,r,dt,ready) {
   }
   p.look=damp(p.look,0,6,dt)
   if(Math.abs(turn)>1.08 && !c.crossing) { stand(r,dt);return }
-  const speed=c.crossing?(c.hurryUntil>pool.time?DAY.hurrySpeed:DAY.crossSpeed):paceFor(r,dt,r.pace,
+  const speed=c.crossing?(c.hurryUntil>pool.time?DAY.hurrySpeed:DAY.crossSpeed):paceFor(r,dt,c.companion?.pace??r.pace,
     t.index===0 || t.index===t.points.length-1?d:Infinity)
   const step=Math.min(d,speed*dt)
   const attempt=(offset)=>{
@@ -185,6 +185,12 @@ function observe(rest,r,dt,ready) {
   if(d.look) face(p,d.look,dt)
   else if(!c.bus) p.look=.62*Math.sin(t.elapsed+r.id)
   if(d.kind==='stop') rest.session.people.watchBus(c,rest.session,dt)
+  if(c.companion?.depart) {
+    // Der gemeinsame Entscheid über benachbarte Plätze folgt erst, wenn
+    // beide Zugänge erreicht sind. Jede Person behält ihren eigenen Rückweg.
+    p.activity=null
+    return
+  }
   t.elapsed+=dt*(1+1.6*(memoryGaze(h)?.spacing??0))
   p.activity=d.kind==='stop'?'watch':r.code[0]==='H'?'impatient':d.kind==='park'?'relax':'inspect'
   p.progress=Math.min(1,t.elapsed/t.duration)
@@ -301,7 +307,7 @@ export function excursion(rest,c,dt,ready) {
   }
   c.stand=c.bus=r.pause=p.activity=null
   c.wait=0
-  const start=c.route[c.node]
+  const start=c.companion?.start??c.route[c.node]
   const points=[start,...d.path]
   r.trip={stage:'out',points,index:gap(p,start)>.12?0:1,blocked:0,retries:0,checked:0,tryCross:0}
   return true

@@ -261,6 +261,12 @@ test('Das Paar schaut zueinander und wechselt die gestikulierende Hand ab',async
     Object.assign(pose,{x:i?.34:-.34,y:0,z:8,yaw:0,gait:1,phase:0})
   for(const [speaker,time] of [1,6.8].entries()) {
     people.time=time
+    // Sprecherwechsel und Zeitpunkt kommen jetzt vom Sozialzustand.
+    for(const [i,{health}] of pair.entries()) {
+      const q=pair[1-i].pose
+      health.socialPose={gesture:i===speaker?'open':'look',hand:i?'right':'left',progress:.5,
+        target:{x:q.x,z:q.z,y:worldY(q)+1.55},walking:true}
+    }
     draw()
     for(const [i,{id,pose}] of pair.entries()) {
       const bone=name=>person(id).skeleton.getBoneByName(name)
@@ -268,9 +274,13 @@ test('Das Paar schaut zueinander und wechselt die gestikulierende Hand ab',async
       const height=bone(i?'HandR':'HandL').getWorldPosition(new Vector3()).y-worldY(pose)
       assert.ok(i===speaker?height>1:height<.96)
     }
+    const listener=pair[1-speaker]
+    const head=person(listener.id).skeleton.getBoneByName('Head')
+    const before=head.rotation.x
+    listener.health.socialPose.gesture='nod'
     people.time+=.54
     draw()
-    assert.ok(person(pair[1-speaker].id).skeleton.getBoneByName('Head').rotation.x>.1)
+    assert.ok(head.rotation.x>before+.19)
   }
   people.dispose()
 })

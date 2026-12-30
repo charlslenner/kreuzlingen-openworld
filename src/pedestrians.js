@@ -56,7 +56,7 @@ function person(id,random,car=null,pool) {
     set crossing(value) { this.health.crossing=value },
     wait:node.stop?3+random()*8:0,blocked:0,pending:0,stride,looking:0,
     attention:0,
-    pace:pair?1.32:1.02+random()*.61,friend:pair?9-id:null
+    pace:pair?1.32:1.02+random()*.61,companion:null
   }
   const health=citizen.health=new NpcHealth(pose,home,{personality:personalities.citizens[id],onRespawn(){
     Object.assign(pose,home,{gait:0,vx:0,vz:0,running:0,turn:0,alarm:0})
@@ -241,6 +241,7 @@ export class Pedestrians {
     this.contacts.reset()
     for(const person of this.people) {
       person.health.cancelRest?.()
+      person.health.socialHold=person.companion=null
       clearAttention(person)
       if(person.exit?.wreck) {
         person.car.doorAngle=0
@@ -507,7 +508,8 @@ export class Pedestrians {
       if(citizen.wait<=0) citizen.stand=citizen.bus=null
       return
     }
-    if(q.busStop && !citizen.stand && !citizen.crossing && distance2(q,p.x,p.z)<2.25**2)
+    const companion=citizen.companion
+    if(!companion && q.busStop && !citizen.stand && !citizen.crossing && distance2(q,p.x,p.z)<2.25**2)
       citizen.stand=this.waitSpot(citizen,q,session,ready)
     const goal=citizen.stand?.stop===q?citizen.stand:q
     let dx=goal.x-p.x,dz=goal.z-p.z
@@ -518,6 +520,13 @@ export class Pedestrians {
       if(citizen.looking<1.05 || !this.canCross(p,q)) return
       citizen.crossing=true
       citizen.looking=0
+    }
+    // Ein gemeinsamer Spaziergang verschiebt nur das nächste Zwischenziel.
+    // Auf dem Streifen bleiben Vortritt, Tempo und Blick vollständig individuell.
+    if(companion && !citizen.crossing && ready && route[node]) {
+      const a=route[node],sx=q.x-a.x,sz=q.z-a.z,len=Math.hypot(sx,sz)||1
+      dx+=companion.offset*sz/len
+      dz-=companion.offset*sx/len
     }
     // Auf dem Streifen versetzt gehen. Zwei entgegenkommende Personen
     // können so auch bei einer fern simulierten Querung aneinander vorbei.
@@ -533,6 +542,7 @@ export class Pedestrians {
     }
     const d=Math.hypot(dx,dz),u=dx/(d||1),v=dz/(d||1)
     let pace=citizen.crossing?(citizen.hurryUntil>this.time?3.46:1.64):r?.pace??citizen.pace
+    if(companion && !citizen.crossing && ready) pace=companion.pace
     const turnLimit=(r?DAY.turn*r.pace/1.3:4.5)*dt
     if(r && !citizen.crossing) pace=paceFor(r,dt,pace*(p.gaitStyle==='rested'?.76:1),
       r.plan?.node===target || q.stop || !route[target+dir]?d:Infinity)
@@ -573,12 +583,6 @@ export class Pedestrians {
         }
       }
     }
-    if(citizen.friend!==null && !citizen.crossing && !r?.plan && !this.people[citizen.friend].health.routine?.trip) {
-      const friend=this.people[citizen.friend].pose
-      const gap=(friend.x-p.x)*u+(friend.z-p.z)*v
-      pace+=clamp(gap*.57,-.4,.4)
-      if(Math.abs(gap)<1.5 && d>1.2) side+=citizen.id===4?-.24:.24
-    }
     const step=Math.min(d,dt*Math.max(0,pace))
     // Beim Weggehen auf engem Raum zuerst seitlich am wartenden
     // Nachbarn vorbeigehen können, ohne in seinen Standplatz zu drängen.
@@ -601,9 +605,19 @@ export class Pedestrians {
         if(!route[target+dir]) {
           citizen.direction*=-1
           citizen.wait=1+random()*4
-        } else if(q.stop) citizen.wait=q.busStop && !citizen.stand && ready?0:(4+random()*10)*(r?.main.stay??1)
+        } else if(q.stop) citizen.wait=companion || q.busStop && !citizen.stand && ready?0:(4+random()*10)*(r?.main.stay??1)
         else if(!q.cross && !route[target-1]?.cross && random()<.042) citizen.wait=.65+random()*2
       }
+      return
+    }
+    // Beim gegenseitigen Ausweichen können beide den Zwischenpunkt
+    // seitlich passieren. Dann nicht zurück in die andere Person drehen.
+    // Der nächste Schritt wird wieder vollständig auf Kollision geprüft.
+    if(!citizen.crossing && d<radius && route[node] && route[target+dir] &&
+       !q.stop && !q.cross && !route[target-1]?.cross && r?.plan?.node!==target &&
+       dx*(q.x-route[node].x)+dz*(q.z-route[node].z)<=0) {
+      citizen.node=target
+      citizen.blocked=0
       return
     }
     if((citizen.blocked+=dt)>3 && !citizen.crossing && route[node]) {

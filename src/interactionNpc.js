@@ -81,6 +81,8 @@ export class InteractionNpc {
   reset() {
     this.shop.reset()
     for(const [health,r] of this.states) {
+      health.socialHold=null
+      if(r.citizen) r.citizen.companion=null
       health.cancelRest?.()
       if(r.trip && r.citizen && health.hp && !health.active) health.onRespawn()
       health.pose.activity=health.pose.prop=null
@@ -164,8 +166,8 @@ export class InteractionNpc {
     return false
   }
 
-  takePlace(state,chosen,duration,park=null) {
-    const {health,random}=state,p=health.pose,sys=this.system
+  takePlace(state,chosen,duration,park=null,random=state.random) {
+    const {health}=state,p=health.pose,sys=this.system
     const risk=seatRisk(health,chosen)
     if(risk>.43) return false
     duration=Math.min(duration,Math.max(chosen.min,duration*(1-.65*risk)))
@@ -248,7 +250,10 @@ export class InteractionNpc {
       }
     } else if(action.slot.busStop) {
       look=this.watchBus(health,state,dt)
-      if(state.bus && action.time>DAY.busMinimum && gap(p,state.bus.position)<DAY.busLeave)
+      // Ein gemeinsamer Erholungshalt hat keinen Anschluss zu erreichen.
+      // Das Fahrzeug beobachten und die Gefahrenprüfung oben beibehalten.
+      const resting=citizen?.companion && state.plan?.kind==='bench' && state.code[0]!=='P'
+      if(!resting && state.bus && action.time>DAY.busMinimum && gap(p,state.bus.position)<DAY.busLeave)
         sys.stop(p)
     }
     const glance=memoryGaze(health)
@@ -269,6 +274,12 @@ export class InteractionNpc {
       if(state.trip) state.trip.rested=true
     }
     action.glance=damp(action.glance||0,look,9,dt)
+    // Beide Verträge bestehen bereits. Nur den zweiten Antritt verzögern.
+    if(action.delay>0 && !action.stopping) {
+      action.delay-=dt
+      p.gait=Math.max(0,p.gait-6*dt)
+      return true
+    }
     if(!sys.advance(p,dt) && state.flee) health.flee(state.flee)
     return true
   }
@@ -304,6 +315,27 @@ export class InteractionNpc {
     const r=health.routine
     pose.gaitStyle=citizen.crossing?'careful':this.time<r.restedUntil?'rested':r.main.gait
     if(health.cancelRest) return this.advance(health,dt,null,citizen)
+    const lane=citizen.companion
+    if(ready && !citizen.crossing && !citizen.looking && !citizen.glance && !health.notice &&
+       !citizen.departure && !r.interrupted) {
+      // Nur freiwilliges Gehen unterbrechen. Weder Kundschaft noch Rückweg
+      // zum Auto oder die Querung dürfen durch einen Gruss warten müssen.
+      const hold=health.socialHold && !r.trip && (!walkBack ||
+        !walkBack.returning && gap(pose,walkBack.goal)<.025 && walkBack.pause>0)
+      if(hold || lane?.wait) {
+        const q=hold?health.socialHold:lane.look
+        if(q) pose.yaw+=clamp(angle(Math.atan2(q.x-pose.x,q.z-pose.z)-pose.yaw),-DAY.watchSpeed*dt,DAY.watchSpeed*dt)
+        if(walkBack) walkBack.pause-=dt
+        pose.gait=Math.max(0,pose.gait-6*dt)
+        pose.look=damp(pose.look,0,6,dt)
+        pose.activity=null
+        r.speed=0
+        return true
+      }
+    }
+    // Unterwegs entscheidet die bestehende Navigation weiterhin über
+    // jeden Schritt. Nur neue, unabhängige Abstecher warten bis zur Trennung.
+    if(lane && !r.trip && !r.interrupted && (!lane.depart || !r.plan)) return false
     if(!walkBack && excursion(this,citizen,dt,ready)) return true
     if(!ready || citizen.crossing || citizen.looking || citizen.evasion || citizen.glance || citizen.departure)
       return false

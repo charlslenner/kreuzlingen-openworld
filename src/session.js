@@ -96,6 +96,7 @@ export class Session {
   }
 
   reset() {
+    this.social?.reset()
     this.memories?.reset()
     this.rest?.reset()
     this.interactions?.reset()

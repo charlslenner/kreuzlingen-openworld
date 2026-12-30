@@ -3,6 +3,8 @@ import { worldY } from './terrain.js'
 import { observe } from './npcPerception.js'
 import { reactToMemory } from './npcMemoryReaction.js'
 import { driverId,vehicleId } from './vehicleIdentity.js'
+import { interesting, trafficSignal, watchVehicle, signal } from './npcSocialEvents.js'
+import { SOCIAL_EVENTS as cfg } from './npcMemoryConfig.js'
 
 const radius=18,interval=.1
 const distance2=(p,q)=>(p.x-q.x)**2+(p.z-q.z)**2
@@ -163,7 +165,7 @@ export class VehicleRecognition {
 
   pass(h,v,speed,self=null) {
     const event=this.incident(h,self,v,speed,false)
-    if(event) this.pending.push({h,event})
+    if(event) this.pending.push({h,event,v})
   }
 
   contact(h,v,speed) {
@@ -174,7 +176,7 @@ export class VehicleRecognition {
     return ()=>{
       event.knockout=!h.hp
       event.intensity=Math.min(1,event.intensity+(hp-h.hp)/100)
-      this.pending.push({h,event})
+      this.pending.push({h,event,v})
       if(speed>=2.6) this.witness(v,h.pose,speed,h)
     }
   }
@@ -187,7 +189,7 @@ export class VehicleRecognition {
       // Bewegung vor der Impulsverteilung. Wird ein stehender Wagen
       // weggeschoben, ist dessen Lenker kein erkennbarer Verursacher.
       const event=this.incident(h,self,v,speed,true,toward>.15)
-      if(event) this.pending.push({h,event})
+      if(event) this.pending.push({h,event,v})
     }
   }
 
@@ -198,7 +200,7 @@ export class VehicleRecognition {
       const view=this.sight(h,self,v,speed)
       if(!view || !observe(h,q,this.session.world,{self,range:13})) return
       const t=this.track(entry,h)
-      this.pending.push({h,event:{id,kind:'collision',direct:false,...place(q),
+      this.pending.push({h,v,event:{id,kind:'collision',direct:false,...place(q),
         ...this.identify(h,self,v,t,speed,view),intensity:Math.min(1,speed/12)}})
     })
   }
@@ -213,8 +215,9 @@ export class VehicleRecognition {
         t.first=t.seen=this.now
         t.responded=true
       }
-      h.memory.record({id,kind:'horn',time:this.now,...place(view?q:p),intensity:d<=5**2?1:.18,
+      const event=h.memory.record({id,kind:'horn',time:this.now,...place(view?q:p),intensity:d<=5**2?1:.18,
         ...this.identify(h,self,v,t,v.speed,view)})
+      trafficSignal(h,v,event)
     })
   }
 
@@ -245,14 +248,15 @@ export class VehicleRecognition {
     if(!c.crossing || !stop.proof?.vehicle || now-stop.at<.45) return
     const u=(h.pose.x-q.x)*Math.cos(v.yaw)-(h.pose.z-q.z)*Math.sin(v.yaw)
     if(stop.side*u>=-v.spec.halfWidth-.2) return
-    h.memory.record({id:this.next(),kind:'yield',time:now,...place(h.pose),...stop.proof,
+    const event=h.memory.record({id:this.next(),kind:'yield',time:now,...place(h.pose),...stop.proof,
       lastSeen:t.seen,intensity:.87})
+    trafficSignal(h,v,event)
     t.stop=null
   }
 
   sample(h,self,v,entry,speed) {
     if(speed<.2 && !v.driver && v!==this.session.vehicle && !entry.taken &&
-       !h.memory.vehicle(entry.id)) return
+       !h.memory.vehicle(entry.id) && (self || !interesting(entry.id))) return
     const m=h.memory,now=this.now,view=this.sight(h,self,v,speed)
     const p=eyes(h,self),q=v.position
     const loud=v.spec?.riderHeight && !v.spec.electric && speed>9 && distance2(p,q)<5**2 &&
@@ -278,7 +282,20 @@ export class VehicleRecognition {
           m.stats.recognized++
           reactToMemory(h,q,'vehicle',now,entry.id)
         }
+        if(!self && !(now<t.watchAt) && watchVehicle(h,v,entry.id,now,speed,view))
+          t.watchAt=now+cfg.vehicleGap
         t.responded=true
+      }
+      // Nur einem sichtbar freigemachten Weg zunicken. Ein zufällig
+      // stehender Wagen neben der Spur erfüllt diese Bedingung nicht.
+      if(self && c?.car && v===this.session.vehicle && Math.abs(self.speed)<cfg.driverSpeed &&
+          view.d<8 && now-t.incident>4 && driverId(this.session,v)==='player') {
+        const nav=this.session.traffic?.drivers.find(d=>d.car===self)
+        if(nav?.blocker===v && speed>.3 && speed<3) t.blocking=place(q)
+        else if(nav && nav.blocker!==v && t.blocking && speed<.2 && distance2(t.blocking,q)>.9**2) {
+          t.blocking=null
+          signal(h,now,'driver','nod',q,1.12,'thanks',entry.id)
+        }
       }
       const r=m.reaction
       if(r?.kind==='vehicle' && r.vehicleId===entry.id) {
@@ -371,9 +388,9 @@ export class VehicleRecognition {
       if(!this.local(v)) continue
       this.each(v,(h,self)=>this.sample(h,self,v,entry,speed))
     }
-    for(const {h,event} of this.pending) {
+    for(const {h,event,v} of this.pending) {
       event.time=now
-      h.memory.record(event)
+      trafficSignal(h,v,h.memory.record(event))
     }
     this.pending.length=0
   }

@@ -119,6 +119,16 @@ branch(11,109,'window','Linde',[at(untersee.at(282,-6.03))],at([297.85,-222.44])
 
 export function destinations(route) { return network.get(route)??empty }
 
+// Längsabstand zweier Begleiter auch dann, wenn der vordere bereits
+// um die Ecke gebogen ist und der hintere noch vor der Querung steht.
+export function routeProgress({route,node,direction,pose}) {
+  const a=route[node],b=route[node+direction],lengths=pathLengths.get(route)
+  if(!a || !b || !lengths) return
+  const length=distance(a,b)||1
+  const along=((pose.x-a.x)*(b.x-a.x)+(pose.z-a.z)*(b.z-a.z))/length
+  return direction*lengths[node]+Math.max(0,Math.min(along,length))
+}
+
 // Die Reststrecke bis zum nächsten Wegpunkt variiert durch Ausweichen.
 // Danach genügt die Differenz der einmal berechneten Streckensummen.
 export function routeDistance({route,node,direction,pose},dest) {

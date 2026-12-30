@@ -9,6 +9,7 @@ import { counterLeg, counterSleeve, counterTorso, fightingStance, sideStep } fro
 import { interactionJoint, interactionPose, riderRestRig } from './interactionPose.js'
 import { activityPose } from './npcActivityPose.js'
 import { memoryGaze,memoryPose } from './npcMemoryReaction.js'
+import { gestureSegment,gestureTorso,npcGesture } from './npcGesturePose.js'
 import { holdProp, releaseProp } from './npcProps.js'
 import { column, helmetShell, seatY, riderSeatZ, footPoint, gripPoint } from './motorcyclePose.js'
 export { riderSeatZ, scooterGrip } from './motorcyclePose.js'
@@ -114,10 +115,13 @@ function man(root,b,oval,cylinder) {
       torso.rotation.set(rest.pitch,rest.twist,rest.roll,'YXZ')
       head.rotation.set(rest.nod,rest.gaze,-rest.roll*.5,'YXZ')
     }
-    const gaze=!blend && !rest && memoryGaze(health)
+    const social=!blend && npcGesture(health,root.position,root.rotation.y,torso.position.y+.644)
+    const gaze=!social && !blend && !rest && memoryGaze(health)
     memoryPose(gaze,torso,head)
+    if(!social?.quiet) gestureTorso(social,torso.rotation,head.rotation)
     const action=health?.pose && !blend && !hit && !counter && !health.active && !health.fall &&
       activityPose(health.pose,torso,head,0,1,1,0,true)
+    if(social?.quiet) gestureTorso(social,torso.rotation,head.rotation)
     if(!action?.type) releaseProp(root)
     for(const {side,thigh,shin,upperArm,forearm,shoe,palm} of limbs) {
       const stride=Math.sin(phase)*side*gait
@@ -156,7 +160,7 @@ function man(root,b,oval,cylinder) {
         knee.lerp(local,load)
         ankle.lerp(local.add(axis.set(0,-.356,-.219)),load)
       }
-      local.set(side*.211,.389,0).applyEuler(torso.rotation)
+      local.set(side*.211,.389+(social?.raise??0),0).applyEuler(torso.rotation)
       shoulder.copy(local).add(torso.position)
       gripPoint(local,side,steer)
       hand.set(mix(side*.247,local.x,blend),mix(.818+.05*Math.abs(stride),local.y,blend),
@@ -202,6 +206,8 @@ function man(root,b,oval,cylinder) {
           }
         }
       }
+      if(social) gestureSegment(social,side,shoulder,elbow,hand,palm)
+      else palm.quaternion.identity()
       thigh(hip,knee)
       shin(knee,ankle)
       shoe.position.copy(ankle)

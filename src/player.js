@@ -43,6 +43,7 @@ export class Player {
     this.moveIntent=false
     this.speed = 0
     this.approach = this.punch = this.ride = this.parachute = null
+    this.socialPose = null
   }
 
   observe(dt,world,vehicles,people) {

@@ -88,6 +88,16 @@ Alle 35 Personen erinnern sich während der laufenden Partie an eigene Erlebniss
 
 **Gedächtnis prüfen.** Hänge `?npcDebug=1&npcId=30&memory=1` direkt an die Adresse oder an `Kreuzlingen.html` an. Die Nummern 0, 15, 31 und 32 zeigen den ersten Kunden, die Person vom Bärenplatz, den Mitarbeiter und den Motorradfahrer. Im normalen Spiel bleibt die Anzeige verborgen. Eine Pause hält die Zeit an. «Zurück zur Tankstelle» und das Neuladen des Spiels löschen die Erinnerungen. [Ereignisse, Zeitspannen und Prüfergebnisse](docs/NPC-Gedaechtnis.md) sind separat dokumentiert.
 
+## Grüssen und gemeinsame Wege
+
+Schau eine freie Person im Stehen, beim Gehen oder von einem Sitzplatz aus an. Drücke **G** oder tippe auf die Handtaste **Grüssen**. Die Taste erscheint auf dem Touchscreen bei einem geeigneten Gegenüber in höchstens 6,2 m Entfernung. Winkt dir jemand zuerst zu, kannst du innerhalb von gut drei Sekunden antworten. Du kannst auch einfach weitergehen. Die Maus, der Joystick, **E** und die Fausttaste behalten ihre Funktionen.
+
+**Am Start** sitzt die Dame am Preispylon rechts von der Blickrichtung zum Shop. Stell dich auf die Seite vor ihrem Rollator und schau zu ihr. Bei einem ersten friedlichen Besuch nickt sie, bei Vertrautheit winkt sie mit der freien rechten Hand. Ein früherer Angriff kann sie noch lange auf Abstand halten. Wiederholtes Drücken bringt keine weiteren Vertrauenspunkte.
+
+**An der Weiherstrasse** gehen die beiden Bekannten #4 und #5 auf dem Trottoir gegenüber der Tankstelle zur Bank. Beim geprüften Spielstart sassen sie nach rund 22 Spielsekunden nebeneinander. Nach rund 37 Sekunden stand die erste Person wieder auf. Auf den Trottoirs, am Bahnhof und im Umfeld der Haltestellen können sich auch andere Bekannte treffen. Wer Zeit und Platz hat, bleibt für ein Gespräch mit Gesten stehen oder geht gemeinsam weiter.
+
+Mit `?npcDebug=1&npcId=4&social=1` am Ende der Spieladresse siehst du Partner, Geste, Beziehung und gemeinsames Ziel. Für die Dame nimm `npcId=30`. Die [Dokumentation zu Phase 4](docs/NPC-Sozialverhalten.md) beschreibt die Regeln, Testorte, Messergebnisse und Grenzen.
+
 ## Alltag, Hupe und Gegenwehr
 
 **Unterwegs.** Einzelne Passanten schauen sich um. Wer wartet, blickt gelegentlich aufs Handgelenk. Beim Paar wechseln sich Gesten und Nicken ab. Vor dem Queren hat der Blick auf den Verkehr Vorrang. Leichter Wind bewegt die Baumkronen und Sträucher. Beim Pausieren bleiben auch die Blätter stehen.
@@ -518,6 +528,7 @@ Die von Vite angezeigte URL im Browser öffnen. Für einen Test auf dem iPhone i
 | Schwimmen | Joystick, für mehr Tempo Schwimmsymbol halten | W, A, S, D, mit Shift schneller |
 | Springen | Sprungsymbol antippen | Leertaste |
 | Schlagen | Faustsymbol antippen | Linksklick bei eingefangener Maus |
+| Grüssen und Gruss erwidern | Handtaste «Grüssen» | G |
 | Umschauen | Auf freier Fläche wischen | Maus bewegen, ersatzweise ziehen |
 | Pause und Rückkehr zur Station | Pause oben rechts | Escape oder Pause anklicken |
 
@@ -606,6 +617,7 @@ Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausfü
 | `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006` | Drei halbstündige Verkehrssimulationen mit unterschiedlichen Startwerten und Speicherproben |
 | `node --expose-gc scripts/trafficCheck.mjs --routines 1800 7 923 2006` | Zusätzlich wechselnde Beobachtungsorte, Einkäufe, Kassenbetrieb, Rückwege, Belegung und Blockierungen der NPCs prüfen |
 | `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006 --encounters` | Denselben Alltag mit einem Treffer, Bedrängen, friedlichen Besuchen und Hupen prüfen. Erinnerungen, Fahrerzuordnung und Rückkehr zum Tagesablauf mit `--routines` vergleichen |
+| `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006 --social` | Spontane Kontakte und gemeinsame Wege während dreier halbstündiger Stadtrundgänge zählen. Gruppenzuordnung, Reservierungen, Rückkehr und Rechenzeit prüfen |
 | `npm run build` | Statische Website in `dist/` |
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |

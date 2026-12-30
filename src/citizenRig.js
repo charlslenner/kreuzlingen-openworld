@@ -13,6 +13,7 @@ import { impactPose } from './impactPose.js'
 import { counterHand, counterLeg, fightingStance, sideStep } from './counterPose.js'
 import { citizenRestRig, interactionPose } from './interactionPose.js'
 import { activityPose, npcGait } from './npcActivityPose.js'
+import { citizenGesture, gestureJoint, gestureTorso } from './npcGesturePose.js'
 import { holdProp, releaseProp } from './npcProps.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
@@ -93,7 +94,8 @@ function createRig(id,styles,material) {
   mesh.rotation.order='YXZ'
   const limbs=sides.map(side=>{
     const suffix=side<0?'R':'L'
-    return {side,suffix,arm:joints['Arm'+suffix],elbow:joints['Elbow'+suffix],
+    const arm=joints['Arm'+suffix]
+    return {side,suffix,arm,shoulder:arm.position.y,elbow:joints['Elbow'+suffix],
       hand:joints['Hand'+suffix],thigh:joints['Thigh'+suffix],
       calf:joints['Calf'+suffix],foot:joints['Foot'+suffix]}
   })
@@ -275,6 +277,21 @@ function activity(rig,p) {
   }
 }
 
+function upperPose(rig,person,busy) {
+  const {mesh,chest,head,limbs,height}=rig
+  const social=citizenGesture(person,mesh.position,mesh.rotation.y,.645*height)
+  if(social && !social.quiet) {
+    gestureTorso(social,chest.rotation,head.rotation)
+    for(const {side,arm,elbow,hand} of limbs) {
+      arm.position.y+=social.raise
+      gestureJoint(social,side,arm,elbow,hand)
+    }
+  }
+  // Der Griff am Einkauf oder an der Kasse hat das letzte Wort.
+  if(busy) activity(rig,person.pose)
+  if(social?.quiet) gestureTorso(social,chest.rotation,head.rotation)
+}
+
 function animate(rig,person,time,close,upper) {
   const {mesh,chest,head,limbs,width,height,style}=rig
   const {id,pose:p,car,exit,health}=person
@@ -302,9 +319,10 @@ function animate(rig,person,time,close,upper) {
   const seated=place(rig,person,stance,shift,hit)
   if(!close && time<rig.next && !exit && !health.active && !upper.counter && !rest && !busy) return
   rig.next=time+1/PEOPLE_DETAIL.mediumHz
+  for(const limb of limbs) limb.arm.position.y=limb.shoulder
   if(rest?.blend===1 && rest.arm===1) {
     restPose(rig,p,rest)
-    if(busy) activity(rig,p)
+    upperPose(rig,person,busy)
     return
   }
   const a=upper.counter
@@ -467,7 +485,7 @@ function animate(rig,person,time,close,upper) {
     }
   }
   if(rest) restPose(rig,p,rest)
-  if(busy) activity(rig,p)
+  upperPose(rig,person,busy)
   if(close && !car && (fall || reactionWeight)) {
     if(!health.hp && fall===1 && !reaction && !impulse) {
       // Nach dem Ausrollen die Bodenprüfung erst wiederholen, wenn
