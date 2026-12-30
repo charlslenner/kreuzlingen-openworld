@@ -4,6 +4,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { attacks,crouch,punchAlignment,punchWeight,stagger } from './strike.js'
 import { fallbackRide } from './motorcyclePose.js'
+import { interactionPose, jointRestPose, simpleRestRig } from './interactionPose.js'
 
 // Linker Sitz im MH-6M. Im Figurensystem zeigt −Z, in der Zelle +Z nach vorn.
 export function pilotSeat(root,h) {
@@ -90,7 +91,7 @@ export function createAvatar(scene) {
     suit(wrist, skin, -.121, .049, .028, .246, 1.13)
     oval(wrist, skin, 0, 0, 0, .048, .047, .05)
     oval(wrist, skin, 0, -.319, -.007, .033, .09, .048)
-    return { thigh, shin, arm, wrist, side }
+    return { thigh, shin, arm, wrist, forearm:wrist, side }
   })
   root.traverse(p => {
     if (!p.userData.shapes?.length) return
@@ -111,6 +112,8 @@ export function createAvatar(scene) {
     const t = player.phase-Math.PI/2, air = !player.grounded
     gait = T.MathUtils.damp(gait, Math.min(1, player.speed / 2), 14, dt)
     const run = T.MathUtils.smoothstep(player.speed,MOVEMENT.walk,MOVEMENT.run)
+    hips.position.x=0
+    torso.rotation.z=head.rotation.z=0
     hips.position.y = .934 + gait * (.03 + run*.035) * Math.abs(Math.cos(t))
     const load=Math.sin(Math.PI*player.landing)*player.landing
     hips.position.y-=.068*load
@@ -135,7 +138,10 @@ export function createAvatar(scene) {
       return
     }
     for (const { thigh, shin, arm, wrist, side } of limbs) {
-      arm.rotation.z=side*.11
+      arm.rotation.set(0,0,side*.11)
+      thigh.rotation.set(0,0,0)
+      shin.rotation.set(0,0,0)
+      wrist.rotation.set(0,0,0)
       const swing = Math.sin(t) * side
       const lift = Math.max(0, Math.cos(t) * side)
       thigh.rotation.x = air ? .33 + side*.55 : gait * (swing*(.53+.41*run)+.12+.21*lift)
@@ -166,6 +172,8 @@ export function createAvatar(scene) {
       return
     }
     drawRide(player.ride)
+    const rest=!player.ride && !player.down && !player.punch && interactionPose(simpleRestRig,player.interaction)
+    if(rest) return jointRestPose(rest,hips,torso,head,limbs,-1)
     if(!player.ride && (player.hurt || player.down)) {
       const hurt=stagger(player),fold=crouch(player)
       hips.position.y-=.39*fold

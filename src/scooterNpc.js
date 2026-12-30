@@ -35,9 +35,10 @@ export class ScooterTrip {
   }
 
   enter(state,wait=0) {
-    this.state=state
+    this.state=this.health.tripState=state
     this.time=0
     this.wait=wait
+    this.aisle=null
     this.recoveryChecked=-1
   }
 
@@ -48,7 +49,7 @@ export class ScooterTrip {
   }
 
   waitBetween([min,max]) {
-    return mix(min,max,this.random())
+    return mix(min,max,(this.health.routine?.random??this.random)())
   }
 
   // Both live actors are checked explicitly, including the car while it is
@@ -69,6 +70,19 @@ export class ScooterTrip {
 
   walkStep(dt,player,car) {
     const [x,z]=this.walk[this.nextPoint],p=this.rider
+    const shop=this.rest?.shop
+    if(shop?.session.employee && (this.state==='WALK_TO_SHOP' || this.state==='WALK_BACK_TO_SCOOTER')) {
+      this.aisle??={point:{x,z}}
+      const {point}=this.aisle
+      const oldX=p.x,oldZ=p.z
+      if(shop.aisles.walk(this.health,this.aisle,point,dt,SCOOTER.walkSpeed,
+        (u,v)=>this.occupied(u,v,.25,player,car))) {
+        this.aisle=null
+        this.nextPoint++
+      }
+      this.walking=p.x!==oldX || p.z!==oldZ
+      return this.nextPoint>=this.walk.length
+    }
     const dx=x-p.x,dz=z-p.z
     const gap=Math.hypot(dx,dz), step=Math.min(gap,SCOOTER.walkSpeed*dt)
     const yaw=Math.atan2(dx,dz)
@@ -271,11 +285,14 @@ export class ScooterTrip {
 
   update(dt,player,car,observer=player,visible=()=>false,blocked,chunks) {
     const attention=attend(this.health,dt)
-    if(attention && this.target && attention.age<attention.pause && Math.abs(this.rider.z)>1.55) {
+    const shop=this.rest?.shop?.session.employee?this.rest.shop:null
+    if(attention && !this.health.cancelRest && this.target && attention.age<attention.pause && Math.abs(this.rider.z)>1.55) {
       this.rider.gait=Math.max(0,this.rider.gait-dt*7)
       return
     }
     if(this.health.active) {
+      this.aisle=null
+      if(shop) this.rider.activity=null
       this.health.update(dt,observer??this.rider,this.world,visible,blocked,
         !chunks || chunks.ready(this.rider.x,this.rider.z,1))
       return
@@ -291,6 +308,7 @@ export class ScooterTrip {
       case 'WALK_TO_SCOOTER':
       case 'WALK_BACK_TO_SCOOTER': {
         const returning=this.state==='WALK_BACK_TO_SCOOTER'
+        if(returning && shop?.visits.has(this.health) && shop.advance(this.health,dt)) return
         const endpoint=this.walk.at(-1)
         const route=returning?this.trip.inbound:this.trip.outbound
         const moved=this.bike.state!==PARKED || !near(this.bike,route.start,.06)
@@ -373,14 +391,44 @@ export class ScooterTrip {
         if(t===1) {
           this.bike.setState(NPC_DRIVING,PARKED)
           if(this.state==='DISMOUNT_AT_HOME') this.walkTo('WALK_HOME',this.trip.homeWalk,true)
-          else this.walkTo('WALK_TO_SHOP',this.trip.shopWalk)
+          else {
+            this.walkTo('WALK_TO_SHOP',this.trip.shopWalk)
+            if(shop) this.wait=shop.bikePause(this.health,this.rest)
+          }
         }
         break
       }
       case 'WALK_TO_SHOP':
-        if(this.walkStep(dt,player,car)) this.enter('INSIDE_SHOP',this.waitBetween(SCOOTER.shopWait))
+        if(shop && this.time<this.wait) {
+          const yaw=Math.atan2(this.bike.x-p.x,this.bike.z-p.z)
+          p.yaw+=MathUtils.clamp(angle(yaw-p.yaw),-5*dt,5*dt)
+          p.activity=shop.riderVisits%2?'relax':'inspect'
+          p.progress=this.time/this.wait
+          break
+        }
+        if(shop) p.activity=null
+        if(this.walkStep(dt,player,car)) {
+          const wait=shop?mix(...SCOOTER.shopWait,this.rest.state(this.health).random()):this.waitBetween(SCOOTER.shopWait)
+          this.enter('INSIDE_SHOP',shop?shop.riderStart(this.health,this.rest,wait):wait)
+        }
         break
       case 'INSIDE_SHOP':
+        if(shop) {
+          // Nach einer Störung am tatsächlichen Standort neu entscheiden.
+          // Der Besitz des Motorrads wird erst wieder am Parkplatz geprüft.
+          if(!shop.visits.has(this.health)) {
+            const left=Math.max(.01,this.wait-this.time)
+            shop.start(this.health,this.rest.state(this.health).random,'browse',left)
+          }
+          shop.advance(this.health,dt)
+          if(shop.visits.get(this.health)?.outbound) {
+            this.walkTo('WALK_BACK_TO_SCOOTER',this.trip.shopWalk,true)
+            // Der Abstecher führt bereits durch die Tür auf den Vorplatz.
+            this.nextPoint=2
+          }
+          return
+        }
+        if(this.rest?.pause(this.health,'rider',dt,this.wait-this.time,blocked)) return
         p.yaw+=MathUtils.clamp(angle(1.1-p.yaw),-3*dt,3*dt)
         if(this.time>=this.wait) this.walkTo('WALK_BACK_TO_SCOOTER',this.trip.shopWalk,true)
         break
@@ -399,6 +447,7 @@ export function createScooterNPC(scene,world,pedestrianBlocked) {
   return {
     bike:trip.bike,
     health:trip.health,
+    set rest(value) { trip.rest=value },
     pedestrianAt(x,z) { return near(trip.rider,{x,z},.65) },
     get target() { return trip.target },
     update(dt,session,visible,blocked,chunks) {

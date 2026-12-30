@@ -59,7 +59,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
     if(!movable.visible) return false
     if(!colliders) {
       colliders=houseColliders(world)
-      doors=createDoors(movable,colliders.add,visible,model)
+      doors=createDoors?.(movable,colliders.add,visible,model)
       lift=createLift?.(movable,colliders.add)
       if(saved) {
         doors.reset(saved.doors)
@@ -73,7 +73,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
       const q=localPose(v)
       vehicles.push({...q,active:v===subject,width:v.spec.halfWidth*2,length:v.spec.halfLength*2})
     }
-    const changing=doors.update(dt,driving || player.parachute?null:p,vehicles)
+    const changing=doors?.update(dt,driving || player.parachute?null:p,vehicles)??false
     const onFoot=!driving && !player.crash && !player.down && player.grounded
     if(input.liftFloor!=null) {
       if(onFoot) lift?.select(input.liftFloor,p)
@@ -97,7 +97,7 @@ export function enterableHouse(scene,world,load,refresh,plan) {
       // Der Blick zur Kabine hat Vorrang, sonst die Tür vor der Figur.
       const cabin=lift?.action(p)
       action=cabin && (lift.riding || lift.inside(p) || plan.facing(p))
-        ? cabin : doors.action(p) ?? cabin
+        ? cabin : doors?.action(p) ?? cabin
       if(lift && !lift.busy && lift.inside(p)) panel=lift.stop
     }
     inside=plan.inside(p)

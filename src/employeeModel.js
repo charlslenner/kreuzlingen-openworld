@@ -1,8 +1,12 @@
 import { CylinderGeometry, Group, MathUtils, Quaternion, Sphere, SphereGeometry, Vector3 } from 'three'
 import { terrain } from './terrain.js'
+import { beforeImpact, blendImpact } from './interactionRecovery.js'
 import { Batch } from './geometry.js'
 import { impactPose, supportImpact } from './impactPose.js'
 import { counterJoints, counterTorso, fightingStance, sideStep } from './counterPose.js'
+import { employeeRestRig, interactionPose, jointRestPose } from './interactionPose.js'
+import { activityPose, employeeGesture } from './npcActivityPose.js'
+import { memoryGaze,memoryPose } from './npcMemoryReaction.js'
 
 const jacket=0x20354d, seams=0x192a3d, denim=0x365476, shoes=0x222427
 const skin=0xc38f73, beard=0x766056
@@ -113,6 +117,7 @@ export function createEmployeeModel(root) {
   }
 
   function animate(health,time) {
+    const source=beforeImpact(root,health)
     const {pose,fall,impactYaw,lift:rise,tumble,flail,reaction:r,notice:n,balance=0}=health
     const hit=impactPose(health,impact)
     const {x,z,yaw,phase}=pose
@@ -123,6 +128,8 @@ export function createEmployeeModel(root) {
     const ground=terrain(x,z)
     root.position.set(x,ground+.17*fall+rise,z)
     root.rotation.set(-1.56*fall,impactYaw??yaw,tumble,'YXZ')
+    body.position.x=0
+    head.rotation.z=0
     body.position.y=.92-.019*gait+.027*gait*Math.abs(Math.sin(phase))
     body.rotation.set(.07*gait-.22*recoil+(hit?.lean??(.12*fall+w*(r?.lean??0)+.32*brace)),
       .055*gait*Math.sin(phase)+w*(r?.twist??0),.17*recoil+(hit?.tilt??w*(r?.tilt??0)))
@@ -151,13 +158,19 @@ export function createEmployeeModel(root) {
     head.rotation.y=.17*(1-gait)*(1-fall)*Math.sin(time*.75)
     head.rotation.x=-.05*gait+.12*recoil+(hit?.nod??-.17*brace)
     head.rotation.y+=w*(r?.head??0)+(n?.look??0)
+    const gaze=!pose.interaction && memoryGaze(health)
+    if(gaze) {
+      hips.copy(body.quaternion)
+      memoryPose(gaze,body,head)
+      hips.invert().multiply(body.quaternion).invert()
+    }
     for(const {side,thigh,shin,arm,forearm} of limbs) {
       const swing=side*Math.sin(phase)*gait
       const lift=Math.max(0,side*Math.cos(phase))*gait
       thigh.position.set(side*.092,-.012,0)
       thigh.rotation.set(-.38*swing*(health.counter?.forward??1)-.15*lift-.13*fall+(.135*side-.18)*ready,
         0,sideStep(health.counter,side,.29*swing)/.84)
-      shin.rotation.x=.42*lift+.17*fall+.59*flail+.36*ready
+      shin.rotation.set(.42*lift+.17*fall+.59*flail+.36*ready,0,0)
       arm.rotation.set(.28*swing+.21*recoil-.46*flail,0,0)
       const suffix=hit?(side>0?'L':'R'):(side<0?'L':'R')
       thigh.rotation.x-=.24*brace+.17*guard
@@ -166,6 +179,12 @@ export function createEmployeeModel(root) {
       arm.rotation.x-=shoulder*(1-.87*tight)+(.58-.57*tight)*guard
       arm.rotation.z=side*(.1+.28*fall+.78*flail)
       forearm.rotation.set(-.12-.23*lift-.42*recoil-.51*flail-1.13*guard-.61*brace,0,0)
+      if(gaze) {
+        // Bei Gesten übernimmt employeeGesture die Gegenrotation der Beine.
+        if(!pose.activity || n?.alarm) thigh.quaternion.premultiply(hips)
+        forearm.rotation.x-=.29*gaze.brace
+        arm.rotation.z+=side*.053*gaze.brace
+      }
       if(hit) {
         // Die Beine hängen am Oberkörper. Dessen Schlagdrehung an der
         // Hüfte ausgleichen, sonst heben beide Schuhe gleichzeitig ab.
@@ -190,6 +209,14 @@ export function createEmployeeModel(root) {
     const {counter}=health
     if(studio) studio.morphTargetInfluences[studio.morphTargetDictionary.Faust]=
       Math.max(guard,counter?.guard??0,hit?.tuck?Math.sin(Math.PI*hit.tuck):0)
+    const rest=!hit && !fall && !counter && interactionPose(employeeRestRig,pose.interaction)
+    if(rest) {
+      body.scale.y=1
+      jointRestPose(rest,body,body,head,limbs,1)
+    } else if(pose.activity && !hit && !fall && !counter && !health.active && !n?.alarm) {
+      const action=activityPose(pose,body,head)
+      employeeGesture(action,body,limbs)
+    }
     if(counter?.guard) {
       // Die Schuhe bleiben an ihren Stützpunkten, auch wenn sich die
       // Schlagseite nach vorne dreht. Die Bodenanpassung ist schon erfolgt.
@@ -202,6 +229,7 @@ export function createEmployeeModel(root) {
         counterJoints(counter,side,arm,forearm,palm,ground-root.position.y)
       }
     }
+    blendImpact(source,health)
   }
   return {animate,install}
 }

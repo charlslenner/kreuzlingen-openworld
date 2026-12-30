@@ -1,10 +1,15 @@
 import { terrain } from './terrain.js'
 import * as T from 'three'
+import { beforeImpact, blendImpact } from './interactionRecovery.js'
 import { Batch } from './geometry.js'
 import { SCOOTER } from './config.js'
 import { motorcycle } from './motorcycle.js'
 import { impactPose, supportImpact } from './impactPose.js'
 import { counterLeg, counterSleeve, counterTorso, fightingStance, sideStep } from './counterPose.js'
+import { interactionJoint, interactionPose, riderRestRig } from './interactionPose.js'
+import { activityPose } from './npcActivityPose.js'
+import { memoryGaze,memoryPose } from './npcMemoryReaction.js'
+import { holdProp, releaseProp } from './npcProps.js'
 import { column, helmetShell, seatY, riderSeatZ, footPoint, gripPoint } from './motorcyclePose.js'
 export { riderSeatZ, scooterGrip } from './motorcyclePose.js'
 
@@ -102,6 +107,18 @@ function man(root,b,oval,cylinder) {
     const ready=fightingStance(counter,gait)
     torso.position.y-=.028*ready
     if(counter?.guard) counterTorso(torso,head,counter)
+    const rest=!blend && !hit && !counter && !health?.fall &&
+      interactionPose(riderRestRig,health?.pose?.interaction)
+    if(rest) {
+      torso.position.lerp(local.set(rest.x,rest.y,0),rest.blend)
+      torso.rotation.set(rest.pitch,rest.twist,rest.roll,'YXZ')
+      head.rotation.set(rest.nod,rest.gaze,-rest.roll*.5,'YXZ')
+    }
+    const gaze=!blend && !rest && memoryGaze(health)
+    memoryPose(gaze,torso,head)
+    const action=health?.pose && !blend && !hit && !counter && !health.active && !health.fall &&
+      activityPose(health.pose,torso,head,0,1,1,0,true)
+    if(!action?.type) releaseProp(root)
     for(const {side,thigh,shin,upperArm,forearm,shoe,palm} of limbs) {
       const stride=Math.sin(phase)*side*gait
       const lift=Math.max(0,Math.cos(phase)*side)*gait
@@ -122,6 +139,10 @@ function man(root,b,oval,cylinder) {
       }
       const load=counterLeg(local,counter,side,.045,.141)
       if(load && counter.id===7) ankle.lerp(local,load)
+      if(rest) {
+        const leg=rest.legs[side>0?1:0]
+        ankle.lerp(local.set(leg.x,leg.y,leg.z),rest.blend)
+      }
       knee.lerpVectors(hip,ankle,.5)
       // Das Knie zeigt seitlich am Tank vorbei. Beim Aufsteigen öffnet es
       // sich nach aussen, während der gegenüberliegende Fuss den Boden hält.
@@ -140,6 +161,10 @@ function man(root,b,oval,cylinder) {
       gripPoint(local,side,steer)
       hand.set(mix(side*.247,local.x,blend),mix(.818+.05*Math.abs(stride),local.y,blend),
         mix(-stride*.24,local.z,blend))
+      if(gaze) {
+        hand.y+=.06*gaze.brace
+        hand.z+=.103*gaze.brace
+      }
       if(hit) {
         const raise=w*(r?.['shoulder'+suffix]??0),flex=w*(r?.['elbow'+suffix]??0)
         hand.y+=.14*raise+.16*flex-hit.sink
@@ -157,10 +182,30 @@ function man(root,b,oval,cylinder) {
       hand.y+=.37*surprised+.42*flail
       hand.z+=.16*surprised
       if(counter?.guard) counterSleeve(counter,side,shoulder,elbow,hand)
+      if(rest) {
+        const wrist=rest.arms[side>0?1:0]
+        hand.lerp(local.set(wrist.x-.08*Math.sin(wrist.yaw),wrist.y-.08*Math.sin(wrist.pitch),
+          wrist.z+.08*Math.cos(wrist.yaw)),rest.arm)
+        interactionJoint(elbow,shoulder,hand,.26,.26,.5*side,-1,-.23)
+      }
+      if(action) {
+        const goal=side<0?action.right:action.left
+        if(goal.weight) {
+          hand.lerp(goal.palm,goal.weight)
+          hand.sub(shoulder).clampLength(.12,.575).add(shoulder)
+          interactionJoint(elbow,shoulder,hand,.285,.291,.56*side,-1,-.22)
+          if(side<0 && action.type) {
+            local.copy(hand)
+            local.x+=action.offset
+            local.z+=action.insert
+            holdProp(root,action.type,local,action.tilt)
+          }
+        }
+      }
       thigh(hip,knee)
       shin(knee,ankle)
       shoe.position.copy(ankle)
-      shoe.rotation.x=load?load*counter.pitch:.12*blend+.63*step
+      shoe.rotation.x=rest?rest.legs[side>0?1:0].pitch:load?load*counter.pitch:.12*blend+.63*step
       upperArm(shoulder,elbow)
       forearm(elbow,hand)
       palm.position.copy(hand)
@@ -243,6 +288,7 @@ export function createScooterModels(scene) {
         shadow(bikePose.steer,bikePose.fall)
       }
       if(!rider.visible) return
+      const source=beforeImpact(rider,health)
       const fall=health?.fall ?? 0,recoil=health?.recoil ?? 0
       rider.position.set(riderPose.x,riderPose.y+.35*fall+(health?.lift??0)+T.MathUtils.lerp(terrain(riderPose.x,riderPose.z),
         bikePose.contact-riderSeatZ*Math.sin(bikePose.pitch),riderPose.blend),riderPose.z)
@@ -251,6 +297,7 @@ export function createScooterModels(scene) {
         (bikePose.lean+bikePose.bank)*riderPose.blend+1.55*fall+.16*recoil+(health?.tumble??0),'YXZ')
       feetShadow.visible=riderPose.blend<.2 && !fall
       drawMan(riderPose,bikePose.speed,health,bikePose.lean)
+      blendImpact(source,health)
     }
   }
 }

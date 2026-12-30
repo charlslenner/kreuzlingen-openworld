@@ -1,11 +1,13 @@
-import { attend } from './attention.js'
+import { attend, sees } from './attention.js'
 import { terrain } from './terrain.js'
 import * as T from 'three'
-import { Batch,canvasTexture,panel } from './geometry.js'
+import { Batch,canvasTexture,panel,randomSequence } from './geometry.js'
 import { MELEE, STATION, WORLD } from './config.js'
+import { DAY, LADY } from './npcRoutineConfig.js'
 import { face, step } from './meleePath.js'
 import { angle } from './scooterRoute.js'
 import { NpcHealth } from './combat.js'
+import { memoryGaze,memoryPose } from './npcMemoryReaction.js'
 import { personalities } from './personality.js'
 import { impactPose, supportImpact } from './impactPose.js'
 import { counterJoints, counterSleeve, counterTorso, fightingStance, sideStep } from './counterPose.js'
@@ -18,6 +20,83 @@ export const inRange=({x,z},origin=seat)=>(x-origin.x)**2+(z-origin.z)**2<WORLD.
 // steigen. Nur in dieser Passage bleibt der eigene Rollator ausgenommen.
 const front=.383,sideExit=.745
 const cos=Math.cos(seat.yaw),sin=Math.sin(seat.yaw)
+
+const shop={x:0,z:.56}
+const observing={
+  rider:'Motorradfahrer beobachten',vehicle:'Verkehr beobachten',employee:'Mitarbeiter beobachten',
+  passer:'Passanten beobachten',shop:'Zum Shop schauen',relax:'Entspannen',smoke:'Rauchen'
+}
+
+// Ein Blickziel hat eine kurze Lebensdauer. Nach Ablauf oder verlorenem
+// Sichtkontakt bleibt keine Referenz an einen früheren Besucher zurück.
+function seatedDay(health,world,seed=DAY.seed) {
+  const p=health.pose,fallback=randomSequence(seed^0x1a93bc1)
+  const day={time:0,weight:0,gaze:0,phase:0}
+  let nextLook=0,nextCheck=0,nextWeight=0,weight=0,target=null,owner=null,kind='relax',rate=1
+  const random=()=>health.routine?.random()??fallback()
+  const range=([a,b])=>T.MathUtils.lerp(a,b,random())
+  const bearing=q=>angle(Math.atan2(q.x-p.x,q.z-p.z)-p.yaw)
+  function visible(q,ignore) {
+    const d=Math.hypot(q.x-p.x,q.z-p.z)
+    return d<LADY.sensor && Math.abs(bearing(q))<LADY.field && sees(world,p,q,d,ignore,1.19)
+  }
+  function choose(session) {
+    const previous=target
+    target=owner=null
+    kind='relax'
+    if(!session || random()<LADY.lookAround) return
+    let best=0
+    function consider(q,type,priority,ignore) {
+      if(!q || Math.abs(q.x-p.x)>LADY.sensor || Math.abs(q.z-p.z)>LADY.sensor) return
+      const score=priority*(.45+random())*(q===previous?.19:1)/(7+Math.hypot(q.x-p.x,q.z-p.z))
+      if(score<=best || !visible(q,ignore)) return
+      best=score
+      target=q
+      owner=ignore
+      kind=type
+    }
+    consider(shop,'shop',1.8)
+    consider(session.employee?.health.pose,'employee',2.3)
+    consider(session.bike?.owner?.target?.pose,'rider',3.2)
+    for(const q of session.people?.walkers??[]) consider(q,'passer',1)
+    for(const v of session.vehicles??[]) if(Math.abs(v.speed)>.28)
+      consider(v.position,v===session.bike?'rider':'vehicle',v===session.bike?3.8:1.35,v.owner??v)
+  }
+  day.update=(dt,session)=>{
+    if(!dt || health.active || !health.inSeat) return
+    day.time+=dt
+    // Bei Anspannung die Zigarette kurz unten lassen. Ein schon
+    // ausgeatmeter Rauchstoss steigt unabhängig davon weiter auf.
+    const attentive=memoryGaze(health)
+    if(day.phase>=5.65 || !(attentive?.brace>.23)) day.phase+=dt*rate
+    if(day.phase>=LADY.smoke) {
+      rate=range(LADY.breath)
+      day.phase=-range(LADY.rest)*rate
+    }
+    if(day.time>=nextWeight) {
+      weight=random()*2-1
+      nextWeight=day.time+range(LADY.shift)
+    }
+    if(day.time>=nextLook) {
+      choose(session)
+      nextLook=day.time+range(LADY.gaze)
+      nextCheck=day.time+LADY.scan
+    } else if(target && day.time>=nextCheck) {
+      nextCheck=day.time+LADY.scan
+      if(!visible(target,owner)) {
+        target=owner=null
+        kind='relax'
+      }
+    }
+    day.gaze=T.MathUtils.damp(day.gaze,target?bearing(target):.29*Math.sin(day.time*.73),LADY.turn,dt)
+    p.gaze=day.gaze
+    day.weight=T.MathUtils.damp(day.weight,weight,2,dt)
+    p.activity=day.phase>3.2 && day.phase<7?'smoke':kind
+    if(health.routine) health.routine.activity=observing[p.activity]
+  }
+  return day
+}
+
 function passSeat(dt,world,blocked,player) {
   const p=this.pose,back=this.returning
   if(!back && !this.stand) return true
@@ -202,24 +281,27 @@ function lady(root) {
   for(const {s,shin,thigh} of legs)
     contacts.push([shin,.08*s,-.56,-.033,.024],[shin,.08*s,-.56,.178,.024],
       [shin,.008*s,-.505,.08,.087],[thigh,0,0,.144,.14],[torso,s*.218,.304,.072,.091])
-  return (time,active,health)=>{
+  return (time,active,health,day)=>{
     const hit=impactPose(health,impact)
     const fall=health?.fall ?? 0,recoil=hit?0:health?.recoil ?? 0
     const stand=hit?.fromSeat?T.MathUtils.smoothstep(fall,0,.86):health?.stand??0
     const gait=(health?.pose.gait??0)*(hit?.motion??1), phaseWalk=health?.pose.phase ?? 0
-    const phase=time%11
-    const lift=(health?.active?0:1)*T.MathUtils.smoothstep(phase,3.2,4.35)*
+    const phase=day?.phase??0
+    const gaze=active && health?.inSeat && memoryGaze(health)
+    const lift=(health?.active?0:1-(gaze?.brace??0))*T.MathUtils.smoothstep(phase,3.2,4.35)*
       (1-T.MathUtils.smoothstep(phase,5.85,7))
     const r=health?.reaction,n=health?.notice,w=r?.weight??0
+    const free=active && health?.inSeat && !health.active?(1-lift)*(1-T.MathUtils.smoothstep(n?.alarm??0,0,.2)):0
+    const shift=free*(day?.weight??0),look=free*(day?.gaze??0)*(1-(gaze?.focus??0))
     const guard=Math.max(r?.guard??0,n?.alarm??0)
     const brace=hit?.fromSeat?0:Math.sin(stand*Math.PI)
     const a=health?.inSeat?null:health?.counter,ready=fightingStance(a,gait)
     const rise=.29*stand+.024*Math.abs(Math.sin(phaseWalk))*gait-(hit?.sink??0)*stand-.023*ready
     const lateral=health?.inSeat?cos*(health.pose.x-seat.x)-sin*(health.pose.z-seat.z):0
     torso.position.y=.6+rise
-    torso.rotation.x=.13*gait-.23*recoil+(hit?.lean??w*(r?.lean??0)*.72)+.24*brace
-    torso.rotation.y=w*(r?.twist??0)*.69
-    torso.rotation.z=-.14*recoil+w*(r?.tilt??0)
+    torso.rotation.x=.13*gait-.23*recoil+(hit?.lean??w*(r?.lean??0)*.72)+.24*brace-.035*shift
+    torso.rotation.y=w*(r?.twist??0)*.69+.22*look
+    torso.rotation.z=-.14*recoil+w*(r?.tilt??0)+.05*shift
     skirtFront.position.y=rise-.17*stand
     skirtFront.position.z=-.242*stand
     for(const {s,thigh,shin} of legs) {
@@ -247,14 +329,15 @@ function lady(root) {
       }
     }
     torso.scale.y=1+.009*Math.sin(time*2.05)
-    head.rotation.y=(1-lift)*(.27*Math.sin(time*.7)+.1*Math.sin(time*1.2))
+    head.rotation.y=.78*look+.058*free*Math.sin(time*1.2)
     head.rotation.y+=(n?.look??0)+w*(r?.head??0)
     head.rotation.x=.035*Math.sin(time*1.5)-lift*.03+(hit?.nod??0)
+    memoryPose(gaze,torso,head)
     const swing=Math.sin(phaseWalk)*gait
     hand.position.set(.209-.195*lift,.182+.397*lift-.20*stand,.386-.123*lift-.16*stand+.18*swing)
-    hand.position.x+=.25*(health?.flail??0)
-    hand.position.y+=.49*(health?.flail??0)+.25*guard
-    hand.position.z+=.093*guard
+    hand.position.x+=.25*(health?.flail??0)+.037*shift
+    hand.position.y+=.49*(health?.flail??0)+.25*guard+.034*Math.abs(shift)+.062*(gaze?.brace??0)
+    hand.position.z+=.093*guard-.038*shift
     elbow.set(.272+.014*lift,.16+.128*lift,.137+.15*lift-.1*stand+.10*swing)
     if(hit) {
       elbow.y+=.12*w*(r?.shoulderL??0)
@@ -264,6 +347,7 @@ function lady(root) {
     }
     arm.quaternion.identity()
     forearm.quaternion.identity()
+    forearm.rotation.set(-.14*Math.abs(shift),.13*shift,0)
     const counter=health?.counter
     cigarette.visible=!counter
     if(counter?.guard) {
@@ -301,14 +385,22 @@ export function createNPC(scene,world) {
   const c=Math.cos(seat.yaw),s=Math.sin(seat.yaw)
   world.add([[-.41,-.32],[.41,-.32],[.41,.71],[-.41,.71]].map(([u,v])=>
     [seat.x+c*u+s*v,seat.z-s*u+c*v]),.98,0,rollator)
-  let time=0,awake=false
+  let day=seatedDay(health,world),awake=false,simulated=false
   animate(0,false)
   return {
     health,
-    update(dt,position,visible,blocked,chunks) {
+    resetDay(seed) {
+      day=seatedDay(health,world,seed)
+      pose.gaze=0
+      pose.activity=null
+    },
+    update(dt,position,visible,blocked,chunks,session) {
+      simulated=true
       attend(health,dt)
       health.update(dt,position,world,visible,blocked,
         !health.active || !chunks || chunks.ready(pose.x,pose.z,1))
+      if(health.active || !health.inSeat) pose.gaze=0
+      if(inRange(position,pose)) day.update(dt,session)
     },
     draw(dt,position) {
       const distance=Math.hypot(position.x-pose.x,position.z-pose.z)
@@ -318,8 +410,8 @@ export function createNPC(scene,world) {
       root.rotation.set(0,health.impactYaw===null?pose.yaw:health.impactYaw+Math.PI/2,
         1.55*health.fall+health.tumble,'YXZ')
       if(inRange(position,pose)) {
-        if(!health.active) time+=dt
-        animate(time,true,health)
+        if(!simulated) day.update(dt)
+        animate(day.time,true,health,day)
         awake=true
       } else if(awake && !health.active) {
         animate(0,false,health)

@@ -3,6 +3,7 @@ import { unusFootprints } from './unusSite.js'
 import { egelseeFootprints,egelseeSchool } from './egelseeSite.js'
 import { customsRoofs } from './customs.js'
 import { doldenFootprints } from './doldenSite.js'
+import { dreispitzFootprints } from './dreispitzSite.js'
 import { berneggFootprints,berneggPark } from './berneggSite.js'
 import konstanz from './konstanz.json' with {type:'json'}
 import seam from './borderOsm.json' with {type:'json'}
@@ -51,6 +52,10 @@ import { schuetzenAxis, schuetzenTrees } from './schuetzenAxis.js'
 import { schuetzenZentrum } from './schuetzenZentrum.js'
 import { schuetzenQuartier } from './schuetzenQuartier.js'
 import { schuetzenWest } from './schuetzenWest.js'
+import { bernrainAxis } from './bernrainAxis.js'
+import { bernrainFacades } from './bernrainFacades.js'
+import { bernrainKirche } from './bernrainKirche.js'
+import { bernrainTrees } from './bernrainTrees.js'
 
 // Rotate the metric map so the shop door faces +Z. The shop front spans
 // two shared survey vertices. Coordinates in the JSON are east and south.
@@ -70,7 +75,7 @@ if(detail.radius!==WORLD.detailRadius || orientation.radius!==detail.radius)
   throw Error('Detaildaten für den Testbereich neu erzeugen')
 if(String(residentialSurvey.origin)!==String(data.origin)) throw Error('Wohnhaus-Vermessung prüfen')
 const replaced=new Set(detail.replaced.concat(landmarkSurvey.replaced,residentialSurvey.replaced,
-  doldenFootprints,haldenFootprints,egelseeFootprints,unusFootprints,berneggFootprints).map(String))
+  doldenFootprints,haldenFootprints,egelseeFootprints,unusFootprints,berneggFootprints,dreispitzFootprints).map(String))
 const base=data.buildings.filter(b=>!replaced.has(String(b.p)))
 if(data.buildings.length-base.length!==replaced.size) throw Error('Geänderte Grundrisse prüfen')
 const projectModel=m=>({
@@ -188,6 +193,10 @@ if(district.radius!==WORLD.radius || String(district.origin)!==String(data.origi
 buildings.splice(0,buildings.length,...retained,...district.models.map(projectModel))
 const clipped=roads.flatMap(country.clipRoad)
 roads.splice(0,roads.length,...clipped)
+export const bernrain=bernrainAxis(roads,project)
+bernrainFacades(buildings,project,bernrain)
+bernrainKirche(buildings,project,bernrain)
+bernrainTrees(bernrain,trees,buildings,roads)
 // Eigener sichtbarer Bestand. Der Schweizer Import enthält bereits die
 // grenzüberschreitenden Zollbauten mit vollständigen Fassaden und Dächern.
 // Ihre fünf OSM-Vorlagen sowie das Osthaus in Emmishofen nie verdoppeln.

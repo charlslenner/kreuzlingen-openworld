@@ -134,8 +134,8 @@ export function shopfront(scene,b,world,sign,label) {
   }
   for(const [left,right] of [[-9.35,-6.97],[-6.97,-4.66],[-4.66,-2.35],[-2.35,-1.25],[1.25,2.35]])
     pane(left,right)
-  world.box(-5.3,0,8.1,.2,2.75)
-  world.box(1.8,0,1.1,.2,2.75)
+  world.box(-5.3,0,8.1,.2,2.75,0,true)
+  world.box(1.8,0,1.1,.2,2.75,0,true)
   for(const side of [-1,1]) {
     box(side*1.28,1.375,.117,.06,2.75,.086,frame)
     box(side*1.31,1.34,.165,.041,.48,.044,metal)

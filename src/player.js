@@ -5,10 +5,11 @@ import { deckOffset } from './bridges.js'
 import { terrain, worldY } from './terrain.js'
 import { country } from './area.js'
 import { motorwayFits } from './a7.js'
-import { COMBAT, MOVEMENT, SWIM, WORLD } from './config.js'
+import { COMBAT, MELEE_TARGET, MOVEMENT, SWIM, WORLD } from './config.js'
 import { waterAt as egelseeWaterAt } from './egelseeLevels.js'
 import { berneggWaterAt } from './berneggPool.js'
-import { punchReach } from './strike.js'
+import { closes, punchReach } from './strike.js'
+import { attackable } from './meleeTarget.js'
 
 export const RADIUS = WORLD.radius
 export const BODY = 0.31
@@ -41,7 +42,7 @@ export class Player {
     this.water=null
     this.moveIntent=false
     this.speed = 0
-    this.punch = this.ride = this.parachute = null
+    this.approach = this.punch = this.ride = this.parachute = null
   }
 
   observe(dt,world,vehicles,people) {
@@ -88,13 +89,17 @@ export class Player {
     const dz = (-forward * Math.cos(yaw) - right * Math.sin(yaw)) * speed
     const moving=!!(dx || dz)
     this.moveIntent=moving
-    const strike=this.punch
+    const approach=this.approach,strike=approach??this.punch
     const npc=strike?.target?.()
-    const opponent=npc?.hp && !npc.impulse && !this.crash && !this.ride && !this.righting ? npc.pose:null
-    if(strike?.step && (!opponent || moving || input.jump || !this.grounded ||
+    const opponent=attackable(npc) && !this.crash && !this.ride && !this.righting ? npc.pose:null
+    if(approach && (!opponent || moving || input.jump || !this.grounded || this.down ||
+        this.swimming || chunks && !chunks.ready(pos.x,pos.z,1))) approach.cancelled=true
+    if(!approach && strike?.step && (!opponent || moving || input.jump || !this.grounded ||
         strike.age>=strike.stepEnd || chunks && !chunks.ready(pos.x,pos.z,1))) strike.step=0
     let turn=0
-    if (moving) {
+    // Seitlich oder rückwärts gehen bleibt frei. Die Schlagbahn darf
+    // während des Kontaktfensters nicht mit der Eingabe mitschwenken.
+    if (moving && !(this.punch?.target && this.punch.age<=closes(this.punch.id))) {
       const angle = Math.atan2(-dx, -dz) - this.yaw
       turn=Math.atan2(Math.sin(angle),Math.cos(angle))
       this.yaw+=turn*(1-Math.exp(-MOVEMENT.turn*dt))
@@ -122,7 +127,22 @@ export class Player {
       v.y -= MOVEMENT.gravity*h
       const {x,z,y:oldY}=pos
       let advance=0
-      if(opponent && this.grounded && !this.jumped && strike.age<strike.stepEnd+.045) {
+      if(approach && !approach.cancelled && !approach.done) {
+        const {dx,dz,travel,entry,cfg}=approach
+        const u=opponent.x-x,w=opponent.z-z,front=u*dx+w*dz
+        const remaining=approach.distance-travel
+        // Fester Endpunkt. Ein entgegenkommendes Ziel verkürzt den Weg,
+        // ein fliehendes kann ihn nie verlängern.
+        const entering=travel<entry-1e-7
+        if(Math.abs(u*dz-w*dx)>cfg.maxSide || front+travel>approach.initialDistance+cfg.maxDrift ||
+            Math.abs(worldY(opponent)-worldY(pos))>cfg.maxRise ||
+            !entering && front>cfg.attackRange+1e-6 || this.swimming) approach.cancelled=true
+        else {
+          advance=Math.min(remaining,front-approach.stop,entering?entry-travel:Infinity,
+            h*(entering?cfg.stepSpeed:cfg.lungeSpeed))
+          if(advance<=1e-7) { advance=0; approach.done=true }
+        }
+      } else if(!approach && opponent && this.grounded && !this.jumped && strike.age<strike.stepEnd+.045) {
         const u=opponent.x-x,w=opponent.z-z,d=Math.hypot(u,w)
         const front=u*strike.dx+w*strike.dz
         const closing=v.x*u+v.z*w
@@ -137,14 +157,21 @@ export class Player {
           const t=strike.age+(i+1)*h
           const goal=strike.step*MathUtils.smoothstep(t,COMBAT.stepStart,strike.stepEnd)
           advance=Math.max(0,Math.min(goal-strike.travel,d-COMBAT.cushion))
-          if(front<.91*d || d+strike.travel>strike.initialDistance+.16 ||
-              Math.abs(worldY(opponent)-worldY(pos))>.26) strike.step=advance=0
+          if(front<.91*d || d+strike.travel>strike.initialDistance+MELEE_TARGET.maxDrift ||
+              Math.abs(worldY(opponent)-worldY(pos))>MELEE_TARGET.maxRise) strike.step=advance=0
         }
       }
       pos.addScaledVector(v, h)
       if(advance) {
         pos.x+=advance*strike.dx
         pos.z+=advance*strike.dz
+        if(approach && (crowd?.occupies(pos.x,pos.z,BODY) || pedestrian?.blocksPlayer(pos) ||
+            !world.clearBox(pos.x,pos.z,this.yaw,BODY,BODY,HEIGHT,null,oldY))) {
+          pos.x=x
+          pos.z=z
+          approach.cancelled=true
+          advance=0
+        }
       }
       pedestrian?.separate(pos)
       crowd?.separatePlayer(pos)
@@ -175,7 +202,10 @@ export class Player {
       if(advance) {
         const actual=MathUtils.clamp((pos.x-x-v.x*h)*strike.dx+(pos.z-z-v.z*h)*strike.dz,0,advance)
         strike.travel+=actual
-        if(actual<advance-1e-5) strike.step=0
+        if(approach) {
+          if(actual<advance-1e-5) approach.cancelled=true
+          if(approach.travel>=approach.distance-1e-7) approach.done=true
+        } else if(actual<advance-1e-5) strike.step=0
       }
       const water=egelseeWaterAt(pos.x,pos.z)??berneggWaterAt(pos.x,pos.z)
       this.immersion=water?Math.max(0,water.surface-worldY(pos)):0
@@ -183,13 +213,13 @@ export class Player {
       this.swimming=this.grounded && this.immersion>=SWIM.depth
       if(this.swimming) this.grounded=false
     }
-    if(opponent && !strike.leg && strike.age<strike.stepEnd && (moving || strike.travel)) {
+    if(!approach && opponent && !strike.leg && strike.age<strike.stepEnd && (moving || strike.travel)) {
       const gap=Math.hypot(opponent.x-pos.x,opponent.z-pos.z)
       strike.reach=Math.min(strike.reach,punchReach(strike.id,gap))
     }
     // Der gezielte Schritt hat eine eigene Standbeinphase. Nur der
     // restliche Weg treibt Laufclip, Laufgeräusch und Geschwindigkeit.
-    const step=(strike?.travel||0)-beforeStep
+    const step=approach?0:(strike?.travel||0)-beforeStep
     const distance=Math.hypot(pos.x-prevX-(step?strike.dx*step:0),pos.z-prevZ-(step?strike.dz*step:0))
     this.speed=dt>0?distance/dt:0
     this.splash=Math.max(0,this.splash-dt)

@@ -6,11 +6,11 @@ const {clamp,damp,smoothstep}=MathUtils
 
 // Nur bei einem neuen Ereignis prüfen. Das auslösende Fahrzeug darf
 // den Strahl zur eigenen Hupe nicht abschneiden.
-export function sees(world,p,source,d,owner,height=1.49) {
+export function sees(world,p,source,d,owner,height=1.49,targetHeight=1.37,vision=null) {
   if(!d || Math.abs((p.y??0)-(source.y??0))>2) return false
   const eye={x:p.x,y:worldY(p)+height,z:p.z}
-  const direction={x:(source.x-p.x)/d,y:(worldY(source)+1.37-eye.y)/d,z:(source.z-p.z)/d}
-  return world.sight(eye,direction,d,owner)>=d-.02
+  const direction={x:(source.x-p.x)/d,y:(worldY(source)+targetHeight-eye.y)/d,z:(source.z-p.z)/d}
+  return world.sight(eye,direction,d,owner,true,vision)>=d-.02
 }
 
 export function warnDriver(world,car,source,owner,id) {
@@ -53,7 +53,8 @@ export function notice(world,health,id,kind,source,strength,owner) {
   if(dx*dx+dz*dz>range*range) return
   const d=Math.hypot(dx,dz),bearing=angle(Math.atan2(dx,dz)-p.yaw)
   if(kind==='punch' && Math.abs(bearing)>1.95 && d>3.5) return
-  if(!sees(world,p,source,d,owner,health.seated?1.17:1.49)) return
+  const eyes=p.interaction?.mode==='sit'?health.targetHeight+.1:health.seated?1.17:1.49
+  if(!sees(world,p,source,d,owner,eyes)) return
   const variation=(id*7%11)/11
   const delay=.044+variation*.21+.009*d+.077*smoothstep(Math.abs(bearing),1.62,3.1)
   // Bei schweren Unfällen weichen ängstliche Zeugen früher zurück.

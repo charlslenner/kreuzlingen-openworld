@@ -1,7 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera } from 'three'
+import { Group, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { kreisel } from '../src/area.js'
+import { baerenplatz } from '../src/baerenplatz.js'
+import { Batch } from '../src/geometry.js'
+import { conform, placeDetails } from '../src/conform.js'
+import { terrain } from '../src/terrain.js'
 import { baerenBuses, baerenRoute, edges } from '../src/baerenBus.js'
 import { busDoors } from '../src/postBus.js'
 import { Session } from '../src/session.js'
@@ -15,6 +19,70 @@ import { Player } from '../src/player.js'
 const {platform,main}=kreisel
 const frame=elevation(main.at(0),main.at(main.length))
 const index=createIndex()
+
+function perron(lod) {
+  const cell={signs:[]},b=new Batch(),scene=new Group()
+  baerenplatz(kreisel,{
+    owner:()=>cell,plot(){},line(){},legend(){},
+    add(pt,draw){draw(b,lod)},
+    detail(pt,build,e){build(scene,lod,e)}
+  })
+  placeDetails(scene)
+  const mesh=b.flush(scene)
+  conform(mesh,[])
+  scene.updateMatrixWorld()
+  return {mesh,glass:scene.getObjectByName('Glas der Wartehalle'),
+    clock:scene.getObjectByName('Perronuhr'),signs:cell.signs}
+}
+
+test('Glasdach und Windschutz folgen dem Gefälle und lassen den mittleren Durchgang offen',()=>{
+  const down=new Vector3(0,-1,0)
+  const [a,b]=platform.point(0,0),[c,d]=platform.point(0,1)
+  const across=new Vector3(c-a,0,d-b)
+  for(const lod of [0,1,2]) {
+    const {glass,mesh}=perron(lod)
+    assert.ok(glass.material.transparent&&!glass.material.depthWrite&&!glass.castShadow)
+    assert.ok(glass.geometry.attributes.color.array.every(Number.isFinite))
+    for(let s=43;s<67;s+=2) for(const t of [.04,1.96]) for(const v of [-1.88,1.88]) {
+      const [x,z]=platform.point(s+t,v),h=terrain(x,z)
+      const ray=new Raycaster(new Vector3(x,h+4,z),down)
+      const hit=ray.intersectObject(glass)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-h-3.249)<.002,[lod,s,t,v].join())
+    }
+    for(const s of [46,48,51,53,55,57,59,62,64]) {
+      const [x,z]=platform.point(s,-1)
+      const ray=new Raycaster(new Vector3(x,terrain(x,z)+1.55,z),across,0,2)
+      assert.equal(ray.intersectObject(glass).length>0,s!==55)
+    }
+    // Die Fachwerkträger sitzen über der Dachfläche, nicht an den Haltekanten.
+    const [x,z]=platform.point(55,.468)
+    const hit=new Raycaster(new Vector3(x,terrain(x,z)+4,z),down).intersectObject(mesh)[0]
+    assert.ok(Math.abs(hit.point.y-terrain(x,z)-3.643)<.01)
+  }
+})
+
+test('Fahrpläne, Fahrtziele und Digitaluhr sind auf beiden Seiten ablesbar',t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date(2026,5,1,8,8).getTime()})
+  const {clock,signs}=perron(0)
+  for(const name of ['Bärenplatz','Fahrplan',...edges.map(e=>e.destination)]) {
+    const boards=signs.filter(s=>s.labels[0].name===name&&(name!=='Bärenplatz'||s.kind==='streetName'))
+    assert.equal(boards.length,2)
+    for(const {labels:[a,b]} of boards) {
+      assert.ok(a.decal&&b.decal&&Math.abs(b.yaw-a.yaw-Math.PI)<1e-8)
+      assert.ok(typeof a.paint==='function'&&a.paint===b.paint)
+    }
+  }
+  const version=clock.instanceMatrix.version
+  assert.equal(clock.count,56) // 08:08, zweimal 26 Segmente und je zwei Punkte
+  t.mock.timers.tick(59000)
+  clock.onBeforeRender()
+  assert.equal(clock.instanceMatrix.version,version)
+  t.mock.timers.tick(1000)
+  clock.onBeforeRender()
+  assert.equal(clock.count,54)
+  assert.equal(clock.instanceMatrix.version,version+1)
+})
+
 function setup() {
   const world=new CollisionWorld()
   for(const cell of index.cells.values())
@@ -22,6 +90,19 @@ function setup() {
       registerObstacles(cell,world)
   return world
 }
+
+test('Bank, Glas und Uhr sperren nur ihren Bereich, beide Türzugänge bleiben frei',()=>{
+  const world=setup()
+  function clear(s,d,y=.16,height=1.82,r=.03) {
+    return world.clearBox(...platform.point(s,d),0,r,r,height,null,y)
+  }
+  assert.ok(!clear(46,0)&&!clear(47,-.5)&&!clear(63,.5))
+  assert.ok(clear(47,.5)&&clear(63,-.5)&&clear(55,0))
+  assert.ok(!clear(55,0,2.5,.05)&&!clear(55,1.56,3.09,.05))
+  assert.ok(clear(55,1.56,3.4,.05)&&!clear(55,.47,3.5,.05))
+  for(const {s,d} of edges) for(const v of busDoors)
+    assert.ok(clear(s+v*Math.sign(d),Math.sign(d)*1.22,.16,1.82,.31))
+})
 
 test('Bärenplatz – beide 12-m-Busse fahren vorwärts, halten gleichzeitig und passieren beide Kreisel',()=>{
   const world=setup(),buses=baerenBuses(world,kreisel)

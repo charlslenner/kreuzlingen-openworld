@@ -2,6 +2,7 @@ import { gradeHalden } from './haldenSite.js'
 import { gradeBernegg } from './berneggSite.js'
 import { gradeUnus } from './unusSite.js'
 import { gradeEgelsee } from './egelseeSite.js'
+import { gradeDreispitz } from './dreispitzSite.js'
 import horizon from './horizon.json' with {type:'json'}
 import data from './terrain.json' with { type:'json' }
 import { centre,rotation,dataCoverage } from './area.js'
@@ -31,6 +32,7 @@ gradeDolden(cm,size,step)
 gradeHalden(cm,size,step)
 gradeUnus(cm,size,step)
 gradeEgelsee(cm,size,step)
+gradeDreispitz(cm,size,step)
 gradeBernegg(cm,size,step)
 
 // Gleiche Diagonale wie im 2-m-Netz. Die Höhen von Stufen, Sprüngen,

@@ -358,13 +358,7 @@ function furniture({park,school,south,sand}, {object,owner},lot) {
       }
     })
   }
-  for(const s of [140,144,171,176]) object(frame(school,s,-7.41),1.04,1.04,.92,(f,lod)=>{
-    f.pole(0,0,.18,.34,.38,iron)
-    f.pole(0,0,.44,.51,.21,steel)
-    f.foliage(0,0,.68,.55,.38,.57,0x5f783e)
-    if(!lod) for(let i=0;i<7;i++) f.foliage(Math.cos(i)*.38,Math.sin(i)*.38,.84,.16,.16,.16,i%2?0xbb80ac:white,'flower')
-  })
-  for(const [a,s,d] of [[park,21,-12.04],[school,25,-6.72],[school,174,-6.46],[south,68,7.39]]) {
+  for(const [a,s,d] of [[park,21,-12.04],[school,25,-6.72],[south,68,7.39]]) {
     const info=s>60,h=info?2.34:1.47,w=info?.84:1.81
     object(frame(a,s,d),w,.62,h,(f,lod)=>{
       f.box(0,0,h/2,w,.61,h,info?iron:0xb0b3aa)

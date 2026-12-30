@@ -6,6 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildings, centre, country, haupt, kreisel, project, roads } from '../src/area.js'
 import { doldenFootprints } from '../src/doldenSite.js'
+import { dreispitzFootprints } from '../src/dreispitzSite.js'
 import arcades from '../src/arcades.json' with {type:'json'}
 import district from '../src/district.json' with {type:'json'}
 import { widths } from '../src/markings.js'
@@ -127,26 +128,33 @@ test('Alle Wandkanten liegen zwischen Sockelunterkante und horizontalem Erdgesch
     assert.equal(b.h,h,id)
     assert.ok(b.frontage.base>0&&b.frontage.base<b.frontage.top,id)
   }
-  // Dieser Grundriss bewahrt den schrägen Durchlass als individuelles
-  // Modell mit derselben Durchfahrtshöhe und dem bisherigen Tragkörper.
-  const passage=buildings.filter(b=>b.frontage?.id==='aussentreppe')
-  assert.equal(passage.length,1)
-  const [house]=passage
-  assert.deepEqual(house.p[0],project([353.4,568.25]))
-  const key=house.p.flat().map(v=>Math.round(v*100)).join()
-  const {parts}=arcades.find(a=>a.key===key)
-  assert.equal(parts.length,1)
-  const [x,z]=house.p[0],near=world.nearby({x,z})
-  assert.equal(near.find(o=>o.p===house.p)?.base,3.1)
-  assert.equal(near.find(o=>o.p===parts[0])?.top,3.1)
+  // Die Aussentreppe und der Kirchsteig unter St. Stefan behalten
+  // Durchfahrtshöhe und alle Tragkörper der bisherigen Durchlässe.
+  const passage=[['aussentreppe',1],['stStefanChor',3],['stStefanQuerhausSued',1]]
+  for(const [id,n] of passage) {
+    const houses=buildings.filter(b=>b.frontage?.id===id)
+    assert.equal(houses.length,1,id)
+    const [house]=houses
+    if(id==='aussentreppe') assert.deepEqual(house.p[0],project([353.4,568.25]))
+    const key=house.p.flat().map(v=>Math.round(v*100)).join()
+    const {parts}=arcades.find(a=>a.key===key)
+    assert.equal(parts.length,n)
+    const [x,z]=house.p[0]
+    assert.equal(world.nearby({x,z}).find(o=>o.p===house.p)?.base,3.1)
+    for(const p of parts) {
+      const [x,z]=p[0]
+      assert.equal(world.nearby({x,z}).find(o=>o.p===p)?.top,3.1)
+    }
+  }
   // Das begehbare Modell an der Freiestrasse 4 ersetzt Haus und Attika.
   assert.equal(doldenFootprints.length,2)
   assert.equal(haldenFootprints.length,5)
   assert.equal(egelseeFootprints.length,4)
   assert.equal(unusFootprints.length,1)
   assert.equal(berneggFootprints.length,4)
+  assert.equal(dreispitzFootprints.length,1)
   assert.equal(count+shell.length+raised.length+passage.length+doldenFootprints.length+haldenFootprints.length+
-    egelseeFootprints.length+unusFootprints.length+berneggFootprints.length,
+    egelseeFootprints.length+unusFootprints.length+berneggFootprints.length+dreispitzFootprints.length,
     3903-district.replaced.length+district.models.length)
   assert.equal(open+passage.length,31)
 })

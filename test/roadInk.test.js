@@ -10,7 +10,8 @@ const {cells,cell}=createIndex()
 const all=[...new Set([...cells.values()].flatMap(c=>c.legends))]
 
 test('Bodenschriften bleiben über Abschnittsgrenzen vollständig und unverzerrt',()=>{
-  for(const [kind,n] of [['BUS',5],[20,2],[30,11],['ZONE',1],['Pfeil',2],['Weg',7]])
+  // Vier zusätzliche Fuss- und Velowegmarkierungen an der Bernrainstrasse.
+  for(const [kind,n] of [['BUS',5],[20,2],[30,11],['ZONE',1],['Pfeil',2],['Weg',11]])
     assert.equal(all.filter(m=>m.kind===kind).length,n)
   for(const mark of all) {
     const {x,z,ux,uz,span}=mark

@@ -57,7 +57,7 @@ function house(b,building,lod) {
   const random=randomSequence(seedAt(p[0]))
   const sample=colors=>colors[Math.floor(random()*colors.length)]
   const nearby=lod===0
-  const color=sample(walls)
+  const color=building.finish?.wall??sample(walls)
   const tile=sample([0x975e49,0x825541,0x59616a,0x87614f])
   const pitched = !vertices && p.length<10 && h>6 && random()>.23
   const height=vertices ? eave : pitched ? h-1.85 : h-.32
@@ -71,10 +71,12 @@ function house(b,building,lod) {
     b.triangles(points,wall,color)
     b.plasterFrom(wallStart)
     const warm=clay??(h-eave>.65)
-    const finish=warm?sample([0x975e49,0x8d5d48,0x87614f]):sample([0x747981,0x67646a,0x646972])
+    const finish=building.finish?.tile??(warm?sample([0x975e49,0x8d5d48,0x87614f]):sample([0x747981,0x67646a,0x646972]))
     b.triangles(vertices,faces,finish)
     // The GML roof is a sheet. Give projecting eaves a shaded underside.
     if(nearby) b.triangles(vertices,faces,0x766c63,true)
+    // Vermessene Wände, Sockel und Dächer bleiben unter der individuellen Fassade erhalten.
+    if(building.finish) return building.finish.draw(b,building,lod)
   } else {
     if(supports) {
       const tris=T.ShapeUtils.triangulateShape(p.map(q=>new T.Vector2(...q)),[])
@@ -183,7 +185,7 @@ export function registerObstacles(cell,world) {
     const add=(p,top,base,local=false,step=false,tread)=>world.add(p,top,base,null,step,
       local ? undefined : tread?.foot ? stairDatum(building.ground,tread) : building.ground)
     site?.obstacles({add},release)
-    for(const solid of frontage?.solids??[]) {
+    for(const solid of (frontage??building.finish)?.solids??[]) {
       const {p,top,base,local,step}=solid
       release.push(add(p,top,base,local,step,solid))
     }

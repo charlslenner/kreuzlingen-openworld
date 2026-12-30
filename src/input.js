@@ -87,6 +87,7 @@ export function setupInput(canvas, camera, reset, sound) {
       brake.setAttribute?.('aria-label',scooter?'Bremsen und zurückschieben':'Bremsen und rückwärtsfahren')
     },
     display(session) {
+      hud.classList.toggle('resting',!!session.player?.interaction)
       if(!!session.player?.swimming!==swimming) {
         swimming=!!session.player?.swimming
         get('hud').classList.toggle('swimming',swimming)
@@ -136,13 +137,21 @@ export function setupInput(canvas, camera, reset, sound) {
         return
       }
       if(!driving) {
-        if(house?.action) {
+        if(house?.action && !session.player?.interaction) {
           interact.hidden=interact.disabled=false
           const text=house.action.label
           if(label.textContent!==text) label.textContent=text
           return
         }
-        const vehicle=session.entry()
+        const vehicle=session.player?.interaction?null:session.entry()
+        const rest=session.interactions?.label(vehicle)
+        if(rest) {
+          interact.hidden=false
+          interact.disabled=!!session.player.interaction?.stopping
+          if(label.textContent!==rest) label.textContent=rest
+          return
+        }
+        interact.disabled=false
         interact.hidden=!vehicle
         const text=vehicle && session.buses.includes(vehicle) ? (vehicle.stop?.destination ?? '923')+' · Einsteigen' :
           vehicle && vehicle===session.helicopter ? 'MH-6M fliegen' :

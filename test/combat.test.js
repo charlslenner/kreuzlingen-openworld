@@ -18,13 +18,15 @@ function setup(...points) {
   return {world,player,combat,targets}
 }
 
-test('Die Ausrichtung gehört zum Schlag, folgt keinem Ziel und lässt Spieler und Blickrichtung frei',()=>{
+test('Die Figur dreht sich sofort horizontal, folgt dem Ziel aber nicht',()=>{
   for(const steps of [[1/30],[1/60],[1/120],[.013,.029,.041],[.04,.23]]) {
     for(const change of ['zurück','quer','Drehung','Wand','leicht','Fahrzeug']) {
       const {world,player:p,combat,targets:[n]}=setup([.26,-.9])
       combat.update(.04,p,true,false)
-      const a=p.punch.aim
-      assert.ok(a<-.25 && a>=-25*Math.PI/180)
+      const a=p.punch.angle
+      assert.ok(Math.abs(a-Math.atan2(-.26,.9))<1e-9)
+      assert.equal(p.yaw,a)
+      assert.equal(p.punch.aim,0)
       assert.ok(punchAlignment(p.punch)>0 && punchAlignment(p.punch)<1)
       if(change==='Drehung') p.yaw=Math.PI/2
       if(change==='Wand') world.box(0,-.5,2,.02,2)
@@ -36,13 +38,13 @@ test('Die Ausrichtung gehört zum Schlag, folgt keinem Ziel und lässt Spieler u
         if(change==='leicht') n.pose.x+=.3*dt
         combat.update(dt,p,false,change==='Fahrzeug')
         if(combat.struck) hits++
-        if(p.punch) assert.equal(p.punch.aim,a)
+        if(p.punch) assert.equal(p.punch.angle,a)
         t+=dt
       }
       assert.equal(hits,Number(change==='leicht'),change)
       assert.equal(n.hp,100-20*hits)
       assert.equal(p.punch,null)
-      assert.equal(p.yaw,change==='Drehung'?Math.PI/2:0)
+      assert.equal(p.yaw,change==='Drehung'?Math.PI/2:a)
       assert.equal(p.position.length(),0)
     }
   }
@@ -57,12 +59,13 @@ test('Wand, Scheibe, Fahrzeug und geschützte Personen geben keine Ausrichtung o
     if(obstacle==='bewusstlos') n.hp=0
     if(obstacle==='Sturz') n.impulse={}
     if(obstacle==='hinten') n.pose.z=.9
-    if(obstacle==='weit') n.pose.z=-1.3
+    if(obstacle==='weit') n.pose.z=-2.71
     if(obstacle==='Höhe') n.pose.y=.62
     const hp=n.hp
     combat.update(.24,p,true,false)
     assert.ok(combat.swung && !combat.struck,obstacle)
-    assert.equal(p.punch.aim,0,obstacle)
+    assert.equal(p.yaw,0,obstacle)
+    assert.equal(combat.opponent,null,obstacle)
     assert.equal(n.hp,hp,obstacle)
   }
 })
@@ -78,7 +81,7 @@ test('Freie Faustbahn hat Vorrang vor der Variantenfolge und die Zielwahl gewich
     const group=setup([.36,-.77],[-.065,-.91])
     if(reverse) group.combat.targets.reverse()
     group.combat.update(.24,group.player,true,false)
-    assert.ok(group.player.punch.aim>0)
+    assert.ok(group.player.yaw>0)
     assert.deepEqual(group.targets.map(t=>t.hp),[100,80])
   }
 })

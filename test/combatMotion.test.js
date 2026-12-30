@@ -6,15 +6,24 @@ import { CollisionWorld } from '../src/collision.js'
 import { terrain } from '../src/terrain.js'
 import { opens,closes } from '../src/strike.js'
 import { GameAudio } from '../src/audio.js'
+import { MELEE_TARGET } from '../src/config.js'
 
 const frames=[[1/30],[1/60],[1/120],[.013,.028,.007,.043,.017],[.05,.23,1/60]]
-function setup(distance,side=0) {
+function setup(distance,side=0,settings=MELEE_TARGET) {
   const world=new CollisionWorld(),player=new Player()
   player.reset({x:0,z:0,yaw:0})
   const pose={x:side,z:-distance,y:terrain(0,0)-terrain(side,-distance),yaw:0,phase:0,gait:0}
   const npc=new NpcHealth(pose,{...pose})
-  const combat=new Combat(world,[()=>npc])
+  const combat=new Combat(world,[()=>npc],null,settings)
   return {world,player,npc,combat}
+}
+
+// Die Beinfenster isoliert am Standpunkt messen. Die weite Attacke
+// beginnt hier bereits bei 1,15 m, das Knie erst im laufenden Kampf.
+function legSetup(distance) {
+  const f=setup(distance,0,{...MELEE_TARGET,punchRange:1.15,plantDistance:1.17})
+  if(distance<MELEE_TARGET.closeRange) f.combat.melee.react(f.npc,f.player,f.combat.targets[0])
+  return f
 }
 
 test('Eine querende Person verdeckt das hintere Ziel auch bei übersprungenem Kontaktfenster',()=>{
@@ -53,7 +62,7 @@ function play(fixture,times,change=()=>{},duration=.6) {
 }
 
 test('Ein Angriffsschritt übergibt genau seinen Weg an die Füsse und endet vor dem Kontakt',()=>{
-  for(const times of frames) for(const d of [.9,1.09,1.22,1.34,1.55]) {
+  for(const times of frames) for(const d of [.9,1.09,1.22,1.34,2.75]) {
     const f=setup(d)
     if(d===1.34) f.combat.side=-1
     const {travel,hits,swings}=play(f,times)
@@ -62,7 +71,7 @@ test('Ein Angriffsschritt übergibt genau seinen Weg an die Füsse und endet vor
     assert.ok(Math.abs(f.player.position.z+travel)<1e-6)
     assert.equal(f.player.steps,0)
     assert.equal(swings,1)
-    assert.equal(hits,d===1.55?0:1)
+    assert.equal(hits,d===2.75?0:1)
     assert.equal(f.player.punch,null)
   }
 })
@@ -99,7 +108,7 @@ test('Laufen und Sprinten behalten den seitlichen Anteil, wiederholte Eingaben l
     assert.equal(travel,0)
     assert.ok(f.player.position.x>.035)
     assert.ok(f.player.position.z>-.4)
-    const air=setup(2.7)
+    const air=setup(2.71)
     air.spam=true
     const free=play(air,[1/hz],()=>{},3)
     assert.equal(free.swings,5)
@@ -112,7 +121,7 @@ test('Knie und Frontkick treffen mit beiden Beinen nur einmal im eigenen Fenster
   sound.ctx={currentTime:0}
   for(const times of frames) for(const yaw of [-2.9,.7,1.35]) for(const side of [-1,1]) {
     for(const [id,d] of [[6,.64],[7,1.17]]) {
-      const {world,player:p,combat:c,npc:n}=setup(d)
+      const {world,player:p,combat:c,npc:n}=legSetup(d)
       p.yaw=yaw
       c.side=-side
       n.pose.x=-d*Math.sin(yaw+.23)
@@ -145,7 +154,7 @@ test('Knie und Frontkick treffen mit beiden Beinen nur einmal im eigenen Fenster
 test('Keine Beinangriffe im Sitzen, im Sprung, am Regal, auf steilem Absatz oder durch Fahrzeuge',()=>{
   for(const d of [.64,1.17]) {
     for(const kind of ['Sitz','Höhe','Regal','Sprung','Auto','Ausweichen','Wand','später Tisch','Wechsel']) {
-      const {world,player:p,combat:c,npc:n}=setup(d)
+      const {world,player:p,combat:c,npc:n}=legSetup(d)
       if(kind==='Sitz') { n.seated=true; n.stand=0 }
       if(kind==='Höhe') n.pose.y=.2
       if(kind==='Regal') world.box(.32,-d*.5,.06,.25,1.6)
@@ -169,7 +178,7 @@ test('Keine Beinangriffe im Sitzen, im Sprung, am Regal, auf steilem Absatz oder
 })
 
 test('Bei einem langen Bild zählt die relative Position im Beinfenster',()=>{
-  const {player:p,combat:c,npc:n}=setup(1.17)
+  const {player:p,combat:c,npc:n}=legSetup(1.17)
   c.update(.15,p,true,false)
   assert.equal(c.variant,7)
   n.pose.x=.52
@@ -183,7 +192,7 @@ test('Die Folge richtet sich nach den tatsächlichen Treffern, dem Abstand und d
   for(const times of frames) for(const end of ['nah','normal','abgesetzt','zurück','blockiert']) {
     const f=setup(.94),{combat:c,player:p,npc:n}=f
     const moves=[]
-    for(const d of [.94,.94,end==='nah'?.63:end==='normal'?.94:end==='zurück'?1.67:1.075]) {
+    for(const d of [.94,.94,end==='nah'?.63:end==='normal'?.94:end==='zurück'?2.71:end==='abgesetzt'?1.67:1.075]) {
       if(moves.length===2 && end==='blockiert') f.world.box(.32,-.4,.06,.2,.86)
       n.pose.z=-d
       const {swings}=play(f,times)
@@ -191,9 +200,9 @@ test('Die Folge richtet sich nach den tatsächlichen Treffern, dem Abstand und d
       moves.push(c.variant)
       assert.equal(p.guard,1)
     }
-    assert.deepEqual(moves.slice(0,2),[0,1])
+    assert.deepEqual(moves.slice(0,2),[4,1])
     if(end==='nah') assert.equal(moves[2],6)
-    if(end==='normal') assert.equal(moves[2],2)
+    if(end==='normal') assert.equal(moves[2],0)
     if(end==='abgesetzt') assert.equal(moves[2],7)
     if(end==='blockiert' || end==='zurück') assert.ok(moves[2]<6)
     assert.equal(n.hp,end==='zurück'?60:40)
@@ -222,7 +231,7 @@ test('Auf ansteigendem Gelände bleibt der Angriffsschritt am Boden und endet na
 test('Genau eine vorgemerkte Eingabe, kein Folgeangriff nach Abbruch oder Zielverlust',()=>{
   for(const d of [.64,.95,1.17]) for(const reason of
     ['weiter','zu früh','abgebrochen','Sturz','Fahrt','Verlust','Reset','bewusstlos','geschützt']) {
-    const {combat:c,player:p,npc:n}=setup(d)
+    const {combat:c,player:p,npc:n}=legSetup(d)
     c.update(.3,p,true,false)
     assert.equal(c.cooldown,d===1.17?.74:.6)
     const duration=c.cooldown

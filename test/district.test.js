@@ -112,7 +112,7 @@ test('Wände reichen bis zum Sockelfuss und gemeinsame Dachkanten bleiben auf gl
 
 test('Fenster, Türglas und Vordächer treffen auf die sichtbare Wand, auch an gestuften Fassaden',()=>{
   const ray=new Ray(),hit=new Vector3()
-  let panes=0,awnings=0
+  let panes=0,awnings=0,bernrain=0
   for(const b of surveyed) {
     const batch=new NeighbourhoodBatch()
     batch.anchors=[]
@@ -138,6 +138,7 @@ test('Fenster, Türglas und Vordächer treffen auf die sichtbare Wand, auch an g
     }
     batch.glass=(x,y,z,w,h,color,angle)=>{
       panes++
+      if(b.finish?.street==='Bernrainstrasse') bernrain++
       check(x,y,z,angle,w,h,w===1.16?.1:.08)
     }
     batch.box=(x,y,z,w,h,depth,color,angle)=>{
@@ -147,6 +148,9 @@ test('Fenster, Türglas und Vordächer treffen auf die sichtbare Wand, auch an g
     }
     for(const _ of drawBuildings(batch,{buildings:[b]},0)) {}
   }
-  assert.equal(panes,32432)
-  assert.equal(awnings,1833)
+  // Die zehn individuell gegliederten Fassaden ersetzen 294 generische
+  // Scheiben und 27 Standardvordächer. Auch deren neues Glas wird geprüft.
+  assert.equal(bernrain,275)
+  assert.equal(panes-bernrain,32432-294)
+  assert.equal(awnings,1833-27)
 })

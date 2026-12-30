@@ -12,6 +12,18 @@ Beim Öffnen der Seite läuft das 15-sekündige Intro einmal. Es startet stumm. 
 
 Während des Films lädt die Spielwelt im Hintergrund. Nach dem Intro startet die Figur an der Tamoil. **Zurück zur Tankstelle** wiederholt den Film nicht. Bei einem Videofehler startet das Spiel auch ohne Intro. Der Webbuild liefert [das Video](src/intro.mp4) separat aus, die lokale Einzeldatei enthält es bereits.
 
+## Sitzen, Liegen und Anlehnen
+
+Gehe zu Fuss vor einen freien Platz und schau ihn an. Drücke **E** oder tippe auf die eingeblendete Aktion. Zum Aufstehen oder Aufrichten drückst du nochmals **E**, tippst auf die Folgetaste oder bewegst die Figur mit **WASD** bzw. dem Joystick. Mit der Maus oder einem zweiten Finger kannst du dich dabei umschauen. Bei einem Tisch findest du den Zugang meist seitlich, am Beckenrand vom trockenen Boden aus.
+
+- **Direkt am Start** kannst du dich am hinteren Kotflügel des parkierten Mustangs anlehnen und am Heck abstützen. An der Fahrertür steigst du weiterhin ein. Probiere im Tamoil-Shop auch den Stehtisch aus.
+- **Am Bärenplatz** haben alle vier Bänke je drei Plätze. Schau zum linken, mittleren oder rechten Teil einer Bank. Auch Passanten können sich hier setzen und nach dem Bus schauen.
+- **Am Dreispitz** gibt es Parkbänke, Mauern und Stufen. Im Saal erreichst du die Stühle an den Gängen und die Klavierbank auf der Bühne. Im Foyer kannst du dich an den Theken abstützen.
+- **Auf Schloss Bernegg** kannst du im Salon sitzen, im Schlafzimmer auf der Bettkante Platz nehmen oder dich von der anderen Seite hinlegen. Weitere Ziele sind die Sauna, die Dachterrasse und die Liegen im Garten.
+- **Im Bad Egelsee** kannst du auf der Tribüne sitzen oder am Rand der drei Becken die Beine ins Wasser halten.
+
+Die Welt enthält **706 feste Sitzplätze, 104 Liegeplätze und 40 Stellen zum Anlehnen oder Abstützen**. Geeignete Hauswände und stillstehende Autos kommen situationsabhängig dazu. Die [Übersicht der interaktiven Orte](docs/Interaktive-Orte.md) enthält die Aufteilung, die Regeln für NPCs, die technischen Grenzen und den Prüfbericht.
+
 ## Schloss Bernegg an der Berneggstrasse 6
 
 Das Schloss liegt rund **915 m Luftlinie südwestlich der Tamoil**. Die Kieszufahrt auf der Südseite führt zum beschrifteten Flügeltor. Es öffnet sich beim Näherkommen. Fahre langsam über den Vorplatz zur Garage links vom Haupteingang. Das Rolltor öffnet für Fahrzeuge automatisch und schliesst nach dem Aussteigen, wenn der Durchgang frei ist. Zu Fuss kannst du das Rolltor von beiden Seiten mit **E** oder der eingeblendeten Taste bedienen.
@@ -41,6 +53,15 @@ Beim Absprung fliegt derselbe Helikopter selbstständig zum Schloss zurück. Ist
 
 Die Flugwerte stehen in [config.js](src/config.js) unter `FLIGHT`. Für den erneuten Export aus der lokalen Datei `.tools/MH-6/MH-6M_Little_Bird.blend` dient `node scripts/littleBirdExport.mjs "Pfad/blender.exe"`. Zum Spielen genügt das mitgelieferte [Modell](src/models/littleBird.glb).
 
+## Konzertsaal im Dreispitz
+
+Geh an der **Pestalozzistrasse** die breite Freitreppe hinauf. Auf der Esplanade liegt rechts die lange Glasfront. Durch die beiden offenen Eingänge kommst du ohne Tastendruck ins Foyer und durch die gegenüberliegenden Doppeltüren in den Saal.
+
+- **Bühne** – Geh im Mittelgang bis vor die Bühne. Rechts neben der Bühnenkante führen fünf Stufen zum Konzertflügel.
+- **Galerie** – Geh zurück ins Foyer und mit der Glasfront zu deiner Linken bis ans Ende. Rechts hinter der Garderobe beginnt die Treppe. Oben geht es links zurück zu den drei Seitenlogen und weiter zur breiten Galerie gegenüber der Bühne.
+
+Auf der Esplanade und im Saalbau kannst du die bisherige Kreisgrenze zu Fuss überschreiten. Das Gebäude bleibt durchgehend geladen, während du zwischen den Geschossen wechselst. Die Grenzen für Fahrzeuge und den Flugbereich bleiben unverändert.
+
 ## Bad Egelsee an der Hauptstrasse 88a
 
 Vom Tamoil-Start sind es zu Fuss rund 1,4 km über Finkernweg, Schützenstrasse, Löwenkreisel und Bärenkreisel. Folge ab dem Bärenkreisel der Hauptstrasse nach Südosten. Biege beim Schild **Bad Egelsee 88a** rechts in den Hof ein. Die Glastür liegt rechts unter dem Vordach. Der Eingang liegt im Spiel rund 41 m ausserhalb des 1’000-m-Kreises. Nur zu Fuss kannst du hier der Hauptstrasse bis zum Zugang folgen und das ganze Bad betreten. Für Fahrzeuge gilt beim Egelsee die bisherige Grenze.
@@ -48,6 +69,24 @@ Vom Tamoil-Start sind es zu Fuss rund 1,4 km über Finkernweg, Schützenstrasse,
 Schau zur Tür und drücke **E** oder tippe auf die angezeigte Aktion. Geh am Empfang vorbei, die Treppe zu den Garderoben hinunter und unten rechts durch den Durchgang. Hinter den Glastüren liegt das Sportbecken. Über die Galerie und die seitlichen Treppen der Tribüne kommst du ebenfalls ans Wasser. Am anderen Ende der Tribüne führt der verglaste Gang am Bistro vorbei ins Familienbad. Die Türen behalten ihre Stellung, bis du sie wieder schliesst oder zur Tankstelle zurücksetzt.
 
 Geh oder spring ins Wasser. Im Planschbecken und im flachen Teil des Erlebnisbeckens watest du. Im tiefen Wasser beginnt die Figur von selbst zu schwimmen. Ohne Eingabe tritt sie Wasser und hält den Kopf über der Oberfläche. Mit **Shift** oder dem Schwimmsymbol schwimmst du schneller. Zum Aussteigen steuerst du auf einen freien Beckenrand zu und hältst die Richtung. Im Familienbad kannst du von beiden Podesten springen. Die Röhrenrutsche gehört zur Kulisse.
+
+## Selbstständige Tagesabläufe
+
+**An der Tamoil zuschauen.** Bleib nach dem Intro seitlich neben dem Weg zum Eingang. Der Passant im roten Oberteil kommt vom Trottoir und erreicht die Tür bei freiem Weg nach ungefähr einer halben Minute Spielzeit. Er geht zu den Auslagen, stellt sich an der Kasse an und kann draussen trinken. Der Mitarbeiter unterbricht dafür seinen Rundgang. Auch der Motorradfahrer und weitere Kunden benutzen dieselbe Kasse. Manche Besucher schauen sich nur um.
+
+**In der Stadt.** Beobachte die Bänke am Bärenplatz, das Busdach beim Bahnhof, den Parkweg am Dreispitz oder die Terrassen an der Hauptstrasse. Alle 35 vorhandenen Personen haben eigene Vorlieben. Ein kurzer Halt lässt ihr längerfristiges Ziel bestehen. Ein interner Tag dauert 30 Minuten laufende Spielzeit. Sonnenlicht und Uhr am Bärenplatz bleiben unverändert.
+
+**Entwicklungsansicht.** Hänge `?npcDebug=1` an die Adresse an. Mit `?npcDebug=1&npcId=0` verfolgst du gezielt den ersten Kunden, mit `npcId=31` den Mitarbeiter. Die [Dokumentation der Tagesabläufe](docs/NPC-Tagesablaeufe.md) enthält alle Profile, die überprüften Wege, Testergebnisse und Grenzen.
+
+## Persönliche Erinnerungen
+
+Alle 35 Personen erinnern sich während der laufenden Partie an eigene Erlebnisse und beobachtete Vorfälle. Wer dich häufig sieht, erkennt dich schneller. Wie jemand reagiert, hängt von den Begegnungen und vom eigenen Charakter ab. Manche schauen kurz her und entspannen sich, andere beobachten dich länger, weichen früher aus oder lassen einen Sitzplatz frei. Eine alte Erinnerung löst keinen Angriff aus.
+
+**Am Preispylon ausprobieren.** Geh im Blickfeld der Dame langsam und mit etwas Abstand vorbei. Verlasse ihr Blickfeld für mindestens sechs Spielsekunden. Komm wieder, drücke mehrmals für etwa eine Sekunde in ihre Richtung und tritt dazwischen jeweils einen Schritt zurück. Entferne dich nochmals und achte bei deiner Rückkehr auf ihren Kopf, die Schultern und die Hand mit der Zigarette. Mehrere spätere ruhige Besuche können ihr Misstrauen mindern.
+
+**Am Fussgängerstreifen.** Halte früh vor dem Streifen an, wenn jemand queren möchte, und warte, bis die Person deine Spur ganz überquert hat. Sie kann sich den gewährten Vortritt beim konkreten Auto merken. Für eine persönliche Zuordnung muss sie auch den Lenker erkennen können. Eine Hupe oder der Blick auf das Heck reicht dafür nicht.
+
+**Gedächtnis prüfen.** Hänge `?npcDebug=1&npcId=30&memory=1` direkt an die Adresse oder an `Kreuzlingen.html` an. Die Nummern 0, 15, 31 und 32 zeigen den ersten Kunden, die Person vom Bärenplatz, den Mitarbeiter und den Motorradfahrer. Im normalen Spiel bleibt die Anzeige verborgen. Eine Pause hält die Zeit an. «Zurück zur Tankstelle» und das Neuladen des Spiels löschen die Erinnerungen. [Ereignisse, Zeitspannen und Prüfergebnisse](docs/NPC-Gedaechtnis.md) sind separat dokumentiert.
 
 ## Alltag, Hupe und Gegenwehr
 
@@ -272,6 +311,18 @@ Gelände, Fensterteilungen, Farben, Strassenmöblierung, Parkfelder und Beschild
 
 Fensterteilungen, Gauben, Gartenanlagen, Garagen an der Tellstrasse und Rampenabmessungen sind nach den Vorlagen angenähert. Die abgesenkte Rampe endet an einem dunklen Portal und ist für Figur und Fahrzeug gesperrt. Die drei Wohnhäuser sind als Aussenansichten ausgeführt. Die Referenzbilder bleiben lokal und werden weder als Texturen verwendet noch mit dem Build ausgeliefert. [residential.test.js](test/residential.test.js) prüft eindeutige Grundrisse, freie Strassen und Trottoirs, Kollisionen, Detailstufen, Abschnittswechsel und den Bodenausschnitt der Rampe.
 
+### Vom Thai Express zum Bahnübergang Bernrain
+
+Am Rebstockplatz beim Thai Express die Ausfahrt in die Bernrainstrasse nehmen. Bis zum Gleis geht es auf rund 597 m etwa 44 Höhenmeter bergauf. In der Kurve beim Bächliweg taucht hinter dem Haus mit den roten Fensterläden der Turm von St. Stefan auf. Die Freitreppe führt zum geschlossenen Kirchenportal. Unter dem südlichen Querhaus und dem Chor bleibt der Kirchsteig frei.
+
+Auf den Kirchplatz mit Velounterstand folgen die drei blauen Fahnen der Klinik Seeschau links und das Schulareal Emmishofen rechts. Hinter der Scheune mit rotem Tor steigt die Strasse am Holzhaus mit Balkon und an der Hornackerstrasse vorbei zur letzten Fussgängerinsel. Am [Bahnübergang](src/bernrainBahn.js) liegen die Schienen bündig in der Fahrbahn. Die vier Schranken stehen offen. Die Spielgrenze liegt kurz hinter dem Gleis.
+
+Die [Achse](src/bernrainAxis.js) verbindet 32 bestehende Strassenstücke einschliesslich des Anschlusses hinter dem Gleis. [Fahrbahnränder und Einmündungen](src/bernrainStreet.js), [vier Querungen](src/bernrainInseln.js), [Gärten](src/bernrainGardens.js) und [Bäume](src/bernrainTrees.js) beziehen ihre Lage auf diese Achse. Der Kreisel und die Wege des Motorradfahrers beim Thai Express bleiben erhalten.
+
+Die Aussenansichten nutzen 28 [Kartengrundrisse](src/bernrainFacades.js), zwölf Teilgrundrisse von [St. Stefan](src/bernrainKirche.js) und zehn [CityGML-Modelle](src/bernrainDetails.js) mit erhaltenen Wand- und Dachdreiecken. Dazu gehört die entfernte Fabrikfassade im Blick über das Gleis. Die Fassadendetails, der ergänzte Klinikflügel, Gärten und Standorte der Schilder sind Annäherungen nach den lokalen Bildvorlagen. Der Klinikflügel steht hinter der kartierten Zufahrt, damit der Weg zum Haupthaus offen bleibt.
+
+Nach einem Kartenimport mit `node --test test/bernrain*.test.js test/rebstock.test.js test/district.test.js test/grading.test.js test/roadInk.test.js` die Zuordnungen, Strassenanschlüsse, Durchgänge, Gleishöhen und beide Fahrtrichtungen prüfen.
+
 ### Konstanzerstrasse von der Tamoil bis zum ersten Kreisel
 
 Vom Shop aus zur Strasse gehen und rechts Richtung Bahnhof abbiegen. Hinter der ersten Fussgängerinsel steht am Finkernweg das weisse Fachwerkhaus mit roten Läden. Gegenüber der Weiherstrasse beginnt die Reihe mit fünf weissen Giebeln, zurückgesetzten Balkonen und schrägen Glasvordächern. Weiter Richtung Kreisel folgen das hellblaue Giebelhaus und die älteren Wohn- und Geschäftshäuser. Der Spielradius bleibt bei 1’000 m.
@@ -339,7 +390,9 @@ Die Karte, die README und alle 14 Ansichten aus `loewenstrasse_baerenstrasse_kre
 
 ### Bärenplatz und Dreispitz
 
-Am Bärenplatz trennen zwei Inseln den Verkehr. Der bepflanzte Mittelstreifen gehört zur Hauptstrasse. Östlich davon liegt der rund 50 m lange, vier Meter breite Mittelperron mit Glasdach, Windschutz, Bänken, Fahrplankästen und einer Uhr mit der Ortszeit des Geräts. An beiden Enden führen gelbe Fussgängerstreifen zum Park.
+Am Bärenplatz trennen zwei Inseln den Verkehr. Der bepflanzte Mittelstreifen gehört zur Hauptstrasse. Östlich davon liegt der rund 50 m lange, vier Meter breite Mittelperron. An beiden Enden führen gelbe Fussgängerstreifen zum Park.
+
+Über den mittleren 24 Metern trägt ein schlankes Stahlfachwerk zwölf blaugrüne [Glasfelder](src/baerenShelter.js). Darunter stehen vier Holzlattenbänke an Windschutzscheiben mit hellen Streifen. In der Mitte kannst du unter der Digitaluhr die Seite wechseln. Die Uhr zeigt die Ortszeit deines Geräts. An beiden Enden des Dachs stehen beidseitig beschriftete [Fahrplankästen](src/baerenBoards.js). Die orangefarbenen Zielanzeigen unterscheiden die Fahrtrichtungen. Weisse Tastfelder markieren die vorderen Bustüren.
 
 | Haltekante | Fahrtrichtung | Einstieg |
 | --- | --- | --- |
@@ -474,7 +527,11 @@ Beim Loslaufen bestimmt die Kamera die Bezugsrichtung. Der automatische Schwenk 
 
 ### Nahkampf
 
-Zu Fuss verwendest du wie bisher die Fausttaste oder die linke Maustaste. Die Figur wechselt die Schlaghand. Zwischen zwei Faustschlägen liegen mindestens 0,6 Sekunden. Alle 35 Personen haben eine feste [Persönlichkeit](src/personality.js), auch nach einem Fahrzeugwechsel, einer Rückkehr oder einem Reset.
+Schau grob zur Person und drücke die **Fausttaste** oder die **linke Maustaste**. Beim Angriff dreht sich deine Figur zu einer erreichbaren Person bis 2,70 m und 30° links oder rechts der Blickrichtung. Du kannst die Kamera weiter frei schwenken. Bei einer Serie bleibt die Figur bevorzugt beim letzten Ziel. Ein seitlicher Gegner, der gerade zum Gegenangriff ausholt, kommt ebenfalls infrage. Ohne Ziel schlägst du frei nach vorne.
+
+Im Stand macht die Figur bei Bedarf einen Schritt von höchstens 70 cm bis in Angriffsreichweite. Die weite Attacke hat einen eigenen Ausfallschritt. Mit dem Stick, einer Bewegungstaste oder einem Sprung kannst du das Herantreten abbrechen. Wer ausweicht, kann den Schlag vermeiden. Die [Beschreibung der Zielhilfe](docs/Nahkampf-Zielhilfe.md) erklärt die Abstände und die optionale Anzeige mit `?meleeDebug=1`.
+
+Die Figur wechselt die Schlaghand. Zwischen zwei Faustschlägen liegen mindestens 0,6 Sekunden. Alle 35 Personen haben eine feste [Persönlichkeit](src/personality.js), auch nach einem Fahrzeugwechsel, einer Rückkehr oder einem Reset.
 
 | Personen | Verhalten nach einem direkten Treffer | Nachsetzen ab Kampfbeginn |
 | --- | --- | --- |
@@ -547,6 +604,8 @@ Für den vorhandenen Produktionsstand `npm run preview -- --host 0.0.0.0` ausfü
 | --- | --- |
 | `npm test` | Tests zu Geodaten, Chunks, Ressourcenfreigabe, Viewport, Bewegung, Kamera, Mausfang, Audio, Schatten, Eingabemodi, Nahkampf, Fahrzeugen, Kollisionen und Weltgrenze |
 | `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006` | Drei halbstündige Verkehrssimulationen mit unterschiedlichen Startwerten und Speicherproben |
+| `node --expose-gc scripts/trafficCheck.mjs --routines 1800 7 923 2006` | Zusätzlich wechselnde Beobachtungsorte, Einkäufe, Kassenbetrieb, Rückwege, Belegung und Blockierungen der NPCs prüfen |
+| `node --expose-gc scripts/trafficCheck.mjs 1800 7 923 2006 --encounters` | Denselben Alltag mit einem Treffer, Bedrängen, friedlichen Besuchen und Hupen prüfen. Erinnerungen, Fahrerzuordnung und Rückkehr zum Tagesablauf mit `--routines` vergleichen |
 | `npm run build` | Statische Website in `dist/` |
 | `npm run preview` | Den gebauten Stand über einen lokalen Server spielen |
 | `npm run standalone` | Neu bauen und zusätzlich `dist/Kreuzlingen.html` zum direkten Öffnen erzeugen |
@@ -633,7 +692,7 @@ node scripts/a7Hills.mjs
 
 ### Gelände und Landesgrenze
 
-Die Station liegt im Schweizer Teil des bisherigen Kreises. Sein Mittelpunkt bleibt der amtliche Adresspunkt. Der kürzeste Abstand von dort zur Landesgrenze beträgt im importierten Polygon rund 569 m. Die physische Grenze folgt allen Knicken des Landesgebiets. Der Datenpuffer auf beiden Seiten dient der Sichtweite. Nur die Schweizer Seite liefert Hindernisse. Am Zoll und am Kreisrand müssen der ganze Körperradius bzw. alle Fahrzeugkanten innerhalb des erlaubten Gebiets bleiben. Über den Kreis hinaus führen der Fussweg zum Bad Egelsee und die beiden Fahrbahnen im Girsbergtunnel.
+Die Station liegt im Schweizer Teil des bisherigen Kreises. Sein Mittelpunkt bleibt der amtliche Adresspunkt. Der kürzeste Abstand von dort zur Landesgrenze beträgt im importierten Polygon rund 569 m. Die physische Grenze folgt allen Knicken des Landesgebiets. Der Datenpuffer auf beiden Seiten dient der Sichtweite. Nur die Schweizer Seite liefert Hindernisse. Am Zoll und am Kreisrand müssen der ganze Körperradius bzw. alle Fahrzeugkanten innerhalb des erlaubten Gebiets bleiben. Über den Kreis hinaus führen die Fusswege zum Bad Egelsee und ins [Dreispitz](src/dreispitzBoundary.js) sowie die beiden Fahrbahnen im Girsbergtunnel.
 
 Nach Änderungen an der Basiskarte zuerst die oben beschriebenen Schritte für `npm run geo` und `npm run details` ausführen. Danach genügt `npm run terrain`. Der [Import](scripts/terrain.mjs) lädt fehlende Archive von data.geo.admin.ch nach `.cache/terrain/` und verwendet die vier swisstopo-Vektorkacheln aus dem Basisimport. Ein normaler Build verwendet die versionierten Ergebnisse und braucht keinen Kartendienst.
 
@@ -820,6 +879,17 @@ node scripts/unusExport.mjs "Pfad/UNUS_Kreuzlingen.blend" $blender
 ```
 
 Die [Quellenhinweise](ASSET_CREDITS.md) nennen die Modellannahmen und die offenen Rechtefragen. Nach Änderungen am UNUS-Modell auch Wohnungsraster, Kollisionen und Durchgänge in `src/unus*.js` abgleichen. `node --test test/halden*.test.js test/dolden*.test.js test/unus*.test.js` prüft die drei begehbaren Wohnhäuser.
+
+## Blender-Export und Prüfung des Dreispitz
+
+Das [komprimierte Modell](src/models/dreispitz.glb) ist im Projekt enthalten. Nur für den erneuten Export brauchst du den lokalen Entwurf und Blender 5.3. Die Zwischendaten bleiben unter `.tools/Dreispitz/Export/`.
+
+```powershell
+node scripts/dreispitzExport.mjs ".tools/Dreispitz/Entwurf/Dreispitz.blend" $blender
+node --test test/dreispitz.test.js test/dreispitzModel.test.js test/dreispitzBoundary.test.js test/dreispitzHall.test.js test/dreispitzAccess.test.js
+```
+
+Die linke strassenseitige Ecke der Esplanade ist der [lokale Ursprung](src/dreispitzSite.js). Die Bühne liegt 0,84 m über dem Parkett, die Galerie 3,39 m darüber. Für Änderungen die [Laufhöhen](src/dreispitzLevels.js), [Treppen](src/dreispitzAccess.js) und [Kollisionen](src/dreispitzCollision.js) zusammen prüfen. Die Bewegungstests führen bei 30, 60 und 120 Hz durch beide Eingänge, über das Parkett, auf die Bühne, in die Logen und wieder zurück.
 
 ## Blender-Export und Prüfung des Bads
 

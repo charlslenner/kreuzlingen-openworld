@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { CatmullRomCurve3, Vector3 } from 'three'
-import { kreisel, buildings, roads } from '../src/area.js'
+import { kreisel, buildings, roads, project } from '../src/area.js'
+import { dreispitzFootprints, dreispitzWorld, dreispitzLocal } from '../src/dreispitzSite.js'
+import { dreispitzColliders } from '../src/dreispitzCollision.js'
 import { createIndex } from '../src/spatial.js'
 import { elevation } from '../src/landmarks.js'
 import { registerObstacles } from '../src/neighbourhood.js'
-import { CollisionWorld } from '../src/collision.js'
+import { CollisionWorld, contains } from '../src/collision.js'
 import { Car } from '../src/car.js'
 import { terrain, foundation } from '../src/terrain.js'
 
@@ -19,7 +21,7 @@ test('Dreispitz – Kartenanschlüsse und individuelle Häuser bleiben eindeutig
   assert.deepEqual(south.points.at(-2),drive.points[0])
   assert.ok(school.points.some(p=>String(p)===String(approach.points[0])))
   assert.ok(park.points.some(p=>String(p)===String(sand.points[0])))
-  for(const id of ['ceha','parkhaus','gartenhaus','villa','schulhaus','zentrum','post','bandSued','parkhof','kern']) {
+  for(const id of ['ceha','parkhaus','gartenhaus','villa','schulhaus','post','bandSued','parkhof','kern']) {
     const matches=buildings.filter(h=>h.frontage?.id===id&&['Dreispitz','Löwenkreisel–Bärenkreisel'].includes(h.frontage.street))
     assert.equal(matches.length,1,id)
     const h=matches[0]
@@ -32,6 +34,28 @@ test('Dreispitz – Kartenanschlüsse und individuelle Häuser bleiben eindeutig
   }
 })
 
+test('Das begehbare Dreispitz ersetzt den alten Baukörper und folgt der Front an der Pestalozzistrasse',()=>{
+  const p=dreispitzFootprints[0].map(project)
+  assert.deepEqual(p[0],project([935.11,345.97]))
+  assert.deepEqual(dreispitzWorld(0,0),p[0])
+  const [u,v]=dreispitzLocal(...p[9])
+  assert.ok(Math.abs(u-37.77)<.01&&Math.abs(v)<1e-6)
+  for(const [i,x,z] of [[2,22.7,-46.1],[3,22.7,-56.2],[4,47.7,-56.2]]) {
+    const [a,b]=dreispitzLocal(...p[i])
+    assert.ok(Math.hypot(a-x,b-z)<.25)
+  }
+  for(const cell of index.cells.values()) {
+    assert.ok(!cell.buildings.some(b=>b.frontage?.id==='zentrum'||String(b.p[0])===String(p[0])))
+  }
+  // Die Kartenabschnitte dürfen vor dem Laden des eigenen Modells weder
+  // den Saal noch die Treppen mit dem alten Mobiliar versperren.
+  const obstacles=([x,z])=>world.nearby({x,z}).filter(o=>contains(o.p,x,z))
+  for(const [x,z] of [[15,-15],[34,-22],[35,-51]]) assert.equal(obstacles(dreispitzWorld(x,z)).length,0)
+  for(const s of [140,144,171,176]) assert.equal(obstacles(school.at(s,-7.41)).length,0)
+  assert.equal(obstacles(school.at(174,-6.46)).length,0)
+  for(const s of [113.4,116.7,120]) assert.ok(obstacles(school.at(s,-6.56)).some(o=>o.top===9.3))
+})
+
 function clear(arm,l,r,d,w=1.06,h=2.31) {
   const name=Object.keys(kreisel.dreispitz).find(key=>kreisel.dreispitz[key]===arm)??'Parking'
   for(let i=l;i<=r;i+=.25) {
@@ -40,7 +64,9 @@ function clear(arm,l,r,d,w=1.06,h=2.31) {
   }
 }
 
-test('Fahrspuren, Seitenstrassen, Trottoirs und Gassen zwischen den Parkreihen sind frei',()=>{
+test('Fahrspuren, Seitenstrassen, Trottoirs und Gassen zwischen den Parkreihen sind frei',t=>{
+  const hall=dreispitzColliders(world)
+  t.after(()=>hall.dispose())
   for(const side of [-1,1]) {
     clear(park,13,202,side*1.97)
     clear(school,13,191,side*2.02)

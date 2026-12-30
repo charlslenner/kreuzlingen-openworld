@@ -76,44 +76,17 @@ export function pollards(parent,lod,points) {
   })
 }
 
-export const platformPosts=[43,45,47,49,50,52,54,56,58,60,61,63,65,67]
-export function shelterGlass(parent,lod,e) {
-  const posts=platformPosts
-  const supports=instances(parent,'Perronstützen',new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x858f90}),
-    posts.length,(pose,i)=>{
-      const [x,z]=e.point(posts[i],0)
-      pose.position.set(x,1.66,z)
-      pose.scale.set(.118,3,.14)
-    })
-  supports.material.onBeforeCompile=fadeSunShadows
-  supports.receiveShadow=supports.castShadow=true
-  if(lod===2) return
-  const panes=[]
-  for(let s=44;s<=66;s+=2) panes.push([s,0,3.24,1.985,3.87,.055])
-  for(const s of [46,48,51,53,57,59,62,64]) panes.push([s,0,1.55,1.96,.045,2.48])
-  const [x,z]=e.point(0,0),[u,v]=e.point(1,0)
-  const glass=instances(parent,'Glas der Wartehalle',new T.BoxGeometry(),
-    new T.MeshLambertMaterial({color:0x99c4cc,transparent:true,opacity:.28,depthWrite:false}),panes.length,(pose,i)=>{
-      const [s,d,h,w,t,k]=panes[i],[a,b]=e.point(s,d)
-      pose.position.set(a,h,b)
-      pose.scale.set(w,k,t)
-      pose.rotation.y=-Math.atan2(v-z,u-x)
-    })
-  glass.material.onBeforeCompile=fadeSunShadows
-  glass.receiveShadow=true
-}
-
 // Ortszeit des Geräts. Die zwei Seiten teilen ein einziges Netz mit
 // sieben Segmenten pro Ziffer. Nur beim Minutenwechsel neu setzen.
 export function platformClock(parent,lod,e) {
   if(lod) return
   const masks=[63,6,91,79,102,109,125,7,127,111]
-  const parts=[[0,.15],[.078,.075],[.078,-.075],[0,-.15],[-.078,-.075],[-.078,.075],[0,0]]
+  const parts=[[0,.133],[.07,.067],[.07,-.067],[0,-.133],[-.07,-.067],[-.07,.067],[0,0]]
   const [x,z]=e.point(55,0),[u,v]=e.point(55,1)
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xff4824}),60)
   const pose=new T.Object3D()
   mesh.name='Perronuhr'
-  mesh.position.set(x,2.75,z)
+  mesh.position.set(x,2.707,z)
   mesh.rotation.y=-Math.atan2(v-z,u-x)
   mesh.boundingSphere=new T.Sphere(new T.Vector3(),.7)
   parent.add(mesh)
@@ -126,16 +99,16 @@ export function platformClock(parent,lod,e) {
     mesh.count=0
     for(const side of [-1,1]) {
       function segment(x,y,w,h) {
-        pose.position.set(side*x,y,side*.074)
+        pose.position.set(side*x,y,side*.102)
         pose.scale.set(w,h,.006)
         pose.updateMatrix()
         mesh.setMatrixAt(mesh.count++,pose.matrix)
       }
-      for(const y of [-.064,.064]) segment(0,y,.033,.033)
+      for(const y of [-.051,.051]) segment(0,y,.026,.026)
       for(let i=0;i<4;i++) {
-        const offset=[-.414,-.18,.18,.414][i]
+        const offset=[-.36,-.16,.16,.36][i]
         for(const [j,[dx,dy]] of parts.entries()) if(masks[digits[i]]&(1<<j))
-          segment(offset+dx,dy,dx?.022:.133,dx?.128:.022)
+          segment(offset+dx,dy,dx?.02:.12,dx?.11:.02)
       }
     }
     mesh.instanceMatrix.needsUpdate=true

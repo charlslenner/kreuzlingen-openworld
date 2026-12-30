@@ -132,6 +132,33 @@ export class FollowCamera {
     this.checkIn=checkInterval
   }
 
+  // Beim Platznehmen kann z. B. der Flügel zwischen Auge und Bank stehen.
+  // Einen freien Winkel einmal anfahren. Nach dem ersten eigenen Schwenk
+  // darf diese Hilfe den Blick nicht wieder von der gewählten Seite ziehen.
+  frameRest(rest,dt) {
+    if(this.looking || this.delay) rest.manual=true
+    if(rest.manual || rest.stopping || rest.phase==='APPROACHING') return
+    if((rest.checkIn=(rest.checkIn??0)-dt)<=0) {
+      rest.checkIn=.22
+      const h=Math.cos(this.pitch)
+      let best=-Infinity,target=this.yaw
+      for(const offset of [0,.74,-.74,1.32,-1.32,1.86,-1.86,2.48,-2.48,Math.PI]) {
+        const yaw=this.yaw+offset
+        this.probe.set(Math.sin(yaw)*h,Math.sin(this.pitch),Math.cos(yaw)*h)
+        const free=this.world.cameraDistance(this.focus,this.probe,2.85)
+        if(!offset && free>1.58) break
+        const score=free-.29*Math.abs(offset)
+        if(score>best) {best=score;target=yaw}
+      }
+      if(target!==this.yaw) rest.view=target
+    }
+    if(rest.view!==undefined) {
+      const diff=angle(rest.view-this.yaw)
+      this.yaw+=MathUtils.clamp(diff*(1-Math.exp(-6*dt)),-3.8*dt,3.8*dt)
+      this.targetYaw=this.yaw
+    }
+  }
+
   // Die Kollisionswelt indexiert kurze Kamerastrahlen. Für die Drohne
   // abschnittsweise prüfen und das eigene Fahrzeug ausnehmen.
   clearFlight(bus,distance) {
@@ -300,7 +327,9 @@ export class FollowCamera {
     this.delay=Math.max(0,this.delay-dt)
     const roll=driving && subject.rollover
     const speed=roll?Math.hypot(subject.speed,subject.lateral):Math.abs(subject.speed)
-    const moving=speed>.1
+    // Der Angriffsschritt bewegt die Füsse, gibt aber keinen Kameraschwenk vor.
+    const rest=driving?null:subject.interaction
+    const moving=speed>.1 && !rest && (driving || !subject.approach && (!subject.punch?.target || subject.moveIntent))
     const scooter=subject.cameraYaw!==undefined
     // Dasselbe Strassentempo vermittelt in allen Fahrzeugen denselben
     // Vorhalt, unabhängig von Übersetzung und möglicher Endgeschwindigkeit.
@@ -381,8 +410,13 @@ export class FollowCamera {
     // auch bei 320 km/h das Wandern des Hecks mit der Bildrate.
     const vx=subject.velocity?.x||0,vz=subject.velocity?.z||0
     const lead=driving ? lag+this.lookAhead*Math.min(CAMERA.driveAhead,CAMERA.maxAhead/Math.max(1,Math.hypot(vx,vz))) : .014
-    const x=transition?MathUtils.lerp(p.x,transition.point.x,.52):p.x
-    const z=transition?MathUtils.lerp(p.z,transition.point.z,.52):p.z
+    // Die Fahrzeugkollision umfasst auch Spiegel und Stossstangen.
+    // Den Strahl ausserhalb dieses Rechtecks beginnen lassen.
+    const margin=rest?.slot.inset?rest.slot.inset+.23:
+      rest?.slot.vehicle && rest.mode!=='rail'?(rest.stand?.32:.52):0
+    const clearance=margin?MathUtils.smoothstep(rest.alignment,0,1)*margin:0
+    const x=transition?MathUtils.lerp(p.x,transition.point.x,.52):p.x-clearance*Math.sin(subject.yaw)
+    const z=transition?MathUtils.lerp(p.z,transition.point.z,.52):p.z-clearance*Math.cos(subject.yaw)
     const portrait=this.camera.aspect<.8
     const weight=fighting?this.fight*(portrait?FIGHT_CAMERA.portraitFocus:FIGHT_CAMERA.focus):0
     this.focus.x=damp(this.focus.x,x+vx*lead+(weight?(q.x-x)*weight:0))
@@ -429,8 +463,15 @@ export class FollowCamera {
     // Auch im Gefälle die Verzögerung der Höhenfeder ausgleichen.
     const climb=highSpeed && dt>0 ? highSpeed*MathUtils.clamp((subject.velocity?.y||0)*dt/Math.expm1(14*dt),
       -CAMERA.maxClimb,CAMERA.maxClimb) : 0
-    const targetY=roll?roll.cy+.29:worldY(p)+MathUtils.lerp(height,FIGHT_CAMERA.height,this.fight)+climb
+    // Der Blick bleibt auf Brusthöhe. Ein Liegeplatz dreht das Becken,
+    // die frei gewählte Blickrichtung bleibt von der Drehung unabhängig.
+    const lowered=rest?MathUtils.smoothstep(rest.progress,.13,.84):0
+    const reclining=rest?MathUtils.smoothstep(rest.lie,.1,.97):0
+    const chest=rest?.stand?1.34:rest?rest.height+.64-.34*reclining:height
+    const focusHeight=MathUtils.lerp(height,chest,lowered)
+    const targetY=roll?roll.cy+.29:worldY(p)+MathUtils.lerp(focusHeight,FIGHT_CAMERA.height,this.fight)+climb
     this.focus.y=MathUtils.damp(this.focus.y,targetY+this.kick,roll?7:14,dt)
+    if(rest) this.frameRest(rest,dt)
     if(fighting && !this.looking && !this.delay) {
       if((this.checkIn-=dt)<=0) this.chooseShoulder(q)
     } else this.goal=this.checkIn=0
@@ -441,6 +482,7 @@ export class FollowCamera {
       if(Math.abs(this.swivel)<.001) this.swivel=0
     }
     let pitch=this.pitch+this.fight*FIGHT_CAMERA.lift/(inside?CAMERA.shop:CAMERA.walk)
+    if(rest) pitch=Math.max(pitch,.04*lowered)+.23*reclining
     if(subject.water) {
       // Auch beim freien Blick von unten bleibt die Linse über dem Wasser.
       const surface=worldY(p)+subject.immersion
@@ -463,6 +505,7 @@ export class FollowCamera {
     let desired=(scooter ? CAMERA.bike : driving ? CAMERA.car+roof : inside ? CAMERA.shop : CAMERA.walk)-
       this.kick+this.lookAhead*CAMERA.speedDistance+this.fast*CAMERA.fastDistance-this.brakeDive*CAMERA.brakeDistance
     if(transition) desired=CAMERA.walk+.54
+    if(rest) desired=MathUtils.lerp(desired,portrait?3.76:inside?2.78:3.05,lowered)
     if(roll) desired+=CAMERA.rollDistance
     // Im Hochformat kann beim Driften eine Ecke seitlich aus dem Bild
     // ragen. Das Fahrzeugrechteck auf beide seitlichen Frustum-Ebenen
@@ -512,6 +555,7 @@ export class FollowCamera {
     }
     this.camera.position.copy(this.focus).addScaledVector(this.direction,this.distance)
     this.camera.lookAt(this.focus)
+    if(rest) return this.distance<.64+reclining*.48
     if(this.fight) {
       const eye=this.probe.set(p.x,worldY(p)+1.43,p.z)
       return this.camera.position.distanceToSquared(eye)<.53**2 || this.distance<.36

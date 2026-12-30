@@ -311,10 +311,9 @@ export const COMBAT = Object.freeze({
   stepStart: .025,
   kickCooldown: .74,
   legClearance: .34,
+  fistRadius: .294,
   kneeRadius: .229,
   footRadius: .224,
-  assist: 20*Math.PI/180,
-  assistFade: 35*Math.PI/180,
   respawn: 180,
   guardHold: .92,
   guardFade: .42,
@@ -326,6 +325,21 @@ export const COMBAT = Object.freeze({
   slowHold: .07,
   slowRelease: .08,
   slowSync: .56
+})
+
+// Zielhilfe der Spielfigur. Winkel in Grad, Wege in m, Zeiten in s.
+// Der Suchradius beschreibt die Auswahl, die Trefferbahn bleibt am Modell.
+export const MELEE_TARGET = Object.freeze({
+  enabled:true, debug:false,
+  searchRadius:2.7, autoAimAngle:30, attackRange:2,
+  closeRange:.95, punchRange:1.4, targetMemory:.8,
+  attackerAngle:100, attackerRange:1.7,
+  angleCost:.55, attackerBonus:.58, memoryBonus:.43, // m pro Radiant bzw. m
+  maxStepDistance:.7, stepSpeed:3.3, stepGrace:.15,
+  // Ausfallschritt der weiten Attacke bis zum Aufsetzen des Standfusses.
+  maxLunge:.9, lungeSpeed:4.2, plantDistance:1.1, punchPlant:1.12,
+  maxRise:.26, maxDrift:.16, maxSide:.31, maxHeight:.53,
+  kneeMin:.56, kneeMax:.74, maxPlantSpeed:.32, lateralHook:.7
 })
 
 // Werte pro Person streuen um die Grundwerte. Verfolgung in Metern ab

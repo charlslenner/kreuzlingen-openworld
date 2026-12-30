@@ -96,6 +96,9 @@ export class Session {
   }
 
   reset() {
+    this.memories?.reset()
+    this.rest?.reset()
+    this.interactions?.reset()
     this.a7Progress.reset()
     this.helicopter.reset()
     this.cancelTransition()
@@ -242,6 +245,7 @@ export class Session {
 
   interact() {
     if(this.transition || this.player.crash || this.player.down) return false
+    if(this.player.interaction) return this.interactions.interact()
     if(this.player.parachute) {
       this.player.parachute.deploy=true
       return true
@@ -297,6 +301,7 @@ export class Session {
       return true
     } else {
       const vehicle=this.entry()
+      if(this.interactions?.interact(vehicle)) return true
       if(!vehicle) return false
       if(vehicle===this.helicopter) {
         this.vehicle=vehicle
@@ -318,6 +323,8 @@ export class Session {
       } else if(this.buses.includes(vehicle)) {
         this.player.reset({...vehicle.pose,yaw:vehicle.cameraYaw})
       } else {
+        for(const [actor,{slot}] of this.interactions?.users??[])
+          if(slot.vehicle===vehicle) this.interactions.cancel(actor)
         startBoarding(this,vehicle,access(this,vehicle),false)
       }
       this.vehicle=vehicle
@@ -421,6 +428,7 @@ export class Session {
       this.vehicle.update(dt,this.input.drive(),this.world,chunks)
       this.syncRider()
     }
+    else if(this.player.interaction) this.interactions.updatePlayer(dt)
     else this.player.update(dt,this.input,this.follow.movementYaw(this.input.axes()),this.world,this.employee,this.people,chunks)
   }
 

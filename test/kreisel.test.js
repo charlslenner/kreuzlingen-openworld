@@ -155,14 +155,14 @@ test('Sportwagen und Motorrad durchfahren beide Kreisel und beide Richtungsfahrb
   }
 })
 
-test('Fontäne, Blumen, Glas und Baumkronen werden mit dem Abschnitt abgebaut',()=>{
+test('Fontäne, Blumen, Glas, Uhr und Baumkronen werden mit dem Abschnitt abgebaut',()=>{
   const {scene,chunks,world}=setup()
   for(let i=0;i<2;i++) {
     chunks.warmStart(fountain)
     chunks.warmStart(flowers)
     chunks.pump(Infinity)
     let disposed=0
-    for(const name of ['Fontäne','Gischt','Gelber Blumenring','Glas der Wartehalle','Geschnittene Parkbäume']) {
+    for(const name of ['Fontäne','Gischt','Gelber Blumenring','Perronuhr','Geschnittene Parkbäume']) {
       const mesh=scene.getObjectByName(name)
       assert.ok(mesh?.isInstancedMesh,name)
       if(name==='Fontäne') assert.ok(mesh.material.transparent)
@@ -175,8 +175,17 @@ test('Fontäne, Blumen, Glas und Baumkronen werden mit dem Abschnitt abgebaut',(
           disposed++
         })
     }
+    // Anders als die Uhr hat die an das Gelände angepasste Verglasung
+    // ein zusammenhängendes Netz mit eigener Geometrie und Material.
+    const glass=scene.getObjectByName('Glas der Wartehalle')
+    assert.ok(glass?.isMesh&&glass.material.transparent)
+    const freed=new Set()
+    for(const resource of [glass.geometry,glass.material])
+      resource.addEventListener('dispose',()=>freed.add(resource))
     chunks.plan(spawn)
     assert.equal(disposed,11)
+    assert.equal(freed.size,2)
+    assert.equal(scene.getObjectByName(glass.name),undefined)
     assert.equal(world.nearby(fountain).length,0)
     assert.equal(world.nearby(flowers).length,0)
   }

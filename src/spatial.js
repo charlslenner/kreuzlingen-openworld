@@ -21,7 +21,10 @@ import { kreiselStreet } from './kreiselStreet.js'
 import { loewenStreet } from './loewenStreet.js'
 import { bahnhofPlatz } from './bahnhofPlatz.js'
 import { bahnhofRails } from './bahnhofRails.js'
-import { bahnhof, loewen, mamma, national, schuetzen } from './area.js'
+import { bahnhof, loewen, mamma, national, schuetzen, bernrain } from './area.js'
+import { bernrainStreet } from './bernrainStreet.js'
+import { bernrainGardens } from './bernrainGardens.js'
+import { bernrainBahn, bernrainRail } from './bernrainBahn.js'
 import { mammaStreet } from './mammaStreet.js'
 import { nationalStreet } from './nationalStreet.js'
 import { schuetzenStreet } from './schuetzenStreet.js'
@@ -72,7 +75,7 @@ export function createIndex(size=WORLD.chunk) {
     const box=bounds(building.v?.map(([x,,z])=>[x,z]) ?? building.frontage?.extent ?? building.p), [l,t,r,b]=box
     const c=owner((l+r)/2,(t+b)/2)
     c.buildings.push(building)
-    for(const s of building.frontage?.labels??[]) c.signs.push({...s,anchor:s.local?undefined:foundation(building)})
+    for(const s of (building.frontage??building.finish)?.labels??[]) c.signs.push({...s,anchor:s.local?undefined:foundation(building)})
     c.bounds=[Math.min(l,c.bounds[0]),Math.min(t,c.bounds[1]),
       Math.max(r,c.bounds[2]),Math.max(b,c.bounds[3])]
     distribute(box,6,'contacts',building)
@@ -133,6 +136,11 @@ export function createIndex(size=WORLD.chunk) {
   nationalStreet(national,owner,addStrip,plot,legend)
   for(const segment of schuetzen.segments) local.add(segment)
   schuetzenStreet(schuetzen,owner,addStrip,plot,legend,project)
+  for(const segment of bernrain.segments) local.add(segment)
+  bernrainGardens(bernrain,owner,plot,addStrip)
+  bernrainStreet(bernrain,owner,addStrip,plot,legend,project)
+  local.add(bernrainRail)
+  bernrainBahn(bernrain,owner,addStrip,plot,project)
   for(const segment of bahnhof.segments) local.add(segment)
   for(const segment of bahnhofRails) local.add(segment)
   bahnhofPlatz(bahnhof,owner,addStrip,plot)

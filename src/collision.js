@@ -4,6 +4,7 @@ import { deckOffset } from './bridges.js'
 import { terrain } from './terrain.js'
 import { centre, country } from './area.js'
 import { floorHeight } from './roadSurface.js'
+import { limitToDreispitz } from './dreispitzBoundary.js'
 import { limitToEgelsee } from './egelseeSite.js'
 import { limitToMotorway, motorwayFits } from './a7.js'
 
@@ -20,11 +21,19 @@ export function rectangle(x,z,w,d) {
   return [[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]
 }
 
+function limitOnFoot(pos) {
+  const x=pos.x-centre[0],z=pos.z-centre[1]
+  const distance=Math.hypot(x,z),excess=distance-RADIUS
+  if(excess<=0 || limitToDreispitz(pos,excess) || limitToEgelsee(pos,excess) || limitToMotorway(pos,BODY)) return
+  pos.x=centre[0]+x*RADIUS/distance
+  pos.z=centre[1]+z*RADIUS/distance
+}
+
 export class CollisionWorld {
   cells = new Map()
-  add(p,top,base=0,owner=null,step=false,anchor,absolute=false,mobile=dynamic(owner)) {
+  add(p,top,base=0,owner=null,step=false,anchor,absolute=false,mobile=dynamic(owner),glass=false) {
     const xs = p.map(pt=>pt[0]), zs = p.map(pt=>pt[1])
-    const object = {p,top,base,owner,step,anchor,absolute,mobile,
+    const object = {p,top,base,owner,step,anchor,absolute,mobile,glass,
       left:Math.min(...xs)-BODY,right:Math.max(...xs)+BODY,
       near:Math.min(...zs)-BODY,far:Math.max(...zs)+BODY}
     const keys=[]
@@ -46,7 +55,7 @@ export class CollisionWorld {
       }
     }
   }
-  box(x,z,w,d,h,base=0) { return this.add(rectangle(x,z,w,d),h,base) }
+  box(x,z,w,d,h,base=0,glass=false) { return this.add(rectangle(x,z,w,d),h,base,null,false,undefined,false,false,glass) }
 
   nearby(pos) {
     return this.cells.get(Math.floor(pos.x/10)+','+Math.floor(pos.z/10)) || []
@@ -126,12 +135,7 @@ export class CollisionWorld {
     let floor = -Infinity
     const obstacles = this.nearby(pos)
     for (let pass=0;pass<2;pass++) {
-      const x = pos.x-centre[0], z = pos.z-centre[1]
-      const distance = Math.hypot(x,z)
-      if (distance>RADIUS && !limitToEgelsee(pos,distance-RADIUS) && !limitToMotorway(pos,BODY)) {
-        pos.x = centre[0]+x*RADIUS/distance
-        pos.z = centre[1]+z*RADIUS/distance
-      }
+      limitOnFoot(pos)
       for (const obj of obstacles) {
         if(!obj.mobile && (pos.x<obj.left || pos.x>obj.right || pos.z<obj.near || pos.z>obj.far)) continue
         if(obj.owner?.vehicleOnly) continue
@@ -166,11 +170,7 @@ export class CollisionWorld {
       }
     }
     // A wall right on the circle may have pushed us outward on the last pass.
-    const dx=pos.x-centre[0], dz=pos.z-centre[1], length=Math.hypot(dx,dz)
-    if(length>RADIUS && !limitToEgelsee(pos,length-RADIUS) && !limitToMotorway(pos,BODY)) {
-      pos.x=centre[0]+dx*RADIUS/length
-      pos.z=centre[1]+dz*RADIUS/length
-    }
+    limitOnFoot(pos)
     const deck=deckOffset(pos.x,pos.z)
     if(deck>0 && deck>oldY+.38 && oldY+HEIGHT<=deck-.31 && pos.y+HEIGHT>deck-.32) {
       pos.y=deck-.32-HEIGHT
@@ -190,7 +190,7 @@ export class CollisionWorld {
 
   // Kamerastrahl in Szenenkoordinaten. Kurze Teilstücke in die örtlichen
   // Höhen der Kollisionskörper umrechnen, auch bei positivem Gefälle.
-  sight(o,d,limit,ignore=null,checkOrigin=true) {
+  sight(o,d,limit,ignore=null,checkOrigin=true,vision=null) {
     const p={x:o.x,y:o.y-terrain(o.x,o.z),z:o.z}
     const dir={x:d.x,y:0,z:d.z}
     for(let t=0;t<limit;) {
@@ -199,7 +199,7 @@ export class CollisionWorld {
       const deck=deckOffset(x,z)
       if((deck>0 && y>=deck-.4 && y<deck+.19) || y<floorHeight(x,z,p.y)+.19) return t
       dir.y=(y-p.y)/(n-t)
-      const hit=this.rayDistance(p,dir,n-t,ignore,checkOrigin)
+      const hit=this.rayDistance(p,dir,n-t,ignore,checkOrigin,vision)
       if(hit<n-t) return t+hit
       p.x=x;p.z=z;p.y=y
       t=n
@@ -207,7 +207,7 @@ export class CollisionWorld {
     return limit
   }
 
-  rayDistance(o,d,limit,ignore=null,checkOrigin=true) {
+  rayDistance(o,d,limit,ignore=null,checkOrigin=true,vision=null) {
     const ground=terrain(o.x,o.z)
     for (const obj of this.nearby(o)) {
       if(!obj.mobile && (o.x+limit<obj.left || o.x-limit>obj.right || o.z+limit<obj.near || o.z-limit>obj.far)) continue
@@ -216,6 +216,9 @@ export class CollisionWorld {
       const delta=obj.anchor===undefined?0:obj.anchor-ground
       const top=obj.top+delta,base=obj.absolute||obj.base>0?obj.base+delta:obj.base
       if(ignore && owner===ignore) continue
+      // Nur der Blick durch die Scheibe ist frei. Kamera und Faust
+      // benutzen weiterhin den vollen Körper. Im Auto am Sitz beginnen.
+      if(vision && (obj.glass || owner && owner===vision.self)) continue
       if (Math.max(o.y,o.y+limit*d.y)<base || Math.min(o.y,o.y+limit*d.y)>top) continue
       if(checkOrigin && o.y>=base && o.y<=top && contains(p,o.x,o.z)) return 0
       if (d.y) {

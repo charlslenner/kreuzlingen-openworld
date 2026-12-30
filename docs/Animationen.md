@@ -49,9 +49,9 @@ Mit der Sprungeingabe beginnt sofort der Absprung. In der ersten Bewegungsphase 
 
 Die [sechs Bewegungen](../src/strike.js) haben getrennte Zeiten für Ausholen, Strecken und Abfangen. Für die Auswahl zählen Abstand, seitlicher Versatz, Bewegung, Sitzhöhe, letzte Variante und Schlaghand. Die Hände wechseln einander ab. Beim Schlag aus dem Stand bleibt ein Fuss am Boden, während sich Gewicht, Hüfte, Brust und Schulter zur Faust verlagern. Der Spieler kann sich während des Schlags mit der normalen Kollisionsprüfung bewegen.
 
-Beim Ausholen prüft [Combat](../src/combat.js) die drei Bahnen der nächsten Hand vom Beginn des Trefferfensters bis zur grössten Streckung. Unter den erreichbaren Personen entscheidet die Kombination aus Abstand und Winkel. Zehn Grad seitlicher Versatz zählen etwa so viel wie zehn Zentimeter zusätzlicher Abstand. Die Varianten wechseln innerhalb der freien, ausreichend langen Bahnen. So bleibt zum Beispiel bei 1,06 m die linke Gerade verfügbar, auch wenn sie schon an der Reihe war.
+Die [Zielhilfe](Nahkampf-Zielhilfe.md) prüft zu Beginn der Attacke Abstand, Richtung, aktuelle Gegenangriffe und das vorherige Ziel. Beim Ausholen prüft [Combat](../src/combat.js) die drei Bahnen der nächsten Hand vom Beginn des Trefferfensters bis zur grössten Streckung. Die Varianten wechseln innerhalb der freien, ausreichend langen Bahnen. So bleibt zum Beispiel bei 1,06 m die linke Gerade verfügbar, auch wenn sie schon an der Reihe war.
 
-Die Spielfigur dreht den Oberkörper beim Ausholen weich ein. Der Winkel bleibt während des Kontakts fest und klingt beim Zurückziehen ab. Die Kamera, die Laufrichtung und die Position der Füsse bleiben von der Hilfe unabhängig. Ist nur die ursprüngliche Richtung frei und erreichbar, entfällt die Korrektur. Die Arme zielen auf das Handgelenk. [playerPose.js](../src/playerPose.js) misst dessen Abstand zum mittleren Fingerknöchel einmal am geladenen Modell und berücksichtigt die Drehung der Faust.
+Die Spielfigur dreht sich zu Angriffsbeginn um die Hochachse. Der Winkel bleibt während des Kontakts fest. Manuelles Gehen ist weiterhin möglich. Die Gehphase des Herantretens und des Ausfallschritts folgt dem tatsächlich zurückgelegten Weg. Beim kurzen Vorschub der Faust bleibt der hintere Fuss am Boden. Die Arme zielen auf das Handgelenk. [playerPose.js](../src/playerPose.js) misst dessen Abstand zum mittleren Fingerknöchel einmal am geladenen Modell und berücksichtigt die Drehung der Faust.
 
 [Combat](../src/combat.js) teilt die Faustbahn im Kontaktfenster an der maximalen Streckung. So kann ein langsames Bild die Schlagspitze überbrücken. Das Fenster beginnt 19 ms vor dem Spitzenwert und endet 45 ms danach. Die Faust muss den Bereich von Brust bis Gesicht erreichen. Beide Sichtlinien vom Oberkörper zum Gegenüber und zur Hand müssen frei sein. Die erste gültige Berührung beendet die Suche für diesen Schlag. Die Animation fängt den Arm ab, die Kamera reagiert kurz und der Treffer ist hörbar. Ein Fehlschlag schwingt weiter durch.
 
@@ -59,13 +59,12 @@ Die Spielfigur dreht den Oberkörper beim Ausholen weich ein. Der Winkel bleibt 
 | --- | --- |
 | `guardHold`, `guardFade` | 0,92 s Deckung ab Schlagbeginn, dann 0,42 s bis zur Ruhehaltung |
 | `cooldown`, `range` | Mindestens 0,6 s zwischen Schlägen, höchstens 1,25 m bis zur Zielperson |
-| `assist`, `assistFade` | Bis 20° seitlicher Abweichung zum Ziel eindrehen. Bei grösseren Winkeln nimmt die Hilfe weich ab und endet bei 35°. |
 | `orient`, `breakAway` | Ohne Kampfziel höchstens 0,71 s zuzüglich bis zu 0,105 s Orientierungszeit. Nachsetzen darf diese Phase nur bis 1,08 s nach dem ersten Treffer verlängern. Für direkt getroffene Personen gelten zusätzlich die eigenen Reaktionszeiten aus `MELEE`. |
 | `health`, `damage`, `respawn` | 100 Lebenspunkte, 20 Punkte pro Treffer und rund 180 s bis zur Rückkehr |
 
 ### Schlagfolge bei blockiertem Rückweg
 
-Der [Reichweitentest](../test/combatReach.test.js) stellt eine Person in eine enge Nische. Drei Wände verhindern das Ausweichen. Die Spielfigur schlägt fünfmal im Abstand von 0,6 s, links beginnend. Bei 30, 60 und 120 Hz, wechselnden Zeitschritten und einem Sprung über das Kontaktfenster ergeben sich dieselben Trefferzahlen.
+Der [Reichweitentest](../test/combatReach.test.js) stellt eine Person in eine enge Nische. Drei Wände verhindern das Ausweichen. Die Spielfigur schlägt fünfmal im Abstand von 0,6 s, links beginnend. Diese Messung isoliert die Armlänge am festen Standpunkt ohne Herantreten. Bei 30, 60 und 120 Hz, wechselnden Zeitschritten und einem Sprung über das Kontaktfenster ergeben sich dieselben Trefferzahlen.
 
 | Abstand mittig | Vor Phase 1 | Phase 1 |
 | --- | ---: | ---: |

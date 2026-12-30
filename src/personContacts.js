@@ -17,6 +17,15 @@ export class PersonContacts {
   reset() {
     this.cars.clear()
     this.previous.clear()
+    this.cells.clear()
+  }
+
+  *nearby(x,z,r) {
+    const right=Math.floor((x+r)/8),far=Math.floor((z+r)/8)
+    for(let i=Math.floor((x-r)/8);i<=right;i++) for(let j=Math.floor((z-r)/8);j<=far;j++) {
+      const cell=this.cells.get(key(i,j))
+      if(cell) for(const entry of cell) yield entry.health
+    }
   }
 
   index(targets) {
@@ -86,6 +95,8 @@ export class PersonContacts {
     const rx=dx-state.dx,rz=dz-state.dz
     const steps=Math.max(1,Math.ceil((Math.hypot(rx,rz)+Math.abs(turn)*(w+l))/.18))
     const held=old.contacts.has(health)
+    let watch=this.observer && !held && health.hp && !health.impulse &&
+      dx*dx+dz*dz>=(dt*12/3.6)**2 && !vehicle.rollover
     for(let i=0;i<=steps;i++) {
       const t=i/steps,a=old.yaw+turn*t,c=Math.cos(a),s=Math.sin(a)
       if((bottom || old.bottom) && floor+old.bottom+(bottom-old.bottom)*t>top) continue
@@ -102,6 +113,12 @@ export class PersonContacts {
         const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw)
         const depth=nx*sn+nz*cs
         margin=.41*Math.abs(nx*cs-nz*sn)+Math.max(-.71*depth,.32*depth)+.068
+      }
+      // Auch schnelle Vorbeifahrten zwischen zwei Bildern berücksichtigen.
+      // Die Wahrnehmung bleibt unabhängig von Stimmen und Tonwiedergabe.
+      if(watch && edgeV<=0 && edgeU>margin && edgeU<=.95) {
+        this.observer.pass(health,vehicle,Math.hypot(dx,dz)/dt)
+        watch=false
       }
       if(Math.max(edgeU,0)**2+Math.max(edgeV,0)**2>margin**2) continue
       if(held || !health.hp || health.impulse) {
@@ -132,9 +149,11 @@ export class PersonContacts {
       const high=spec.height>1.7 || l>3
       const spin=clamp((lateral?v/l:u/w)*(high?.82:1.16)+(nx*vz-nz*vx)*.12,-1,1)
       health.onSound=onSound
+      const remember=this.observer?.contact(health,vehicle,speed)
       // Eine ruhende Berührung reserviert noch keinen Treffer. Beim
       // Anfahren muss der erste wirkliche Impuls ausgewertet werden.
       if(health.vehicleHit(speed,kx/length,kz/length,spin,vehicle.owner??vehicle,vehicle.position)) {
+        remember?.()
         old.contacts.set(health,this.frame)
         onSound?.('impact',p,speed)
       }

@@ -1,9 +1,24 @@
 import { MathUtils } from 'three'
 import { angle } from './scooterRoute.js'
 import { floorHeight } from './roadSurface.js'
+import { contains } from './collision.js'
+import { terrain } from './terrain.js'
 import { sees } from './attention.js'
 
 const {clamp,damp}=MathUtils
+
+// Die Verkehrshöhe berücksichtigt keine begehbaren Aufbauten. Die
+// Standfläche am Bärenplatz liegt z. B. 16 cm über der Fahrbahn.
+export function pedestrianFloor(world,x,z,y=0) {
+  let floor=floorHeight(x,z,y)
+  if(!world.nearby) return floor
+  for(const o of world.nearby({x,z})) {
+    if(!o.step || x<o.left || x>o.right || z<o.near || z>o.far) continue
+    const h=o.top+(o.anchor===undefined?0:o.anchor-terrain(x,z))
+    if(h>floor && h<=y+.32 && contains(o.p,x,z)) floor=h
+  }
+  return floor
+}
 
 // Eintritt in die um die Person verbreiterte Fahrzeugfläche. Die Orientierung
 // des Autos bestimmt die Kanten, seine Bewegung kann quer dazu verlaufen.
@@ -11,7 +26,7 @@ function arrival(v,p,horizon) {
   const {car,spec,c,s,vx,vz}=v,q=car.position
   const x=p.x-q.x,z=p.z-q.z
   if(x*x+z*z>v.range2 || Math.abs(p.y-q.y)>1.5 || q.y+(car.rollover?.bottom??0)-p.y>1.8) return Infinity
-  const dx=vx-p.vx,dz=vz-p.vz
+  const dx=vx-(p.vx??0),dz=vz-(p.vz??0)
   if(x*dx+z*dz<=0) return Infinity
   const u=x*c-z*s,w=x*s+z*c
   const a=dx*c-dz*s || 1e-9,b=dx*s+dz*c || 1e-9
@@ -20,7 +35,7 @@ function arrival(v,p,horizon) {
   return start<=horizon && start<=Math.min(u/a+du,w/b+dw)?start:Infinity
 }
 
-function danger(person,vehicles,world) {
+export function danger(person,vehicles,world) {
   const p=person.pose
   let time=1.48,risk
   for(const v of vehicles) {
@@ -28,9 +43,19 @@ function danger(person,vehicles,world) {
     const t=arrival(v,p,time)
     if(t>time) continue
     const car=v.car,q=car.position,x=q.x-p.x,z=q.z-p.z,d=Math.hypot(x,z)
+    // Am Bärenplatz schwenkt der Bus dicht an der Parkkante vorbei.
+    // Ein Treffer der geraden Tangente allein rechtfertigt keinen Sprung.
+    if(car.route?.stops) {
+      const b=car.route.pose(Math.min(car.next,car.distance+t*v.speed))
+      const dx=p.x+(p.vx??0)*t-b.x,dz=p.z+(p.vz??0)*t-b.z
+      const c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+      if(Math.abs(dx*c-dz*s)>v.spec.halfWidth+.46 ||
+         Math.abs(dx*s+dz*c)>v.spec.halfLength+.46) continue
+    }
     const behind=x*Math.sin(p.yaw)+z*Math.cos(p.yaw)<-.43*d
     if(behind && !car.horn && (t>.63 || v.speed<4)) continue
-    if(!sees(world,p,q,d,car.owner??car)) continue
+    const eyes=p.interaction?.mode==='sit'?person.targetHeight+.1:undefined
+    if(!sees(world,p,q,d,car.owner??car,eyes)) continue
     time=t
     risk=v
   }
@@ -45,7 +70,7 @@ function danger(person,vehicles,world) {
 }
 
 function passable(pool,session,p,x,z) {
-  const y=floorHeight(x,z,p.y)
+  const y=pedestrianFloor(pool.world,x,z,p.y)
   return Math.abs(y-p.y)<.28 && pool.clear(p,x,z,session,true) &&
     pool.world.clearBox(x,z,0,.245,.245,1.8,null,y)
 }
@@ -89,6 +114,8 @@ export function evade(pool,person,session,dt) {
         if(person.crossing) person.hurryUntil=pool.time+.8
         else person.evasion=startStep(pool,person,session,risk)
         if(person.evasion || person.crossing) {
+          if((person.evasion?.left>0 || person.crossing) && risk.speed>=3.3 && risk.offset<risk.span+.31)
+            session.vehicleRecognition?.pass(person.health,risk.car,risk.speed)
           person.evadeUntil=pool.time+1.05
           person.stand=null
           person.wait=0
@@ -113,7 +140,7 @@ export function evade(pool,person,session,dt) {
   }
   p.x=x
   p.z=z
-  p.y=floorHeight(x,z,p.y)
+  p.y=pedestrianFloor(pool.world,x,z,p.y)
   p.yaw+=clamp(angle(Math.atan2(step.dx,step.dz)-p.yaw),-11*dt,11*dt)
   p.gait=Math.min(1,p.gait+dt*13)
   p.alarm=Math.max(.86,p.alarm)

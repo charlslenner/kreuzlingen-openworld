@@ -4,6 +4,7 @@ import { legExtension,legHip,legLift,legLoad,legPoint } from './legStrike.js'
 import { COMBAT, MOVEMENT, E_SCOOTER } from './config.js'
 import { motorcyclePose } from './motorcyclePose.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
+import { interactionPose,playerRestRig } from './interactionPose.js'
 
 export function playerPose(root,model) {
   const bone=name=>model.getObjectByName(name)
@@ -12,13 +13,14 @@ export function playerPose(root,model) {
     const suffix=side<0?'L':'R'
     const hand=bone('Wrist'+suffix)
     const knuckle=hand.worldToLocal(bone('Middle2'+suffix).getWorldPosition(new Vector3()))
-    return {side, arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix), hand, knuckle,
+    return {side, shoulder:bone('Shoulder'+suffix), arm:bone('UpperArm'+suffix), elbow:bone('LowerArm'+suffix), hand, knuckle,
       foot:bone('Foot'+suffix), footHome:new Vector3(),
       thigh:bone('UpperLeg'+suffix), knee:bone('LowerLeg'+suffix),
       digits:['Index','Middle','Ring','Pinky'].flatMap(f=>[2,3,4].map(i=>bone(f+i+suffix))),
       thumb:bone('Thumb2'+suffix)}
   })
-  const changed=[chest,body,neck,hips,...limbs.flatMap(({arm,elbow,thigh,knee,foot,hand})=>[arm,elbow,thigh,knee,foot,hand])]
+  const changed=[chest,body,neck,hips,...limbs.flatMap(({shoulder,arm,elbow,thigh,knee,foot,hand})=>
+    [shoulder,arm,elbow,thigh,knee,foot,hand])]
   for(const {digits,thumb} of limbs) changed.push(...digits,thumb)
   const saved=changed.map(()=>new Quaternion())
   let posed=false
@@ -36,18 +38,27 @@ export function playerPose(root,model) {
     joint.quaternion.slerp(rotation,weight)
   }
 
-  function reach(first,second,firstLength,secondLength,bendX,bendY,bendZ,weight) {
+  function reach(first,second,firstLength,secondLength,bendX,bendY,bendZ,weight,level=false) {
     first.getWorldPosition(start)
     root.localToWorld(end.copy(target))
     axis.subVectors(end,start)
     const distance=MathUtils.clamp(axis.length(),Math.abs(firstLength-secondLength)+.015,
       firstLength+secondLength-.002)
     axis.normalize()
-    pole.set(bendX,bendY,bendZ).transformDirection(root.matrixWorld)
-    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
     const along=(firstLength**2+distance**2-secondLength**2)/(2*distance)
-    bend.copy(start).addScaledVector(axis,along)
-      .addScaledVector(pole,Math.sqrt(Math.max(0,firstLength**2-along**2)))
+    const radius=Math.sqrt(Math.max(0,firstLength**2-along**2))
+    if(level && Math.abs(axis.y)<.999) {
+      // Am Geländer schneidet die waagrechte Auflage den Kreis aller
+      // möglichen Ellbogenpositionen. Den äusseren Schnittpunkt wählen.
+      pole.copy(up).addScaledVector(axis,-axis.y).normalize()
+      const k=MathUtils.clamp((end.y-start.y-axis.y*along+.009)/Math.max(.001,radius*pole.y),-1,1)
+      direction.crossVectors(axis,pole)
+      pole.multiplyScalar(k).addScaledVector(direction,Math.sign(bendX)*Math.sqrt(1-k*k))
+    } else {
+      pole.set(bendX,bendY,bendZ).transformDirection(root.matrixWorld)
+      pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    }
+    bend.copy(start).addScaledVector(axis,along).addScaledVector(pole,radius)
     aim(first,bend,weight)
     aim(second,end,weight)
   }
@@ -272,6 +283,41 @@ export function playerPose(root,model) {
     }
   }
 
+  function restPose(pose) {
+    const {blend,arm:arms,pitch,recline,roll,twist,nod,gaze}=pose
+    // Die Wurzel des GLB sitzt 72 mm vor der Modellmitte. Nur das Becken
+    // über die Fläche schieben, die Fussknochen hängen separat am Root.
+    body.position.lerp(target.set(-pose.x,pose.y,-.072),blend)
+    tilt(body,-recline,0,0)
+    tilt(hips,pitch+recline,.61*twist,roll)
+    tilt(chest,0,.39*twist,0)
+    tilt(neck,nod,gaze,-.5*roll)
+    for(let i=0;i<2;i++) {
+      const {side,thigh,knee,foot,shoulder,arm,elbow,hand,digits}=limbs[i]
+      const leg=pose.legs[i],wrist=pose.arms[i]
+      target.set(leg.x,leg.y,-leg.z)
+      reach(thigh,knee,.433,.41,(.045+.23*leg.cross)*side,.45,-1,blend)
+      orient(foot,Math.PI/2+leg.pitch,Math.PI-leg.out,blend)
+      knee.localToWorld(current.set(0,.41,0))
+      foot.localToWorld(target.set(0,.015,-.097))
+      foot.parent.worldToLocal(current)
+      foot.parent.worldToLocal(target)
+      foot.position.addScaledVector(current.sub(target),blend)
+      if(pose.fold || pose.lap) {
+        root.worldToLocal(shoulder.getWorldPosition(target))
+        target.x+=side*.06
+        target.z-=pose.fold?.062:.022
+        target.y-=.005
+        aim(shoulder,root.localToWorld(target),pose.fold || pose.lap)
+      }
+      target.set(wrist.x,wrist.y,-wrist.z)
+      reach(arm,elbow,.182,.235,side*(.49+recline+.74*pose.fold),-1+.67*recline,
+        .18-1.3*pose.fold,arms,pose.rail)
+      orient(hand,-Math.PI/2-wrist.pitch,wrist.yaw,arms)
+      for(const joint of digits) joint.rotateX(-.052*arms-.26*pose.fold)
+    }
+  }
+
   function drivingPose(ride,clock) {
     const {smoothstep,lerp}=MathUtils
     const {vehicle:car,side:door,seatY,blend:b,settle,handle,inside,active,duck,weight,cross}=ride
@@ -368,6 +414,8 @@ export function playerPose(root,model) {
         return
       }
       if(player.swimming || player.swimBlend && !punch) return swimPose(player)
+      const rest=!player.down && !punch && interactionPose(playerRestRig,player.interaction)
+      if(rest) return restPose(rest)
       if(player.crash) {
         const {side,fall,elapsed}=player.crash
         const brace=Math.sin(fall*Math.PI)

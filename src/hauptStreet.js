@@ -55,6 +55,9 @@ export const bays=[
 const thresholds=[88,155,207,284]
 const radius=s=>s<55?3.58+2.66*Math.min(1,(55-s)/29):s<365?3.58:s<389?3.84:s>806?3.2+(s-806)*.119:3.2
 
+export const cafeTables=[[10,12.41,4,false],[424,5.56,2,false],[533,5.09,4,true],[589,8.04,3,false],
+  [691,8.84,2,false],[716,-6.12,4,true],[709,8.38,1,false]]
+
 export function hauptStreet({at,length},owner,emit,plot,legend) {
   function add(pt,draw,solids=[]) {
     const cell=owner(...pt)
@@ -367,7 +370,9 @@ function furniture(at,owner,add) {
   owner(sign.x,sign.z).signs.push(sign)
 
   // Wartehalle mit Glasrückwand, Bank und gelbem Haltekantenstrich.
-  object(649,5.29,5.8,1.67,2.75,(f,lod)=>{
+  const shelter=elevation(at(649,5.29),at(650,5.29))
+  add(at(649,5.29),(b,lod)=>{
+    const f=shelter.draw(b)
     f.box(0,0,2.64,6.27,2.19,.183,iron)
     for(const k of [-1,1]) f.box(k*2.84,-.78,1.31,.115,.116,2.63,iron)
     f.box(0,-.31,.46,4.68,.59,.114,wood)
@@ -380,15 +385,18 @@ function furniture(at,owner,add) {
     }
     f.box(2.42,-.69,1.63,.76,.09,1.23,cream)
     f.box(-2.85,.21,2.64,.69,.71,.064,0x83a2a7)
-  })
+  },[
+    {p:shelter.rect(0,0,6.27,2.19),base:2.5485,top:2.7315},
+    {p:shelter.rect(0,-.78,5.8,.116),top:2.63},
+    {p:shelter.rect(0,-.31,4.68,.59),top:.517}
+  ])
   // Findling vor dem Steinweg
   object(517,-9.11,1.84,1.37,1.72,f=>{
     f.box(0,0,.18,2.16,1.77,.37,zinc)
     f.oval(0,0,.92,.87,.78,.69,stone)
     f.oval(.17,0,1.28,.56,.59,.5,0xe2ddd0)
   })
-  for(const [s,d,n,parasol] of [[10,12.41,4,false],[424,5.56,2,false],[533,5.09,4,true],[589,8.04,3,false],
-    [691,8.84,2,false],[716,-6.12,4,true],[709,8.38,1,false]]) {
+  for(const [s,d,n,parasol] of cafeTables) {
     for(let i=0;i<n;i++) object(s+(i-(n-1)/2)*2.21,d,2.06,1.37,1,(f,lod)=>{
       f.pole(0,0,.387,.057,.76,iron)
       f.pole(0,0,.78,.474,.065,s===533?0x694533:cream)

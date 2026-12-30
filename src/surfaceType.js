@@ -3,6 +3,8 @@ import { nearBernegg,local as berneggLocal } from './berneggSite.js'
 import { parkFloor } from './berneggLevels.js'
 import { unusLocal } from './unusSite.js'
 import { unusFloor } from './unusLevels.js'
+import { dreispitzLocal } from './dreispitzSite.js'
+import { dreispitzFloor } from './dreispitzLevels.js'
 import { contains } from './collision.js'
 import { centre,rotation,shop,surface,loewen } from './area.js'
 import { decodeSurface } from './groundTiles.js'
@@ -22,6 +24,10 @@ export function surfaceType({x,y,z},cell) {
   // Röhren selbst gilt wie bei den anderen Unterführungen y < −0,45 m.
   const road=a7Position(x,z)
   if(road?.edge>=0 && !road.span.city) return 'asphalt'
+  if(dreispitzFloor(x,z,y)!==undefined) {
+    const [u,v]=dreispitzLocal(x,z)
+    return u>=32 && v< -10.6?'shop':'concrete'
+  }
   if(nearBernegg(x,z)) {
     const [u,v]=berneggLocal(x,z)
     if(Math.abs(u)<16.2 && Math.abs(v)<7.2) return u< -4 && v<0 && y<3?'concrete':'shop'

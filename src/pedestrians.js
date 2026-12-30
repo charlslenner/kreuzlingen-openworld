@@ -3,7 +3,7 @@ import { NpcHealth, NPC_STATE } from './combat.js'
 import { personalities } from './personality.js'
 import { CAR, MELEE, SCOOTER, WORLD, PEOPLE_DETAIL } from './config.js'
 import { attend,notice,sees,warnDriver } from './attention.js'
-import { evade,glanceBack } from './pedestrianSafety.js'
+import { evade,glanceBack,pedestrianFloor } from './pedestrianSafety.js'
 import { boardingSpeed,doorPoint } from './boarding.js'
 import { cabin } from './cabin.js'
 import { wreckExit } from './rollover.js'
@@ -13,6 +13,10 @@ import { widths } from './markings.js'
 import { citizenModel } from './citizenModel.js'
 import { footpaths } from './footpaths.js'
 import { PersonContacts } from './personContacts.js'
+import { npcStride } from './npcActivityPose.js'
+import { paceFor,range } from './npcRoutine.js'
+import { DAY } from './npcRoutineConfig.js'
+import { memoryStep,placeRisk } from './npcMemoryReaction.js'
 
 const {clamp,damp,lerp,smoothstep}=MathUtils
 const radius=.245
@@ -92,6 +96,11 @@ function person(id,random,car=null,pool) {
       car.returningDriver=citizen
       citizen.walkBack={car,point:{...point},goal:{...goal},origin:car.position.clone(),yaw:car.yaw,
         pause:12+8*random(),returning:false,arrived:false}
+      if(health.routine) {
+        const r=health.routine
+        Object.assign(citizen.walkBack,{look:range(r,DAY.parkLook),breakTime:range(r,DAY.parkBreak),
+          gesture:r.code.includes('H')?'watch':r.code.includes('G')?'relax':'inspect'})
+      }
       return true
     }
     citizen.readyToBoard=point=>{
@@ -106,6 +115,7 @@ function person(id,random,car=null,pool) {
       if(vehicle!==car || !citizen.readyToBoard(point)) return false
       car.driver=citizen
       citizen.car=car
+      pose.activity=null
       citizen.exit={point,progress:1}
       citizen.walkBack=car.returningDriver=null
       pool.refresh()
@@ -127,6 +137,7 @@ function canReturn(citizen) {
      Math.abs(car.speed)<.025) return true
   if(car.returningDriver===citizen) car.returningDriver=null
   citizen.walkBack=null
+  citizen.pose.activity=null
   return false
 }
 
@@ -201,8 +212,22 @@ export class Pedestrians {
     this.people=starts.map((_,i)=>person(i,this.random))
     for(const car of cars) this.people.push(person(this.people.length,this.random,car,this))
     this.targets=this.people.map(citizen=>()=>citizen.car?null:citizen.health)
+    this.targetByHealth=new Map(this.people.map((person,i)=>[person.health,this.targets[i]]))
     this.model=actors?citizenModel(actors,this.people.length):null
     this.refresh()
+  }
+
+  // Die drei individuellen Personen haben eigene Abläufe. Ihre Getter
+  // prüfen auch einen soeben erfolgten Wechsel auf das Motorrad.
+  nearbyTargets({x,z},radius,out) {
+    out.length=0
+    out.push(...this.others)
+    if(!this.contacts.cells.size) out.push(...this.targets)
+    else for(const health of this.contacts.nearby(x,z,radius)) {
+      const get=this.targetByHealth.get(health)
+      if(get) out.push(get)
+    }
+    return out
   }
 
   get onSound() { return this.sound }
@@ -215,6 +240,7 @@ export class Pedestrians {
   reset() {
     this.contacts.reset()
     for(const person of this.people) {
+      person.health.cancelRest?.()
       clearAttention(person)
       if(person.exit?.wreck) {
         person.car.doorAngle=0
@@ -299,13 +325,27 @@ export class Pedestrians {
     const {pose:p,walkBack:walk,health}=citizen
     p.gait=Math.max(0,p.gait-dt*5)
     p.look=damp(p.look,0,4,dt)
+    p.activity=null
+    const r=health.routine
+    if(walk.look>0) {
+      walk.look-=dt
+      p.look=.83*Math.sin(walk.look*3.7)
+      return
+    }
     const q=walk.returning?walk.point:walk.goal
     const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz)
     if(d>.02) {
-      health.move(dt,Math.atan2(dx,dz),Math.min(citizen.pace,d/dt),this.world,
+      health.move(dt,Math.atan2(dx,dz),Math.min(r?.pace??citizen.pace,d/dt),this.world,
         (x,z)=>!this.clear(p,x,z,session))
     } else if(!walk.returning) {
       p.look=.53*Math.sin(this.time*1.2+citizen.id)
+      if(r) {
+        // Vom eigenen Parkfeld weg zur Front auf derselben Trottoirseite.
+        const facing=walk.yaw+Math.PI/2*walk.point.side
+        p.yaw+=clamp(angle(facing-p.yaw),-DAY.watchSpeed*dt,DAY.watchSpeed*dt)
+        p.activity=walk.pause<walk.breakTime?'watch':walk.gesture
+        p.progress=1-(walk.pause%walk.breakTime)/walk.breakTime
+      }
       walk.returning=(walk.pause-=dt)<=0
     } else {
       const yaw=walk.yaw+Math.PI-q.side*Math.PI/2
@@ -401,14 +441,17 @@ export class Pedestrians {
     if(!from || from.cross || stop.cross || !ready) return null
     const len=Math.hypot(from.x-stop.x,from.z-stop.z)
     if(len<.1) return null
+    let best=Infinity,chosen=null
     for(const offset of [0,.82,-.82]) {
       const x=stop.x+(from.x-stop.x)*offset/len,z=stop.z+(from.z-stop.z)*offset/len
       if(this.people.some(other=>other.stand && distance2(other.stand,x,z)<.7**2)) continue
       if(route.some((q,i)=>q.cross && Math.min(distance2(q,x,z),distance2(route[i+1],x,z))<1.35**2)) continue
-      if(this.clear(p,x,z,session) && this.world.clearBox(x,z,0,radius,radius,1.8,null,p.y))
-        return {x,z,stop}
+      if(!this.clear(p,x,z,session) || !this.world.clearBox(x,z,0,radius,radius,1.8,null,p.y)) continue
+      const risk=placeRisk(person.health,{x,z,y:p.y})
+      if(!risk) return {x,z,stop}
+      if(risk<best) {best=risk;chosen={x,z,stop}}
     }
-    return null
+    return chosen
   }
 
   watchBus(person,session,dt) {
@@ -434,6 +477,8 @@ export class Pedestrians {
 
   walk(citizen,dt,session,ready) {
     const {pose:p,route,direction:dir,node}=citizen
+    const r=citizen.health.routine
+    const random=r?.random??this.random
     p.gait=Math.max(0,p.gait-dt*5)
     p.look=damp(p.look,0,4,dt)
     const target=node+dir,q=route[target]
@@ -455,6 +500,7 @@ export class Pedestrians {
       return
     }
     if(citizen.wait>0) {
+      if(r) r.speed=0
       citizen.wait-=dt
       if(!attention && !(route[node]?.busStop && this.watchBus(citizen,session,dt)))
         p.look=.62*Math.sin(this.time*1.3+citizen.id)
@@ -486,12 +532,15 @@ export class Pedestrians {
       dz+=correct*sx/len
     }
     const d=Math.hypot(dx,dz),u=dx/(d||1),v=dz/(d||1)
-    let pace=citizen.crossing?(citizen.hurryUntil>this.time?3.46:1.64):citizen.pace
+    let pace=citizen.crossing?(citizen.hurryUntil>this.time?3.46:1.64):r?.pace??citizen.pace
+    const turnLimit=(r?DAY.turn*r.pace/1.3:4.5)*dt
+    if(r && !citizen.crossing) pace=paceFor(r,dt,pace*(p.gaitStyle==='rested'?.76:1),
+      r.plan?.node===target || q.stop || !route[target+dir]?d:Infinity)
     let side=0
     if(!citizen.crossing && d>.31) {
       const turn=angle(Math.atan2(dx,dz)-p.yaw)
       if(Math.abs(turn)>1.14) {
-        p.yaw+=clamp(turn,-4.5*dt,4.5*dt)
+        p.yaw+=clamp(turn,-turnLimit,turnLimit)
         return
       }
       pace*=1-.36*smoothstep(Math.abs(turn),.4,1.14)
@@ -512,15 +561,25 @@ export class Pedestrians {
           side=(Math.sign(x*v-z*u)||1)*.88
           pace*=.52
         } else if(distance<6) pace*=.85
+      } else if(!side && !citizen.crossing && route[node] && d>.45) {
+        // Bei Wiedererkennung etwas früher Platz machen. Höchstens
+        // einen halben Schritt von der geprüften Wegachse weggehen.
+        const avoid=memoryStep(citizen.health,u,v)
+        if(avoid) {
+          const a=route[node],sx=q.x-a.x,sz=q.z-a.z
+          const offset=((p.x-a.x)*sz-(p.z-a.z)*sx)/(Math.hypot(sx,sz)||1)
+          side=avoid*(1-smoothstep(Math.sign(avoid)*offset,.24,.53))
+          pace*=1-.31*Math.abs(avoid)
+        }
       }
     }
-    if(citizen.friend!==null && !citizen.crossing) {
+    if(citizen.friend!==null && !citizen.crossing && !r?.plan && !this.people[citizen.friend].health.routine?.trip) {
       const friend=this.people[citizen.friend].pose
       const gap=(friend.x-p.x)*u+(friend.z-p.z)*v
       pace+=clamp(gap*.57,-.4,.4)
       if(Math.abs(gap)<1.5 && d>1.2) side+=citizen.id===4?-.24:.24
     }
-    const step=Math.min(d,dt*pace)
+    const step=Math.min(d,dt*Math.max(0,pace))
     // Beim Weggehen auf engem Raum zuerst seitlich am wartenden
     // Nachbarn vorbeigehen können, ohne in seinen Standplatz zu drängen.
     const station=route[node]?.busStop || q.busStop
@@ -531,7 +590,7 @@ export class Pedestrians {
       const length=step/Math.sqrt(ahead+dodge*dodge)
       const x=p.x+(ahead*u+v*dodge)*length,z=p.z+(ahead*v-u*dodge)*length
       if(!this.clear(p,x,z,session) || ready && !this.world.clearBox(x,z,0,radius,radius,1.8,null,p.y)) continue
-      p.yaw+=clamp(angle(Math.atan2(x-p.x,z-p.z)-p.yaw),-4.5*dt,4.5*dt)
+      p.yaw+=clamp(angle(Math.atan2(x-p.x,z-p.z)-p.yaw),-turnLimit,turnLimit)
       p.x=x
       p.z=z
       p.gait=Math.min(1,p.gait+dt*9)
@@ -541,9 +600,9 @@ export class Pedestrians {
         citizen.crossing=false
         if(!route[target+dir]) {
           citizen.direction*=-1
-          citizen.wait=1+this.random()*4
-        } else if(q.stop) citizen.wait=q.busStop && !citizen.stand && ready?0:4+this.random()*10
-        else if(!q.cross && !route[target-1]?.cross && this.random()<.042) citizen.wait=.65+this.random()*2
+          citizen.wait=1+random()*4
+        } else if(q.stop) citizen.wait=q.busStop && !citizen.stand && ready?0:(4+random()*10)*(r?.main.stay??1)
+        else if(!q.cross && !route[target-1]?.cross && random()<.042) citizen.wait=.65+random()*2
       }
       return
     }
@@ -608,14 +667,17 @@ export class Pedestrians {
       const ready=!chunks || chunks.ready(x,z,1)
       const returning=canReturn(citizen)
       if(health.active) {
+        session.rest?.interrupt(health)
         const retreat=citizen.departure && health.state===NPC_STATE.FLEEING && health.threat && !health.impulse
         if(!retreat) clearAttention(citizen)
         health.update(h,position,this.world,visible,(u,v)=>!this.clear(p,u,v,session,true),ready)
         if(!citizen.route && health.state===NPC_STATE.FLEEING && health.time>(citizen.departure?.retreat??3.3)) {
           health.resume()
         }
-      } else if(!ready || !evade(this,citizen,session,h)) {
-        if(returning) this.parkingWalk(citizen,h,session)
+      } else if(!ready || health.cancelRest || !evade(this,citizen,session,h)) {
+        if(session.rest?.walker(citizen,h,ready)) {
+          if(returning) citizen.walkBack.pause=Math.max(0,citizen.walkBack.pause-h)
+        } else if(returning) this.parkingWalk(citizen,h,session)
         else if(citizen.departure) this.lookAtCar(citizen,h)
         else if(citizen.route) this.walk(citizen,h,session,ready)
         else if(ready && (citizen.wait-=h)<=0) {
@@ -633,15 +695,17 @@ export class Pedestrians {
         p.look=alert.look
       }
       if(citizen.glance) glanceBack(citizen,this.world,h)
-      if(health.active || citizen.id>=starts.length) p.y=floorHeight(p.x,p.z,p.y)
+      if(health.active || citizen.id>=starts.length && !p.interaction)
+        p.y=pedestrianFloor(this.world,p.x,p.z,p.y)
       // Gehen, Parkweg und Flucht teilen eine Wegphase. Die Ferse setzt
       // pro halber Periode auf. Ein blockierter Schritt bleibt lautlos.
       const travel=Math.hypot(p.x-x,p.z-z)
-      const walking=!health.impulse&&!health.fall&&travel<h*4.5
+      const walking=!health.impulse&&!health.fall&&travel<h*4.5&&(!p.interaction || p.gait>0)
       p.running=damp(p.running,walking?smoothstep(travel/h,1.82,2.8):0,12,h)
       if(p.running<.001) p.running=0
       if(walking) {
-        p.stride=lerp(citizen.stride,1.72+.032*(citizen.id%4),p.running)
+        const base=health.active || citizen.evasion?citizen.stride:npcStride(p,citizen.stride)
+        p.stride=lerp(base,1.72+.032*(citizen.id%4),p.running)
         if(health.counter) p.stride=lerp(p.stride,MELEE.shuffleStride,Math.abs(health.counter.across))
         const next=phase+travel*2*Math.PI/p.stride
         p.phase=next%(2*Math.PI)

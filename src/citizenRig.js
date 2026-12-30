@@ -7,9 +7,13 @@ import { floorHeight } from './roadSurface.js'
 import { angle } from './scooterRoute.js'
 import { PEOPLE_DETAIL } from './config.js'
 import { citizenStyle } from './citizenStyle.js'
+import { beforeImpact, blendImpact } from './interactionRecovery.js'
 import { occupantMotion,wheelPoint } from './cabin.js'
 import { impactPose } from './impactPose.js'
 import { counterHand, counterLeg, fightingStance, sideStep } from './counterPose.js'
+import { citizenRestRig, interactionPose } from './interactionPose.js'
+import { activityPose, npcGait } from './npcActivityPose.js'
+import { holdProp, releaseProp } from './npcProps.js'
 
 const {clamp,lerp,smoothstep}=MathUtils
 const tau=Math.PI*2
@@ -162,16 +166,24 @@ function place(rig,person,stance,shift,hit) {
   return 0
 }
 
+// Perrons und Stufen liefert der Kollisionskörper, während floorHeight
+// die durchgehende Strasse darunter abtastet. Nur kleine Absätze ergänzen.
+function stepOffset(p) {
+  if(!p.y) return 0
+  const step=p.y-floorHeight(p.x,p.z,p.y)
+  return Math.abs(step)<.33?step:0
+}
+
 // Nur während einer Reaktion die tiefsten Kontaktpunkte nachführen.
 // Die vom Kollisionssystem berechnete Flughöhe bleibt erhalten.
 function supportBody(rig,p,lift,hit) {
   const {mesh,head,chest,limbs,back}=rig
   mesh.updateMatrixWorld(true)
-  const base=worldY(p)
+  const base=worldY(p),step=stepOffset(p)
   let offset=hit?-Infinity:0
   function sample(part,x,y,z) {
     const q=target.set(x,y,z).applyMatrix4(part.matrixWorld)
-    const height=terrain(q.x,q.z)+floorHeight(q.x,q.z,p.y)
+    const height=terrain(q.x,q.z)+floorHeight(q.x,q.z,p.y)+step
     offset=Math.max(offset,clamp(height,base-.19,base+.19)+lift-q.y)
   }
   sample(head,0,.112,-.115)
@@ -192,11 +204,89 @@ function supportBody(rig,p,lift,hit) {
   mesh.position.y+=offset+.002
 }
 
+// Die Sitzhöhe ist ein Weltmass. Erst im Gelenkraum die individuellen
+// Proportionen herausrechnen, damit auch kleine Personen die Bank berühren.
+function restPose(rig,p,pose) {
+  const {mesh,height,width,chest,head,limbs}=rig
+  const {blend,arm:arms,y,x}=pose
+  mesh.position.lerp(target.set(p.x+Math.cos(p.yaw)*x,worldY(p)+y,p.z-Math.sin(p.yaw)*x),blend)
+  chest.quaternion.slerp(turn.setFromEuler(rotation.set(pose.pitch,pose.twist,pose.roll,'YXZ')),blend)
+  head.quaternion.slerp(turn.setFromEuler(rotation.set(pose.nod,pose.gaze,-pose.roll*.5,'YXZ')),blend)
+  for(let i=0;i<2;i++) {
+    const {side:s,arm,elbow,hand,thigh,calf,foot}=limbs[i]
+    const leg=pose.legs[i],wrist=pose.arms[i]
+    armBase.copy(thigh.quaternion)
+    elbowBase.copy(calf.quaternion)
+    handBase.copy(foot.quaternion)
+    target.set((leg.x-x)/width,(leg.y-y)/height,leg.z)
+    reach(thigh,calf,target,(.062+.23*leg.cross)*s,.42,1)
+    turn.copy(thigh.quaternion).multiply(calf.quaternion).invert()
+    foot.quaternion.setFromEuler(rotation.set(leg.pitch,leg.out,0,'YXZ')).premultiply(turn)
+    thigh.quaternion.slerp(armBase,1-blend)
+    calf.quaternion.slerp(elbowBase,1-blend)
+    foot.quaternion.slerp(handBase,1-blend)
+
+    armBase.copy(arm.quaternion)
+    elbowBase.copy(elbow.quaternion)
+    handBase.copy(hand.quaternion)
+    inverse.copy(chest.quaternion).invert()
+    target.set((wrist.x-x)/width,(wrist.y-y)/height,wrist.z).sub(chest.position).applyQuaternion(inverse)
+    reach(arm,elbow,target,.49*s,-1,-.22)
+    turn.copy(chest.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
+    hand.quaternion.setFromEuler(rotation.set(-Math.PI*.5+wrist.pitch,-wrist.yaw,0,'YXZ')).premultiply(turn)
+    arm.quaternion.slerp(armBase,1-arms)
+    elbow.quaternion.slerp(elbowBase,1-arms)
+    hand.quaternion.slerp(handBase,1-arms)
+  }
+}
+
+// Erst die reguläre Haltung einschliesslich Tischkontakt aufbauen. Danach
+// überschreibt die Beschäftigung nur den jeweils benötigten Arm.
+function activity(rig,p) {
+  const {mesh,height,width,chest,head,limbs}=rig
+  const shift=(mesh.position.x-p.x)*Math.cos(p.yaw)-(mesh.position.z-p.z)*Math.sin(p.yaw)
+  const action=activityPose(p,chest,head,worldY(p)-mesh.position.y,width,height,shift)
+  if(!action.type) releaseProp(mesh)
+  for(const {side:s,arm,elbow,hand} of limbs) {
+    const goal=s>0?action.left:action.right
+    if(!goal.weight) continue
+    armBase.copy(arm.quaternion)
+    elbowBase.copy(elbow.quaternion)
+    handBase.copy(hand.quaternion)
+    rotation.set(goal.angle,goal.yaw,0,'YXZ')
+    palm.set(0,-.092,0).applyEuler(rotation)
+    inverse.copy(chest.quaternion).invert()
+    target.copy(goal.palm).sub(palm).sub(chest.position).applyQuaternion(inverse)
+    reach(arm,elbow,target,s*.58,-1,-.22)
+    turn.copy(chest.quaternion).multiply(arm.quaternion).multiply(elbow.quaternion).invert()
+    hand.quaternion.setFromEuler(rotation).premultiply(turn)
+    arm.quaternion.slerp(armBase,1-goal.weight)
+    elbow.quaternion.slerp(elbowBase,1-goal.weight)
+    hand.quaternion.slerp(handBase,1-goal.weight)
+    if(s<0 && action.type) {
+      palm.set(0,-.092,0).applyQuaternion(hand.quaternion).add(hand.position)
+        .applyQuaternion(elbow.quaternion).add(elbow.position)
+        .applyQuaternion(arm.quaternion).add(arm.position)
+        .applyQuaternion(chest.quaternion).add(chest.position)
+      palm.x+=action.offset/width
+      palm.z+=action.insert
+      holdProp(mesh,action.type,palm,action.tilt,width,height)
+    }
+  }
+}
+
 function animate(rig,person,time,close,upper) {
   const {mesh,chest,head,limbs,width,height,style}=rig
   const {id,pose:p,car,exit,health}=person
   const {fall,flail,impulse,reaction}=health
   const hit=impactPose(health,rig.impact)
+  const relaxed=!car && !exit && !fall && !hit && !upper.counter && !health.active && !person.evasion
+  const busy=relaxed && (p.activity || p.prop)
+  if(!busy) releaseProp(mesh)
+  const rest=!car && !fall && !hit && !upper.counter && interactionPose(citizenRestRig,p.interaction,height)
+  if(!close && !busy && rest && rest.blend===1 && rest.arm===1 && time<rig.next && rig.resting) return
+  if(rig.resting && !rest) rig.next=0
+  rig.resting=!!rest
   const recoil=hit?0:health.recoil
   const rising=impulse?.elapsed>1.1 && health.hp ? Math.sin(Math.PI*fall) : 0
   const reactionWeight=reaction?.weight??0
@@ -210,8 +300,13 @@ function animate(rig,person,time,close,upper) {
   const stance=.941-.019*gait-.059*swing*swing-.019*run+.0018*breath*(1-gait)-.067*rising-.04*alarm-
     (hit?.sink??0)-ready*(.027+.005*breath)
   const seated=place(rig,person,stance,shift,hit)
-  if(!close && time<rig.next && !exit && !health.active && !upper.counter) return
+  if(!close && time<rig.next && !exit && !health.active && !upper.counter && !rest && !busy) return
   rig.next=time+1/PEOPLE_DETAIL.mediumHz
+  if(rest?.blend===1 && rest.arm===1) {
+    restPose(rig,p,rest)
+    if(busy) activity(rig,p)
+    return
+  }
   const a=upper.counter
   const kicking=a && counterLeg(legGoal,a,a.side,.067,.161,height)
   let advance=0
@@ -232,7 +327,8 @@ function animate(rig,person,time,close,upper) {
   }
   const motion=car?occupantMotion(rig.motion,car,time+id):null
   const glance=(person.notice??0)*(1-smoothstep(t,.1,.59))
-  const lean=.073*gait+.145*run+.009*breath-.16*recoil+.523*duck+.94*rising+upper.lean+
+  const styleWalk=relaxed?npcGait(p):null
+  const lean=(.073+(styleWalk?.lean??0))*gait+.145*run+.009*breath-.16*recoil+.523*duck+.94*rising+upper.lean+
     (car?(-.068-motion.pitchBody+.03*motion.brace-.048*glance)*seated:0)
   const guardTurn=car ? (exit?.point.side??0)*duck*.28+.17*glance+.16*motion.look*seated : 0
   const upperTurn=.112*swing+guardTurn+(reaction?.twist??0)*reactionWeight+upper.turn
@@ -240,7 +336,7 @@ function animate(rig,person,time,close,upper) {
   chest.rotation.set(clamp(lean+(hit?.lean??(reaction?.lean??0)*reactionWeight),-.48,1),
     clamp(upperTurn,-.63,.63),clamp(bank+(reaction?.tilt??0)*reactionWeight,-.48,.48),'YXZ')
   const look=car?(motion.look-.13*motion.pitchBody)*seated+.94*glance:upper.look
-  head.rotation.set(-lean*.62+.06*recoil+(hit?.nod??.06*fall)+upper.pitch,clamp(look+.045*breath-(hit?.12:.5)*upperTurn+
+  head.rotation.set(-lean*.62+(styleWalk?.head??0)*gait+.06*recoil+(hit?.nod??.06*fall)+upper.pitch,clamp(look+.045*breath-(hit?.12:.5)*upperTurn+
     (reaction?.head??0)*reactionWeight,-1.15,1.15),.025*breath-bank*.48,'YXZ')
   for(const {side:s,suffix,arm,elbow,hand,thigh,calf,foot} of limbs) {
     // In der Stützphase läuft der Fuss genau gleich weit zurück wie das
@@ -262,7 +358,7 @@ function animate(rig,person,time,close,upper) {
     else if(close && !car && !fall) {
       const u=x*width+shift,sn=Math.sin(p.yaw),cs=Math.cos(p.yaw)
       const px=p.x+u*cs+z*sn,pz=p.z-u*sn+z*cs
-      const support=terrain(px,pz)+floorHeight(px,pz,p.y)
+      const support=terrain(px,pz)+floorHeight(px,pz,p.y)+stepOffset(p)
       floor+=clamp((support-worldY(p))/height,-.05,.13)
     }
     const sole=floor+(.128+.135*run)*lift*gait
@@ -324,12 +420,16 @@ function animate(rig,person,time,close,upper) {
       calf.rotation.x+=clamp((reaction['knee'+suffix]??0)*reactionWeight,0,.83)
     }
     const gesture=s>0?(health.notice?.wave??0):0
-    const armSwing=s*swing*(.38+.032*(style%4)+.24*run)-gesture*1.01
+    const armSwing=s*swing*(.38+.032*(style%4)+.24*run)*(styleWalk?.swing??1)-gesture*1.01
     const elbowBend=.25+1.03*run+.099*Math.max(0,-armSwing)+.08*gait
     arm.rotation.set(.113+armSwing+.21*run-.41*guard-(.69+.47*s)*rising-.15*fall-
       (reaction?.['shoulder'+suffix]??0)*reactionWeight,0,s*(.113+.034*roll+.59*(hit?.spread??fall)+.41*flail+.15*recoil))
     elbow.rotation.set(-clamp(elbowBend+1.47*guard+.39*flail+
       (reaction?.['elbow'+suffix]??0)*reactionWeight,.12,2.24),-s*.22*guard,0)
+    if(upper.brace) {
+      arm.rotation.z+=s*.055*upper.brace
+      elbow.rotation.x-=.27*upper.brace
+    }
     hand.rotation.set(-.07,.13*s,0)
     if(car) {
       const grip=1-smoothstep(t,first?.015:.125,first?.34:.52)
@@ -366,6 +466,8 @@ function animate(rig,person,time,close,upper) {
       hand.quaternion.slerp(handBase,1-blend)
     }
   }
+  if(rest) restPose(rig,p,rest)
+  if(busy) activity(rig,p)
   if(close && !car && (fall || reactionWeight)) {
     if(!health.hp && fall===1 && !reaction && !impulse) {
       // Nach dem Ausrollen die Bodenprüfung erst wiederholen, wenn
@@ -397,7 +499,10 @@ export function citizenRigs(actors,{scene},count) {
     draw(person,distance,time,upper) {
       const rig=rigs[person.id],{mesh,near,middle}=rig
       if(distance>detail.medium+(mesh.parent?detail.margin:0)) {
-        if(mesh.parent) mesh.removeFromParent()
+        if(mesh.parent) {
+          releaseProp(mesh)
+          mesh.removeFromParent()
+        }
         return false
       }
       const close=distance<=detail.near+(mesh.parent&&mesh.geometry===near?detail.margin:0)
@@ -406,11 +511,14 @@ export function citizenRigs(actors,{scene},count) {
         rig.next=0
       }
       mesh.geometry=close?near:middle
+      const source=beforeImpact(mesh,person.health)
       animate(rig,person,time,close,upper)
+      blendImpact(source,person.health)
       return true
     },
     dispose() {
       for(const {mesh,near,middle} of rigs) {
+        releaseProp(mesh)
         mesh.removeFromParent()
         mesh.skeleton.dispose()
         near.dispose()

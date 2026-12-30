@@ -7,6 +7,7 @@ import { angleDelta, trafficRoutes } from './trafficRoutes.js'
 import { planOffset, planRecovery, separation, shifted } from './trafficRecovery.js'
 import { hearHorn } from './attention.js'
 import { personalities } from './personality.js'
+import { vehicleId } from './vehicleIdentity.js'
 
 // Startstationen in Metern ab dem Beginn der jeweiligen Rechtsfahrspur.
 const starts=[
@@ -104,7 +105,7 @@ class Driver {
   // Bewegte Fahrzeugumrisse zum selben Zeitpunkt vergleichen. Bei einem
   // querenden Wagen kann die Strecke jetzt leer sein und in einer Sekunde
   // blockiert. Ein einscherender Wagen fährt dagegen vor uns weiter.
-  crossingLimit(other,dx,dz,cruise) {
+  crossingLimit(other,dx,dz,cruise,following=this.style.gap) {
     const {car,sample}=this,{spec,yaw,speed}=car
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const lateral=other.vx*c-other.vz*s,across=dx*c-dz*s
@@ -132,7 +133,7 @@ class Driver {
         const brake=2*((speed-lead)*clear-space+1)/(clear*clear)
         return Math.max(0,speed-brake/brakeResponse)
       }
-      return Math.max(0,lead+(space-2-Math.max(0,lead)*this.style.gap)*.82)
+      return Math.max(0,lead+(space-2-Math.max(0,lead)*following)*.82)
     }
     // Eine rasche, vor unserer Ankunft abgeschlossene Querung ist
     // kein stehendes Hindernis. Die Prüfung beim Fahren bleibt aktiv.
@@ -192,8 +193,15 @@ class Driver {
     this.blocker=null
     const speed=car.speed
     const cruise=limit
-    const horizon=5+speed*this.style.gap+speed*speed/(2*TRAFFIC_AI.comfortBrake)
+    const reaction=car.driver?.health?.memory?.reaction
+    const brakingDistance=speed*speed/(2*TRAFFIC_AI.comfortBrake)
     for(const obstacle of nearby) {
+      // Reserve nur für den gerade erkannten Wagen. Das betrifft die
+      // Folgezeit bei Fahrt, weder Standabstand noch Vortritt ändern sich.
+      const extra=reaction?.kind==='vehicle' && reaction.vehicleId===obstacle.vehicleId?
+        reaction.spacing*.62:0
+      const following=this.style.gap+extra
+      const horizon=5+speed*following+brakingDistance
       const dx=obstacle.p.x-car.position.x,dz=obstacle.p.z-car.position.z
       const d=Math.hypot(dx,dz)
       if(-dx*Math.sin(car.yaw)-dz*Math.cos(car.yaw)<0 && remaining>horizon) continue
@@ -201,7 +209,7 @@ class Driver {
       // den Verkehr. Beim Einfädeln und ausserhalb der Spur frei projizieren.
       if(obstacle.mobile && !obstacle.person && !obstacle.bus && obstacle.body.state!=='NPC_DRIVING' &&
         (!obstacle.nav || obstacle.nav.visit || obstacle.nav.path || obstacle.nav.offset)) {
-        const target=this.crossingLimit(obstacle,dx,dz,cruise)
+        const target=this.crossingLimit(obstacle,dx,dz,cruise,following)
         if(target!==undefined) {
           if(target<limit) {
             this.blocker=obstacle.body
@@ -238,7 +246,7 @@ class Driver {
         const lead=obstacle.person?0:Math.max(0,ahead)
         const space=s-(obstacle.person?1.8:3.45)
         const target=Math.min(Math.sqrt(lead*lead+2*TRAFFIC_AI.comfortBrake*Math.max(0,space)),
-          Math.max(0,lead+.91*(space-lead*this.style.gap)))
+          Math.max(0,lead+.91*(space-lead*following)))
         if(target<limit) {
           this.blocker=obstacle.body
           limit=target
@@ -411,7 +419,8 @@ class Driver {
     car.caution=Math.max(0,(car.caution??0)-dt)
     const signal=this.signal
     const alert=signal && signal.age>=0 && signal.age<signal.duration
-    car.look=MathUtils.damp(car.look??0,car.caution>0?car.watchAngle:alert?signal.look:0,7,dt)
+    const look=car.driver?.health?.memory?.reaction?.look??0
+    car.look=MathUtils.damp(car.look??0,car.caution>0?car.watchAngle:alert?signal.look:look,7,dt)
     this.hornDelay=Math.max(0,this.hornDelay-dt)
     if(car.collisionTime>0 || this.stabilising) {
       this.offset=null
@@ -598,6 +607,7 @@ export class Traffic {
       }
       const {x,z,y}=car.position
       nearby.length=0
+      const checkVehicle=car.driver?.health?.memory?.reaction?.kind==='vehicle'
       const a=Math.floor(x/gridSize),b=Math.floor(z/gridSize)
       for(let i=a-1;i<=a+1;i++) for(let j=b-1;j<=b+1;j++) {
         const cell=this.grid.get(key(i,j))
@@ -608,7 +618,10 @@ export class Traffic {
             const base=entry.p.y+bottom
             if(base+height<=y || y+car.spec.height<=base) continue
           }
-          if((entry.p.x-x)**2+(entry.p.z-z)**2<gridSize**2) nearby.push(entry)
+          if((entry.p.x-x)**2+(entry.p.z-z)**2<gridSize**2) {
+            if(checkVehicle) entry.vehicleId=entry.person?null:vehicleId(session,entry.body)
+            nearby.push(entry)
+          }
         }
       }
       if(!nav.offset && this.parking?.(nav,dt,this.world,chunks,visible,session)) continue

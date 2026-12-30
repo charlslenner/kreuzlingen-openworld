@@ -1,7 +1,7 @@
 import { MathUtils } from 'three'
 import { MELEE } from './config.js'
 import { angle } from './scooterRoute.js'
-import { floorHeight } from './roadSurface.js'
+import { pedestrianFloor } from './pedestrianSafety.js'
 import { terrain, worldY } from './terrain.js'
 
 const {clamp}=MathUtils
@@ -17,7 +17,7 @@ function available(npc,world,blocked,from,x,z) {
   const q=npc.encounter?.player.position
   if(q && (q.x-x)**2+(q.z-z)**2<MELEE.spacing**2 &&
     (q.x-x)**2+(q.z-z)**2<=(q.x-from.x)**2+(q.z-from.z)**2) return
-  const y=floorHeight(x,z,from.y)
+  const y=pedestrianFloor(world,x,z,from.y)
   if(Math.abs(y+terrain(x,z)-(from.y??0)-terrain(from.x,from.z))>MELEE.maxRise) return
   if(npc.clear(world,x,z,blocked,y)) return y
 }

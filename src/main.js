@@ -4,11 +4,17 @@ import { berneggVehicleModels } from './berneggVehicles.js'
 import { createUnus,createUnusModel } from './unus.js'
 import { createEgelsee,createEgelseeModel } from './egelsee.js'
 import { egelseeBoundary } from './egelseeSite.js'
+import { createDreispitz } from './dreispitzHall.js'
+import { dreispitzBoundary } from './dreispitzBoundary.js'
 import { electricScooterModels } from './electricScooterModel.js'
 import { aviationModel } from './aviationModel.js'
 import * as T from 'three'
 import { playIntro } from './intro.js'
 import { Session } from './session.js'
+import { Interactions } from './interactions.js'
+import { InteractionNpc } from './interactionNpc.js'
+import { NpcEncounters } from './npcEncounters.js'
+import { createNpcDebug } from './npcDebug.js'
 import { sportsCar } from './sportsCar.js'
 import { setupViewport, ResolutionControl } from './viewport.js'
 import { FollowCamera } from './camera.js'
@@ -24,7 +30,7 @@ import { createHills } from './a7Horizon.js'
 import { terrain, worldY } from './terrain.js'
 import { floorHeight } from './roadSurface.js'
 import { CollisionWorld, contains } from './collision.js'
-import { A7, COMBAT, FLIGHT, WORLD } from './config.js'
+import { A7, COMBAT, FLIGHT, MELEE_TARGET, WORLD } from './config.js'
 import { createFleet } from './fleet.js'
 import { trafficModels } from './trafficModels.js'
 import { loadVehicleModels } from './vehicleModels.js'
@@ -46,6 +52,7 @@ import { baerenBuses } from './baerenBus.js'
 import { PostBus } from './postBus.js'
 import { postBusModel } from './postBusModel.js'
 import { Combat } from './combat.js'
+import { createMeleeDebug } from './meleeDebug.js'
 import { GameAudio } from './audio.js'
 import { VehicleEffects } from './vehicleEffects.js'
 import { createDoldenhof } from './doldenhof.js'
@@ -141,7 +148,9 @@ async function start(intro) {
   const traffic=new Traffic(fleet,world)
   const people=new Pedestrians(actors,world,fleet,targets)
   const drawFleet=trafficModels(actors,fleet)
-  const combat=new Combat(world,[...targets,...people.targets])
+  const combat=new Combat(world,[...targets,...people.targets],people)
+  const meleeDebug=MELEE_TARGET.debug || new URLSearchParams(window.location.search).get('meleeDebug')==='1'
+    ? createMeleeDebug(scene) : null
   const npcScreen=new T.Vector3()
   const camera=new T.PerspectiveCamera(58,1,.1,WORLD.buildingView)
   // Nur langlebige Materialien vorab kompilieren. Ein kurzlebiges
@@ -167,7 +176,8 @@ async function start(intro) {
   const unus=createUnus(scene,world,createUnusModel,refreshHouse)
   const egelsee=createEgelsee(scene,world,createEgelseeModel,refreshHouse)
   const bernegg=createBernegg(scene,world,undefined,refreshHouse)
-  const houses=[dolden,halden,unus,egelsee,bernegg]
+  const dreispitz=createDreispitz(scene,world,undefined,refreshHouse)
+  const houses=[dolden,halden,unus,egelsee,bernegg,dreispitz]
   const shadows=setupSunShadows(scene,chunks,landmark,outline,actors,...houses.map(h=>h.root))
   const inkCell=Array.from(chunks.index.cells.values()).find(cell=>cell.legends.length)
   prepareRoadInk(renderer,camera,scene,inkCell)
@@ -215,7 +225,12 @@ async function start(intro) {
   const vehicles=[session.car,session.bike,...session.garage,...session.kicks,...fleet,bus]
   const effects=session.effects=new VehicleEffects(scene,world)
   for(const v of vehicles) if(v.spec?.mass) v.effects=effects
-  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,unus,egelsee,bernegg})
+  Object.assign(session,{fleet,traffic,people,vehicles,dolden,halden,unus,egelsee,bernegg,dreispitz,lady,scooterNPC})
+  session.interactions=new Interactions(session,chunks)
+  session.rest=employee.rest=scooterNPC.rest=new InteractionNpc(session)
+  session.memories=new NpcEncounters(session)
+  const params=new URLSearchParams(window.location.search)
+  const npcDebug=params.get('npcDebug')==='1'?createNpcDebug(scene,session,params.get('npcId')):null
   world.dynamicVehicles=true
   for(const car of fleet) car.syncFootprint(world)
   people.onSound=session.onSound=(kind,pose,strength)=>
@@ -236,6 +251,7 @@ async function start(intro) {
     Math.hypot(x-lady.health.pose.x,z-lady.health.pose.z)<.6
   function updateNPCs(dt,subject,driving) {
     cityTime+=dt
+    session.rest.update(dt)
     scooterNPC.update(dt,session,visible,blocksRider,chunks)
     busVisible=drawBus(bus,bus.update(dt,session),subject.position)
     const {x,z}=subject.position
@@ -250,9 +266,11 @@ async function start(intro) {
     if(localBuses) for(const {vehicle,draw} of localBuses)
       busVisible=draw(vehicle,vehicle.update(dt,session),subject.position)||busVisible
     if(session.passenger) player.position.copy(session.bus.position)
-    lady.update(dt,subject.position,visible,blocksPedestrian,chunks)
+    lady.update(dt,subject.position,visible,blocksPedestrian,chunks,session)
     employee.update(dt,subject.position,driving || player.parachute?null:session.player.position,visible,blocksEmployee,chunks)
     stepTraffic(dt,session,chunks,visible)
+    session.memories.update(dt)
+    npcDebug?.()
     effects.update(dt,vehicles,subject.position,visible)
     if(!driving && !player.crash && !player.parachute) player.observe(dt,world,vehicles,people)
     for(const v of vehicles) {
@@ -324,6 +342,7 @@ async function start(intro) {
     }
     redraw=false
     const dt=Math.min(.06,frame)
+    session.interactions.tick(dt)
     let buildingMoving=false
     for(const h of houses) buildingMoving=h.update(dt,session) || buildingMoving
     const house=houses.find(h=>h.action || h.location)??dolden
@@ -331,15 +350,15 @@ async function start(intro) {
     // Keep polling input, but let the GPU sleep after all damping has settled.
     if(input.interact) {
       input.interact=false
-      if(house.interact() || session.interact()) idleSeconds=0
+      if((!player.interaction && house.interact()) || session.interact()) idleSeconds=0
     }
     let {driving,subject}=session
     const axes=input.axes(), drive=input.drive()
     const rolling=driving && (subject.speed || subject.spin || subject.rebound || subject.lateral ||
       subject.settling || subject.collisionTime || session.transition)
     const moving=buildingMoving || session.helicopter.active || player.parachute || session.passenger || rolling || player.crash || combat.melee.active.size || player.hurt || player.down ||
-      effects.active || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
-      axes.forward || axes.right || input.jump || input.punch || player.punch || !player.grounded) ||
+      effects.active || player.interaction || (driving ? drive.gas || drive.brake || drive.steer || drive.handbrake || input.horn :
+      axes.forward || axes.right || input.jump || input.punch || player.punch || player.approach || !player.grounded) ||
       follow.looking || follow.delay || follow.alignCar ||
       Math.abs(follow.targetYaw-follow.yaw)>.0001 ||
       Math.abs(follow.targetPitch-follow.pitch)>.0001
@@ -379,9 +398,11 @@ async function start(intro) {
     driving=session.driving
     subject=session.subject
     combat.update(dt,player,input.punch,driving || !!player.crash || !!player.parachute)
+    if(player.interaction && (player.down || player.hurt)) session.interactions.cancel(player)
     if(combat.struck) follow.punch(combat.side,combat.power)
     input.punch=false
     updateNPCs(dt,subject,driving)
+    meleeDebug?.update(player,combat,driving || player.down || player.crash || player.parachute || player.swimming || house.riding)
     displayHealth()
     scooterNPC.draw(subject.position)
     employee.draw(subject.position)
@@ -390,13 +411,14 @@ async function start(intro) {
     const inside=!driving && !airborne && contains(shop.p,x,z)
     const aboard=!driving && !airborne && chunks.train.inside(subject.position)
     closeView=follow.update(dt,subject,inside || aboard || house.inside,driving,session.transition,combat.opponent?.(),house.riding,session)
-    if(!driving && !airborne && house.inside && follow.distance<1.25) closeView=true
+    if(!driving && !airborne && house.inside && !player.interaction && follow.distance<1.25) closeView=true
     sound.update(dt,session,follow.yaw,chunks.index,combat,employee.health.pose,scooterNPC.target?.pose)
     sightDistance.value=Math.min(follow.distance,8)
     avatar.draw(player,dt,session.passenger || closeView)
     drawAviation(dt)
     lady.draw(dt,subject.position)
-    shadow.visible=!driving && !house.riding && !player.water && (!player.parachute || player.parachute.altitude<7)
+    shadow.visible=!driving && !house.riding && !player.water && !player.interaction?.lie &&
+      player.interaction?.mode!=='edge' && (!player.parachute || player.parachute.altitude<7)
     const floor=floorHeight(x,z,y)
     shadow.position.set(x,terrain(x,z)+(player.grounded?y:floor)+.016,z)
     if(shadow.visible) {
@@ -418,7 +440,7 @@ async function start(intro) {
     const margin=session.piloting?FLIGHT.radius:0
     const atBorder=distance+margin>country.safeRadius-4 && distance<=WORLD.radius && country.nearest(x,z).d<4+margin
     const edgeLabel=atBorder?'Landesgrenze Schweiz':onA7||distance+margin<WORLD.radius-2?'':
-      airborne?radialLabel:egelseeBoundary(x,z,driving)??radialLabel
+      airborne?radialLabel:dreispitzBoundary(x,z,driving)??egelseeBoundary(x,z,driving)??radialLabel
     edge.hidden=!edgeLabel
     if(!edge.hidden && edge.textContent!==edgeLabel) edge.textContent=edgeLabel
     const cell=onA7?null:chunks.index.cell(Math.floor(x/WORLD.chunk),Math.floor(z/WORLD.chunk))

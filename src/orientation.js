@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { terrain } from './terrain.js'
-import { bahnhof,buildings,centre,haupt,loewen,places,roads,streets,trees } from './area.js'
+import { bahnhof,bernrain,buildings,centre,haupt,loewen,places,roads,streets,trees } from './area.js'
 import { contains } from './collision.js'
 import { WORLD } from './config.js'
 import { widths } from './markings.js'
@@ -38,6 +38,7 @@ export function streetAt(cell,x,z,velocity,previous) {
 // Use the shared nodes of named ways. Find a pavement corner clear of
 // traffic and walls, then mount both names on one post.
 export function orientation(distribute,owner) {
+  for(const {p} of bernrain.segments) distribute({name:'Bernrainstrasse',main:true,p})
   // Bereits belegte swisstopo-Achsen nur fürs HUD verwenden. Kreisel,
   // Seitenarme und die lokalen Schilder bleiben separat.
   for(const [name,points] of [['Hauptstrasse',haupt.nodes],['Bahnhofstrasse',bahnhof.west],

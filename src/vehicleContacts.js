@@ -151,7 +151,7 @@ function kick(b,x,z,jx,jz,closing) {
   v.collisionTime=DYNAMICS.recovery
 }
 
-function impulse(a,b,h) {
+function impulse(a,b,h,memory) {
   const {nx,nz,x,z,otherX:u,otherZ:v}=h
   const dx=a.vx-b.vx+z*(a.vehicle.spin??0)-v*(b.vehicle.spin??0)
   const dz=a.vz-b.vz-x*(a.vehicle.spin??0)+u*(b.vehicle.spin??0)
@@ -169,6 +169,7 @@ function impulse(a,b,h) {
   const tangent=clamp((along-normal*coupling)/
     (inv+(z*nz+x*nx)**2*a.inertiaInv+(v*nz+u*nx)**2*b.inertiaInv),normal*DYNAMICS.pairFriction)
   const jx=nx*normal+nz*tangent,jz=nz*normal-nx*tangent
+  if(closing>.45) memory?.pair(a.vehicle,b.vehicle,closing,a.vx*nx+a.vz*nz,-b.vx*nx-b.vz*nz)
   if(a.massInv) damageContact(a.vehicle,x,z,closing,normal,along,'vehicle')
   if(b.massInv) damageContact(b.vehicle,u,v,closing,normal,along,'vehicle')
   kick(a,x,z,-jx,-jz,closing)
@@ -226,7 +227,7 @@ export function resolveTrafficContacts(vehicles,world,chunks,locked=null) {
         if(b.left>a.p.x+a.rx-Math.min(0,a.dx)) break
         const inv=a.massInv+b.massInv
         if(!inv || !intersect(a,b,contact)) continue
-        impulse(a,b,contact)
+        impulse(a,b,contact,world.vehicleMemory)
         hits++
         const {nx,nz}=contact
         const depth=contact.depth+.001

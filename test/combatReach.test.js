@@ -4,6 +4,7 @@ import { Player } from '../src/player.js'
 import { Combat, NpcHealth } from '../src/combat.js'
 import { CollisionWorld } from '../src/collision.js'
 import { terrain } from '../src/terrain.js'
+import { MELEE_TARGET } from '../src/config.js'
 
 const frames=[[1/30],[1/60],[1/120],[.013,.028,.007,.043,.017],[.05,.23,1/60]]
 const distances=[.55,.65,.75,.85,.95,1,1.04,1.06,1.07,1.08,1.10,1.15,1.20,1.25,1.30,1.55]
@@ -13,7 +14,9 @@ function series(x,z,steps,{seated=false,first=-1,count=5,blocked=false}={}) {
   player.reset({x:0,z:0,yaw:0})
   const pose={x,z,y:terrain(0,0)-terrain(x,z),yaw:0,phase:0,gait:0}
   const npc=new NpcHealth(pose,{...pose},{seated})
-  const combat=new Combat(world,[()=>npc])
+  // Nur die Reichweite am ruhenden Modell messen. Die bewegten Schritte
+  // mit Player.update werden in combatMotion und meleeTarget geprüft.
+  const combat=new Combat(world,[()=>npc],null,{...MELEE_TARGET,maxLunge:0})
   combat.side=-first
   // In der Nische laufen Rückstoss und Flucht gegen die drei Wände.
   // In der reinen Winkelmessung bleiben Position und Sitzhöhe konstant.
@@ -72,10 +75,10 @@ test('Distanz und Winkel begrenzen Treffer bei sitzenden und stehenden Personen 
       const hits=frames.map(steps=>series(x,z,steps,{seated,first,count:1})[0])
       assert.ok(hits.every(h=>h===hits[0]),msg)
       if(d>=1.25 || angle===180) assert.equal(hits[0],0,msg)
-      if(d<=1.10 && Math.abs(angle)<=20) assert.equal(hits[0],1,msg)
-      // Am Rand der Reichweite kann die natürliche seitliche Lage der
-      // Knöchel günstiger sein als ein exakt zum Ziel gedrehter Oberkörper.
-      if(d===1.15 && angle===-10 && first===-1) assert.equal(hits[0],1,msg)
+      if(d<=1.10 && Math.abs(angle)<=30) assert.equal(hits[0],1,msg)
+      // Nach der vollständigen Drehung gilt an der Reichweitengrenze
+      // derselbe seitliche Knöchelversatz wie bei einem Ziel in der Mitte.
+      if(d===1.15 && Math.abs(angle)<=30) assert.equal(hits[0],Number(first===1),msg)
     }
   }
 })

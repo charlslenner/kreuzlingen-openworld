@@ -67,13 +67,24 @@ export function createEmployeeNPC(scene,world,{random=Math.random}={}) {
     update(dt,position,player,visible,blocked,chunks) {
       const attention=attend(health,dt)
       const occupied=(u,v)=>blocked?.(u,v) || overlaps(player,u,v)
+      const shop=this.rest?.shop
+      const working=shop?.session.employee===this
       if(health.active) {
+        if(working) {
+          pose.activity=pose.reach=null
+          shop.duty.path=null
+        }
         health.update(dt,position,world,visible,occupied,
           !chunks || chunks.ready(pose.x,pose.z,1))
         return
       }
-      if(!inRange(position,pose)) return
+      if(!inRange(position,pose) && !health.cancelRest && !(working && shop.visits.size)) return
       time+=dt
+      if(working) return shop.work(health,this.rest,dt,occupied,attention)
+      if(this.rest?.pause(health,'employee',dt,remaining,occupied)) {
+        remaining=Math.max(0,remaining-dt)
+        return
+      }
       if(attention && attention.age<attention.pause && Math.abs(pose.x)>.96) {
         pose.gait=Math.max(0,pose.gait-dt*7)
         return

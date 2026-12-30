@@ -2,13 +2,12 @@ import { elevation, stairway } from './landmarks.js'
 import { historic, roof, shops, sign, pane, sheet } from './hauptFacades.js'
 
 const trim=0xecece6,iron=0x384348,steel=0x879395,stone=0xb6b4aa,glass=0x44585e
-const cladding=0xa5b6c1,grey=0x949fa7,blue=0x4365ab
+const cladding=0xa5b6c1,blue=0x4365ab
 const lots=[
   [836.09,280.64,12,15,'parkhaus',15.8],
   [896.99,299.78,5,13,'gartenhaus',13],
   [930.01,279.76,4,14,'schulhaus',14],
   [960.47,326.11,9,14,'villa',14],
-  [935.11,345.97,10,9,'zentrum',9.3],
   [869.17,427.01,4,5,'post',5],
   [838.01,531.01,9,19,'parkhof',18.6],
   [841.92,525.29,4,20,'kern',20]
@@ -34,8 +33,7 @@ export function dreispitzFacades(buildings,project) {
       buildings.splice(buildings.indexOf(bay),1)
     }
     const faces=p.map((a,i)=>elevation(a,p[(i+1)%p.length]))
-    if(id==='zentrum') centre(site,p,faces)
-    else if(id==='parkhaus'||id==='parkhof') ribbon(site,p,faces,id==='parkhaus')
+    if(id==='parkhaus'||id==='parkhof') ribbon(site,p,faces,id==='parkhaus')
     else if(id==='post'||id==='kern') service(site,p,faces)
     else villa(site,p,faces)
     site.extent=p.concat(...site.solids.map(s=>s.p))
@@ -133,68 +131,6 @@ function ribbon(site,p,faces,park) {
       if(park&&!lod) for(let y=3.84;y<top-.22;y+=.237)
         if(Math.abs(((y-3.765)%2.91)-1.455)> .98) f.face(l/2,.018,y,l,.019,0x7c919f)
       yield
-    }
-  }
-}
-
-function centre(site,p,faces) {
-  const e=faces[9],h=1.54
-  const stairs=flight(site,e,18,16.6,12,h,4.04)
-  const second=flight(site,faces[7],4.1,3.9,10,h,2.75)
-  for(const [x,l] of [[4.7,9.4],[32.2,11.2]])
-    site.solids.push({p:e.rect(x,1.22,l,2.44),top:h+.44})
-  site.draw=function* (b,house,lod) {
-    b.prism(p,-.075,9,grey,0x868984)
-    b.prism(p,9,9.14,0x677177,0xa2a29c)
-    const f=e.draw(b)
-    stairs(b,lod)
-    second(b,lod)
-    for(const [x,l] of [[4.7,9.4],[32.2,11.2]]) {
-      f.box(x,1.22,h/2,l,2.44,h,0xa7aca9)
-      f.box(x,2.34,h+.22,l,.2,.44,0xb2b6b2)
-      f.box(x,2.34,h+.95,l,.062,.063,steel)
-      for(let j=0;j<=5;j++) f.pole(x+l*(j/5-.5),2.34,h+.69,.031,.54,steel)
-    }
-    yield
-    for(const [i,a] of faces.entries()) {
-      const l=a.length,g=a.draw(b)
-      if(l<2) continue
-      const band=i===9||i===7||i===0||i===6
-      if(band) {
-        const length=i===0?7.6:l
-        g.box(length/2,.039,2.91,length,.105,2.78,iron)
-        const n=Math.ceil(length/2.2),pitch=length/n
-        if(lod<2) for(let j=0;j<n;j++) {
-          const x=(j+.5)*pitch,door=i===9&&Math.abs(x-18)<3.5
-          g.face(x,.108,2.91,pitch-.053,2.69,[0x37484e,0x303f47,0x536369][j%3],true)
-          g.face(x+pitch/2,.113,2.91,.055,2.78,0xbec5c6)
-          if(door) {
-            g.box(x,.143,2.91,.067,.082,2.76,trim)
-            g.box(x+.17,.207,2.56,.046,.103,.62,steel)
-            g.face(x,.144,3.86,pitch,.053,trim)
-          }
-        }
-        g.box(length/2,.112,4.33,length,.28,.082,trim)
-      }
-      if(lod<2) for(let j=0;j<9;j++) {
-        const y=8.78-j*1.105
-        if(band&&y<4.3&&i!==0) break
-        const start=i===0&&y<4.3?7.64:0
-        g.face((l+start)/2,.018,y,l-start,.032,0x626f78)
-        if(!lod) for(let x=start+1.45+j%2*2.7;x<l;x+=5.4)
-          g.face(x,.021,y-.55,.024,1.064,0x727f88)
-      }
-      yield
-    }
-    // Auf dem langen Hallenflügel, ausgehend von der südlichen Stirnseite.
-    const pv=faces[3].draw(b)
-    pv.box(12.6,-31,9.205,19.7,45,.13,0x344456)
-    if(lod<2) {
-      for(let j=0;j<=10;j++) pv.box(2.75+j*1.97,-31,9.28,.05,45,.023,0x93a0ab)
-      for(let j=0;j<=22;j++) pv.box(12.6,-8.5-j*45/22,9.295,19.7,.044,.019,0x8396a5)
-      for(let j=0;j<4;j++) pv.box(3+j*5.5,-4,9.46,2.4,3,.64,0xc3c3ba)
-      for(let i=0;i<8;i++) for(let j=0;j<3;j++)
-        faces[0].draw(b).box(4+i*5.2,-4-j*6,9.23,2.6,1.18,.18,0xc8cbc5)
     }
   }
 }

@@ -145,6 +145,9 @@ footer { font-size:11px; color:#acc0d5; margin-top:14px; text-align:center }
 .driving #interact { bottom:auto; top:max(var(--pad),env(safe-area-inset-top)) }
 #interact:disabled { opacity:.62 }
 #interact:active { background:#235899 }
+@media (pointer:coarse) and (orientation:landscape) and (min-width:620px) {
+  .resting #interact { left:65%; bottom:calc(var(--bottom) + 3%) }
+}
 #liftPanel {
   position:absolute; left:50%; transform:translateX(-50%); top:max(15%,var(--top,0px));
   display:flex; padding:5px; gap:3px; border-radius:17px;
